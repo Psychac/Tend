@@ -1,6 +1,6 @@
 # 0003 — Places are assets
 
-Status: accepted (code done; spec amendment awaiting a ruling, see below) · Spec: §6.1, §8.1, §16 ·
+Status: accepted (code and spec done) · Spec: §6.1, §8.1, §16 ·
 Audit: [ARCHITECTURE-AUDIT.md](../ARCHITECTURE-AUDIT.md), "Where I'd simplify further"
 
 ## Context
@@ -43,10 +43,6 @@ at once, and every list, filter, backup rule and reference check had to handle b
 
 ## Still open
 
-- **Spec amendment, needs a ruling.** `Tend.md` still lists `Location` (§6.1), a `locations` table
-  (§8.1) and a place-or-asset pair on activities. The code now departs from it on purpose. The spec is
-  not edited here (it is the authority, and the owner rules on changes to it). Suggested wording is in
-  GAPS.md, G-55.
 - **Rename `Asset` to `Thing`** in code, UI routes aside (G-56). Optional.
 - Whether an item may sit inside another item (a monitor on a desk). Allowed by the model, refused by
   `checkParentPlace`; decide when a real case appears.

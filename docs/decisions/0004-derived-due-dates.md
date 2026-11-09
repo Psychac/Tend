@@ -1,6 +1,6 @@
 # 0004 — Due dates follow from the rule, not from stored occurrences
 
-Status: accepted and built for date-based schedules (spec amendment awaiting a ruling, see below) ·
+Status: accepted and built for date-based schedules (spec updated to match) ·
 Spec: §6.3 to §6.5, §7.6, §8.2 · Spike: [SPIKE-derived-due.md](../SPIKE-derived-due.md) ·
 Audit: [ARCHITECTURE-AUDIT.md](../ARCHITECTURE-AUDIT.md), B1 and B2
 
@@ -47,8 +47,6 @@ sat a horizon and cap, missed-consolidation, supersede-on-edit and seven stored 
 
 ## Still open
 
-- **Spec amendment, needs a ruling.** §6.3 to §6.5 describe stored occurrences, a generation
-  horizon, stored `missed` and an explicit policy when a schedule changes. See G-59 in GAPS.md.
 - Usage, condition and event schedules are still stored (G-50 and G-52 apply to them).
 - Reminder deliveries still key on `occurrence_id`; for derived dates that id is stable, so this
   works, but the column could be renamed.

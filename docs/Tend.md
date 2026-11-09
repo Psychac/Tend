@@ -16,7 +16,7 @@ It should feel like a personal upkeep companion rather than a conventional task 
 
 ### Core concepts
 
-1. **Things:** assets, rooms, locations, subscriptions, services, and other entities that need attention.
+1. **Things:** assets, rooms, places, subscriptions, services, and other entities that need attention.
 2. **Activities:** recurring or one-off actions associated with those things.
 3. **History:** what happened, when it happened, what it cost, measurements recorded, and what should happen next.
 
@@ -347,11 +347,11 @@ A feature module must not reach into another feature's database implementation. 
 | Entity | Purpose |
 |---|---|
 | Category | Activity classification |
-| Location | Room, area, or physical location |
-| Asset | Owned item or maintained entity |
+| Asset | A thing that needs attention: an owned item, or a room, area or place (its `kind`). A place can hold items; an activity is about one asset |
 | Activity | Reusable activity definition |
-| Schedule | Rules for generating due work |
-| Occurrence | A specific instance of an activity due |
+| Schedule | Rules that decide when work is due |
+| Occurrence | A specific instance of an activity due. Derived from the rule for calendar, interval and after-completion schedules; stored for one-off dates and for usage, condition and event schedules |
+| Due change | A person's skip, cancel, snooze or move of one due date; append-only |
 | Completion | Record of an activity being completed |
 | Measurement | Numeric or qualitative measurement |
 | Reminder | Notification configuration |
@@ -383,7 +383,9 @@ The four entities marked deferred are not part of the first-release schema (see 
 - Snoozed
 - Superseded
 - Cancelled
-- Missed (an overdue occurrence rolled up after a long absence)
+- Missed (a date that passed with nothing done; derived for rule-based schedules, not stored)
+
+For calendar, fixed-interval and after-completion schedules the pending, snoozed, skipped, cancelled and missed states are derived from the rule, the completions and the person's due changes. Answering a later date clears earlier owed ones; they remain in History as missed.
 
 ### 6.4 Scheduling strategies
 
@@ -403,16 +405,16 @@ Support:
 - Snoozing.
 - Skipping.
 - Rescheduling.
-- Missed-occurrence consolidation.
+- Missed dates folded into one overdue item.
 - Fixed versus floating schedules.
 - Timezone and daylight-saving handling.
 - Pause and resume.
 - Completion-based next due date.
 - Fixed-date next due date.
 
-Schedule generation must be bounded and idempotent. Never generate an unlimited number of future occurrences.
+What is due must be bounded and deterministic: the same rule and records give the same dates on every device. Rule-based schedules store no generated occurrences, so there is nothing to duplicate or go stale. Never derive an unlimited number of future dates.
 
-When a schedule changes, preserve completed history. Outstanding occurrences should be updated using an explicit policy rather than silently deleted.
+When a schedule changes, preserve completed history. A changed rule applies at once; dates owed under the old rule are dropped, while a change that leaves the rule alone (such as grace days) keeps what is owed. Stored items of usage schedules follow an explicit policy rather than being silently deleted.
 
 ---
 
@@ -479,7 +481,7 @@ Define streams around user ownership and access boundaries.
 Initial stream design:
 
 - `user_profile`: the signed-in user's profile and preferences.
-- `user_data`: activities, schedules, occurrences, assets, locations, categories, and measurements owned by the user.
+- `user_data`: activities, schedules, occurrences, due changes, assets, categories, and measurements owned by the user.
 - `user_history`: completions and audit events owned by the user.
 - `user_progress` *(deferred, see §12)*: XP transactions and achievements.
 - `user_attachments`: attachment metadata for the user.
@@ -574,11 +576,11 @@ Suggested tables:
 ```text
 profiles
 categories
-locations
 assets
 activities
 schedules
 occurrences
+due_changes
 completions
 completion_voids
 measurements
@@ -829,8 +831,7 @@ Fields:
 
 - Name and description.
 - Category.
-- Location.
-- Linked asset.
+- The asset it is about (an item, room, area or place).
 - Activity type.
 - Schedule.
 - Reminder settings.
