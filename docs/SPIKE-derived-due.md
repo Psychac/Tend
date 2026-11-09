@@ -142,8 +142,8 @@ explicit tests:
 
 **Recommendation.** Adopt it for the date-based strategies, in this order, once you rule on point 2:
 
-1. Fix the move bug on `main` now (G-57); it is a bug today regardless.
-2. Rule on point 2 (does answering a later date clear an earlier owed one?). The spike assumes yes.
+1. ~~Fix the move bug on `main` (G-57)~~ Done in 4d1d260 (occurrences keep `ruleDueOn`); merged into this branch.
+2. ~~Rule on point 2~~ **Ruled 9 Nov 2026:** answering a later date clears earlier owed ones (derived behaviour; they stay in History as missed). A per-activity "must do every time" setting may keep the strict behaviour later (bills, renewals); build it only when a real need appears.
 3. Then do the migration pre-launch, which is cheap now: add overrides and a schedule baseline, key reminder
    deliveries and completions on `(activity_id, due_on)`, drop stored `pending`/`missed`, derive Dashboard,
    Calendar and reminders. Pre-launch there is no data to convert (ADR 0001, "Before the first release").

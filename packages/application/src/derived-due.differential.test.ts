@@ -288,19 +288,9 @@ const scenarios: Scenario[] = [
       { day: 7, do: 'complete', date: dateAt(7) },
     ],
   },
-];
-
-/**
- * Where the two models disagree on purpose, pinned so the difference is explicit. In every case
- * the person answers a later date while an earlier one is still owed. Stored occurrences keep
- * the earlier one overdue until it is acted on (or folded when another overdue one appears);
- * derived treats answering a date as answering everything before it.
- */
-const knownDifferences: Scenario[] = [
   {
-    // A stored bug, not a design choice: moving an item rewrites its due date, so the next
-    // reconcile finds the original date missing and generates it again (a duplicate).
-    name: 'weekly: move an item, then the next reconcile duplicates the original date (stored bug)',
+    // Was a stored bug (G-57): moving rewrote the due date and reconcile regenerated the original.
+    name: 'weekly: move an item, then reconcile does not duplicate the original date',
     schedule: cal(1, 'week'),
     days: 34,
     steps: [
@@ -311,6 +301,15 @@ const knownDifferences: Scenario[] = [
       { day: 26, do: 'move', date: dateAt(28), to: dateAt(29) },
     ],
   },
+];
+
+/**
+ * Where the two models disagree on purpose, pinned so the difference is explicit. In every case
+ * the person answers a later date while an earlier one is still owed (ruling: derived wins, 9 Nov 2026). Stored occurrences keep
+ * the earlier one overdue until it is acted on (or folded when another overdue one appears);
+ * derived treats answering a date as answering everything before it.
+ */
+const knownDifferences: Scenario[] = [
   {
     name: 'weekly: complete this week while last week is still owed',
     schedule: cal(1, 'week'),
