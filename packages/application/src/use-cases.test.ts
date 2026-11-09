@@ -14,6 +14,7 @@ import {
   createActivity,
   getDashboard,
   getHistory,
+  logCompletion,
   pauseActivitySchedule,
   reconcileSchedules,
   recordMeasurement,
@@ -436,6 +437,31 @@ describe('usage-based maintenance', () => {
     );
 
     // Service resets the baseline to 45,400: due again at 50,400.
+    expect(
+      must(await recordMeasurement(h.deps, reading(asset.id, 50000))).createdOccurrences,
+    ).toEqual([]);
+    expect(
+      must(await recordMeasurement(h.deps, reading(asset.id, 50500))).createdOccurrences,
+    ).toHaveLength(1);
+  });
+
+  it('clears the open item when a service is logged with a reading (N1)', async () => {
+    const h = createHarness();
+    const { asset, activity } = await carWithOilChange(h);
+    must(await recordMeasurement(h.deps, reading(asset.id, 40000)));
+    must(await recordMeasurement(h.deps, reading(asset.id, 45200)));
+    expect(await h.due()).toHaveLength(1);
+
+    // Done without ticking the due item: the odometer at service resets the baseline.
+    must(
+      await logCompletion(h.deps, {
+        activityId: activity.id,
+        measurements: [{ kind: 'numeric', key: 'odometer', value: 45400, unit: 'km' }],
+      }),
+    );
+    expect(await h.due()).toHaveLength(0);
+
+    // Due again 5,000 km after the service, not before.
     expect(
       must(await recordMeasurement(h.deps, reading(asset.id, 50000))).createdOccurrences,
     ).toEqual([]);

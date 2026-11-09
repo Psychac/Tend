@@ -7,11 +7,12 @@ import {
   type Completion,
   type Measurement,
   type Occurrence,
+  transitionOccurrence,
   type Result,
 } from '@tend/domain';
 import { auditEvent, found, transact, type Deps } from './deps';
 import { followOn } from './due';
-import { triggerConditionSchedules, triggerEventSchedules } from './generation';
+import { ensureOccurrences, triggerConditionSchedules, triggerEventSchedules } from './generation';
 import { buildCompletion, type CompletionDetails } from './occurrences';
 
 export interface LogCompletionResult {
@@ -31,7 +32,9 @@ export interface LogCompletionResult {
  *  - an "after I complete it" schedule restarts from this date, if this is now the latest
  *    completion (a backdated entry does not move it);
  *  - activities that follow this one, and condition schedules watching its readings, can fire.
- * Calendar and usage schedules are left alone.
+ *  - a usage schedule whose meter was read with this entry restarts from that reading: its open
+ *    item is closed (and made again if the reading still leaves it due, as a backdated one can).
+ * Calendar schedules are left alone.
  */
 export async function logCompletion(
   deps: Deps,
@@ -66,6 +69,23 @@ export async function logCompletion(
     // due next is derived from it.
     for (const schedule of await repos.schedules.listForActivity(activityId)) {
       nextOccurrences.push(...(await followOn(repos, schedule, now)));
+    }
+    for (const schedule of await repos.schedules.listForActivity(activityId)) {
+      const strategy = schedule.strategy;
+      if (strategy.kind !== 'usage') continue;
+      const reread = measurements.some(
+        (m) => m.key === strategy.meterKey && m.value.kind === 'numeric',
+      );
+      if (!reread) continue;
+      const open = await repos.occurrences.list({
+        activityId,
+        status: ['pending', 'snoozed'],
+      });
+      for (const o of open.filter((x) => x.scheduleId === schedule.id)) {
+        const gone = transitionOccurrence(o, 'superseded', now);
+        if (gone.ok) await repos.occurrences.save(gone.value);
+      }
+      nextOccurrences.push(...(await ensureOccurrences(deps, repos, activity.value, schedule)));
     }
     for (const m of measurements) {
       nextOccurrences.push(...(await triggerConditionSchedules(deps, repos, m)));
