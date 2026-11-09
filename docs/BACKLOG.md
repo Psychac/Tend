@@ -27,7 +27,6 @@ These block other work or change what gets built. None needs code first.
 
 | #   | Item                                                                                                                                                                                                                        | Size | Source         |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- |
-| N4  | **Local pre-push hook** running lint, typecheck and test. Stands in for CI (deferred, G-06); the suite has to be steady or the hook fails on day one.                                                                       | S    | C4, G-47       |
 | N5  | **Remove or use Zustand.** Declared in `apps/web/package.json`, imported nowhere.                                                                                                                                           | S    | G-27, C7       |
 | N6  | **Detect a date rollover** on the existing minute tick so an app left open overnight does not show yesterday as "today". Likely bug, never reproduced.                                                                      | S    | A4, G-48       |
 | N7  | **Check a real Vercel preview deploy:** install, add an activity and reload, go offline and reload, deploy a new version and see the update banner. Steps in [deployment/vercel/README.md](../deployment/vercel/README.md). | S    | G-05 follow-up |
@@ -90,14 +89,14 @@ Notifications only firing while the app is open is Phase 2 (G-33), not listed he
 
 ## 8. Not planned
 
-- **CI (G-06):** deferred indefinitely by decision. N4 is the substitute.
+- **CI (G-06):** deferred indefinitely by decision. the pre-push hook (`pnpm hooks`) is the substitute.
 - **Phase 2 (G-33 to G-45):** Web Push, Supabase, PowerSync Cloud, upload handler, RLS, conflict UI, remote
   attachments, environments, Oracle self-hosting, sync tests, gamification. Also inherited: encrypted storage, app lock
   and encrypted backups (G-19), remote error reporting (G-23), asset-alert notifications (G-13). See GAPS.md.
 
 ## Suggested order
 
-1. **D1–D3** (a few minutes of your time), then **N4–N7** in one batch. N4 is next.
+1. **D1–D3** (a few minutes of your time), then **N5–N7** in one batch.
 2. **P1–P3**: they protect everything built afterwards.
 3. **Q1**, then **Q3 → Q4 → Q2**.
 4. **H1, H3, H5**, then **S1** before Phase 2 starts.

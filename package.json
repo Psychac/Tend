@@ -7,6 +7,7 @@
   },
   "packageManager": "pnpm@12.16.1",
   "scripts": {
+    "hooks": "node scripts/install-hooks.mjs",
     "dev": "pnpm --filter @tend/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

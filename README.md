@@ -60,8 +60,10 @@ Run these from the repository root.
 | `pnpm lint`      | ESLint                                                              |
 | `pnpm format`    | Format everything with Prettier (`pnpm format:check` only checks)   |
 | `pnpm build`     | Type-check and build every package; the app goes to `apps/web/dist` |
+| `pnpm hooks`     | Install the pre-push check (once per clone)                         |
 
-Before sending a change, run `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+Before sending a change, run `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm hooks` installs a
+pre-push hook that runs them (plus `format:check`) for you; skip it once with `git push --no-verify`.
 
 ### End-to-end tests
 
