@@ -92,5 +92,8 @@ where the spec itself may be what needs to change.
 
 ## Since this audit
 
+Open items from this audit are tracked in [BACKLOG.md](BACKLOG.md). B1 and B2 are resolved for date-based schedules by
+[ADR 0004](decisions/0004-derived-due-dates.md); usage, condition and event schedules remain (BACKLOG S1).
+
 - **Places merged into assets** (9 November 2026), [ADR 0003](decisions/0003-places-are-assets.md): one model for places and the things in them.
 - **Next:** the derived-due spike, [SPIKE-derived-due.md](SPIKE-derived-due.md).

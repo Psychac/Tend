@@ -43,6 +43,8 @@ Creating activities, completing one and visiting every screen. This is separate 
 
 ## Still open
 
+Tracked in [BACKLOG.md](BACKLOG.md) (section 7 and N1).
+
 - An install prompt and an "ready offline" indicator (idea 7).
 - The Calendar week always starts on Monday, and the date field's format follows the browser. Both want a setting.
 - Notifications only fire while the app is open (Phase 2, GAPS G-33).
