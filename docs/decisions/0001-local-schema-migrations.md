@@ -28,6 +28,14 @@ tables in `schema.ts` as views over it. Opening the database re-applies the clie
    message to update the app.
 6. Backup files carry their own format version (`backup.ts`) and are independent of this one.
 
+## Before the first release
+
+While Tend has no users (it is pre-launch, alpha), a change to the data shape does **not** need a
+migration: change `schema.ts` and the code, and clear local data in your own browser. The rules above
+apply from the first release that real people install. Until then `MIGRATIONS` stays empty rather than
+accumulating conversions nobody needs. (The places merge, ADR 0003, was first built with a migration and
+then removed under this rule.)
+
 ## Open
 
 PowerSync's view-based schema is fine while changes are additive. If a change ever needs a real

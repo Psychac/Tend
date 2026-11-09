@@ -27,19 +27,11 @@ at once, and every list, filter, backup rule and reference check had to handle b
    gets a "no maintenance recorded" alert. Place code passes the place kinds.
 5. **The code keeps the name `Asset`** for the unified thing. Renaming it to `Thing` everywhere is
    mechanical and was left out to keep this change reviewable (see "Still open").
-6. **Existing data is converted, not dropped.** `placesToAssets` (`packages/infrastructure/src/places-merge.ts`)
-   is one pure function used twice:
-   - **Migration 2** on the device: every `locations` row becomes an asset with the same id (so
-     every reference stays valid); `assets.location_id` becomes `parent_id`; an activity with a place
-     and no asset now points at the place; an activity with both keeps its asset, and the asset is put
-     in that place if it had none. The one case that loses information is an activity tied to an
-     asset _and_ to a different place than the asset's own, and only that link is dropped.
-   - **Backup format 5**: a file of format 4 or earlier is verified against its own checksum, then
-     upgraded with the same function, then re-signed. Old backup files keep restoring.
-7. **Legacy columns stay for one release** (ADR 0001, step 4). `LEGACY_TABLES` and `LEGACY_COLUMNS`
-   in `schema.ts` keep `locations` and the two `location_id` columns in the on-device definition so
-   migration 2 can read them. They are never mapped, synced or backed up (the export names its columns
-   rather than using `*`).
+6. **No migration, no legacy shape.** Tend is pre-launch with no users, so nothing converts old
+   data: the schema, the backup format (still 4) and the PowerSync definition describe only the new
+   model. A developer browser holding data from before this change should clear its site data
+   (an old `locations` table is simply never read). The migration framework stays (ADR 0001, now
+   with its pre-launch rule) and is empty.
 
 ## Consequences
 
@@ -55,8 +47,6 @@ at once, and every list, filter, backup rule and reference check had to handle b
   (§8.1) and a place-or-asset pair on activities. The code now departs from it on purpose. The spec is
   not edited here (it is the authority, and the owner rules on changes to it). Suggested wording is in
   GAPS.md, G-55.
-- **Drop the legacy columns and table** in a later release, once no device can still be on data format 1
-  (G-56). That is a PowerSync schema change plus a migration 3 that is a no-op.
-- **Rename `Asset` to `Thing`** in code, UI routes aside (G-57). Optional.
+- **Rename `Asset` to `Thing`** in code, UI routes aside (G-56). Optional.
 - Whether an item may sit inside another item (a monitor on a desk). Allowed by the model, refused by
   `checkParentPlace`; decide when a real case appears.

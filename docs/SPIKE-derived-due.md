@@ -70,7 +70,7 @@ schedule id + due date, and decide whether `missed` is stored):
   `listActivities`), `calendar.ts`, `reminders.ts` (delivery key uses an occurrence id), `insights.ts`,
   History's skipped/missed entries; a large share of the 163 application tests.
 - Reminder deliveries and completions are keyed on `occurrence_id`. They would move to `(activity_id,
-due_on)`. That is a data migration (ADR 0001) and a backup format bump (it is version 5 today).
+due_on)`. That changes the schema and the backup format (version 4 today). Pre-launch there is no data to migrate (ADR 0001, "Before the first release"), so it is a schema change plus clearing local data.
 - "Missed" becomes a display state (an overdue date passed over), not a stored fact. G-11 stored it on
   purpose; the owner should rule on that (this is G-52's decision).
 - History used to show skipped/cancelled occurrences as rows; they would come from override rows.
@@ -90,8 +90,8 @@ due_on)`. That is a data migration (ADR 0001) and a backup format bump (it is ve
 
 ## Status
 
-| Date       | State                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-09 | Not started. Places merge ([ADR 0003](decisions/0003-places-are-assets.md)) done first so this branches from a simpler model. |
+| Date       | State                                                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-09 | Not started. Places merge ([ADR 0003](decisions/0003-places-are-assets.md)) done first so this branches from a simpler model; its migration code was then removed (pre-launch, no users). |
 
 Update this table as you go, and write the result under a new heading when the spike ends.

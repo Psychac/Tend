@@ -99,8 +99,7 @@ export const assetMapper: Mapper<Asset> = {
       meta: metaFrom(r),
       name: str(r, 'name'),
       categoryId: optStr<CategoryId>(r, 'category_id'),
-      // Rows written before places became Assets have no kind: they are items.
-      kind: optStr<AssetKind>(r, 'kind') ?? 'item',
+      kind: str(r, 'kind') as AssetKind,
       parentId: optStr<AssetId>(r, 'parent_id'),
       status: str(r, 'status') as Asset['status'],
       purchase: {

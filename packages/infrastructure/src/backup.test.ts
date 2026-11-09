@@ -12,7 +12,6 @@ import {
 import type { SqlDatabase } from './sql';
 import { createSqlUnitOfWork } from './sql-repositories';
 import { createMemoryAttachmentStorage } from './attachment-files';
-import { toLegacyShape } from './testing/legacy-backup';
 import { createNodeSqliteDatabase } from './testing/node-sqlite';
 
 const OWNER = '11111111-1111-4111-8111-111111111111' as UserId;
@@ -221,16 +220,14 @@ describe('older backups', () => {
   it('restores a format-1 backup, which has no completion_voids table', async () => {
     const db = await populated();
     const current = await exportBackup(db, NOW);
-    const v1Tables = toLegacyShape(
-      Object.fromEntries(
-        Object.entries(current.tables).filter(([table]) => table !== 'completion_voids'),
-      ),
+    const v1Tables = Object.fromEntries(
+      Object.entries(current.tables).filter(([table]) => table !== 'completion_voids'),
     );
     const v1 = {
       format: current.format,
       schemaVersion: 1,
       exportedAt: NOW,
-      checksum: await backupChecksum(v1Tables, 1),
+      checksum: await backupChecksum(v1Tables as unknown as BackupFile['tables'], 1),
       tables: v1Tables,
     };
 
@@ -244,99 +241,17 @@ describe('older backups', () => {
     expect((await exportBackup(fresh, NOW)).counts.completions).toBe(1);
   });
 
-  it('upgrades a format-4 backup: its places become assets and its links move', async () => {
-    const db = await populated();
-    const current = await exportBackup(db, NOW);
-    const t = '2026-01-01T00:00:00.000Z';
-    const locations = [
-      {
-        id: 'l-house',
-        owner_id: OWNER,
-        created_at: t,
-        updated_at: t,
-        version: 1,
-        name: 'House',
-        kind: 'place',
-        parent_id: null,
-      },
-      {
-        id: 'l-kitchen',
-        owner_id: OWNER,
-        created_at: t,
-        updated_at: t,
-        version: 1,
-        name: 'Kitchen',
-        kind: 'room',
-        parent_id: 'l-house',
-      },
-    ];
-    const v4 = toLegacyShape(current.tables, locations);
-    // The one activity was filed under the kitchen.
-    const activities = v4['activities']!.map((a) => ({ ...a, location_id: 'l-kitchen' }));
-    const tables = { ...v4, activities };
-    const file = {
-      format: current.format,
-      schemaVersion: 4,
-      exportedAt: NOW,
-      checksum: await backupChecksum(tables, 4),
-      tables,
-    };
-    const result = await parseBackup(JSON.stringify(file));
-    if (!result.ok) throw new Error(result.errors.join('; '));
-    expect(result.backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-    expect(Object.keys(result.backup.tables)).not.toContain('locations');
-    expect(result.backup.tables.assets.map((a) => [a['id'], a['kind'], a['parent_id']])).toEqual([
-      ['l-house', 'place', null],
-      ['l-kitchen', 'room', 'l-house'],
-    ]);
-    expect(result.backup.tables.activities[0]?.['asset_id']).toBe('l-kitchen');
-
-    const fresh = createNodeSqliteDatabase();
-    const outcome = await restoreBackup(fresh, result.backup, 'replace');
-    expect(outcome.ok).toBe(true);
-    expect((await exportBackup(fresh, NOW)).counts.assets).toBe(2);
-  });
-
-  it('rejects a format-4 backup whose place points at a missing parent', async () => {
-    const db = await populated();
-    const current = await exportBackup(db, NOW);
-    const t = '2026-01-01T00:00:00.000Z';
-    const tables = toLegacyShape(current.tables, [
-      {
-        id: 'l1',
-        owner_id: OWNER,
-        created_at: t,
-        updated_at: t,
-        version: 1,
-        name: 'Shed',
-        kind: 'room',
-        parent_id: 'gone',
-      },
-    ]);
-    const file = {
-      format: current.format,
-      schemaVersion: 4,
-      exportedAt: NOW,
-      checksum: await backupChecksum(tables, 4),
-      tables,
-    };
-    const result = await parseBackup(JSON.stringify(file));
-    expect(!result.ok && result.errors.join(' ')).toMatch(/missing assets record/);
-  });
-
   it('still detects tampering in an older backup', async () => {
     const db = await populated();
     const current = await exportBackup(db, NOW);
-    const v1Tables = toLegacyShape(
-      Object.fromEntries(
-        Object.entries(current.tables).filter(([table]) => table !== 'completion_voids'),
-      ),
+    const v1Tables = Object.fromEntries(
+      Object.entries(current.tables).filter(([table]) => table !== 'completion_voids'),
     );
     const v1 = {
       format: current.format,
       schemaVersion: 1,
       exportedAt: NOW,
-      checksum: await backupChecksum(v1Tables, 1),
+      checksum: await backupChecksum(v1Tables as unknown as BackupFile['tables'], 1),
       tables: v1Tables,
     };
     const edited = JSON.parse(JSON.stringify(v1)) as Json;

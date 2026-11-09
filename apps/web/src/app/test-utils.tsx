@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AttachmentStorage } from '@tend/contracts';
 import { createMemoryAttachmentStorage, type SqlDatabase } from '@tend/infrastructure';
-import { migrateLocalDatabase } from '@tend/infrastructure';
 import { createNodeSqliteDatabase } from '@tend/infrastructure/testing';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Notifier } from '../infrastructure/notifications/notifier';
@@ -33,8 +32,7 @@ export function renderApp(
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <AppProvider
-      // Like the real open: bring the data up to date before anything reads it.
-      open={() => migrateLocalDatabase(db).then(() => db)}
+      open={() => Promise.resolve(db)}
       notifier={options.notifier ?? fakeNotifier().notifier}
       files={options.files ?? createMemoryAttachmentStorage()}
     >

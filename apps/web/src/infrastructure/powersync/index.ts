@@ -1,8 +1,7 @@
 import { PowerSyncDatabase, Schema, Table, column } from '@powersync/web';
 import {
-  LEGACY_TABLES,
   LOCAL_ONLY_TABLES,
-  deviceTables,
+  TABLES,
   migrateLocalDatabase,
   type ColumnType,
   type SqlDatabase,
@@ -20,7 +19,7 @@ const COLUMN_TYPES = {
 /** Builds the PowerSync client schema from the shared table definitions. */
 export function buildPowerSyncSchema(): Schema {
   const tables: Record<string, Table> = {};
-  for (const [name, def] of Object.entries(deviceTables())) {
+  for (const [name, def] of Object.entries(TABLES as Record<string, TableDef>)) {
     const columns = Object.fromEntries(
       Object.entries(def.columns).map(([col, type]) => [col, COLUMN_TYPES[type]]),
     );
@@ -29,9 +28,7 @@ export function buildPowerSyncSchema(): Schema {
       : undefined;
     tables[name] = new Table(columns, indexes ? { indexes } : undefined);
   }
-  // Kept only so migration 2 can read what older versions stored; never synced.
-  const deviceOnly = { ...LEGACY_TABLES, ...LOCAL_ONLY_TABLES } as Record<string, TableDef>;
-  for (const [name, def] of Object.entries(deviceOnly)) {
+  for (const [name, def] of Object.entries(LOCAL_ONLY_TABLES as Record<string, TableDef>)) {
     const columns = Object.fromEntries(
       Object.entries(def.columns).map(([col, type]) => [col, COLUMN_TYPES[type]]),
     );

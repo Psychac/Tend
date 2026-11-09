@@ -1,6 +1,11 @@
 import { exportBackup } from './backup';
 import { createNodeSqliteDatabase } from './testing/node-sqlite';
-import { DatabaseTooNewError, migrateLocalDatabase, type Migration } from './migrations';
+import {
+  DatabaseTooNewError,
+  migrateLocalDatabase,
+  MIGRATIONS,
+  type Migration,
+} from './migrations';
 import type { SqlDatabase } from './sql';
 
 const OWNER = '00000000-0000-4000-8000-000000000001';
@@ -35,91 +40,11 @@ const addPriorityNote: Migration = {
 };
 
 describe('local schema migrations', () => {
-  it('leaves an existing database with no places alone, and records the version', async () => {
+  it('ships with no pending migrations and leaves an existing database alone', async () => {
     const db = await seededV1();
-    expect(await migrateLocalDatabase(db)).toEqual({ from: 1, to: 2 });
-    expect(await versionOf(db)).toBe('2');
+    expect(await migrateLocalDatabase(db)).toEqual({ from: 1, to: 1 });
+    expect(MIGRATIONS).toEqual([]);
     expect(await db.getAll('SELECT id FROM activities')).toHaveLength(1);
-    expect(await migrateLocalDatabase(db)).toEqual({ from: 2, to: 2 });
-  });
-
-  it('moves places into assets: same ids, items placed where they were, one thing per activity', async () => {
-    const db = await seededV1();
-    const t = '2026-01-01T00:00:00.000Z';
-    const place = (id: string, name: string, kind: string, parent: string | null) =>
-      db.execute(
-        `INSERT INTO locations (id, owner_id, created_at, updated_at, version, name, kind, parent_id)
-         VALUES (?, ?, ?, ?, 3, ?, ?, ?)`,
-        [id, OWNER, t, t, name, kind, parent],
-      );
-    await place('l-house', 'House', 'place', null);
-    await place('l-kitchen', 'Kitchen', 'room', 'l-house');
-    await place('l-garage', 'Garage', 'room', 'l-house');
-    // An old asset in the kitchen, and one with no place.
-    const asset = (id: string, name: string, loc: string | null) =>
-      db.execute(
-        `INSERT INTO assets (id, owner_id, created_at, updated_at, version, name, status, location_id)
-         VALUES (?, ?, ?, ?, 2, ?, 'active', ?)`,
-        [id, OWNER, t, t, name, loc],
-      );
-    await asset('as-fridge', 'Fridge', 'l-kitchen');
-    await asset('as-car', 'Car', null);
-    // Activities: place only; place and an asset that has no place; place and an asset elsewhere.
-    const activity = (id: string, asset: string | null, loc: string | null) =>
-      db.execute(
-        `INSERT INTO activities (id, owner_id, created_at, updated_at, version, name, type, priority, asset_id, location_id)
-         VALUES (?, ?, ?, ?, 1, ?, 'routine', 'normal', ?, ?)`,
-        [id, OWNER, t, t, id, asset, loc],
-      );
-    await activity('ac-place-only', null, 'l-kitchen');
-    await activity('ac-car-in-garage', 'as-car', 'l-garage');
-    await activity('ac-fridge-in-garage', 'as-fridge', 'l-garage');
-
-    expect(await migrateLocalDatabase(db)).toEqual({ from: 1, to: 2 });
-
-    const things = await db.getAll<{
-      id: string;
-      kind: string;
-      parent_id: string | null;
-      status: string;
-      name: string;
-    }>('SELECT id, kind, parent_id, status, name FROM assets ORDER BY id');
-    const byId = Object.fromEntries(things.map((x) => [x.id, x]));
-    expect(byId['l-house']).toMatchObject({
-      kind: 'place',
-      parent_id: null,
-      status: 'active',
-      name: 'House',
-    });
-    expect(byId['l-kitchen']).toMatchObject({ kind: 'room', parent_id: 'l-house' });
-    expect(byId['as-fridge']).toMatchObject({ kind: 'item', parent_id: 'l-kitchen' });
-    // The car had no place, so the activity's place became the car's place.
-    expect(byId['as-car']).toMatchObject({ kind: 'item', parent_id: 'l-garage' });
-
-    const acts = Object.fromEntries(
-      (
-        await db.getAll<{ id: string; asset_id: string | null; location_id: string | null }>(
-          'SELECT id, asset_id, location_id FROM activities',
-        )
-      ).map((x) => [x.id, x]),
-    );
-    expect(acts['ac-place-only']).toMatchObject({ asset_id: 'l-kitchen', location_id: null });
-    expect(acts['ac-car-in-garage']).toMatchObject({ asset_id: 'as-car', location_id: null });
-    // The fridge already sat in the kitchen, so the garage link is the one thing lost.
-    expect(acts['ac-fridge-in-garage']).toMatchObject({ asset_id: 'as-fridge', location_id: null });
-    expect(await db.getAll('SELECT id FROM locations')).toHaveLength(0);
-  });
-
-  it('shows the converted data through a backup that carries no locations', async () => {
-    const db = await seededV1();
-    await db.execute(
-      `INSERT INTO locations (id, owner_id, created_at, updated_at, version, name, kind) VALUES ('l1', ?, 't', 't', 1, 'Shed', 'room')`,
-      [OWNER],
-    );
-    await migrateLocalDatabase(db);
-    const backup = await exportBackup(db, '2026-11-08T00:00:00.000Z');
-    expect(backup.tables.assets.map((a) => [a['id'], a['kind']])).toEqual([['l1', 'room']]);
-    expect(Object.keys(backup.tables)).not.toContain('locations');
   });
 
   it('upgrades a v1 database to v2 with its data intact', async () => {

@@ -169,11 +169,10 @@ function buildRepositories(runner: Runner): Repositories {
         if (f.categoryId !== undefined) add(where, params, 'category_id = ?', f.categoryId);
         if (f.parentId !== undefined) add(where, params, 'parent_id = ?', f.parentId);
         if (f.kinds !== undefined) {
-          // A row from before places became Assets has no kind, and is an item.
           if (f.kinds.length === 0) where.push('0 = 1');
           else {
             const marks = placeholders(f.kinds.length);
-            add(where, params, `COALESCE(kind, 'item') IN (${marks})`, ...f.kinds);
+            add(where, params, `kind IN (${marks})`, ...f.kinds);
           }
         }
         if (f.search !== undefined) {
