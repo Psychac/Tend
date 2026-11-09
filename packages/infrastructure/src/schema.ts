@@ -98,6 +98,7 @@ export const TABLES = {
       activity_id: 'text',
       schedule_id: 'text',
       due_on: 'text',
+      rule_due_on: 'text',
       status: 'text',
       resolved_at: 'text',
       snoozed_until: 'text',

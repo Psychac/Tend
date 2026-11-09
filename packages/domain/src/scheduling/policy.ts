@@ -39,6 +39,7 @@ export function rescheduleOccurrence(
     ...o,
     meta: touch(o.meta, now),
     dueOn: newDueOn,
+    ruleDueOn: o.ruleDueOn ?? o.dueOn,
     status: 'pending',
     snoozedUntil: undefined,
     resolvedAt: undefined,
