@@ -90,8 +90,65 @@ due_on)`. That changes the schema and the backup format (version 4 today). Pre-l
 
 ## Status
 
-| Date       | State                                                                                                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-09 | Not started. Places merge ([ADR 0003](decisions/0003-places-are-assets.md)) done first so this branches from a simpler model; its migration code was then removed (pre-launch, no users). |
+| Date       | State                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-09 | Places merge ([ADR 0003](decisions/0003-places-are-assets.md)) done first; its migration code was then removed (pre-launch, no users). |
+| 2026-11-09 | **Spike run** on `spike/derived-due`. Result below. Nothing is wired into the app.                                                     |
 
-Update this table as you go, and write the result under a new heading when the spike ends.
+## Result (2026-11-09)
+
+**What was built** (all on this branch, none of it used by the app yet):
+
+- `packages/domain/src/scheduling/derive.ts` (110 lines): `deriveDue`, a pure function for calendar,
+  fixed-interval and completion-interval schedules; plus `sequenceDatesBetween` in `generate.ts` (25 lines).
+- `derive.test.ts` (8 tests): deterministic; same answer whatever order records merge in; cannot duplicate a
+  date; folds a pile of misses into one overdue item; no back-fill after resume; nothing while paused; end
+  date; a changed rule applies at once.
+- `packages/application/src/derived-due.differential.test.ts` (15 tests): 12 scripted histories run through the
+  real stored flow and `deriveDue`, compared **every simulated day** by effective due date. Histories: on time,
+  late, early, backdated, skip, cancel, snooze, never touched, app closed three weeks, Mon/Thu, daily, monthly on
+  the 31st, fixed interval, "after I complete it" (done late, skipped, logged, cancelled, snoozed), a zone behind UTC.
+
+**What the differential test found.** The 12 histories match, day for day. Three differences are pinned as
+explicit tests:
+
+1. **A stored bug (new, real).** Move an item, and the next reconcile finds the _original_ date missing and
+   generates it again, so the week shows twice. A move overwrites `dueOn`, and generation keys on `dueOn`.
+   Derived cannot do this: a move is an override on the rule date. Logged as **G-57**; worth fixing on `main`
+   whatever is decided here.
+2. **Answering a later date.** Complete this week while last week is still owed: stored keeps last week overdue
+   until it is acted on; derived treats answering a date as answering everything before it. Same for daily.
+   This is a rule, not a bug: **needs an owner ruling** (which behaviour is intended).
+3. A move is recorded differently (stored overwrites the due date; derived keeps the rule date and where it moved
+   to). The date a person sees is identical, so the test compares effective dates.
+
+**What the spike changed in the proposal.**
+
+- "Store only what a person did" is not quite enough. Derived needs a **baseline date** per schedule (its
+  creation, or the resume date after a pause); without it a schedule would owe every date since its start. That
+  is one small stored field, not occurrences. It also replaces the stored "pause/resume never back-fills" rule.
+- Derived is **more correct after a long absence**: the stored flow only knows dates it generated while the app
+  was open (a 30-day window), so an absence longer than that silently loses dates. Derived reports them all.
+- Moves must key on the rule date and completions must record the **rule date** they answered (`planned_for`),
+  not the moved date. That changes what "planned versus actual" means after a move.
+
+**Against the criteria above.**
+
+| Criterion                                                | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Differential test passes, or differences are agreed bugs | Met with three pinned differences: one stored bug (1), one rule needing your ruling (2), one representation detail (3)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Removes most of the occurrence code, not just moves it   | **Not demonstrated.** Nothing was deleted, because the app still uses the stored flow. Estimate: about 250 to 300 lines of production code exist only to create and maintain stored occurrences for these strategies (`ensureOccurrences` for them, `consolidateMissed`, `planScheduleChange`, `reconcileSchedules`, the supersede flow in `editing.ts`, and the fold-later logic in `getDashboard`), against 135 lines added. The 7 occurrence statuses and the reminder, History and Insights code that read them would also change, which is the larger cost |
+| Usage, condition, event have a believable derived form   | Written down, **not built**: usage is already nearly derived (due when current reading minus the reading at last service reaches `every`); condition is due when some reading after the last completion crossed the threshold (met, and the previous reading was not); event is due `delay` days after the other activity's latest completion unless this activity has been completed since                                                                                                                                                                     |
+
+**Recommendation.** Adopt it for the date-based strategies, in this order, once you rule on point 2:
+
+1. Fix the move bug on `main` now (G-57); it is a bug today regardless.
+2. Rule on point 2 (does answering a later date clear an earlier owed one?). The spike assumes yes.
+3. Then do the migration pre-launch, which is cheap now: add overrides and a schedule baseline, key reminder
+   deliveries and completions on `(activity_id, due_on)`, drop stored `pending`/`missed`, derive Dashboard,
+   Calendar and reminders. Pre-launch there is no data to convert (ADR 0001, "Before the first release").
+4. Keep stored occurrences only if you decide you want an explicit per-date record for gamification later; it
+   can be derived from completions and overrides just as well (spec 12.1).
+
+**Not done by the spike:** override persistence and its sync behaviour, reminders, Insights, History and
+Calendar on the derived path, and any UI change. Estimated at one to two weeks for the full move.

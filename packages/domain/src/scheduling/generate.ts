@@ -203,3 +203,29 @@ export const nextUsageThreshold = (s: Strategy<'usage'>, lastServiceReading: num
 
 export const isUsageDue = (s: Strategy<'usage'>, usage: UsageReading): boolean =>
   usage.currentReading >= nextUsageThreshold(s, usage.lastServiceReading);
+
+/**
+ * Every date a calendar or fixed-interval schedule falls on between `from` and `to`, both
+ * inclusive. Bounded by `MAX_ITERATIONS`. Other strategies have no date sequence and give none.
+ */
+export function sequenceDatesBetween(
+  schedule: Schedule,
+  from: LocalDate,
+  to: LocalDate,
+): LocalDate[] {
+  const s = schedule.strategy;
+  const sequence =
+    s.kind === 'calendar'
+      ? calendarSequence(s, schedule.startsOn)
+      : s.kind === 'fixed_interval'
+        ? fixedSequence(s)
+        : undefined;
+  if (!sequence) return [];
+  const out: LocalDate[] = [];
+  let iterations = 0;
+  for (const d of sequence) {
+    if (d > to || ++iterations > MAX_ITERATIONS) break;
+    if (d >= from && d >= schedule.startsOn) out.push(d);
+  }
+  return out;
+}
