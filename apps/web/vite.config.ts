@@ -59,5 +59,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // Each test mounts the whole app on a real SQLite database. Alone they take 0.1 to 3.5 s;
+    // with every core busy they run several times slower, so the 5 s default flakes (N3).
+    testTimeout: 20_000,
+    maxWorkers: 4,
   },
 });
