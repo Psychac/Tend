@@ -1,5 +1,13 @@
 import { Issues } from '../core';
-import type { ActivityId, DomainError, DueChangeId, Instant, LocalDate, Result, UserId } from '../core';
+import type {
+  ActivityId,
+  DomainError,
+  DueChangeId,
+  Instant,
+  LocalDate,
+  Result,
+  UserId,
+} from '../core';
 import { newMeta, type EntityMeta } from './meta';
 
 export type DueChangeKind = 'skip' | 'cancel' | 'snooze' | 'move';
