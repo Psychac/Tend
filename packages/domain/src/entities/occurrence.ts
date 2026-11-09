@@ -11,6 +11,11 @@ export interface Occurrence {
   readonly activityId: ActivityId;
   readonly scheduleId?: ScheduleId | undefined;
   readonly dueOn: LocalDate;
+  /**
+   * The date the schedule produced, kept when a person moves the item to another day. Without
+   * it the schedule would find its own date missing and generate it again.
+   */
+  readonly ruleDueOn?: LocalDate | undefined;
   readonly status: OccurrenceStatus;
   /** When the occurrence reached its current status. Kept so history stays faithful. */
   readonly resolvedAt?: Instant | undefined;

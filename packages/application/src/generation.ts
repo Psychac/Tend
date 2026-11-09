@@ -226,7 +226,8 @@ export async function ensureOccurrences(
             // when an archived activity is restored). Cancelled work still does, so a date the
             // person removed is not generated again.
             .filter((o) => o.status !== 'superseded')
-            .map((o) => o.dueOn),
+            // A moved item still stands for the date the schedule produced.
+            .flatMap((o) => (o.ruleDueOn ? [o.dueOn, o.ruleDueOn] : [o.dueOn])),
     lastResolvedOn:
       schedule.strategy.kind === 'completion_interval'
         ? (hint.lastResolvedOn ?? (await lastResolvedOn(repos, schedule)))

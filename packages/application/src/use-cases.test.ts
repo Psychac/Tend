@@ -261,6 +261,56 @@ describe('skip, snooze and reschedule', () => {
   });
 });
 
+describe('moving an occurrence', () => {
+  it('is not undone by the next reconcile: the date it left is not generated again', async () => {
+    const h = createHarness();
+    const { occurrences } = must(
+      await createActivity(h.deps, {
+        name: 'Weekly',
+        type: 'routine',
+        schedule: {
+          strategy: { kind: 'calendar', interval: { every: 1, unit: 'week' } },
+          timeZone: 'UTC',
+          startsOn: '2026-11-05',
+        },
+      }),
+    );
+    const moved = occurrences.find((o) => o.dueOn === '2026-11-12')!;
+    must(await rescheduleOccurrence(h.deps, { occurrenceId: moved.id, to: '2026-11-13' }));
+
+    h.clock.set('2026-11-06T06:30:00.000Z');
+    await reconcileSchedules(h.deps);
+    h.clock.set('2026-11-07T06:30:00.000Z');
+    await reconcileSchedules(h.deps);
+
+    const dates = (await h.repos.occurrences.list({ status: ['pending'] })).map((o) => o.dueOn);
+    expect(dates.filter((d) => d === '2026-11-12')).toHaveLength(0);
+    expect(dates.filter((d) => d === '2026-11-13')).toHaveLength(1);
+    expect(new Set(dates).size).toBe(dates.length);
+  });
+
+  it('can be moved again, and the schedule still remembers its own date', async () => {
+    const h = createHarness();
+    const { occurrences } = must(
+      await createActivity(h.deps, {
+        name: 'Weekly',
+        type: 'routine',
+        schedule: {
+          strategy: { kind: 'calendar', interval: { every: 1, unit: 'week' } },
+          timeZone: 'UTC',
+          startsOn: '2026-11-05',
+        },
+      }),
+    );
+    const o = occurrences.find((x) => x.dueOn === '2026-11-12')!;
+    must(await rescheduleOccurrence(h.deps, { occurrenceId: o.id, to: '2026-11-13' }));
+    const again = must(
+      await rescheduleOccurrence(h.deps, { occurrenceId: o.id, to: '2026-11-14' }),
+    );
+    expect(again.ruleDueOn).toBe('2026-11-12');
+  });
+});
+
 describe('pause, resume and reconcile', () => {
   it('does not generate while paused and does not back-fill after resume', async () => {
     const h = createHarness();
