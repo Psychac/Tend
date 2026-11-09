@@ -20,7 +20,7 @@ export async function searchAll(repos: Repositories, query: string): Promise<Sea
   if (q === '') return { query: q, activities: [], assets: [], notes: [] };
   const [activities, assets, completions, everyActivity] = await Promise.all([
     repos.activities.list({ search: q, includeArchived: true }),
-    repos.assets.list({ search: q }),
+    repos.assets.list({ kinds: ['item'], search: q }),
     repos.completions.list({ limit: MAX_NOTES_SCANNED }),
     repos.activities.list({ includeArchived: true }),
   ]);

@@ -6,7 +6,6 @@ import type {
   ChecklistItemId,
   DomainError,
   Instant,
-  LocationId,
   Result,
   UserId,
 } from '../core';
@@ -42,7 +41,6 @@ export interface Activity {
   readonly description?: string | undefined;
   readonly type: ActivityType;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
   readonly assetId?: AssetId | undefined;
   readonly priority: Priority;
   readonly estimatedMinutes?: number | undefined;
@@ -59,7 +57,6 @@ export interface NewActivity {
   readonly description?: string | undefined;
   readonly type: ActivityType;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
   readonly assetId?: AssetId | undefined;
   readonly priority?: Priority | undefined;
   readonly estimatedMinutes?: number | undefined;
@@ -108,7 +105,6 @@ export function createActivity(input: NewActivity): Result<Activity, DomainError
     description: input.description?.trim() || undefined,
     type: input.type,
     categoryId: input.categoryId,
-    locationId: input.locationId,
     assetId: input.assetId,
     priority: input.priority ?? 'normal',
     estimatedMinutes: input.estimatedMinutes,

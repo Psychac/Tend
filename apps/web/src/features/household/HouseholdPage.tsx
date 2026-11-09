@@ -34,11 +34,11 @@ export function HouseholdPage() {
     const digital = idOf(DIGITAL_CATEGORY);
     const list = await listActivities(repos, {});
     const mine = list.filter(
-      ({ activity }) =>
+      ({ activity, locationPath }) =>
         activity.archivedAt === undefined &&
         (digital === undefined || activity.categoryId !== digital) &&
         ((household !== undefined && activity.categoryId === household) ||
-          activity.locationId !== undefined ||
+          locationPath !== undefined ||
           activity.type === 'cleaning'),
     );
     const byRoom = new Map<string, ActivityListItem[]>();

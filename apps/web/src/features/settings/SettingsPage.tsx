@@ -18,7 +18,7 @@ import { NotificationsSection } from './NotificationsSection';
 import { DiagnosticsSection } from './DiagnosticsSection';
 import { PrivacySection } from './PrivacySection';
 import { StorageSection } from './StorageSection';
-import { CategoriesSection, LocationsSection } from './OrganiseSections';
+import { CategoriesSection, PlacesSection } from './OrganiseSections';
 import { CurrencySelect, getDefaultCurrency, setDefaultCurrency } from '../../shared/ui/currency';
 import { markBackedUp } from '../../shared/utilities/backupStatus';
 import { useApp, useChanges } from '../../app/providers/AppProvider';
@@ -43,7 +43,7 @@ export function SettingsPage() {
     <div className="max-w-2xl space-y-8">
       <h2 className="text-2xl font-semibold">Settings</h2>
       <CategoriesSection />
-      <LocationsSection />
+      <PlacesSection />
       <NotificationsSection />
       <CurrencySection />
       <StorageSection />

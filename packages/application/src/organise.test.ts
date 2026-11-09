@@ -4,17 +4,17 @@ import {
   createActivity,
   createAsset,
   createCategory,
-  createLocation,
+  createPlace,
   deleteCategory,
-  deleteLocation,
+  deletePlace,
   listActivities,
   listAssets,
   listCategories,
-  listLocations,
+  listPlaces,
   updateActivity,
   updateAsset,
   updateCategory,
-  updateLocation,
+  updatePlace,
 } from './index';
 import { createHarness } from './testing/harness';
 
@@ -96,17 +96,17 @@ describe('categories', () => {
   });
 });
 
-describe('locations', () => {
+describe('places', () => {
   it('builds a tree and shows each place with its path', async () => {
     const h = createHarness();
-    const house = must(await createLocation(h.deps, { name: 'House', kind: 'place' }));
+    const house = must(await createPlace(h.deps, { name: 'House', kind: 'place' }));
     const kitchen = must(
-      await createLocation(h.deps, { name: 'Kitchen', kind: 'room', parentId: house.id }),
+      await createPlace(h.deps, { name: 'Kitchen', kind: 'room', parentId: house.id }),
     );
-    must(await createLocation(h.deps, { name: 'Pantry', kind: 'area', parentId: kitchen.id }));
-    must(await createLocation(h.deps, { name: 'Garage', kind: 'room' }));
+    must(await createPlace(h.deps, { name: 'Pantry', kind: 'area', parentId: kitchen.id }));
+    must(await createPlace(h.deps, { name: 'Garage', kind: 'room' }));
 
-    const items = await listLocations(h.repos);
+    const items = await listPlaces(h.repos);
     expect(items.map((i) => [i.path, i.depth])).toEqual([
       ['Garage', 0],
       ['House', 0],
@@ -117,71 +117,69 @@ describe('locations', () => {
 
   it('allows the same name under different parents but not side by side', async () => {
     const h = createHarness();
-    const a = must(await createLocation(h.deps, { name: 'Upstairs' }));
-    const b = must(await createLocation(h.deps, { name: 'Downstairs' }));
-    must(await createLocation(h.deps, { name: 'Bathroom', parentId: a.id }));
-    must(await createLocation(h.deps, { name: 'Bathroom', parentId: b.id }));
-    const dup = await createLocation(h.deps, { name: 'bathroom', parentId: a.id });
+    const a = must(await createPlace(h.deps, { name: 'Upstairs' }));
+    const b = must(await createPlace(h.deps, { name: 'Downstairs' }));
+    must(await createPlace(h.deps, { name: 'Bathroom', parentId: a.id }));
+    must(await createPlace(h.deps, { name: 'Bathroom', parentId: b.id }));
+    const dup = await createPlace(h.deps, { name: 'bathroom', parentId: a.id });
     expect(!dup.ok && dup.error.issues[0]?.message).toMatch(/already a place/);
   });
 
   it('refuses a parent that does not exist and moves that would create a loop', async () => {
     const h = createHarness();
-    const missing = await createLocation(h.deps, { name: 'X', parentId: 'nope' as never });
+    const missing = await createPlace(h.deps, { name: 'X', parentId: 'nope' as never });
     expect(!missing.ok && missing.error.code).toBe('not_found');
 
-    const house = must(await createLocation(h.deps, { name: 'House' }));
-    const kitchen = must(await createLocation(h.deps, { name: 'Kitchen', parentId: house.id }));
-    const pantry = must(await createLocation(h.deps, { name: 'Pantry', parentId: kitchen.id }));
+    const house = must(await createPlace(h.deps, { name: 'House' }));
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', parentId: house.id }));
+    const pantry = must(await createPlace(h.deps, { name: 'Pantry', parentId: kitchen.id }));
 
-    const self = await updateLocation(h.deps, {
-      locationId: house.id,
+    const self = await updatePlace(h.deps, {
+      placeId: house.id,
       name: 'House',
       parentId: house.id,
     });
     expect(self.ok).toBe(false);
-    const loop = await updateLocation(h.deps, {
-      locationId: house.id,
+    const loop = await updatePlace(h.deps, {
+      placeId: house.id,
       name: 'House',
       parentId: pantry.id,
     });
     expect(!loop.ok && loop.error.issues[0]?.message).toMatch(/inside itself/);
 
     // A valid move works and updates paths.
-    must(
-      await updateLocation(h.deps, { locationId: pantry.id, name: 'Pantry', parentId: house.id }),
-    );
-    expect((await listLocations(h.repos)).map((i) => i.path)).toContain('House › Pantry');
+    must(await updatePlace(h.deps, { placeId: pantry.id, name: 'Pantry', parentId: house.id }));
+    expect((await listPlaces(h.repos)).map((i) => i.path)).toContain('House › Pantry');
   });
 
   it('refuses to delete a place that is in use or has places inside it', async () => {
     const h = createHarness();
-    const house = must(await createLocation(h.deps, { name: 'House' }));
-    const kitchen = must(await createLocation(h.deps, { name: 'Kitchen', parentId: house.id }));
-    must(await createActivity(h.deps, { name: 'Wipe', type: 'cleaning', locationId: kitchen.id }));
+    const house = must(await createPlace(h.deps, { name: 'House' }));
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', parentId: house.id }));
+    must(await createActivity(h.deps, { name: 'Wipe', type: 'cleaning', assetId: kitchen.id }));
 
-    const hasChild = await deleteLocation(h.deps, { locationId: house.id });
+    const hasChild = await deletePlace(h.deps, { placeId: house.id });
     expect(!hasChild.ok && hasChild.error.message).toMatch(/1 place inside it/);
-    const inUse = await deleteLocation(h.deps, { locationId: kitchen.id });
+    const inUse = await deletePlace(h.deps, { placeId: kitchen.id });
     expect(!inUse.ok && inUse.error.message).toMatch(/1 activity/);
 
-    const spare = must(await createLocation(h.deps, { name: 'Shed' }));
-    must(await deleteLocation(h.deps, { locationId: spare.id }));
+    const spare = must(await createPlace(h.deps, { name: 'Shed' }));
+    must(await deletePlace(h.deps, { placeId: spare.id }));
   });
 });
 
-describe('using categories and locations', () => {
+describe('using categories and places', () => {
   it('shows them on activities and filters by them', async () => {
     const h = createHarness();
     const cat = must(await createCategory(h.deps, { name: 'Cleaning' }));
-    const house = must(await createLocation(h.deps, { name: 'House' }));
-    const kitchen = must(await createLocation(h.deps, { name: 'Kitchen', parentId: house.id }));
+    const house = must(await createPlace(h.deps, { name: 'House' }));
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', parentId: house.id }));
     must(
       await createActivity(h.deps, {
         name: 'Wipe counters',
         type: 'cleaning',
         categoryId: cat.id,
-        locationId: kitchen.id,
+        assetId: kitchen.id,
       }),
     );
     must(await createActivity(h.deps, { name: 'Pay rent', type: 'administrative' }));
@@ -193,39 +191,84 @@ describe('using categories and locations', () => {
     expect(
       (await listActivities(h.repos, { categoryId: cat.id })).map((i) => i.activity.name),
     ).toEqual(['Wipe counters']);
-    expect((await listActivities(h.repos, { locationId: kitchen.id })).length).toBe(1);
+    expect((await listActivities(h.repos, { placeId: kitchen.id })).length).toBe(1);
   });
 
   it('assigns and clears them when editing an activity or an asset', async () => {
     const h = createHarness();
     const cat = must(await createCategory(h.deps, { name: 'Vehicles' }));
-    const place = must(await createLocation(h.deps, { name: 'Garage' }));
+    const place = must(await createPlace(h.deps, { name: 'Garage' }));
     const a = must(await createActivity(h.deps, { name: 'Oil', type: 'maintenance' }));
     const base = { activityId: a.activity.id, name: 'Oil', type: 'maintenance' } as const;
 
     const set = must(
-      await updateActivity(h.deps, { ...base, categoryId: cat.id, locationId: place.id }),
+      await updateActivity(h.deps, { ...base, categoryId: cat.id, assetId: place.id }),
     );
-    expect([set.categoryId, set.locationId]).toEqual([cat.id, place.id]);
+    expect([set.categoryId, set.assetId]).toEqual([cat.id, place.id]);
     const cleared = must(await updateActivity(h.deps, base));
-    expect([cleared.categoryId, cleared.locationId]).toEqual([undefined, undefined]);
+    expect([cleared.categoryId, cleared.assetId]).toEqual([undefined, undefined]);
 
     const car = must(
-      await createAsset(h.deps, { name: 'Car', categoryId: cat.id, locationId: place.id }),
+      await createAsset(h.deps, { name: 'Car', categoryId: cat.id, parentId: place.id }),
     );
-    expect([car.categoryId, car.locationId]).toEqual([cat.id, place.id]);
+    expect([car.categoryId, car.parentId]).toEqual([cat.id, place.id]);
     expect((await listAssets(h.repos, { categoryId: cat.id })).length).toBe(1);
-    expect((await listAssets(h.repos, { locationId: 'other' as never })).length).toBe(0);
+    expect((await listAssets(h.repos, { parentId: 'other' as never })).length).toBe(0);
 
     const moved = must(await updateAsset(h.deps, { assetId: car.id, name: 'Car' }));
-    expect([moved.categoryId, moved.locationId]).toEqual([undefined, undefined]);
+    expect([moved.categoryId, moved.parentId]).toEqual([undefined, undefined]);
   });
 
   it('rejects a category or place that does not exist', async () => {
     const h = createHarness();
     const bad = await createAsset(h.deps, { name: 'Car', categoryId: 'nope' as never });
     expect(!bad.ok && bad.error.code).toBe('not_found');
-    const bad2 = await createAsset(h.deps, { name: 'Car', locationId: 'nope' as never });
+    const bad2 = await createAsset(h.deps, { name: 'Car', parentId: 'nope' as never });
     expect(!bad2.ok && bad2.error.code).toBe('not_found');
+  });
+});
+
+describe('one model for places and things', () => {
+  it('keeps places out of the asset list, and an item inside a place shows where it is', async () => {
+    const h = createHarness();
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', kind: 'room' }));
+    const fridge = must(await createAsset(h.deps, { name: 'Fridge', parentId: kitchen.id }));
+
+    expect(fridge.kind).toBe('item');
+    expect((await listAssets(h.repos)).map((i) => i.asset.name)).toEqual(['Fridge']);
+    expect((await listAssets(h.repos))[0]?.locationPath).toBe('Kitchen');
+    expect((await listAssets(h.repos, { parentId: kitchen.id })).length).toBe(1);
+  });
+
+  it("files an activity about an item under the item's place, and filters by that place", async () => {
+    const h = createHarness();
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', kind: 'room' }));
+    const fridge = must(await createAsset(h.deps, { name: 'Fridge', parentId: kitchen.id }));
+    must(
+      await createActivity(h.deps, { name: 'Clean coils', type: 'cleaning', assetId: fridge.id }),
+    );
+    must(await createActivity(h.deps, { name: 'Pay rent', type: 'administrative' }));
+
+    const [coils] = await listActivities(h.repos, { placeId: kitchen.id });
+    expect(coils?.activity.name).toBe('Clean coils');
+    expect(coils?.locationPath).toBe('Kitchen');
+    expect((await listActivities(h.repos, { placeId: kitchen.id })).length).toBe(1);
+  });
+
+  it('only lets a thing sit inside a place, never inside an item', async () => {
+    const h = createHarness();
+    const fridge = must(await createAsset(h.deps, { name: 'Fridge' }));
+    const bad = await createAsset(h.deps, { name: 'Magnet', parentId: fridge.id });
+    expect(!bad.ok && bad.error.code).toBe('validation');
+    const badPlace = await createPlace(h.deps, { name: 'Shelf', parentId: fridge.id });
+    expect(!badPlace.ok && badPlace.error.code).toBe('validation');
+  });
+
+  it('refuses to delete a place that still holds an item', async () => {
+    const h = createHarness();
+    const kitchen = must(await createPlace(h.deps, { name: 'Kitchen', kind: 'room' }));
+    must(await createAsset(h.deps, { name: 'Fridge', parentId: kitchen.id }));
+    const r = await deletePlace(h.deps, { placeId: kitchen.id });
+    expect(!r.ok && r.error.message).toMatch(/1 asset/);
   });
 });

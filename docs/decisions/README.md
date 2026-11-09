@@ -17,6 +17,7 @@ Decision, and what is still open.
 | --------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [0001](0001-local-schema-migrations.md) | How local database changes are versioned and applied on a device                            |
 | [0002](0002-local-data-protection.md)   | Local data and backups are not encrypted and Tend has no lock in Phase 1; why and what next |
+| [0003](0003-places-are-assets.md)       | Places and the things in them are one model; how old data and old backups are converted     |
 
 ## Specification decisions
 

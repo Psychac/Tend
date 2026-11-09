@@ -9,13 +9,16 @@ accounts and no server. Sync, sign-in and a backend are Phase 2 (see the spec, Â
 
 ## Documents
 
-| File                                                       | What it is                                                        |
-| ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| [docs/Tend.md](docs/Tend.md)                               | The product and engineering specification                         |
-| [docs/GAPS.md](docs/GAPS.md)                               | Where the implementation differs from the spec, and what was done |
-| [docs/DESIGN.md](docs/DESIGN.md)                           | The UI and UX design spec                                         |
-| [docs/decisions/](docs/decisions/README.md)                | Architecture decisions                                            |
-| [deployment/vercel/README.md](deployment/vercel/README.md) | Deploying the static app                                          |
+| File                                                       | What it is                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| [docs/Tend.md](docs/Tend.md)                               | The product and engineering specification                            |
+| [docs/GAPS.md](docs/GAPS.md)                               | Where the implementation differs from the spec, and what was done    |
+| [docs/ARCHITECTURE-AUDIT.md](docs/ARCHITECTURE-AUDIT.md)   | Code, test and Phase 2 risks found by an architecture audit          |
+| [docs/SPIKE-derived-due.md](docs/SPIKE-derived-due.md)     | Handoff for the next spike: derive what is due, store no occurrences |
+| [docs/DESIGN.md](docs/DESIGN.md)                           | The UI and UX design spec                                            |
+| [docs/UX-AUDIT.md](docs/UX-AUDIT.md)                       | What using the app is like, found by driving it in a browser         |
+| [docs/decisions/](docs/decisions/README.md)                | Architecture decisions                                               |
+| [deployment/vercel/README.md](deployment/vercel/README.md) | Deploying the static app                                             |
 
 ## Requirements
 
@@ -30,7 +33,20 @@ pnpm install
 pnpm dev          # http://localhost:5173
 ```
 
-Open the app, add an activity, and reload: it is still there, because it lives in your browser.
+Open the app, add an activity (or pick a starter), and reload: it is still there, because it
+lives in your browser.
+
+## What it does
+
+- Activities with flexible schedules: calendar, fixed interval, after completion, by usage, after
+  another activity, or when a reading crosses a limit.
+- Dashboard, calendar and routines views of what is due, with snooze and move.
+- Log what was done, with cost, notes, readings and attachments; correct it later.
+- Assets (home, vehicles, belongings, digital) with measurement history.
+- Search across activities, assets and notes.
+- History and insights, with a CSV export of History.
+- Reminders, a backup reminder, and backup and restore from Settings.
+- A change log of recent edits in Settings.
 
 ## Everyday commands
 
@@ -86,8 +102,8 @@ tests/e2e                 Playwright tests that drive the built app in a real br
   table schema, versioned local migrations and the backup format. It has no browser or PowerSync
   code, so it runs in Node tests and could serve another client.
 - **apps/web** is the presentation layer. `features/` has one folder per area (activities,
-  assets, dashboard, household, digital-upkeep, routines, history, insights, calendar,
-  reminders, diagnostics, settings). `infrastructure/` holds the adapters that need the browser:
+  assets, attachments, dashboard, household, digital-upkeep, routines, history, insights,
+  calendar, search, reminders, diagnostics, settings). `infrastructure/` holds the adapters that need the browser:
   `powersync/` (the on-device database), `attachments/` (file storage) and `notifications/`
   (browser notifications and the reminder engine). `shared/` is split into `ui/`, `hooks/` and
   `utilities/`.
@@ -108,10 +124,14 @@ live in each package's `testing/` folder. End-to-end tests are in `tests/e2e`.
   version.
 - **No secrets in the app.** It tells people not to store passwords, authentication secrets or
   recovery codes, and the client holds no server credentials.
+- **Changes are audited locally.** Settings shows recent changes (edits, snoozes, moves,
+  readings) from a change log kept on the device.
 - **Errors stay on the device.** Settings â†’ Diagnostics shows recent errors and a report you can
   copy. Nothing is sent anywhere.
 
 ## Deploying
 
 Tend is a static site. [deployment/vercel/README.md](deployment/vercel/README.md) covers the
-Vercel setup. There is no continuous integration, and none is planned (G-06 in the gap list is deferred), so run `pnpm lint`, `pnpm typecheck` and `pnpm test` before a change goes out.
+Vercel setup. There is no continuous
+integration, and none is planned (G-06 in the gap list is deferred), so run `pnpm lint`,
+`pnpm typecheck` and `pnpm test` before a change goes out.

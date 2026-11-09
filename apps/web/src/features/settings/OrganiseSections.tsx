@@ -1,20 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import {
   createCategory,
-  createLocation,
+  createPlace,
   deleteCategory,
-  deleteLocation,
+  deletePlace,
   listCategories,
-  listLocations,
+  listPlaces,
   updateCategory,
-  updateLocation,
+  updatePlace,
   type CategoryListItem,
-  type LocationListItem,
+  type PlaceListItem,
 } from '@tend/application';
-import type { CategoryId, Location, LocationId, LocationKind, Result } from '@tend/domain';
+import type { Asset, AssetId, AssetKind, CategoryId, Result } from '@tend/domain';
 import { useApp } from '../../app/providers/AppProvider';
 import { describeError, useAction, useLiveQuery } from '../../shared/hooks';
-import { LocationSelect } from '../../shared/ui/pickers';
+import { PlaceSelect } from '../../shared/ui/pickers';
 
 const input = 'field mt-1 block';
 const button = 'btn';
@@ -170,28 +170,28 @@ export function CategoriesSection() {
 
 // --------------------------------------------------------------------- locations
 
-const KINDS: [LocationKind, string][] = [
+const KINDS: [AssetKind, string][] = [
   ['room', 'Room'],
   ['area', 'Area'],
   ['place', 'Place'],
 ];
 
-export function LocationsSection() {
+export function PlacesSection() {
   const { deps } = useApp();
   const { run, error } = useRunner();
-  const locations = useLiveQuery(({ repos }) => listLocations(repos));
+  const locations = useLiveQuery(({ repos }) => listPlaces(repos));
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<LocationKind>('room');
+  const [kind, setKind] = useState<AssetKind>('room');
   const [parent, setParent] = useState('');
-  const [editing, setEditing] = useState<LocationListItem | null>(null);
+  const [editing, setEditing] = useState<PlaceListItem | null>(null);
 
   async function add(e: FormEvent) {
     e.preventDefault();
     const ok = await run(() =>
-      createLocation(deps, {
+      createPlace(deps, {
         name,
         kind,
-        parentId: parent ? (parent as LocationId) : undefined,
+        parentId: parent ? (parent as AssetId) : undefined,
       }),
     );
     if (ok) setName('');
@@ -216,25 +216,25 @@ export function LocationsSection() {
         {locations.status === 'ready'
           ? locations.data.map((item) => (
               <li
-                key={item.location.id}
+                key={item.place.id}
                 style={{ marginLeft: `${item.depth * 1.25}rem` }}
                 className="card p-2"
               >
-                {editing?.location.id === item.location.id ? (
-                  <LocationEditor item={item} onDone={() => setEditing(null)} run={run} />
+                {editing?.place.id === item.place.id ? (
+                  <PlaceEditor item={item} onDone={() => setEditing(null)} run={run} />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      <span className="font-medium">{item.location.name}</span>
+                      <span className="font-medium">{item.place.name}</span>
                       <span className="ml-2 text-sm text-muted">
-                        {item.location.kind} · {usage(item.activityCount, item.assetCount)}
+                        {item.place.kind} · {usage(item.activityCount, item.assetCount)}
                       </span>
                     </span>
                     <span className="flex gap-2">
                       <button
                         type="button"
                         className={button}
-                        aria-label={`Edit ${item.location.name}`}
+                        aria-label={`Edit ${item.place.name}`}
                         onClick={() => setEditing(item)}
                       >
                         Edit
@@ -242,9 +242,9 @@ export function LocationsSection() {
                       <button
                         type="button"
                         className={button}
-                        aria-label={`Delete ${item.location.name}`}
+                        aria-label={`Delete ${item.place.name}`}
                         onClick={() =>
-                          void run(() => deleteLocation(deps, { locationId: item.location.id }))
+                          void run(() => deletePlace(deps, { placeId: item.place.id }))
                         }
                       >
                         Delete
@@ -272,7 +272,7 @@ export function LocationsSection() {
           Type
           <select
             value={kind}
-            onChange={(e) => setKind(e.target.value as LocationKind)}
+            onChange={(e) => setKind(e.target.value as AssetKind)}
             className={input}
           >
             {KINDS.map(([value, label]) => (
@@ -282,7 +282,7 @@ export function LocationsSection() {
             ))}
           </select>
         </label>
-        <LocationSelect
+        <PlaceSelect
           label="Inside"
           empty="Nowhere (top level)"
           value={parent}
@@ -297,19 +297,11 @@ export function LocationsSection() {
   );
 }
 
-function LocationEditor({
-  item,
-  onDone,
-  run,
-}: {
-  item: LocationListItem;
-  onDone: () => void;
-  run: Run;
-}) {
+function PlaceEditor({ item, onDone, run }: { item: PlaceListItem; onDone: () => void; run: Run }) {
   const { deps } = useApp();
-  const location: Location = item.location;
+  const location: Asset = item.place;
   const [name, setName] = useState(location.name);
-  const [kind, setKind] = useState<LocationKind>(location.kind);
+  const [kind, setKind] = useState<AssetKind>(location.kind);
   const [parent, setParent] = useState<string>(location.parentId ?? '');
 
   return (
@@ -319,11 +311,11 @@ function LocationEditor({
       onSubmit={async (e) => {
         e.preventDefault();
         const ok = await run(() =>
-          updateLocation(deps, {
-            locationId: location.id,
+          updatePlace(deps, {
+            placeId: location.id,
             name,
             kind,
-            parentId: parent ? (parent as LocationId) : undefined,
+            parentId: parent ? (parent as AssetId) : undefined,
           }),
         );
         if (ok) onDone();
@@ -337,7 +329,7 @@ function LocationEditor({
         Type
         <select
           value={kind}
-          onChange={(e) => setKind(e.target.value as LocationKind)}
+          onChange={(e) => setKind(e.target.value as AssetKind)}
           className={input}
         >
           {KINDS.map(([value, label]) => (
@@ -347,7 +339,7 @@ function LocationEditor({
           ))}
         </select>
       </label>
-      <LocationSelect
+      <PlaceSelect
         label="Inside"
         empty="Nowhere (top level)"
         value={parent}

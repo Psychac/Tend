@@ -19,7 +19,6 @@ import {
   type CategoryId,
   type DomainError,
   type LocalDate,
-  type LocationId,
   type MeasurementRequirement,
   type Occurrence,
   type Priority,
@@ -45,7 +44,6 @@ export interface CreateActivityInput {
   readonly description?: string | undefined;
   readonly type: ActivityType;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
   readonly assetId?: AssetId | undefined;
   readonly priority?: Priority | undefined;
   readonly estimatedMinutes?: number | undefined;
@@ -96,9 +94,6 @@ export async function createActivity(
     if (input.categoryId && !(await repos.categories.getById(input.categoryId))) {
       return err(notFoundError('Category', input.categoryId));
     }
-    if (input.locationId && !(await repos.locations.getById(input.locationId))) {
-      return err(notFoundError('Location', input.locationId));
-    }
     if (input.assetId && !(await repos.assets.getById(input.assetId))) {
       return err(notFoundError('Asset', input.assetId));
     }
@@ -111,7 +106,6 @@ export async function createActivity(
       description: input.description,
       type: input.type,
       categoryId: input.categoryId,
-      locationId: input.locationId,
       assetId: input.assetId,
       priority: input.priority,
       estimatedMinutes: input.estimatedMinutes,

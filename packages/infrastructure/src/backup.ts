@@ -4,12 +4,13 @@
  * the row level, driven by the schema in schema.ts, so it covers any table added
  * there without further code.
  */
-import { TABLES, type ColumnType, type TableDef, type TableName } from './schema';
+import { placesToAssets } from './places-merge';
+import { LEGACY_TABLES, TABLES, type ColumnType, type TableDef, type TableName } from './schema';
 import type { SqlDatabase, SqlExecutor, SqlValue } from './sql';
 
 export const BACKUP_FORMAT = 'tend-backup';
 /** Bump when the shape of an export changes, and add a step to `MIGRATIONS`. */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 export type BackupRow = Readonly<Record<string, SqlValue>>;
 export type BackupTables = Readonly<Record<TableName, readonly BackupRow[]>>;
@@ -27,13 +28,36 @@ export interface BackupFile {
 export type RestoreMode = 'merge' | 'replace';
 
 const TABLE_NAMES = Object.keys(TABLES) as TableName[];
-const defOf = (table: TableName): TableDef => TABLES[table] as TableDef;
+/** The format version in which places became assets (`locations` is gone from this version on). */
+const PLACES_MERGED_IN = 5;
+
+/**
+ * The columns a table had in the given format version. Before version 5 a place was a row of
+ * `locations`, and assets and activities pointed at one with `location_id`.
+ */
+function defFor(table: string, version: number): TableDef {
+  if (table === 'locations') return LEGACY_TABLES.locations as TableDef;
+  const def = TABLES[table as TableName] as TableDef;
+  if (version >= PLACES_MERGED_IN) return def;
+  const columns: Record<string, ColumnType> = { ...def.columns };
+  if (table === 'assets') {
+    delete columns['kind'];
+    delete columns['parent_id'];
+  }
+  if (table === 'assets' || table === 'activities') columns['location_id'] = 'text';
+  return { ...def, columns };
+}
+
+/** The tables a backup of this format version holds, in the order they are written. */
+const fileTablesFor = (version: number): string[] => [
+  ...(version < PLACES_MERGED_IN ? ['locations'] : []),
+  ...tableNamesFor(version),
+];
 
 /** Which columns point at another table's rows. Parents appear before children in TABLES. */
 const REFERENCES: Readonly<Record<string, Readonly<Record<string, TableName>>>> = {
-  locations: { parent_id: 'locations' },
-  assets: { category_id: 'categories', location_id: 'locations' },
-  activities: { category_id: 'categories', location_id: 'locations', asset_id: 'assets' },
+  assets: { category_id: 'categories', parent_id: 'assets' },
+  activities: { category_id: 'categories', asset_id: 'assets' },
   schedules: { activity_id: 'activities' },
   occurrences: { activity_id: 'activities', schedule_id: 'schedules' },
   completions: { activity_id: 'activities', occurrence_id: 'occurrences' },
@@ -65,25 +89,34 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** Key order and row order are fixed so the same data always hashes the same. */
-function canonical(tables: BackupTables, names: readonly TableName[] = TABLE_NAMES): string {
+function canonical(
+  tables: Readonly<Record<string, readonly BackupRow[]>>,
+  names: readonly string[] = TABLE_NAMES,
+  version: number = BACKUP_SCHEMA_VERSION,
+): string {
   return JSON.stringify(
     names.map((t) => {
-      const columns = ['id', ...Object.keys(defOf(t).columns)];
-      return [t, tables[t].map((row) => columns.map((c) => row[c] ?? null))];
+      const columns = ['id', ...Object.keys(defFor(t, version).columns)];
+      return [t, (tables[t] ?? []).map((row) => columns.map((c) => row[c] ?? null))];
     }),
   );
 }
 
 /** The checksum a backup of the given format version must carry for these tables. */
 export const backupChecksum = (
-  tables: BackupTables,
+  tables: Readonly<Record<string, readonly BackupRow[]>>,
   version: number = BACKUP_SCHEMA_VERSION,
-): Promise<string> => sha256Hex(canonical(tables, tableNamesFor(version)));
+): Promise<string> => sha256Hex(canonical(tables, fileTablesFor(version), version));
 
 export async function exportBackup(db: SqlExecutor, now: string): Promise<BackupFile> {
   const entries: [TableName, BackupRow[]][] = [];
   for (const table of TABLE_NAMES) {
-    entries.push([table, await db.getAll<BackupRow>(`SELECT * FROM ${table} ORDER BY id`)]);
+    // Named columns, not `*`: the device table may still carry columns that are no longer part of a backup.
+    const columns = ['id', ...Object.keys(defFor(table, BACKUP_SCHEMA_VERSION).columns)];
+    entries.push([
+      table,
+      await db.getAll<BackupRow>(`SELECT ${columns.join(', ')} FROM ${table} ORDER BY id`),
+    ]);
   }
   const tables = Object.fromEntries(entries) as unknown as BackupTables;
   return {
@@ -146,20 +179,15 @@ export async function parseBackup(text: string): Promise<ParseResult> {
   if (!isRecord(rawTables)) return { ok: false, errors: ['The backup has no data section.'] };
 
   const errors: string[] = [];
-  const tables: Record<string, BackupRow[]> = {};
-  const fileTables = tableNamesFor(version);
-  for (const table of TABLE_NAMES) {
-    // A table that did not exist when this backup was made is simply empty.
-    if (!fileTables.includes(table)) {
-      tables[table] = [];
-      continue;
-    }
+  const read: Record<string, BackupRow[]> = {};
+  const fileTables = fileTablesFor(version);
+  for (const table of fileTables) {
     const rows = rawTables[table];
     if (!Array.isArray(rows)) {
       errors.push(`Missing data for "${table}".`);
       continue;
     }
-    const columns = defOf(table).columns;
+    const columns = defFor(table, version).columns;
     const seen = new Set<string>();
     const accepted: BackupRow[] = [];
     rows.forEach((row: unknown, i) => {
@@ -178,15 +206,32 @@ export async function parseBackup(text: string): Promise<ParseResult> {
       }
       accepted.push(row as BackupRow);
     });
-    tables[table] = accepted;
+    read[table] = accepted;
   }
   if (errors.length > 0) return { ok: false, errors: limit(errors) };
 
-  const typed = tables as unknown as BackupTables;
+  // A table that did not exist when this backup was made is simply empty.
+  const current: Record<string, readonly BackupRow[]> = {};
+  for (const table of TABLE_NAMES) current[table] = read[table] ?? [];
+  if (version < PLACES_MERGED_IN) {
+    const merged = placesToAssets(
+      {
+        locations: read['locations'] ?? [],
+        assets: read['assets'] ?? [],
+        activities: read['activities'] ?? [],
+      },
+      { assetColumns: ['id', ...Object.keys(defFor('assets', BACKUP_SCHEMA_VERSION).columns)] },
+    );
+    current['assets'] = merged.assets;
+    current['activities'] = merged.activities;
+  }
+
+  const typed = current as unknown as BackupTables;
   const broken = findBrokenReferences(typed, undefined);
   if (broken.length > 0) return { ok: false, errors: limit(broken) };
 
-  if ((await sha256Hex(canonical(typed, fileTables))) !== file['checksum']) {
+  // The checksum covers the file as it was written, so it is checked against the rows as read.
+  if ((await sha256Hex(canonical(read, fileTables, version))) !== file['checksum']) {
     return {
       ok: false,
       errors: ['The backup is damaged or was edited: its checksum does not match its contents.'],
@@ -312,7 +357,7 @@ export async function restoreBackup(
       for (const table of [...TABLE_NAMES].reverse()) await tx.execute(`DELETE FROM ${table}`);
     }
     for (const table of TABLE_NAMES) {
-      const columns = ['id', ...Object.keys(defOf(table).columns)];
+      const columns = ['id', ...Object.keys(defFor(table, BACKUP_SCHEMA_VERSION).columns)];
       const sql = `INSERT OR IGNORE INTO ${table} (${columns.join(', ')}) VALUES (${columns
         .map(() => '?')
         .join(', ')})`;

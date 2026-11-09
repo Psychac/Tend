@@ -18,11 +18,11 @@ import {
   type Asset,
   type AssetCondition,
   type CategoryId,
-  type LocationId,
+  type AssetId,
 } from '@tend/domain';
 import { MeasurementHistory } from './MeasurementHistory';
 import { MoneyField, useMoneyState } from '../../shared/ui/currency';
-import { CategorySelect, LocationSelect } from '../../shared/ui/pickers';
+import { CategorySelect, PlaceSelect } from '../../shared/ui/pickers';
 import { ConfirmDelete } from '../../shared/ui/ConfirmDelete';
 import { useApp } from '../../app/providers/AppProvider';
 import {
@@ -50,7 +50,7 @@ export function AssetsPage() {
         search,
         includeInactive: showInactive,
         categoryId: categoryFilter ? (categoryFilter as CategoryId) : undefined,
-        locationId: locationFilter ? (locationFilter as LocationId) : undefined,
+        parentId: locationFilter ? (locationFilter as AssetId) : undefined,
       }),
     `${search}|${showInactive}|${categoryFilter}|${locationFilter}`,
   );
@@ -84,7 +84,7 @@ export function AssetsPage() {
           onChange={setCategoryFilter}
           className="mt-1 block field"
         />
-        <LocationSelect
+        <PlaceSelect
           label="Place"
           empty="All places"
           value={locationFilter}
@@ -152,7 +152,7 @@ function AssetForm({ asset, onDone }: { asset?: Asset | undefined; onDone: () =>
   const [condition, setCondition] = useState<string>(asset?.condition ?? '');
   const [notes, setNotes] = useState(asset?.notes ?? '');
   const [categoryId, setCategoryId] = useState<string>(asset?.categoryId ?? '');
-  const [locationId, setLocationId] = useState<string>(asset?.locationId ?? '');
+  const [locationId, setLocationId] = useState<string>(asset?.parentId ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -167,7 +167,7 @@ function AssetForm({ asset, onDone }: { asset?: Asset | undefined; onDone: () =>
     setBusy(true);
     const details = {
       categoryId: categoryId ? (categoryId as CategoryId) : undefined,
-      locationId: locationId ? (locationId as LocationId) : undefined,
+      parentId: locationId ? (locationId as AssetId) : undefined,
       name,
       vendor,
       notes,
@@ -247,7 +247,7 @@ function AssetForm({ asset, onDone }: { asset?: Asset | undefined; onDone: () =>
       </div>
       <div className="flex flex-wrap gap-4">
         <CategorySelect label="Category" value={categoryId} onChange={setCategoryId} />
-        <LocationSelect label="Place" value={locationId} onChange={setLocationId} />
+        <PlaceSelect label="Place" value={locationId} onChange={setLocationId} />
       </div>
       <label className="block text-sm">
         Notes

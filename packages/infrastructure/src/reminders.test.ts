@@ -12,10 +12,10 @@ import {
   exportBackup,
   parseBackup,
   restoreBackup,
-  type BackupFile,
 } from './backup';
 import { createSqlRepositories, createSqlUnitOfWork } from './sql-repositories';
 import { createMemoryAttachmentStorage } from './attachment-files';
+import { toLegacyShape } from './testing/legacy-backup';
 import { createNodeSqliteDatabase } from './testing/node-sqlite';
 
 const OWNER = '11111111-1111-4111-8111-111111111111' as UserId;
@@ -111,11 +111,13 @@ describe('reminders over SQL', () => {
   it('still restores a format-2 backup, which has no reminder tables', async () => {
     const { db } = await withReminder();
     const current = await exportBackup(db, NOW);
-    const v2Tables = Object.fromEntries(
-      Object.entries(current.tables).filter(
-        ([table]) => table !== 'reminders' && table !== 'reminder_deliveries',
+    const v2Tables = toLegacyShape(
+      Object.fromEntries(
+        Object.entries(current.tables).filter(
+          ([table]) => table !== 'reminders' && table !== 'reminder_deliveries',
+        ),
       ),
-    ) as unknown as BackupFile['tables'];
+    );
     const v2 = {
       format: current.format,
       schemaVersion: 2,

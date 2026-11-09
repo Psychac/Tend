@@ -18,6 +18,7 @@ const KIND: Record<string, string> = {
   completion: 'Entry',
   category: 'Category',
   location: 'Place',
+  place: 'Place',
   reminder: 'Reminder',
   attachment: 'File',
   measurement: 'Reading',

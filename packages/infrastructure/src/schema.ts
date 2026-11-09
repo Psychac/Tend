@@ -28,15 +28,14 @@ export const TABLES = {
   categories: {
     columns: { ...META, name: 'text', description: 'text' },
   },
-  locations: {
-    columns: { ...META, name: 'text', kind: 'text', parent_id: 'text' },
-  },
   assets: {
     columns: {
       ...META,
       name: 'text',
       category_id: 'text',
-      location_id: 'text',
+      // 'item', or a kind of place. Places are Assets too (see AssetKind in the domain).
+      kind: 'text',
+      parent_id: 'text',
       status: 'text',
       purchase_date: 'text',
       purchase_price_minor: 'integer',
@@ -48,7 +47,7 @@ export const TABLES = {
       condition: 'text',
       notes: 'text',
     },
-    indexes: { by_status: ['status'] },
+    indexes: { by_status: ['status'], by_parent: ['parent_id'] },
   },
   attachments: {
     columns: {
@@ -71,7 +70,6 @@ export const TABLES = {
       description: 'text',
       type: 'text',
       category_id: 'text',
-      location_id: 'text',
       asset_id: 'text',
       priority: 'text',
       estimated_minutes: 'integer',
@@ -192,16 +190,43 @@ export const LOCAL_ONLY_TABLES = {
   local_meta: { columns: { value: 'text' } },
 } as const satisfies Record<string, TableDef>;
 
+/**
+ * What older versions of the app stored and the current one no longer writes. These stay in the
+ * on-device database definition, so migration 2 can read them and move the data (ADR 0001 step
+ * 4: never remove a column in the release that stops using it), but not in `TABLES`, so they
+ * are never backed up, mapped or synced. Locations became Assets of a place kind, keeping their ids.
+ */
+export const LEGACY_TABLES = {
+  locations: { columns: { ...META, name: 'text', kind: 'text', parent_id: 'text' } },
+} as const satisfies Record<string, TableDef>;
+
+export const LEGACY_COLUMNS = {
+  assets: { location_id: 'text' },
+  activities: { location_id: 'text' },
+} as const satisfies Partial<Record<TableName, Record<string, ColumnType>>>;
+
+/** Every synced table as it exists on the device: the current columns plus the legacy ones. */
+export function deviceTables(): Record<string, TableDef> {
+  const out: Record<string, TableDef> = {};
+  for (const [name, def] of Object.entries(TABLES as Record<string, TableDef>)) {
+    const extra = (LEGACY_COLUMNS as Record<string, Record<string, ColumnType>>)[name];
+    out[name] = extra ? { ...def, columns: { ...def.columns, ...extra } } : def;
+  }
+  return out;
+}
+
 /** SQL to create the schema in a plain SQLite database (tests, tooling). */
 export function schemaDdl(): string[] {
-  return Object.entries({ ...TABLES, ...LOCAL_ONLY_TABLES } as Record<string, TableDef>).flatMap(
-    ([name, def]) => {
-      const columns = Object.entries(def.columns).map(([c, t]) => `${c} ${t.toUpperCase()}`);
-      const create = `CREATE TABLE ${name} (id TEXT PRIMARY KEY, ${columns.join(', ')})`;
-      const indexes = Object.entries(def.indexes ?? {}).map(
-        ([idx, cols]) => `CREATE INDEX ${name}_${idx} ON ${name} (${cols.join(', ')})`,
-      );
-      return [create, ...indexes];
-    },
-  );
+  return Object.entries({
+    ...deviceTables(),
+    ...(LEGACY_TABLES as Record<string, TableDef>),
+    ...(LOCAL_ONLY_TABLES as Record<string, TableDef>),
+  }).flatMap(([name, def]) => {
+    const columns = Object.entries(def.columns).map(([c, t]) => `${c} ${t.toUpperCase()}`);
+    const create = `CREATE TABLE ${name} (id TEXT PRIMARY KEY, ${columns.join(', ')})`;
+    const indexes = Object.entries(def.indexes ?? {}).map(
+      ([idx, cols]) => `CREATE INDEX ${name}_${idx} ON ${name} (${cols.join(', ')})`,
+    );
+    return [create, ...indexes];
+  });
 }

@@ -3,6 +3,7 @@ import type {
   ActivityId,
   Asset,
   AssetId,
+  AssetKind,
   Attachment,
   AttachmentId,
   AuditEvent,
@@ -19,8 +20,6 @@ import type {
   EntityMeta,
   Instant,
   LocalDate,
-  Location,
-  LocationId,
   Measurement,
   MeasurementId,
   Occurrence,
@@ -74,28 +73,13 @@ export const categoryMapper: Mapper<Category> = {
   }),
 };
 
-export const locationMapper: Mapper<Location> = {
-  toRow: (l) => ({
-    ...metaTo(l.meta),
-    name: l.name,
-    kind: l.kind,
-    parent_id: nv(l.parentId),
-  }),
-  fromRow: (r) => ({
-    id: str(r, 'id') as LocationId,
-    meta: metaFrom(r),
-    name: str(r, 'name'),
-    kind: str(r, 'kind') as Location['kind'],
-    parentId: optStr<LocationId>(r, 'parent_id'),
-  }),
-};
-
 export const assetMapper: Mapper<Asset> = {
   toRow: (a) => ({
     ...metaTo(a.meta),
     name: a.name,
     category_id: nv(a.categoryId),
-    location_id: nv(a.locationId),
+    kind: a.kind,
+    parent_id: nv(a.parentId),
     status: a.status,
     purchase_date: nv(a.purchase.date),
     purchase_price_minor: nv(a.purchase.price?.minor),
@@ -115,7 +99,9 @@ export const assetMapper: Mapper<Asset> = {
       meta: metaFrom(r),
       name: str(r, 'name'),
       categoryId: optStr<CategoryId>(r, 'category_id'),
-      locationId: optStr<LocationId>(r, 'location_id'),
+      // Rows written before places became Assets have no kind: they are items.
+      kind: optStr<AssetKind>(r, 'kind') ?? 'item',
+      parentId: optStr<AssetId>(r, 'parent_id'),
       status: str(r, 'status') as Asset['status'],
       purchase: {
         date: optStr<LocalDate>(r, 'purchase_date'),
@@ -142,7 +128,6 @@ export const activityMapper: Mapper<Activity> = {
     description: nv(a.description),
     type: a.type,
     category_id: nv(a.categoryId),
-    location_id: nv(a.locationId),
     asset_id: nv(a.assetId),
     priority: a.priority,
     estimated_minutes: nv(a.estimatedMinutes),
@@ -157,7 +142,6 @@ export const activityMapper: Mapper<Activity> = {
     description: optStr(r, 'description'),
     type: str(r, 'type') as Activity['type'],
     categoryId: optStr<CategoryId>(r, 'category_id'),
-    locationId: optStr<LocationId>(r, 'location_id'),
     assetId: optStr<AssetId>(r, 'asset_id'),
     priority: str(r, 'priority') as Activity['priority'],
     estimatedMinutes: optNum(r, 'estimated_minutes'),

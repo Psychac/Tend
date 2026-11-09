@@ -1,13 +1,5 @@
 import { Issues, isNonBlank } from '../core';
-import type {
-  AttachmentId,
-  CategoryId,
-  DomainError,
-  Instant,
-  LocationId,
-  Result,
-  UserId,
-} from '../core';
+import type { AttachmentId, CategoryId, DomainError, Instant, Result, UserId } from '../core';
 import { newMeta, type EntityMeta } from './meta';
 
 export interface Category {
@@ -15,16 +7,6 @@ export interface Category {
   readonly meta: EntityMeta;
   readonly name: string;
   readonly description?: string | undefined;
-}
-
-export type LocationKind = 'room' | 'area' | 'place';
-
-export interface Location {
-  readonly id: LocationId;
-  readonly meta: EntityMeta;
-  readonly name: string;
-  readonly kind: LocationKind;
-  readonly parentId?: LocationId | undefined;
 }
 
 /**
@@ -72,29 +54,6 @@ export function createCategory(input: NewCategory): Result<Category, DomainError
     meta: newMeta(input.ownerId, input.now),
     name: input.name.trim(),
     description: input.description?.trim() || undefined,
-  }));
-}
-
-export interface NewLocation {
-  readonly id: LocationId;
-  readonly ownerId: UserId;
-  readonly now: Instant;
-  readonly name: string;
-  readonly kind?: LocationKind | undefined;
-  readonly parentId?: LocationId | undefined;
-}
-
-export function createLocation(input: NewLocation): Result<Location, DomainError> {
-  const issues = new Issues();
-  issues.check(isNonBlank(input.name), 'name', 'is required');
-  issues.check(input.name.trim().length <= 100, 'name', 'must be 100 characters or fewer');
-  issues.check(input.parentId !== input.id, 'parentId', 'a place cannot be inside itself');
-  return issues.finish(() => ({
-    id: input.id,
-    meta: newMeta(input.ownerId, input.now),
-    name: input.name.trim(),
-    kind: input.kind ?? 'place',
-    parentId: input.parentId,
   }));
 }
 

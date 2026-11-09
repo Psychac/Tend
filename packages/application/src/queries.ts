@@ -1,5 +1,5 @@
 import type { Repositories } from '@tend/contracts';
-import { locationPaths } from './organise';
+import { PLACE_KINDS, placePaths } from './organise';
 import {
   addDays,
   classifyOccurrence,
@@ -8,10 +8,10 @@ import {
   localDateOf,
   type Activity,
   type ActivityId,
+  type AssetId,
   type Clock,
   type CategoryId,
   type ChecklistItem,
-  type LocationId,
   type Completion,
   type MeasurementRequirement,
   type Instant,
@@ -169,7 +169,8 @@ export interface ActivityListItem {
 export interface ActivityListOptions {
   readonly search?: string | undefined;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  /** Only activities about this place, or about something kept in it. */
+  readonly placeId?: AssetId | undefined;
   readonly includeArchived?: boolean | undefined;
 }
 
@@ -177,20 +178,29 @@ export async function listActivities(
   repos: Repositories,
   options: ActivityListOptions = {},
 ): Promise<ActivityListItem[]> {
-  const [activities, schedules, outstanding, categories, locations] = await Promise.all([
+  const [found, schedules, outstanding, categories, things] = await Promise.all([
     repos.activities.list({
       search: options.search,
       categoryId: options.categoryId,
-      locationId: options.locationId,
       includeArchived: options.includeArchived,
     }),
     repos.schedules.list(),
     repos.occurrences.list({ status: ['pending', 'snoozed'] }),
     repos.categories.list(),
-    repos.locations.list(),
+    repos.assets.list({}),
   ]);
+  const thingById = new Map(things.map((t) => [t.id, t]));
+  // An activity is about one thing. Where it happens is that thing if it is a place, otherwise
+  // the place the thing sits in.
+  const placeOf = (activity: Activity): AssetId | undefined => {
+    const thing = activity.assetId ? thingById.get(activity.assetId) : undefined;
+    return thing && (PLACE_KINDS as readonly string[]).includes(thing.kind)
+      ? thing.id
+      : thing?.parentId;
+  };
+  const activities = options.placeId ? found.filter((a) => placeOf(a) === options.placeId) : found;
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  const paths = locationPaths(locations);
+  const paths = placePaths(things.filter((t) => t.kind !== 'item'));
   const nextByActivity = new Map<ActivityId, LocalDate>();
   for (const o of outstanding) {
     const due = effectiveDueOn(o);
@@ -214,7 +224,7 @@ export async function listActivities(
       nextDueOn,
       planned,
       categoryName: activity.categoryId ? categoryName.get(activity.categoryId) : undefined,
-      locationPath: activity.locationId ? paths.get(activity.locationId) : undefined,
+      locationPath: placeOf(activity) ? paths.get(placeOf(activity)!) : undefined,
     });
   }
   return items;

@@ -26,7 +26,7 @@ test('categories and places can be created, used and survive a reload', async ({
   await page.getByLabel('Name').fill('Wipe counters');
   await page.getByText('More options').click();
   await page.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Cleaning' });
-  await page.getByRole('combobox', { name: 'Place' }).selectOption({ label: 'House › Kitchen' });
+  await page.getByRole('combobox', { name: 'Applies to (optional)' }).selectOption({ label: 'House › Kitchen' });
   await page.getByRole('button', { name: 'Create activity' }).click();
   await expect(page.getByText(/Cleaning · House › Kitchen/)).toBeVisible();
 

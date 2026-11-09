@@ -6,7 +6,6 @@ import type {
   CategoryRepository,
   CompletionRepository,
   CompletionVoidRepository,
-  LocationRepository,
   MeasurementRepository,
   OccurrenceRepository,
   ReminderDeliveryRepository,
@@ -19,7 +18,6 @@ export interface Repositories {
   readonly assets: AssetRepository;
   readonly attachments: AttachmentRepository;
   readonly categories: CategoryRepository;
-  readonly locations: LocationRepository;
   readonly schedules: ScheduleRepository;
   readonly occurrences: OccurrenceRepository;
   readonly completions: CompletionRepository;

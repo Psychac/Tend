@@ -7,7 +7,6 @@ import {
   categoryMapper,
   completionMapper,
   completionVoidMapper,
-  locationMapper,
   attachmentMapper,
   measurementMapper,
   reminderDeliveryMapper,
@@ -132,7 +131,6 @@ function buildRepositories(runner: Runner): Repositories {
   const activities = new SqlTable(runner, 'activities', activityMapper);
   const assets = new SqlTable(runner, 'assets', assetMapper);
   const categories = new SqlTable(runner, 'categories', categoryMapper);
-  const locations = new SqlTable(runner, 'locations', locationMapper);
   const attachments = new SqlTable(runner, 'attachments', attachmentMapper);
   const schedules = new SqlTable(runner, 'schedules', scheduleMapper);
   const occurrences = new SqlTable(runner, 'occurrences', occurrenceMapper);
@@ -152,7 +150,6 @@ function buildRepositories(runner: Runner): Repositories {
         if (!f.includeArchived) where.push('archived_at IS NULL');
         if (f.type !== undefined) add(where, params, 'type = ?', f.type);
         if (f.categoryId !== undefined) add(where, params, 'category_id = ?', f.categoryId);
-        if (f.locationId !== undefined) add(where, params, 'location_id = ?', f.locationId);
         if (f.assetId !== undefined) add(where, params, 'asset_id = ?', f.assetId);
         if (f.search !== undefined) {
           where.push("name LIKE ? ESCAPE '\\'");
@@ -170,7 +167,15 @@ function buildRepositories(runner: Runner): Repositories {
         const params: SqlValue[] = [];
         if (f.status !== undefined) add(where, params, 'status = ?', f.status);
         if (f.categoryId !== undefined) add(where, params, 'category_id = ?', f.categoryId);
-        if (f.locationId !== undefined) add(where, params, 'location_id = ?', f.locationId);
+        if (f.parentId !== undefined) add(where, params, 'parent_id = ?', f.parentId);
+        if (f.kinds !== undefined) {
+          // A row from before places became Assets has no kind, and is an item.
+          if (f.kinds.length === 0) where.push('0 = 1');
+          else {
+            const marks = placeholders(f.kinds.length);
+            add(where, params, `COALESCE(kind, 'item') IN (${marks})`, ...f.kinds);
+          }
+        }
         if (f.search !== undefined) {
           where.push("name LIKE ? ESCAPE '\\'");
           params.push(likeContains(f.search));
@@ -197,12 +202,6 @@ function buildRepositories(runner: Runner): Repositories {
       list: () => attachments.query({ orderBy: 'created_at ASC, id ASC' }),
       save: (a) => attachments.save(a),
       delete: (id) => attachments.remove(id),
-    },
-    locations: {
-      getById: (id) => locations.getById(id),
-      list: () => locations.query({ orderBy: 'name COLLATE NOCASE' }),
-      save: (l) => locations.save(l),
-      delete: (id) => locations.remove(id),
     },
     schedules: {
       getById: (id) => schedules.getById(id),

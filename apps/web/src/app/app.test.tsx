@@ -167,7 +167,7 @@ describe('assets and usage-based maintenance', () => {
     await user.click(screen.getByRole('link', { name: 'Activities' }));
     await user.click(await screen.findByRole('link', { name: 'New activity' }));
     await user.type(await screen.findByLabelText('Name'), 'Oil change');
-    await user.selectOptions(await screen.findByLabelText('Asset (optional)'), 'Honda City');
+    await user.selectOptions(await screen.findByLabelText('Applies to (optional)'), 'Honda City');
     await user.selectOptions(screen.getByLabelText('Repeats'), 'usage');
     await user.click(screen.getByRole('button', { name: 'Create activity' }));
     expect(await screen.findByText('Oil change')).toBeInTheDocument();

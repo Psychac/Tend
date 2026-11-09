@@ -23,7 +23,6 @@ import type {
   Reminder,
   ReminderDelivery,
   EntityMeta,
-  Location,
   Measurement,
   Occurrence,
   Schedule,
@@ -81,7 +80,6 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
   const activities = new Table<Activity>();
   const assets = new Table<Asset>();
   const categories = new Table<Category>();
-  const locations = new Table<Location>();
   const attachments = new Table<Attachment>();
   const schedules = new Table<Schedule>();
   const occurrences = new Table<Occurrence>();
@@ -95,7 +93,6 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
     activities,
     assets,
     categories,
-    locations,
     attachments,
     schedules,
     occurrences,
@@ -122,7 +119,6 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
                 (f.includeArchived || a.archivedAt === undefined) &&
                 (f.type === undefined || a.type === f.type) &&
                 (f.categoryId === undefined || a.categoryId === f.categoryId) &&
-                (f.locationId === undefined || a.locationId === f.locationId) &&
                 (f.assetId === undefined || a.assetId === f.assetId) &&
                 (f.search === undefined || a.name.toLowerCase().includes(f.search.toLowerCase())),
             )
@@ -142,7 +138,8 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
               (a) =>
                 (f.status === undefined || a.status === f.status) &&
                 (f.categoryId === undefined || a.categoryId === f.categoryId) &&
-                (f.locationId === undefined || a.locationId === f.locationId) &&
+                (f.parentId === undefined || a.parentId === f.parentId) &&
+                (f.kinds === undefined || f.kinds.includes(a.kind)) &&
                 (f.search === undefined || a.name.toLowerCase().includes(f.search.toLowerCase())),
             )
             .sort((a, b) => a.name.localeCompare(b.name)),
@@ -167,12 +164,6 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
       list: async () => attachments.all(),
       save: async (a) => attachments.save(a),
       delete: async (id) => attachments.remove(id),
-    },
-    locations: {
-      getById: async (id) => locations.get(id),
-      list: async () => locations.all(),
-      save: async (l) => locations.save(l),
-      delete: async (id) => locations.remove(id),
     },
     schedules: {
       getById: async (id) => schedules.get(id),

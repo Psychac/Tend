@@ -5,13 +5,23 @@ import type {
   DomainError,
   Instant,
   LocalDate,
-  LocationId,
   Money,
   Result,
   UserId,
 } from '../core';
 import { addYears } from '../scheduling';
 import { newMeta, type EntityMeta } from './meta';
+
+/**
+ * What a Thing is. Tend has one model for everything that needs attention: an `item` is
+ * something owned (a car, a subscription, a laptop); `room`, `area` and `place` are where things
+ * are. All of them are Assets, so an activity can be about either, and a place can sit inside
+ * another place (or an item inside a place) through `parentId`.
+ */
+export type AssetKind = 'item' | 'room' | 'area' | 'place';
+
+/** True for the kinds that are locations rather than owned items. */
+export const isPlace = (kind: AssetKind): boolean => kind !== 'item';
 
 export type AssetCondition = 'good' | 'fair' | 'poor';
 
@@ -33,7 +43,9 @@ export interface Asset {
   readonly meta: EntityMeta;
   readonly name: string;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  readonly kind: AssetKind;
+  /** The place (or thing) this sits in. */
+  readonly parentId?: AssetId | undefined;
   readonly status: AssetStatus;
   readonly purchase: PurchaseInfo;
   readonly warranty?: Warranty | undefined;
@@ -49,7 +61,8 @@ export interface NewAsset {
   readonly now: Instant;
   readonly name: string;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  readonly kind?: AssetKind | undefined;
+  readonly parentId?: AssetId | undefined;
   readonly status?: AssetStatus | undefined;
   readonly purchase?: PurchaseInfo | undefined;
   readonly warranty?: Warranty | undefined;
@@ -63,6 +76,8 @@ export function createAsset(input: NewAsset): Result<Asset, DomainError> {
   const issues = new Issues();
 
   issues.check(isNonBlank(input.name), 'name', 'is required');
+  issues.check(input.name.trim().length <= 100, 'name', 'must be 100 characters or fewer');
+  issues.check(input.parentId !== input.id, 'parentId', 'a place cannot be inside itself');
   issues.check(
     !input.warranty || !purchase.date || input.warranty.expiresOn >= purchase.date,
     'warranty.expiresOn',
@@ -87,7 +102,8 @@ export function createAsset(input: NewAsset): Result<Asset, DomainError> {
     meta: newMeta(input.ownerId, input.now),
     name: input.name.trim(),
     categoryId: input.categoryId,
-    locationId: input.locationId,
+    kind: input.kind ?? 'item',
+    parentId: input.parentId,
     status: input.status ?? 'active',
     purchase,
     warranty: input.warranty,

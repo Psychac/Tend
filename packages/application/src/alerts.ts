@@ -55,7 +55,7 @@ export async function getAssetAlerts(
   const staleBefore = addMonths(today, -(options.serviceMonths ?? 12));
 
   const [assets, activities, schedules] = await Promise.all([
-    repos.assets.list({}),
+    repos.assets.list({ kinds: ['item'] }),
     repos.activities.list({}),
     repos.schedules.list(),
   ]);

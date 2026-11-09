@@ -1,4 +1,6 @@
-import type { SqlDatabase, SqlExecutor } from './sql';
+import { placesToAssets, type Row } from './places-merge';
+import { TABLES } from './schema';
+import type { SqlDatabase, SqlExecutor, SqlValue } from './sql';
 
 /**
  * Versioned migrations for data already on a device (spec 8.4, 9.3). See
@@ -16,7 +18,55 @@ export interface Migration {
 }
 
 /** Add new migrations at the end. Never edit or reorder one that has shipped. */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 2,
+    description: 'Places become assets of a place kind; an activity is about one thing',
+    run: movePlacesIntoAssets,
+  },
+];
+
+/**
+ * Moves every row of `locations` into `assets` (same id, so references stay valid) and turns
+ * `location_id` into `parent_id`. Safe on an empty database and safe to run twice. The old
+ * columns are emptied but stay in the table definition for one release (ADR 0001, step 4).
+ */
+async function movePlacesIntoAssets(tx: SqlExecutor): Promise<void> {
+  const [locations, assets, activities] = await Promise.all([
+    tx.getAll<Row>('SELECT * FROM locations'),
+    tx.getAll<Row>('SELECT * FROM assets'),
+    tx.getAll<Row>('SELECT * FROM activities'),
+  ]);
+  const assetColumns = ['id', ...Object.keys(TABLES.assets.columns)];
+  const result = placesToAssets({ locations, assets, activities }, { assetColumns });
+
+  const oldAssetIds = new Set(assets.map((a) => String(a['id'])));
+  for (const row of result.assets) {
+    const values = (cols: readonly string[]): SqlValue[] => cols.map((c) => row[c] ?? null);
+    if (oldAssetIds.has(String(row['id']))) {
+      await tx.execute(
+        'UPDATE assets SET kind = ?, parent_id = ?, location_id = NULL WHERE id = ?',
+        [...values(['kind', 'parent_id']), String(row['id'])],
+      );
+    } else {
+      await tx.execute(
+        `INSERT INTO assets (${assetColumns.join(', ')}) VALUES (${assetColumns.map(() => '?').join(', ')})`,
+        values(assetColumns),
+      );
+    }
+  }
+  const before = new Map(activities.map((a) => [String(a['id']), a]));
+  for (const row of result.activities) {
+    const old = before.get(String(row['id']));
+    if (old && old['location_id'] != null) {
+      await tx.execute('UPDATE activities SET asset_id = ?, location_id = NULL WHERE id = ?', [
+        row['asset_id'] ?? null,
+        String(row['id']),
+      ]);
+    }
+  }
+  await tx.execute('DELETE FROM locations');
+}
 
 export const BASELINE_VERSION = 1;
 

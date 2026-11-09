@@ -7,6 +7,7 @@ import type {
   AttachmentId,
   AttachmentSubject,
   AssetId,
+  AssetKind,
   AssetStatus,
   AuditEvent,
   Category,
@@ -19,8 +20,6 @@ import type {
   ReminderId,
   Instant,
   LocalDate,
-  Location,
-  LocationId,
   Measurement,
   Occurrence,
   OccurrenceId,
@@ -46,7 +45,6 @@ export interface Page {
 export interface ActivityFilter extends Page {
   readonly type?: ActivityType | undefined;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
   readonly assetId?: AssetId | undefined;
   readonly includeArchived?: boolean | undefined;
   readonly search?: string | undefined;
@@ -62,7 +60,10 @@ export interface ActivityRepository {
 export interface AssetFilter extends Page {
   readonly status?: AssetStatus | undefined;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  /** Only things inside this place. */
+  readonly parentId?: AssetId | undefined;
+  /** Only these kinds; omit for every kind (items and places). */
+  readonly kinds?: readonly AssetKind[] | undefined;
   readonly search?: string | undefined;
 }
 
@@ -78,13 +79,6 @@ export interface CategoryRepository {
   list(): Promise<Category[]>;
   save(category: Category): Promise<void>;
   delete(id: CategoryId): Promise<void>;
-}
-
-export interface LocationRepository {
-  getById(id: LocationId): Promise<Location | null>;
-  list(): Promise<Location[]>;
-  save(location: Location): Promise<void>;
-  delete(id: LocationId): Promise<void>;
 }
 
 export interface ScheduleRepository {

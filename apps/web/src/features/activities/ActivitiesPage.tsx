@@ -9,11 +9,11 @@ import {
   resumeActivitySchedule,
   unarchiveActivity,
 } from '@tend/application';
-import type { CategoryId, LocationId, Result } from '@tend/domain';
+import type { AssetId, CategoryId, Result } from '@tend/domain';
 import { useApp } from '../../app/providers/AppProvider';
 import { describeError, formatDate, useAction, useLiveQuery } from '../../shared/hooks';
 import { AttachmentsSection } from '../attachments/AttachmentsSection';
-import { CategorySelect, LocationSelect } from '../../shared/ui/pickers';
+import { CategorySelect, PlaceSelect } from '../../shared/ui/pickers';
 import { ConfirmDelete } from '../../shared/ui/ConfirmDelete';
 import { LogDoneForm } from './LogDoneForm';
 
@@ -52,7 +52,7 @@ export function ActivitiesPage() {
         search: search || undefined,
         includeArchived: showArchived,
         categoryId: categoryFilter ? (categoryFilter as CategoryId) : undefined,
-        locationId: locationFilter ? (locationFilter as LocationId) : undefined,
+        placeId: locationFilter ? (locationFilter as AssetId) : undefined,
       }),
     `s:${search}|${showArchived}|${categoryFilter}|${locationFilter}`,
   );
@@ -93,7 +93,7 @@ export function ActivitiesPage() {
           onChange={setCategoryFilter}
           className="mt-1 block field"
         />
-        <LocationSelect
+        <PlaceSelect
           label="Place"
           empty="All places"
           value={locationFilter}

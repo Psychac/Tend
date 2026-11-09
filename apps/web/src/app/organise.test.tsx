@@ -81,7 +81,7 @@ describe('using categories and places', () => {
     await user.click(await screen.findByRole('link', { name: 'New activity' }));
     await user.type(await screen.findByLabelText('Name'), 'Wipe counters');
     await user.selectOptions(screen.getByLabelText('Category'), 'Cleaning');
-    await user.selectOptions(screen.getByLabelText('Place'), 'Kitchen');
+    await user.selectOptions(screen.getByLabelText('Applies to (optional)'), 'Kitchen');
     await user.click(screen.getByRole('button', { name: 'Create activity' }));
 
     await user.click(await screen.findByRole('link', { name: 'New activity' }));

@@ -20,7 +20,6 @@ import {
   type AssetId,
   type CategoryId,
   type LocalDate,
-  type LocationId,
   type MeasurementRequirement,
   type Money,
   type Priority,
@@ -29,6 +28,7 @@ import {
 } from '@tend/domain';
 import { parseScheduleDates, type ScheduleInput } from './activities';
 import { auditEvent, found, transact, type Deps } from './deps';
+import { checkParentPlace } from './organise';
 import { ensureOccurrences, lastResolvedOn, usageReading } from './generation';
 
 export interface ChecklistEdit {
@@ -46,7 +46,6 @@ export interface UpdateActivityInput {
   readonly priority?: Priority | undefined;
   readonly estimatedMinutes?: number | undefined;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
   readonly assetId?: AssetId | undefined;
   readonly checklist?: readonly ChecklistEdit[] | undefined;
   readonly measurementRequirements?: readonly MeasurementRequirement[] | undefined;
@@ -69,9 +68,6 @@ export async function updateActivity(
     if (input.categoryId && !(await repos.categories.getById(input.categoryId))) {
       return err(notFoundError('Category', input.categoryId));
     }
-    if (input.locationId && !(await repos.locations.getById(input.locationId))) {
-      return err(notFoundError('Location', input.locationId));
-    }
     if (input.assetId && !(await repos.assets.getById(input.assetId))) {
       return err(notFoundError('Asset', input.assetId));
     }
@@ -85,7 +81,6 @@ export async function updateActivity(
       description: input.description,
       type: input.type,
       categoryId: input.categoryId,
-      locationId: input.locationId,
       assetId: input.assetId,
       priority: input.priority,
       estimatedMinutes: input.estimatedMinutes,
@@ -243,7 +238,8 @@ export interface UpdateAssetInput {
   readonly assetId: AssetId;
   readonly name: string;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  /** The place it sits in. */
+  readonly parentId?: AssetId | undefined;
   readonly notes?: string | undefined;
   readonly vendor?: string | undefined;
   readonly purchaseDate?: string | undefined;
@@ -276,9 +272,8 @@ export async function updateAsset(deps: Deps, input: UpdateAssetInput): Promise<
     if (input.categoryId && !(await repos.categories.getById(input.categoryId))) {
       return err(notFoundError('Category', input.categoryId));
     }
-    if (input.locationId && !(await repos.locations.getById(input.locationId))) {
-      return err(notFoundError('Location', input.locationId));
-    }
+    const parent = await checkParentPlace(repos, input.parentId, existing.id);
+    if (!parent.ok) return parent;
 
     const validated = createAssetEntity({
       id: existing.id,
@@ -286,7 +281,8 @@ export async function updateAsset(deps: Deps, input: UpdateAssetInput): Promise<
       now,
       name: input.name,
       categoryId: input.categoryId,
-      locationId: input.locationId,
+      kind: existing.kind,
+      parentId: input.parentId,
       status: existing.status,
       purchase: {
         date: purchaseDate.value,

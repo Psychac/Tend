@@ -11,22 +11,23 @@ import {
   touch,
   validationError,
   type Asset,
+  type AssetId,
   type AssetCondition,
   type AssetStatus,
   type CategoryId,
-  type LocationId,
   type LocalDate,
   type Measurement,
   type Money,
   type Result,
 } from '@tend/domain';
 import { auditEvent, found, transact, type Deps } from './deps';
-import { locationPaths } from './organise';
+import { checkParentPlace, PLACE_KINDS, placePaths } from './organise';
 
 export interface CreateAssetInput {
   readonly name: string;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  /** The place it sits in. */
+  readonly parentId?: AssetId | undefined;
   readonly notes?: string | undefined;
   readonly vendor?: string | undefined;
   /** YYYY-MM-DD */
@@ -57,9 +58,8 @@ export async function createAsset(deps: Deps, input: CreateAssetInput): Promise<
     if (input.categoryId && !(await repos.categories.getById(input.categoryId))) {
       return err(notFoundError('Category', input.categoryId));
     }
-    if (input.locationId && !(await repos.locations.getById(input.locationId))) {
-      return err(notFoundError('Location', input.locationId));
-    }
+    const parent = await checkParentPlace(repos, input.parentId);
+    if (!parent.ok) return parent;
 
     const created = createAssetEntity({
       id: deps.ids.next<'Asset'>(),
@@ -67,7 +67,7 @@ export async function createAsset(deps: Deps, input: CreateAssetInput): Promise<
       now: deps.clock.now(),
       name: input.name,
       categoryId: input.categoryId,
-      locationId: input.locationId,
+      parentId: input.parentId,
       purchase: {
         date: purchaseDate.value,
         price: input.purchasePrice,
@@ -125,7 +125,8 @@ export interface AssetListItem {
 export interface AssetListOptions {
   readonly search?: string | undefined;
   readonly categoryId?: CategoryId | undefined;
-  readonly locationId?: LocationId | undefined;
+  /** Only things kept in this place. */
+  readonly parentId?: AssetId | undefined;
   /** Include retired and disposed assets. Off by default. */
   readonly includeInactive?: boolean | undefined;
 }
@@ -134,18 +135,19 @@ export async function listAssets(
   repos: Repositories,
   options: AssetListOptions = {},
 ): Promise<AssetListItem[]> {
-  const [assets, activities, categories, locations] = await Promise.all([
+  const [assets, activities, categories, places] = await Promise.all([
     repos.assets.list({
+      kinds: ['item'],
       search: options.search,
       categoryId: options.categoryId,
-      locationId: options.locationId,
+      parentId: options.parentId,
     }),
     repos.activities.list({}),
     repos.categories.list(),
-    repos.locations.list(),
+    repos.assets.list({ kinds: PLACE_KINDS }),
   ]);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  const paths = locationPaths(locations);
+  const paths = placePaths(places);
   const visible = assets.filter(
     (a) => options.includeInactive || a.status === 'active' || a.status === 'in_storage',
   );
@@ -160,7 +162,7 @@ export async function listAssets(
       return {
         asset,
         categoryName: asset.categoryId ? categoryName.get(asset.categoryId) : undefined,
-        locationPath: asset.locationId ? paths.get(asset.locationId) : undefined,
+        locationPath: asset.parentId ? paths.get(asset.parentId) : undefined,
         activityCount: activities.filter((a) => a.assetId === asset.id).length,
         latestReadings: [...latest.values()],
       };
@@ -186,8 +188,11 @@ export async function listReplacementPlan(
   options: { today: LocalDate; withinDays?: number | undefined },
 ): Promise<ReplacementPlanItem[]> {
   const horizon = addDays(options.today, options.withinDays ?? 365);
-  const [assets, locations] = await Promise.all([repos.assets.list({}), repos.locations.list()]);
-  const paths = locationPaths(locations);
+  const [assets, places] = await Promise.all([
+    repos.assets.list({ kinds: ['item'] }),
+    repos.assets.list({ kinds: PLACE_KINDS }),
+  ]);
+  const paths = placePaths(places);
   const items: ReplacementPlanItem[] = [];
   for (const asset of assets) {
     if (asset.status !== 'active' && asset.status !== 'in_storage') continue;
@@ -201,7 +206,7 @@ export async function listReplacementPlan(
       asset,
       replaceOn,
       reasons,
-      locationPath: asset.locationId ? paths.get(asset.locationId) : undefined,
+      locationPath: asset.parentId ? paths.get(asset.parentId) : undefined,
     });
   }
   // Dated items first, soonest first; undated (poor condition only) after, by name.

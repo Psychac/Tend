@@ -22,7 +22,6 @@ export interface IdGenerator {
 
 export type UserId = Id<'User'>;
 export type CategoryId = Id<'Category'>;
-export type LocationId = Id<'Location'>;
 export type AssetId = Id<'Asset'>;
 export type ActivityId = Id<'Activity'>;
 export type ScheduleId = Id<'Schedule'>;

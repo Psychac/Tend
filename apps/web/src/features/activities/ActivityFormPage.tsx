@@ -19,7 +19,6 @@ import {
   type LocalDate,
   type AssetId,
   type CategoryId,
-  type LocationId,
   type ActivityType,
   type IsoWeekday,
   type MeasurementRequirement,
@@ -31,7 +30,7 @@ import {
 } from '@tend/domain';
 import { useApp } from '../../app/providers/AppProvider';
 import { describeError, deviceTimeZone, useAction, useLiveQuery } from '../../shared/hooks';
-import { CategorySelect, LocationSelect } from '../../shared/ui/pickers';
+import { CategorySelect, ThingSelect } from '../../shared/ui/pickers';
 
 export interface ActivityFormInitial {
   readonly activity: Activity;
@@ -167,7 +166,6 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
   );
   const [assetId, setAssetId] = useState(original?.assetId ?? '');
   const [categoryId, setCategoryId] = useState<string>(original?.categoryId ?? '');
-  const [locationId, setLocationId] = useState<string>(original?.locationId ?? '');
   const [meterKey, setMeterKey] = useState(sd.meterKey);
   const [meterUnit, setMeterUnit] = useState(sd.meterUnit);
   const [usageEvery, setUsageEvery] = useState(sd.usageEvery);
@@ -185,7 +183,7 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
   const [readingKey, setReadingKey] = useState(sd.readingKey);
   const [comparator, setComparator] = useState<Comparator>(sd.comparator);
   const [threshold, setThreshold] = useState(sd.threshold);
-  const assets = useLiveQuery(({ repos }) => listAssets(repos));
+  const assets = useLiveQuery(({ repos }) => listAssets(repos, { includeInactive: true }));
   const otherActivities = useLiveQuery(async ({ repos }) =>
     (await repos.activities.list({})).filter((a) => a.id !== original?.id),
   );
@@ -285,7 +283,6 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
           priority,
           assetId: assetId ? (assetId as AssetId) : undefined,
           categoryId: categoryId ? (categoryId as CategoryId) : undefined,
-          locationId: locationId ? (locationId as LocationId) : undefined,
           estimatedMinutes: original.estimatedMinutes,
           checklist: checklistEdits,
           measurementRequirements: requirementList(),
@@ -337,7 +334,6 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
         measurementRequirements: requirementList(),
         assetId: assetId ? (assetId as AssetId) : undefined,
         categoryId: newCategoryId,
-        locationId: locationId ? (locationId as LocationId) : undefined,
         schedule: buildSchedule(),
         dueOn: repeat === 'none' && dueOn ? dueOn : undefined,
       }),
@@ -408,7 +404,9 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
             Every N units from a date, regardless of completion
           </option>
           <option value="after_completion">After I complete it (e.g. 30 days later)</option>
-          {assetId ? <option value="usage">By usage (e.g. every 5,000 km)</option> : null}
+          {assets.status === 'ready' && assets.data.some((a) => a.asset.id === assetId) ? (
+            <option value="usage">By usage (e.g. every 5,000 km)</option>
+          ) : null}
           {(otherActivities.status === 'ready' && otherActivities.data.length > 0) ||
           repeat === 'after_activity' ? (
             <option value="after_activity">After another activity is completed</option>
@@ -732,29 +730,15 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
 
         <div className="flex flex-wrap gap-4">
           <CategorySelect label="Category" value={categoryId} onChange={setCategoryId} />
-          <LocationSelect label="Place" value={locationId} onChange={setLocationId} />
-        </div>
-
-        <label className="block text-sm">
-          Asset (optional)
-          <select
+          <ThingSelect
+            label="Applies to (optional)"
             value={assetId}
-            onChange={(e) => {
-              setAssetId(e.target.value);
-              if (!e.target.value && repeat === 'usage') setRepeat('none');
+            onChange={(id) => {
+              setAssetId(id);
+              if (!id && repeat === 'usage') setRepeat('none');
             }}
-            className={field}
-          >
-            <option value="">None</option>
-            {assets.status === 'ready'
-              ? assets.data.map((a) => (
-                  <option key={a.asset.id} value={a.asset.id}>
-                    {a.asset.name}
-                  </option>
-                ))
-              : null}
-          </select>
-        </label>
+          />
+        </div>
 
         <label className="block text-sm">
           Checklist (one item per line, optional)

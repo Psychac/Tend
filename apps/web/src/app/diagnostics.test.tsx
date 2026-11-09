@@ -96,7 +96,7 @@ describe('diagnostics in settings', () => {
     const heading = await screen.findByRole('heading', { name: 'Diagnostics' });
     const section = heading.closest('section')!;
     const format = await within(section).findByText('Data format');
-    expect(format.nextSibling).toHaveTextContent(/^1 of 1$/);
+    expect(format.nextSibling).toHaveTextContent(/^2 of 2$/);
 
     await user.click(within(section).getByRole('button', { name: 'Copy diagnostics' }));
     expect(await within(section).findByText('Diagnostics copied.')).toBeInTheDocument();
