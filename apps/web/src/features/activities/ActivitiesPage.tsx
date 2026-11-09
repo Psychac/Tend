@@ -47,8 +47,9 @@ export function ActivitiesPage() {
     if (!r.ok) setError(describeError(r.error));
   }
   const activities = useLiveQuery(
-    ({ repos }) =>
+    ({ repos, deps }) =>
       listActivities(repos, {
+        now: deps.clock.now(),
         search: search || undefined,
         includeArchived: showArchived,
         categoryId: categoryFilter ? (categoryFilter as CategoryId) : undefined,

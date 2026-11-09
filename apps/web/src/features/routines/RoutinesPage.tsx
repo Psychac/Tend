@@ -15,11 +15,11 @@ const ROUTINE_TYPES: readonly ActivityType[] = ['routine', 'administrative', 'cu
  * separate entity: use the `custom` type and a category of your own (G-15).
  */
 export function RoutinesPage() {
-  const items = useLiveQuery(async ({ repos }) => {
+  const items = useLiveQuery(async ({ repos, deps }) => {
     const digital = (await listCategories(repos)).find(
       (c) => c.category.name.trim().toLowerCase() === DIGITAL_CATEGORY.toLowerCase(),
     )?.category.id;
-    const list = await listActivities(repos, {});
+    const list = await listActivities(repos, { now: deps.clock.now() });
     return list
       .filter(
         ({ activity }) =>

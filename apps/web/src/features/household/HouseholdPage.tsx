@@ -25,14 +25,14 @@ const byDue = (a: ActivityListItem, b: ActivityListItem) =>
  * and cleaning tasks. Digital items are left to their own page.
  */
 export function HouseholdPage() {
-  const groups = useLiveQuery(async ({ repos }) => {
+  const groups = useLiveQuery(async ({ repos, deps }) => {
     const categories = await listCategories(repos);
     const idOf = (name: string) =>
       categories.find((c) => c.category.name.trim().toLowerCase() === name.toLowerCase())?.category
         .id;
     const household = idOf(HOUSEHOLD_CATEGORY);
     const digital = idOf(DIGITAL_CATEGORY);
-    const list = await listActivities(repos, {});
+    const list = await listActivities(repos, { now: deps.clock.now() });
     const mine = list.filter(
       ({ activity, locationPath }) =>
         activity.archivedAt === undefined &&

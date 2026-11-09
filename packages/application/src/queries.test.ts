@@ -40,14 +40,14 @@ describe('getDashboard', () => {
 
     const d = await getDashboard(h.repos, h.clock, { timeZone: KOLKATA });
     expect(d.today).toBe('2026-11-13');
-    expect(d.overdue.map((i) => [i.dueOn, i.daysLate])).toEqual([
-      ['2026-11-05', 8],
-      ['2026-11-12', 1],
+    // A pile of misses folds into the latest overdue date, with the rest counted.
+    expect(d.overdue.map((i) => [i.dueOn, i.daysLate, i.missedBefore])).toEqual([
+      ['2026-11-12', 1, 1],
     ]);
     expect(d.dueToday).toEqual([]);
     // The activity already has items due, so its later ones fold into the last of them.
     expect(d.upcoming).toEqual([]);
-    expect(d.overdue.map((i) => i.laterCount)).toEqual([0, 2]);
+    expect(d.overdue.map((i) => i.laterCount)).toEqual([2]);
   });
 
   it('shows a repeating activity once under coming up, with the rest counted', async () => {
@@ -163,13 +163,15 @@ describe('listActivities', () => {
     const old = must(await createActivity(h.deps, { name: 'Old chore', type: 'routine' }));
     must(await archiveActivity(h.deps, { activityId: old.activity.id }));
 
-    const all = await listActivities(h.repos);
+    const all = await listActivities(h.repos, { now: h.clock.now() });
     expect(all.map((i) => [i.activity.name, i.nextDueOn ?? null, i.schedules.length])).toEqual([
       ['Buy gift', null, 0],
       ['Clean AC filter', '2026-11-05', 1],
     ]);
-    const found = await listActivities(h.repos, { search: 'ac f' });
+    const found = await listActivities(h.repos, { now: h.clock.now(), search: 'ac f' });
     expect(found.map((i) => i.activity.name)).toEqual(['Clean AC filter']);
-    expect(await listActivities(h.repos, { includeArchived: true })).toHaveLength(3);
+    expect(
+      await listActivities(h.repos, { now: h.clock.now(), includeArchived: true }),
+    ).toHaveLength(3);
   });
 });

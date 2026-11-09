@@ -7,7 +7,6 @@ import {
   newMeta,
   type Activity,
   type Instant,
-  type LocalDate,
   type Measurement,
   type Occurrence,
   type Schedule,
@@ -16,31 +15,6 @@ import {
 import type { Deps } from './deps';
 
 const OUTSTANDING = ['pending', 'snoozed'] as const;
-
-/**
- * The most recent date work was resolved: the latest completion or skip.
- * Used to restart completion-interval schedules.
- */
-export async function lastResolvedOn(
-  repos: Repositories,
-  schedule: Schedule,
-): Promise<LocalDate | undefined> {
-  const [completion] = await repos.completions.list({
-    activityId: schedule.activityId,
-    limit: 1,
-  });
-  const [skipped] = await repos.occurrences.list({
-    activityId: schedule.activityId,
-    status: ['skipped'],
-    order: 'due_desc',
-    limit: 1,
-  });
-  const dates = [
-    completion && localDateOf(completion.completedAt, schedule.timeZone),
-    skipped?.resolvedAt && localDateOf(skipped.resolvedAt, schedule.timeZone),
-  ].filter((d): d is LocalDate => d !== undefined && d !== null);
-  return dates.length > 0 ? dates.reduce((a, b) => (a >= b ? a : b)) : undefined;
-}
 
 /**
  * Meter readings for a usage schedule. The last service reading is the most
@@ -184,17 +158,20 @@ export async function triggerConditionSchedules(
 }
 
 /**
- * Creates and saves whichever occurrences the schedule is missing. Idempotent:
- * existing occurrences (of any status, from today on) are never duplicated.
+ * Creates the next occurrence of a usage schedule when the latest meter reading says it is due.
+ * Rule-based schedules store nothing (their dates are derived, see due.ts), and event and
+ * condition schedules are created by `triggerEventSchedules` and `triggerConditionSchedules`.
+ * Idempotent: a usage schedule keeps at most one open occurrence.
  */
 export async function ensureOccurrences(
   deps: Deps,
   repos: Repositories,
   activity: Activity,
   schedule: Schedule,
-  hint: { lastResolvedOn?: LocalDate } = {},
 ): Promise<Occurrence[]> {
   if (schedule.pausedAt !== undefined || activity.archivedAt !== undefined) return [];
+  const strategy = schedule.strategy;
+  if (strategy.kind !== 'usage') return [];
 
   const now = deps.clock.now();
   const today = localDateOf(now, schedule.timeZone);
@@ -202,40 +179,13 @@ export async function ensureOccurrences(
     activityId: schedule.activityId,
     status: OUTSTANDING,
   });
-  // Completion-interval and usage schedules have at most one open occurrence at a time.
-  if (
-    (schedule.strategy.kind === 'completion_interval' || schedule.strategy.kind === 'usage') &&
-    outstanding.some((o) => o.scheduleId === schedule.id)
-  ) {
-    return [];
-  }
-  const upcoming = await repos.occurrences.list({
-    activityId: schedule.activityId,
-    dueFrom: today,
-  });
+  if (outstanding.some((o) => o.scheduleId === schedule.id)) return [];
 
+  // Usage occurrences are always due "today".
   const dueDates = missingDueDates(schedule, {
     today,
-    // Usage occurrences are always due "today"; the one-open-at-a-time rule above
-    // already prevents duplicates, so a resolved same-day occurrence must not block a new one.
-    existingDueDates:
-      schedule.strategy.kind === 'usage'
-        ? []
-        : [...outstanding, ...upcoming]
-            // Superseded work no longer counts: its date may legitimately return (for example
-            // when an archived activity is restored). Cancelled work still does, so a date the
-            // person removed is not generated again.
-            .filter((o) => o.status !== 'superseded')
-            // A moved item still stands for the date the schedule produced.
-            .flatMap((o) => (o.ruleDueOn ? [o.dueOn, o.ruleDueOn] : [o.dueOn])),
-    lastResolvedOn:
-      schedule.strategy.kind === 'completion_interval'
-        ? (hint.lastResolvedOn ?? (await lastResolvedOn(repos, schedule)))
-        : undefined,
-    usage:
-      schedule.strategy.kind === 'usage'
-        ? await usageReading(repos, activity, schedule.strategy.meterKey)
-        : undefined,
+    existingDueDates: [],
+    usage: await usageReading(repos, activity, strategy.meterKey),
   });
 
   const created: Occurrence[] = [];

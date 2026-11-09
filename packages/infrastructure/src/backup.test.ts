@@ -79,7 +79,7 @@ describe('export', () => {
     expect(backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     expect(backup.counts.activities).toBe(1);
     expect(backup.counts.completions).toBe(1);
-    expect(backup.counts.occurrences).toBeGreaterThan(1);
+    expect(backup.counts.schedules).toBe(1);
     expect(backup.checksum).toMatch(/^[0-9a-f]{64}$/);
   });
 

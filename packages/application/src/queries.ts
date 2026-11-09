@@ -1,4 +1,5 @@
 import type { Repositories } from '@tend/contracts';
+import { listDue, listEnded } from './due';
 import { PLACE_KINDS, placePaths } from './organise';
 import {
   addDays,
@@ -70,9 +71,8 @@ export async function getDashboard(
   const today = localDateOf(clock.now(), options.timeZone);
   const horizon = addDays(today, options.upcomingDays ?? 14);
 
-  const [outstanding, missedAll, activities, schedules, completions] = await Promise.all([
-    repos.occurrences.list({ status: ['pending', 'snoozed'] }),
-    repos.occurrences.list({ status: ['missed'] }),
+  const [due, activities, schedules, completions] = await Promise.all([
+    listDue(repos, clock.now()),
     repos.activities.list({ includeArchived: true }),
     repos.schedules.list(),
     repos.completions.list({ limit: options.recentLimit ?? 5 }),
@@ -80,29 +80,14 @@ export async function getDashboard(
   const activityById = new Map(activities.map((a) => [a.id, a]));
   const scheduleById = new Map(schedules.map((s) => [s.id, s]));
 
-  const lastDone = new Map<ActivityId, Instant>();
   const items: OccurrenceItem[] = [];
-  for (const occurrence of outstanding) {
+  for (const { occurrence, missedBefore } of due) {
     const activity = activityById.get(occurrence.activityId);
     if (!activity || activity.archivedAt !== undefined) continue;
     const schedule = occurrence.scheduleId ? scheduleById.get(occurrence.scheduleId) : undefined;
     const timing = classifyOccurrence(occurrence, schedule?.policy.graceDays ?? 0, today);
     if (!timing) continue;
     const dueOn = effectiveDueOn(occurrence);
-    let missedBefore = 0;
-    if (dueOn < today) {
-      if (!lastDone.has(activity.id)) {
-        const [last] = await repos.completions.list({ activityId: activity.id, limit: 1 });
-        lastDone.set(activity.id, last?.completedAt ?? ('' as Instant));
-      }
-      const since = lastDone.get(activity.id)!;
-      missedBefore = missedAll.filter(
-        (m) =>
-          m.activityId === activity.id &&
-          m.dueOn < dueOn &&
-          (m.resolvedAt ?? m.meta.updatedAt) > since,
-      ).length;
-    }
     items.push({
       occurrence,
       activity,
@@ -172,20 +157,22 @@ export interface ActivityListOptions {
   /** Only activities about this place, or about something kept in it. */
   readonly placeId?: AssetId | undefined;
   readonly includeArchived?: boolean | undefined;
+  /** The current moment; what is due and what was missed depend on it. */
+  readonly now: Instant;
 }
 
 export async function listActivities(
   repos: Repositories,
-  options: ActivityListOptions = {},
+  options: ActivityListOptions,
 ): Promise<ActivityListItem[]> {
-  const [found, schedules, outstanding, categories, things] = await Promise.all([
+  const [found, schedules, due, categories, things] = await Promise.all([
     repos.activities.list({
       search: options.search,
       categoryId: options.categoryId,
       includeArchived: options.includeArchived,
     }),
     repos.schedules.list(),
-    repos.occurrences.list({ status: ['pending', 'snoozed'] }),
+    listDue(repos, options.now),
     repos.categories.list(),
     repos.assets.list({}),
   ]);
@@ -202,10 +189,10 @@ export async function listActivities(
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const paths = placePaths(things.filter((t) => t.kind !== 'item'));
   const nextByActivity = new Map<ActivityId, LocalDate>();
-  for (const o of outstanding) {
-    const due = effectiveDueOn(o);
+  for (const { occurrence: o } of due) {
+    const dueOn = effectiveDueOn(o);
     const current = nextByActivity.get(o.activityId);
-    if (!current || due < current) nextByActivity.set(o.activityId, due);
+    if (!current || dueOn < current) nextByActivity.set(o.activityId, dueOn);
   }
   const items: ActivityListItem[] = [];
   for (const activity of activities) {
@@ -260,6 +247,8 @@ export interface HistoryOptions {
   readonly kind?: 'completed' | 'skipped' | 'missed' | 'cancelled' | undefined;
   readonly limit?: number | undefined;
   readonly offset?: number | undefined;
+  /** The current moment; what is due and what was missed depend on it. */
+  readonly now: Instant;
   /** Needed to read dates in the user's own zone. */
   readonly timeZone: TimeZoneId;
 }
@@ -287,6 +276,9 @@ export async function getHistory(
   const wantMissed = options.kind === undefined || options.kind === 'missed';
   const wantCancelled = options.kind === undefined || options.kind === 'cancelled';
 
+  const ended = await listEnded(repos, options.now, {
+    activityId: options.activityId,
+  });
   const [activities, completions, skipped, missed, cancelled, voids] = await Promise.all([
     repos.activities.list({ includeArchived: true }),
     wantCompleted
@@ -348,6 +340,20 @@ export async function getHistory(
         measurements: measurements.filter((m) => m.completionId === completion.id),
       };
     }),
+    ...ended
+      .filter(
+        (e) =>
+          (e.kind === 'skipped' && wantSkipped) ||
+          (e.kind === 'missed' && wantMissed) ||
+          (e.kind === 'cancelled' && wantCancelled),
+      )
+      .map((e): HistoryEntry => ({
+        kind: e.kind,
+        at: e.at,
+        activityId: e.occurrence.activityId,
+        activityName: nameOf.get(e.occurrence.activityId) ?? 'Deleted activity',
+        occurrence: e.occurrence,
+      })),
     ...skipped.map((occurrence): HistoryEntry => ({
       kind: 'skipped',
       at: occurrence.resolvedAt ?? occurrence.meta.updatedAt,

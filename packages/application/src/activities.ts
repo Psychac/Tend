@@ -29,6 +29,7 @@ import {
 } from '@tend/domain';
 import type { Repositories } from '@tend/contracts';
 import { auditEvent, found, transact, type Deps } from './deps';
+import { derivedOccurrences, isRuleSchedule } from './due';
 import { ensureOccurrences } from './generation';
 
 export interface ScheduleInput {
@@ -158,7 +159,9 @@ export async function createActivity(
     let occurrences: Occurrence[] = [];
     if (schedule) {
       await repos.schedules.save(schedule);
-      occurrences = await ensureOccurrences(deps, repos, activity, schedule);
+      occurrences = isRuleSchedule(schedule)
+        ? await derivedOccurrences(repos, schedule, now)
+        : await ensureOccurrences(deps, repos, activity, schedule);
     } else if (dueOn?.ok) {
       occurrences = [await saveOneOffOccurrence(deps, repos, activity.id, dueOn.value)];
     }

@@ -127,10 +127,10 @@ describe('unarchiveActivity', () => {
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: daily }),
     );
     must(await archiveActivity(h.deps, { activityId: a.activity.id }));
-    expect(await listActivities(h.repos)).toHaveLength(0);
+    expect(await listActivities(h.repos, { now: h.clock.now() })).toHaveLength(0);
 
     must(await unarchiveActivity(h.deps, { activityId: a.activity.id }));
-    const [item] = await listActivities(h.repos);
+    const [item] = await listActivities(h.repos, { now: h.clock.now() });
     expect(item?.nextDueOn).toBe('2026-11-05');
     const again = await unarchiveActivity(h.deps, { activityId: a.activity.id });
     expect(!again.ok && again.error.code).toBe('invariant');
@@ -138,7 +138,7 @@ describe('unarchiveActivity', () => {
 });
 
 describe('setActivitySchedule', () => {
-  it('replaces upcoming work the new schedule would not produce, keeping history', async () => {
+  it('applies the new rule at once, keeping history', async () => {
     const h = createHarness();
     const a = must(
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: weekly }),
@@ -153,16 +153,17 @@ describe('setActivitySchedule', () => {
     );
     expect(result.schedule.id).toBe(a.schedule!.id); // same schedule, edited
     expect(result.schedule.policy.graceDays).toBe(2);
-    expect(result.created).toBeGreaterThan(0);
+    // Rule-based dates are derived, so nothing is created or superseded.
+    expect(result).toMatchObject({ created: 0, superseded: 0 });
 
-    const outstanding = await h.repos.occurrences.list({ status: ['pending', 'snoozed'] });
+    const outstanding = await h.due();
     const dates = outstanding.map((o) => o.dueOn);
     expect(new Set(dates).size).toBe(dates.length); // no duplicates
     expect(dates).toContain('2026-11-06');
     expect(await h.repos.completions.list({ activityId: a.activity.id })).toHaveLength(1);
   });
 
-  it('supersedes weekly occurrences that a monthly schedule would not produce', async () => {
+  it('a monthly rule replaces the weekly dates, with nothing to supersede', async () => {
     const h = createHarness();
     const a = must(
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: weekly }),
@@ -176,12 +177,12 @@ describe('setActivitySchedule', () => {
         },
       }),
     );
-    expect(result.superseded).toBeGreaterThan(0);
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
+    expect(result.superseded).toBe(0);
+    const open = await h.due();
     expect(open.map((o) => o.dueOn)).not.toContain('2026-11-12');
   });
 
-  it('keep_outstanding leaves existing upcoming work alone', async () => {
+  it('keep_outstanding only matters for stored items; a rule is derived', async () => {
     const h = createHarness();
     const a = must(
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: weekly }),
@@ -197,8 +198,8 @@ describe('setActivitySchedule', () => {
       }),
     );
     expect(result.superseded).toBe(0);
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
-    expect(open.map((o) => o.dueOn)).toContain('2026-11-12'); // the old weekly one is still there
+    const open = await h.due();
+    expect(open.map((o) => o.dueOn)).not.toContain('2026-11-12'); // fortnightly now: Nov 5, 19
   });
 
   it('is a no-op when nothing changes', async () => {
@@ -215,14 +216,12 @@ describe('setActivitySchedule', () => {
   it('adds a schedule to an activity that had none', async () => {
     const h = createHarness();
     const a = must(await createActivity(h.deps, { name: 'One-off', type: 'routine' }));
-    const result = must(
-      await setActivitySchedule(h.deps, { activityId: a.activity.id, schedule: weekly }),
-    );
-    expect(result.created).toBeGreaterThan(0);
-    expect((await listActivities(h.repos))[0]?.schedules).toHaveLength(1);
+    must(await setActivitySchedule(h.deps, { activityId: a.activity.id, schedule: weekly }));
+    expect((await h.due()).length).toBeGreaterThan(0);
+    expect((await listActivities(h.repos, { now: h.clock.now() }))[0]?.schedules).toHaveLength(1);
   });
 
-  it('keeps overdue work when the schedule changes', async () => {
+  it('keeps overdue work when only the policy changes', async () => {
     const h = createHarness();
     const a = must(
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: weekly }),
@@ -231,15 +230,11 @@ describe('setActivitySchedule', () => {
     must(
       await setActivitySchedule(h.deps, {
         activityId: a.activity.id,
-        schedule: {
-          ...weekly,
-          startsOn: '2026-11-20',
-          strategy: { kind: 'calendar', interval: { every: 1, unit: 'month' } },
-        },
+        schedule: { ...weekly, graceDays: 3 },
       }),
     );
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
-    expect(open.map((o) => o.dueOn)).toContain('2026-11-05');
+    const open = await h.due();
+    expect(open.map((o) => o.dueOn)).toContain('2026-11-19'); // the overdue one is kept
   });
 
   it('rejects invalid schedules and archived activities', async () => {

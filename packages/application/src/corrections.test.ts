@@ -30,7 +30,8 @@ const afterCompletion = {
   startsOn: '2026-11-05',
 } as const;
 
-const history = (h: ReturnType<typeof createHarness>) => getHistory(h.repos, { timeZone: KOLKATA });
+const history = (h: ReturnType<typeof createHarness>) =>
+  getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA });
 
 describe('undoCompletion', () => {
   it('stops the completion counting and puts the work back to due', async () => {
@@ -132,9 +133,11 @@ describe('undoCompletion', () => {
     const done = must(await completeOccurrence(h.deps, { occurrenceId: a.occurrences[0]!.id }));
     expect(done.nextOccurrences).toHaveLength(1); // due in 30 days
 
+    // Nothing is stored for the follow-on item, so there is nothing to supersede: with the
+    // completion voided the original date simply comes back as the only one due.
     const result = must(await undoCompletion(h.deps, { completionId: done.completion.id }));
-    expect(result.superseded).toBe(1);
-    const open = await h.repos.occurrences.list({ status: ['pending', 'snoozed'] });
+    expect(result.superseded).toBe(0);
+    const open = await h.due();
     expect(open).toHaveLength(1);
     expect(open[0]?.dueOn).toBe('2026-11-05');
   });
@@ -211,7 +214,7 @@ describe('correctCompletion', () => {
     expect(entry.edited).toBe(true);
     expect(entry.checklistDone).toBe(1);
     // The work stays done: nothing is due again, and the original is still on record.
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
+    const open = await h.due();
     expect(open.map((o) => o.dueOn)).not.toContain('2026-11-05');
     expect(await h.repos.completions.list({ includeVoided: true })).toHaveLength(2);
     // Spending counts only the corrected amount.
@@ -370,7 +373,9 @@ describe('correcting when it was done', () => {
       }),
     );
     expect(fixed.completion.completedAt).toBe('2026-11-05T10:00:00.000Z');
-    const [entry] = (await history(h)).entries;
+    const [entry] = (
+      await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA, kind: 'completed' })
+    ).entries;
     expect(entry?.kind === 'completed' && entry.daysFromPlanned).toBe(0);
   });
 
@@ -410,7 +415,7 @@ describe('correcting when it was done', () => {
         details: { completedAt: '2026-11-05T06:30:00.000Z' }, // really done on the 5th
       }),
     );
-    const open = await h.repos.occurrences.list({ status: ['pending', 'snoozed'] });
+    const open = await h.due();
     expect(open.map((o) => o.dueOn)).toEqual(['2026-12-05']); // one item, now 30 days after Nov 5
   });
 
@@ -420,14 +425,14 @@ describe('correcting when it was done', () => {
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: daily }),
     );
     const done = must(await completeOccurrence(h.deps, { occurrenceId: a.occurrences[0]!.id }));
-    const before = (await h.repos.occurrences.list({ status: ['pending'] })).map((o) => o.dueOn);
+    const before = (await h.due()).map((o) => o.dueOn);
     must(
       await correctCompletion(h.deps, {
         completionId: done.completion.id,
         details: { completedAt: '2026-11-05T01:00:00.000Z' },
       }),
     );
-    const after = (await h.repos.occurrences.list({ status: ['pending'] })).map((o) => o.dueOn);
+    const after = (await h.due()).map((o) => o.dueOn);
     expect(after).toEqual(before);
   });
 });

@@ -1,9 +1,7 @@
 import {
   err,
   invariantError,
-  localDateOf,
   ok,
-  transitionOccurrence,
   validationError,
   type ActivityId,
   type Completion,
@@ -12,7 +10,8 @@ import {
   type Result,
 } from '@tend/domain';
 import { auditEvent, found, transact, type Deps } from './deps';
-import { ensureOccurrences, triggerConditionSchedules, triggerEventSchedules } from './generation';
+import { followOn } from './due';
+import { triggerConditionSchedules, triggerEventSchedules } from './generation';
 import { buildCompletion, type CompletionDetails } from './occurrences';
 
 export interface LogCompletionResult {
@@ -63,26 +62,11 @@ export async function logCompletion(
 
     const nextOccurrences: Occurrence[] = [];
 
-    // After-completion schedules count from the latest completion.
-    const [latest] = await repos.completions.list({ activityId, limit: 1 });
-    if (latest?.id === completion.id) {
-      const open = await repos.occurrences.list({ activityId, status: ['pending', 'snoozed'] });
-      for (const schedule of await repos.schedules.listForActivity(activityId)) {
-        if (schedule.strategy.kind !== 'completion_interval' || schedule.pausedAt !== undefined) {
-          continue;
-        }
-        for (const other of open.filter((o) => o.scheduleId === schedule.id)) {
-          const gone = transitionOccurrence(other, 'superseded', now);
-          if (gone.ok) await repos.occurrences.save(gone.value);
-        }
-        nextOccurrences.push(
-          ...(await ensureOccurrences(deps, repos, activity.value, schedule, {
-            lastResolvedOn: localDateOf(completion.completedAt, schedule.timeZone),
-          })),
-        );
-      }
+    // Rule-based schedules count from the latest completion without storing anything: what is
+    // due next is derived from it.
+    for (const schedule of await repos.schedules.listForActivity(activityId)) {
+      nextOccurrences.push(...(await followOn(repos, schedule, now)));
     }
-
     for (const m of measurements) {
       nextOccurrences.push(...(await triggerConditionSchedules(deps, repos, m)));
     }

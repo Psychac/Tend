@@ -1,4 +1,5 @@
 import type { Repositories } from '@tend/contracts';
+import { listDue, listEnded } from './due';
 import {
   addDays,
   classifyOccurrence,
@@ -71,10 +72,12 @@ export async function getCalendarMonth(
   options: CalendarOptions,
 ): Promise<CalendarMonth> {
   const { first, last } = gridRange(options.year, options.month);
-  const [activities, schedules, outstanding, skipped, completions] = await Promise.all([
+  const now = startOfDayInstant(options.today, options.timeZone);
+  const [activities, schedules, due, ended, skipped, completions] = await Promise.all([
     repos.activities.list({ includeArchived: true }),
     repos.schedules.list(),
-    repos.occurrences.list({ status: ['pending', 'snoozed'] }),
+    listDue(repos, now),
+    listEnded(repos, now, { dueFrom: first, dueTo: last }),
     repos.occurrences.list({ status: ['skipped'], dueFrom: first, dueTo: last }),
     repos.completions.list({
       from: startOfDayInstant(first, options.timeZone),
@@ -93,7 +96,7 @@ export async function getCalendarMonth(
   /** `activityId|date` pairs that are already represented, so projections never duplicate them. */
   const covered = new Set<string>();
 
-  for (const o of outstanding) {
+  for (const { occurrence: o } of due) {
     const activity = activityById.get(o.activityId);
     if (!activity || activity.archivedAt !== undefined) continue;
     const due = effectiveDueOn(o);
@@ -111,7 +114,10 @@ export async function getCalendarMonth(
     });
   }
 
-  for (const o of skipped) {
+  for (const o of [
+    ...skipped,
+    ...ended.filter((e) => e.kind === 'skipped').map((e) => e.occurrence),
+  ]) {
     covered.add(`${o.activityId}|${o.dueOn}`);
     put(o.dueOn, {
       kind: 'skipped',

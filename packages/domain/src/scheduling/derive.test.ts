@@ -12,6 +12,7 @@ const weekly: Schedule = {
   policy: { graceDays: 0 },
   timeZone: 'UTC' as never,
   startsOn: d('2026-11-02'),
+  baselineOn: d('2026-11-02'),
 };
 
 const base = { schedule: weekly, today: d('2026-11-23'), baseline: d('2026-11-02') };

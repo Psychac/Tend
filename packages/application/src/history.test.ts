@@ -48,7 +48,7 @@ describe('getHistory', () => {
     h.clock.set('2026-11-06T06:30:00.000Z');
     must(await skipOccurrence(h.deps, { occurrenceId: a.occurrences[1]!.id }));
 
-    const page = await getHistory(h.repos, { timeZone: KOLKATA });
+    const page = await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA });
     expect(page.entries.map((e) => e.kind)).toEqual(['skipped', 'completed']);
     expect(page.hasMore).toBe(false);
 
@@ -70,7 +70,7 @@ describe('getHistory', () => {
     h.clock.set('2026-11-08T06:30:00.000Z');
     must(await completeOccurrence(h.deps, { occurrenceId: a.occurrences[0]!.id }));
 
-    const [entry] = (await getHistory(h.repos, { timeZone: KOLKATA })).entries;
+    const [entry] = (await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA })).entries;
     expect(entry?.kind === 'completed' && entry.daysFromPlanned).toBe(3);
   });
 
@@ -82,9 +82,19 @@ describe('getHistory', () => {
     must(await skipOccurrence(h.deps, { occurrenceId: b.occurrences[0]!.id }));
 
     expect(
-      (await getHistory(h.repos, { timeZone: KOLKATA, activityId: a.activity.id })).entries,
+      (
+        await getHistory(h.repos, {
+          now: h.clock.now(),
+          timeZone: KOLKATA,
+          activityId: a.activity.id,
+        })
+      ).entries,
     ).toHaveLength(1);
-    const skippedOnly = await getHistory(h.repos, { timeZone: KOLKATA, kind: 'skipped' });
+    const skippedOnly = await getHistory(h.repos, {
+      now: h.clock.now(),
+      timeZone: KOLKATA,
+      kind: 'skipped',
+    });
     expect(skippedOnly.entries.map((e) => e.activityName)).toEqual(['B']);
   });
 
@@ -97,10 +107,15 @@ describe('getHistory', () => {
       h.clock.set(new Date(Date.parse(h.clock.now()) + 3_600_000).toISOString());
       must(await completeOccurrence(h.deps, { occurrenceId: o.id }));
     }
-    const first = await getHistory(h.repos, { timeZone: KOLKATA, limit: 2 });
+    const first = await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA, limit: 2 });
     expect(first.entries).toHaveLength(2);
     expect(first.hasMore).toBe(true);
-    const last = await getHistory(h.repos, { timeZone: KOLKATA, limit: 2, offset: 4 });
+    const last = await getHistory(h.repos, {
+      now: h.clock.now(),
+      timeZone: KOLKATA,
+      limit: 2,
+      offset: 4,
+    });
     expect(last.entries).toHaveLength(1);
     expect(last.hasMore).toBe(false);
   });
@@ -112,7 +127,7 @@ describe('getHistory', () => {
     );
     must(await completeOccurrence(h.deps, { occurrenceId: a.occurrences[0]!.id }));
     must(await archiveActivity(h.deps, { activityId: a.activity.id }));
-    const page = await getHistory(h.repos, { timeZone: KOLKATA });
+    const page = await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA });
     expect(page.entries[0]?.activityName).toBe('Old chore');
   });
 });

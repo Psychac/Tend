@@ -1,5 +1,6 @@
 import type { Repositories } from '@tend/contracts';
-import type { Clock, Id, IdGenerator, Instant, UserId } from '@tend/domain';
+import type { ActivityId, Clock, Id, IdGenerator, Instant, Occurrence, UserId } from '@tend/domain';
+import { listDue } from '../due';
 import type { Deps } from '../deps';
 import { createInMemoryStore, createMemoryFiles, type MemoryFiles } from './in-memory';
 
@@ -33,6 +34,8 @@ export interface Harness {
   readonly deps: Deps;
   readonly repos: Repositories;
   readonly clock: FakeClock;
+  /** What is outstanding now, stored or derived, as the app sees it. */
+  due(activityId?: ActivityId): Promise<Occurrence[]>;
 }
 
 /** Fresh in-memory deps; `now` defaults to noon in Kolkata on 2026-11-05 (a Thursday). */
@@ -40,5 +43,12 @@ export function createHarness(now = '2026-11-05T06:30:00.000Z'): Harness {
   const { repos, uow } = createInMemoryStore();
   const clock = new FakeClock(now as Instant);
   const files = createMemoryFiles(() => Date.parse(clock.now()));
-  return { deps: { ownerId: OWNER, clock, ids: sequentialIds(), uow, files }, files, repos, clock };
+  return {
+    deps: { ownerId: OWNER, clock, ids: sequentialIds(), uow, files },
+    files,
+    repos,
+    clock,
+    due: async (activityId) =>
+      (await listDue(repos, clock.now(), { activityId })).map((e) => e.occurrence),
+  };
 }

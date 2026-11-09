@@ -20,6 +20,7 @@ import type {
   Category,
   Completion,
   CompletionVoid,
+  DueChange,
   Reminder,
   ReminderDelivery,
   EntityMeta,
@@ -85,6 +86,7 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
   const occurrences = new Table<Occurrence>();
   const completions = new Table<Completion>();
   const completionVoids = new Table<CompletionVoid>();
+  const dueChanges = new Table<DueChange>();
   const reminders = new Table<Reminder>();
   const reminderDeliveries = new Table<ReminderDelivery>();
   const measurements = new Table<Measurement>();
@@ -98,6 +100,7 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
     occurrences,
     completions,
     completionVoids,
+    dueChanges,
     reminders,
     reminderDeliveries,
     measurements,
@@ -225,6 +228,14 @@ export function createInMemoryStore(): { repos: Repositories; uow: UnitOfWork } 
           reminderDeliveries.all().map((d) => deliveryKey(d.reminderId, d.occurrenceId, d.dueOn)),
         ),
       list: async () => reminderDeliveries.all(),
+    },
+    dueChanges: {
+      add: async (c) => dueChanges.append(c),
+      deleteByActivity: async (activityId) => {
+        for (const c of dueChanges.all()) if (c.activityId === activityId) dueChanges.remove(c.id);
+      },
+      list: async (f = {}) =>
+        dueChanges.all().filter((c) => !f.activityId || c.activityId === f.activityId),
     },
     completionVoids: {
       add: async (v) => completionVoids.append(v),

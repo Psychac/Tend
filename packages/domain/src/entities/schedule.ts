@@ -10,6 +10,7 @@ import type {
   TimeZoneId,
   UserId,
 } from '../core';
+import { localDateOf } from '../scheduling/zone';
 import { newMeta, type EntityMeta } from './meta';
 
 export type RecurrenceUnit = 'day' | 'week' | 'month' | 'year';
@@ -75,6 +76,11 @@ export interface Schedule {
   readonly startsOn: LocalDate;
   readonly endsOn?: LocalDate | undefined;
   readonly pausedAt?: Instant | undefined;
+  /**
+   * Nothing before this date is owed. Set when the schedule is created, resumed or its rule is
+   * changed, so a rule never back-fills the time before it applied.
+   */
+  readonly baselineOn: LocalDate;
 }
 
 export interface NewSchedule {
@@ -179,5 +185,6 @@ export function createSchedule(input: NewSchedule): Result<Schedule, DomainError
     startsOn: input.startsOn,
     endsOn: input.endsOn,
     pausedAt: undefined,
+    baselineOn: localDateOf(input.now, input.timeZone),
   }));
 }

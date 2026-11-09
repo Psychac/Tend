@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import {
   completeOccurrence,
+  listDue,
   logCompletion,
   type CompletionDetails,
   type MeasurementInput,
 } from '@tend/application';
 import {
+  effectiveDueOn,
   instantFromLocal,
   localDateOf,
   parseLocalDate,
@@ -44,17 +46,14 @@ export function LogDoneForm({ activity, onDone }: { activity: Activity; onDone: 
   const [busy, setBusy] = useState(false);
 
   const due = useLiveQuery(
-    ({ repos }) =>
-      repos.occurrences.list({
-        activityId: activity.id,
-        status: ['pending', 'snoozed'],
-        order: 'due_asc',
-        limit: 1,
-      }),
+    async ({ repos, deps }) =>
+      (await listDue(repos, deps.clock.now(), { activityId: activity.id }))
+        .map((e) => e.occurrence)
+        .sort((a, b) => effectiveDueOn(a).localeCompare(effectiveDueOn(b))),
     `due:${activity.id}`,
   );
   const first = due.status === 'ready' ? due.data[0] : undefined;
-  const open = first && first.dueOn <= today ? first : undefined;
+  const open = first && effectiveDueOn(first) <= today ? first : undefined;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -197,7 +197,7 @@ describe('completeOccurrence', () => {
     });
     expect(unknownItem.ok).toBe(false);
 
-    expect((await h.repos.occurrences.getById(id))?.status).toBe('pending');
+    expect((await h.due()).find((o) => o.id === id)?.status).toBe('pending');
     expect(await h.repos.completions.list({})).toEqual([]);
 
     const good = must(
@@ -283,7 +283,7 @@ describe('moving an occurrence', () => {
     h.clock.set('2026-11-07T06:30:00.000Z');
     await reconcileSchedules(h.deps);
 
-    const dates = (await h.repos.occurrences.list({ status: ['pending'] })).map((o) => o.dueOn);
+    const dates = (await h.due()).map((o) => o.dueOn);
     expect(dates.filter((d) => d === '2026-11-12')).toHaveLength(0);
     expect(dates.filter((d) => d === '2026-11-13')).toHaveLength(1);
     expect(new Set(dates).size).toBe(dates.length);
@@ -318,13 +318,11 @@ describe('pause, resume and reconcile', () => {
     must(await pauseActivitySchedule(h.deps, { scheduleId: schedule!.id }));
 
     h.clock.set('2027-02-01T06:30:00.000Z');
-    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0, missed: 0 });
+    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0 });
+    expect(await h.due()).toEqual([]);
 
     must(await resumeActivitySchedule(h.deps, { scheduleId: schedule!.id }));
-    const open = await h.repos.occurrences.list({
-      status: ['pending'],
-      dueFrom: '2027-01-01' as LocalDate,
-    });
+    const open = (await h.due()).filter((o) => o.dueOn >= ('2027-01-01' as LocalDate));
     // Thursdays from 2027-02-01 through 2027-03-03, none from the paused months.
     expect(open.map((o) => o.dueOn)).toEqual([
       '2027-02-04',
@@ -334,47 +332,47 @@ describe('pause, resume and reconcile', () => {
     ]);
   });
 
-  it('consolidates a long absence into one overdue item, and is idempotent', async () => {
+  it('shows a long absence as one overdue item, with nothing to reconcile', async () => {
     const h = createHarness();
     must(await createActivity(h.deps, base()));
 
-    h.clock.set('2026-12-20T06:30:00.000Z'); // every generated occurrence is now past due
-    const first = must(await reconcileSchedules(h.deps));
-    expect(first.missed).toBe(4); // Nov 5, 12, 19, 26 missed; Dec 3 stays as the overdue one
-    expect(first.created).toBe(4); // Dec 24, 31, Jan 7, Jan 14
+    h.clock.set('2026-12-20T06:30:00.000Z');
+    // Nothing is stored for a rule-based schedule, so there is nothing to generate or fold.
+    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0 });
 
-    const pending = await h.repos.occurrences.list({ status: ['pending'] });
-    expect(pending[0]?.dueOn).toBe('2026-12-03');
-
-    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0, missed: 0 });
+    const due = await h.due();
+    expect(due[0]?.dueOn).toBe('2026-12-17'); // the latest date that passed
+    expect(await h.repos.occurrences.list({})).toEqual([]);
   });
 
-  it('records rolled-up occurrences as missed in history and on the dashboard', async () => {
+  it('records the dates that passed in history and on the dashboard', async () => {
     const h = createHarness();
     must(await createActivity(h.deps, base()));
     h.clock.set('2026-12-20T06:30:00.000Z');
-    must(await reconcileSchedules(h.deps));
 
-    const missed = await h.repos.occurrences.list({ status: ['missed'] });
-    expect(missed.map((o) => o.dueOn).sort()).toEqual([
+    const page = await getHistory(h.repos, {
+      now: h.clock.now(),
+      timeZone: 'Asia/Kolkata' as never,
+      kind: 'missed',
+    });
+    // Nov 5, 12, 19, 26 and Dec 3, 10 passed with nothing done; Dec 17 is the overdue one.
+    expect(page.entries.map((e) => e.kind === 'missed' && e.occurrence.dueOn).sort()).toEqual([
       '2026-11-05',
       '2026-11-12',
       '2026-11-19',
       '2026-11-26',
+      '2026-12-03',
+      '2026-12-10',
     ]);
 
-    const page = await getHistory(h.repos, { timeZone: 'Asia/Kolkata' as never, kind: 'missed' });
-    expect(page.entries).toHaveLength(4);
-    expect(page.entries.every((e) => e.kind === 'missed')).toBe(true);
-
     const dash = await getDashboard(h.repos, h.clock, { timeZone: 'Asia/Kolkata' as never });
-    expect(dash.overdue[0]?.dueOn).toBe('2026-12-03');
-    expect(dash.overdue[0]?.missedBefore).toBe(4);
+    expect(dash.overdue[0]?.dueOn).toBe('2026-12-17');
+    expect(dash.overdue[0]?.missedBefore).toBe(6);
 
-    // Doing the work clears the note: earlier misses were before the last completion.
+    // Doing the work answers the earlier dates too: they stop counting as missed.
     must(await completeOccurrence(h.deps, { occurrenceId: dash.overdue[0]!.occurrence.id }));
     const later = await getDashboard(h.repos, h.clock, { timeZone: 'Asia/Kolkata' as never });
-    expect(later.overdue.every((i) => i.missedBefore === 0)).toBe(true);
+    expect(later.overdue).toEqual([]);
   });
 });
 
@@ -429,7 +427,7 @@ describe('usage-based maintenance', () => {
       must(await recordMeasurement(h.deps, reading(asset.id, 45400))).createdOccurrences,
     ).toEqual([]);
 
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
+    const open = await h.due();
     must(
       await completeOccurrence(h.deps, {
         occurrenceId: open[0]!.id,
@@ -466,25 +464,26 @@ describe('usage-based maintenance', () => {
 });
 
 describe('archiveActivity', () => {
-  it('supersedes open occurrences, keeps history, and cannot be repeated', async () => {
+  it('hides the work, keeps history, and cannot be repeated', async () => {
     const h = createHarness();
     const { activity, occurrences } = must(await createActivity(h.deps, base()));
     must(await completeOccurrence(h.deps, { occurrenceId: occurrences[0]!.id }));
+    expect((await h.due()).length).toBeGreaterThan(0);
 
     const archived = must(await archiveActivity(h.deps, { activityId: activity.id }));
     expect(archived.archivedAt).toBeDefined();
 
-    const all = await h.repos.occurrences.list({ activityId: activity.id });
-    expect(all.filter((o) => o.status === 'superseded')).toHaveLength(4);
-    expect(all.filter((o) => o.status === 'completed')).toHaveLength(1);
+    // Nothing is stored for the dates, so archiving has nothing to supersede: it is just hidden.
+    expect(await h.due()).toEqual([]);
     expect(await h.repos.completions.list({ activityId: activity.id })).toHaveLength(1);
 
     const again = await archiveActivity(h.deps, { activityId: activity.id });
     expect(!again.ok && again.error.code).toBe('invariant');
 
-    // Archived activities are not reconciled back to life.
+    // Archived activities are not brought back to life.
     h.clock.set('2027-03-01T06:30:00.000Z');
-    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0, missed: 0 });
+    expect(must(await reconcileSchedules(h.deps))).toEqual({ created: 0 });
+    expect(await h.due()).toEqual([]);
   });
 });
 
@@ -630,7 +629,7 @@ describe('condition-based schedules (reading crosses a limit)', () => {
     expect(await fired(h, asset.id, 7.6)).toBe(1);
     expect(await fired(h, asset.id, 7.9)).toBe(0);
 
-    const [open] = await h.repos.occurrences.list({ status: ['pending'] });
+    const [open] = await h.due();
     must(await completeOccurrence(h.deps, { occurrenceId: open!.id }));
     // Still above the limit after the work: not a new crossing.
     expect(await fired(h, asset.id, 7.8)).toBe(0);
@@ -662,15 +661,16 @@ describe('cancelOccurrence', () => {
     const target = occurrences[0]!;
     must(await cancelOccurrence(h.deps, { occurrenceId: target.id, reason: 'sold the AC' }));
 
-    const open = await h.repos.occurrences.list({ status: ['pending'] });
+    const open = await h.due();
     expect(open.map((o) => o.dueOn)).not.toContain(target.dueOn);
 
     // Reconciling does not regenerate the cancelled date.
     must(await reconcileSchedules(h.deps));
-    const again = await h.repos.occurrences.list({ status: ['pending'] });
+    const again = await h.due();
     expect(again.map((o) => o.dueOn)).not.toContain(target.dueOn);
 
     const page = await getHistory(h.repos, {
+      now: h.clock.now(),
       timeZone: 'Asia/Kolkata' as never,
       kind: 'cancelled',
     });

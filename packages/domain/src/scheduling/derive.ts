@@ -46,6 +46,8 @@ export interface DerivedItem {
   readonly dueOn: LocalDate;
   /** The date it is actually due: after any snooze or move. */
   readonly effectiveOn: LocalDate;
+  /** What moved it off the rule date, if anything. */
+  readonly via?: 'snooze' | 'move' | undefined;
 }
 
 export interface DerivedDue {
@@ -53,26 +55,35 @@ export interface DerivedDue {
   readonly items: readonly DerivedItem[];
   /** Earlier past dates folded into the overdue item. */
   readonly missedBefore: number;
+  /**
+   * Every rule date that passed with no completion, skip or cancel, oldest first, whether or not
+   * it is the overdue item shown. History and Insights read missed work from here.
+   */
+  readonly missedDates: readonly LocalDate[];
 }
 
-const effective = (dueOn: LocalDate, overrides: readonly DueOverride[]): LocalDate | null => {
-  let result: LocalDate = dueOn;
+const effective = (
+  dueOn: LocalDate,
+  overrides: readonly DueOverride[],
+): { on: LocalDate; via?: 'snooze' | 'move' } | null => {
+  let result: { on: LocalDate; via?: 'snooze' | 'move' } = { on: dueOn };
   for (const o of overrides) {
     if (o.dueOn !== dueOn) continue;
     if (o.kind === 'skip' || o.kind === 'cancel') return null;
-    if (o.kind === 'snooze') result = o.until;
-    else if (o.kind === 'move') result = o.to;
+    if (o.kind === 'snooze') result = { on: o.until, via: 'snooze' };
+    else if (o.kind === 'move') result = { on: o.to, via: 'move' };
   }
   return result;
 };
 
 export function deriveDue(input: DerivedInput): DerivedDue {
   const { schedule, today, completions, overrides, baseline } = input;
-  if (schedule.pausedAt !== undefined) return { items: [], missedBefore: 0 };
+  if (schedule.pausedAt !== undefined) return { items: [], missedBefore: 0, missedDates: [] };
   const s = schedule.strategy;
   const horizon = addDays(today, input.horizonDays ?? DEFAULT_HORIZON_DAYS);
 
   let candidates: LocalDate[];
+  let passedOver: LocalDate[] = [];
   if (s.kind === 'completion_interval') {
     const done = [
       ...completions.map((c) => c.on),
@@ -92,13 +103,22 @@ export function deriveDue(input: DerivedInput): DerivedDue {
     const answeredUpTo = [...answered].sort().at(-1);
     const from = maxDate(baseline, answeredUpTo ? addDays(answeredUpTo, 1) : baseline);
     candidates = sequenceDatesBetween(schedule, from, horizon).filter((d) => !answered.has(d));
+    // Dates before the latest answered one are not shown, but they were missed all the same.
+    passedOver = answeredUpTo
+      ? sequenceDatesBetween(schedule, baseline, answeredUpTo).filter(
+          (d) =>
+            !answered.has(d) &&
+            d < today &&
+            (schedule.endsOn === undefined || d <= schedule.endsOn),
+        )
+      : [];
   }
 
   const items: DerivedItem[] = [];
   for (const dueOn of candidates) {
     if (schedule.endsOn !== undefined && dueOn > schedule.endsOn) continue;
-    const effectiveOn = effective(dueOn, overrides);
-    if (effectiveOn !== null) items.push({ dueOn, effectiveOn });
+    const e = effective(dueOn, overrides);
+    if (e !== null) items.push({ dueOn, effectiveOn: e.on, via: e.via });
   }
   items.sort((a, b) =>
     a.effectiveOn < b.effectiveOn ? -1 : a.effectiveOn > b.effectiveOn ? 1 : 0,
@@ -107,8 +127,10 @@ export function deriveDue(input: DerivedInput): DerivedDue {
   const past = items.filter((i) => i.effectiveOn < today);
   const rest = items.filter((i) => i.effectiveOn >= today);
   const latestPast = past.at(-1);
+  const missedDates = [...passedOver, ...past.slice(0, -1).map((i) => i.dueOn)].sort();
   return {
     items: latestPast ? [latestPast, ...rest] : rest,
     missedBefore: Math.max(0, past.length - 1),
+    missedDates,
   };
 }

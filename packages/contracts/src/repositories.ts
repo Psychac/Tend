@@ -15,6 +15,7 @@ import type {
   Completion,
   CompletionId,
   CompletionVoid,
+  DueChange,
   Reminder,
   ReminderDelivery,
   ReminderId,
@@ -143,6 +144,15 @@ export interface MeasurementRepository {
 export interface AuditEventRepository {
   add(event: AuditEvent): Promise<void>;
   list(filter: Page): Promise<AuditEvent[]>;
+}
+
+export interface DueChangeRepository {
+  /** Append-only: a later change to the same date wins, so nothing is updated or deleted. */
+  add(change: DueChange): Promise<void>;
+  /** Oldest first, so replaying them gives the same answer on every device. */
+  list(filter?: { readonly activityId?: ActivityId | undefined }): Promise<DueChange[]>;
+  /** Only for deleting an activity that has no history; the changes go with it. */
+  deleteByActivity(activityId: ActivityId): Promise<void>;
 }
 
 /** Append-only. Hides a completion, and its measurements, from every list. */

@@ -13,6 +13,8 @@ import type {
   CompletionId,
   CompletionVoid,
   CompletionVoidId,
+  DueChange,
+  DueChangeId,
   Reminder,
   ReminderDelivery,
   ReminderDeliveryId,
@@ -160,6 +162,7 @@ export const scheduleMapper: Mapper<Schedule> = {
     starts_on: s.startsOn,
     ends_on: nv(s.endsOn),
     paused_at: nv(s.pausedAt),
+    baseline_on: s.baselineOn,
   }),
   fromRow: (r) => ({
     id: str(r, 'id') as ScheduleId,
@@ -171,6 +174,7 @@ export const scheduleMapper: Mapper<Schedule> = {
     startsOn: str(r, 'starts_on') as LocalDate,
     endsOn: optStr<LocalDate>(r, 'ends_on'),
     pausedAt: optStr<Instant>(r, 'paused_at'),
+    baselineOn: str(r, 'baseline_on') as LocalDate,
   }),
 };
 
@@ -245,6 +249,28 @@ export const completionVoidMapper: Mapper<CompletionVoid> = {
     completionId: str(r, 'completion_id') as CompletionId,
     voidedAt: str(r, 'voided_at') as Instant,
     replacedBy: optStr<CompletionId>(r, 'replaced_by'),
+    reason: optStr(r, 'reason'),
+  }),
+};
+
+export const dueChangeMapper: Mapper<DueChange> = {
+  toRow: (c) => ({
+    ...metaTo(c.meta),
+    activity_id: c.activityId,
+    due_on: c.dueOn,
+    kind: c.kind,
+    target: nv(c.target),
+    made_on: c.madeOn,
+    reason: nv(c.reason),
+  }),
+  fromRow: (r) => ({
+    id: str(r, 'id') as DueChangeId,
+    meta: metaFrom(r),
+    activityId: str(r, 'activity_id') as ActivityId,
+    dueOn: str(r, 'due_on') as LocalDate,
+    kind: str(r, 'kind') as DueChange['kind'],
+    target: optStr<LocalDate>(r, 'target'),
+    madeOn: str(r, 'made_on') as LocalDate,
     reason: optStr(r, 'reason'),
   }),
 };

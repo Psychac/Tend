@@ -29,7 +29,9 @@ describe('deleteActivity', () => {
       await createActivity(h.deps, { name: 'Oops', type: 'routine', schedule: weekly }),
     );
     must(await deleteActivity(h.deps, { activityId: a.activity.id }));
-    expect(await listActivities(h.repos, { includeArchived: true })).toEqual([]);
+    expect(await listActivities(h.repos, { now: h.clock.now(), includeArchived: true })).toEqual(
+      [],
+    );
     expect(await h.repos.occurrences.list({})).toEqual([]);
     expect(await h.repos.schedules.list()).toEqual([]);
   });

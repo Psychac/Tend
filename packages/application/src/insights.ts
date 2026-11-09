@@ -1,4 +1,5 @@
 import type { Repositories } from '@tend/contracts';
+import { listDue, listEnded } from './due';
 import {
   addDays,
   classifyOccurrence,
@@ -104,21 +105,37 @@ export async function getInsights(
   options: InsightsOptions,
 ): Promise<InsightsView> {
   const { from, today, timeZone } = options;
-  const [activities, schedules, outstanding, skipped, completions, assets, readings, categoryList] =
-    await Promise.all([
-      repos.activities.list({ includeArchived: true }),
-      repos.schedules.list(),
-      repos.occurrences.list({ status: ['pending', 'snoozed'] }),
-      repos.occurrences.list({ status: ['skipped'], dueFrom: from, dueTo: today }),
-      repos.completions.list({
-        from: from ? startOfDayInstant(from, timeZone) : undefined,
-        to: startOfDayInstant(addDays(today, 1), timeZone),
-      }),
-      repos.assets.list({}),
-      repos.measurements.list({ limit: 5000 }),
-      repos.categories.list(),
-    ]);
+  const now = startOfDayInstant(addDays(today, 1), timeZone);
+  const [
+    activities,
+    schedules,
+    due,
+    ended,
+    storedSkipped,
+    completions,
+    assets,
+    readings,
+    categoryList,
+  ] = await Promise.all([
+    repos.activities.list({ includeArchived: true }),
+    repos.schedules.list(),
+    listDue(repos, now),
+    listEnded(repos, now, { dueFrom: from, dueTo: today }),
+    repos.occurrences.list({ status: ['skipped'], dueFrom: from, dueTo: today }),
+    repos.completions.list({
+      from: from ? startOfDayInstant(from, timeZone) : undefined,
+      to: startOfDayInstant(addDays(today, 1), timeZone),
+    }),
+    repos.assets.list({}),
+    repos.measurements.list({ limit: 5000 }),
+    repos.categories.list(),
+  ]);
   const graceOf = new Map(schedules.map((s) => [s.id, s.policy.graceDays]));
+  const outstanding = due.map((d) => d.occurrence);
+  const skipped = [
+    ...storedSkipped,
+    ...ended.filter((e) => e.kind === 'skipped').map((e) => e.occurrence),
+  ];
 
   const done = completions
     .map((c) => ({ c, on: localDateOf(c.completedAt, timeZone) }))

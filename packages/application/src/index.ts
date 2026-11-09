@@ -1,6 +1,7 @@
 export { transact, type Deps } from './deps';
 export * from './activities';
 export * from './occurrences';
+export { listDue, listEnded, type DueEntry, type EndedEntry } from './due';
 export * from './schedules';
 export * from './measurements';
 export * from './queries';

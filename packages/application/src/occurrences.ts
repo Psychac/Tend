@@ -1,5 +1,7 @@
 import {
   createCompletion,
+  createDueChange,
+  effectiveDueOn,
   createMeasurement,
   err,
   invariantError,
@@ -22,11 +24,21 @@ import {
   type MeasurementValue,
   type Occurrence,
   type OccurrenceId,
+  type DueChangeKind,
   type Result,
+  type Schedule,
+  type TimeZoneId,
   type ValidationIssue,
 } from '@tend/domain';
 import type { Repositories } from '@tend/contracts';
 import { auditEvent, found, transact, type Deps } from './deps';
+import {
+  followOn,
+  listDue,
+  parseDerivedId,
+  resolveOccurrence,
+  type ResolvedOccurrence,
+} from './due';
 import { ensureOccurrences, triggerConditionSchedules, triggerEventSchedules } from './generation';
 
 export type MeasurementInput =
@@ -150,10 +162,38 @@ export function buildCompletion(
   return ok({ completion: completion.value, measurements });
 }
 
+/** Today in the zone the schedule keeps its dates in. */
+const todayFor = (schedule: Schedule | undefined, deps: Deps): LocalDate =>
+  localDateOf(deps.clock.now(), schedule?.timeZone ?? ('UTC' as TimeZoneId));
+
+/** Records a person's decision about a derived date. The date itself is never stored. */
+async function recordChange(
+  deps: Deps,
+  repos: Repositories,
+  resolved: ResolvedOccurrence,
+  kind: DueChangeKind,
+  extra: { target?: LocalDate | undefined; reason?: string | undefined } = {},
+): Promise<Result<void>> {
+  const created = createDueChange({
+    id: deps.ids.next<'DueChange'>(),
+    ownerId: deps.ownerId,
+    now: deps.clock.now(),
+    activityId: resolved.occurrence.activityId,
+    // The key is the rule date, whatever day the item has been moved or snoozed to.
+    dueOn: parseDerivedId(resolved.occurrence.id)!.dueOn,
+    kind,
+    target: extra.target,
+    madeOn: todayFor(resolved.schedule, deps),
+    reason: extra.reason,
+  });
+  if (!created.ok) return created;
+  await repos.dueChanges.add(created.value);
+  return ok(undefined);
+}
+
 /**
- * Completes an occurrence: records the completion and any measurements,
- * resolves the occurrence, and lets the schedule produce what comes next.
- * Works fully offline and is atomic.
+ * Completes an occurrence: records the completion and any measurements, resolves the occurrence,
+ * and lets the schedule produce what comes next. Works fully offline and is atomic.
  */
 export async function completeOccurrence(
   deps: Deps,
@@ -162,41 +202,42 @@ export async function completeOccurrence(
   return transact(deps, async (repos) => {
     const now = deps.clock.now();
 
-    const occurrence = found(
+    const resolved = found(
       'Occurrence',
       input.occurrenceId,
-      await repos.occurrences.getById(input.occurrenceId),
+      await resolveOccurrence(repos, input.occurrenceId, now),
     );
-    if (!occurrence.ok) return occurrence;
+    if (!resolved.ok) return resolved;
+    const { occurrence, derived, schedule } = resolved.value;
     const activity = found(
       'Activity',
-      occurrence.value.activityId,
-      await repos.activities.getById(occurrence.value.activityId),
+      occurrence.activityId,
+      await repos.activities.getById(occurrence.activityId),
     );
     if (!activity.ok) return activity;
 
-    const built = buildCompletion(deps, activity.value, occurrence.value, input, now);
+    const built = buildCompletion(deps, activity.value, occurrence, input, now);
     if (!built.ok) return built;
     const { completion, measurements } = built.value;
 
-    const resolved = transitionOccurrence(occurrence.value, 'completed', now);
-    if (!resolved.ok) return resolved;
+    const done = transitionOccurrence(occurrence, 'completed', now);
+    if (!done.ok) return done;
 
-    await repos.occurrences.save(resolved.value);
+    // A derived item has no row to resolve: the completion, which names the date it answered, is
+    // the record. A stored occurrence is resolved as before.
+    if (!derived) await repos.occurrences.save(done.value);
     await repos.completions.add(completion);
     for (const m of measurements) await repos.measurements.add(m);
     await repos.audit.add(
       auditEvent(deps, 'completion', completion.id, 'created', activity.value.name),
     );
 
-    const schedule = occurrence.value.scheduleId
-      ? await repos.schedules.getById(occurrence.value.scheduleId)
-      : null;
-    const nextOccurrences = schedule
-      ? await ensureOccurrences(deps, repos, activity.value, schedule, {
-          lastResolvedOn: localDateOf(completion.completedAt, schedule.timeZone),
-        })
-      : [];
+    const nextOccurrences: Occurrence[] = [];
+    if (derived) {
+      nextOccurrences.push(...(await followOn(repos, schedule, now)));
+    } else if (schedule) {
+      nextOccurrences.push(...(await ensureOccurrences(deps, repos, activity.value, schedule)));
+    }
     // Readings taken with this completion may cross a threshold.
     for (const m of measurements) {
       nextOccurrences.push(...(await triggerConditionSchedules(deps, repos, m)));
@@ -206,97 +247,73 @@ export async function completeOccurrence(
       ...(await triggerEventSchedules(deps, repos, activity.value, completion.completedAt)),
     );
 
-    return ok({
-      occurrence: resolved.value,
-      completion,
-      measurements,
-      nextOccurrences,
-    });
+    return ok({ occurrence: done.value, completion, measurements, nextOccurrences });
+  });
+}
+
+async function endOccurrence(
+  deps: Deps,
+  input: { occurrenceId: OccurrenceId; reason?: string | undefined },
+  kind: 'skip' | 'cancel',
+): Promise<Result<{ occurrence: Occurrence; nextOccurrences: readonly Occurrence[] }>> {
+  return transact(deps, async (repos) => {
+    const now = deps.clock.now();
+    const resolved = found(
+      'Occurrence',
+      input.occurrenceId,
+      await resolveOccurrence(repos, input.occurrenceId, now),
+    );
+    if (!resolved.ok) return resolved;
+    const { occurrence, derived, schedule } = resolved.value;
+    const activity = found(
+      'Activity',
+      occurrence.activityId,
+      await repos.activities.getById(occurrence.activityId),
+    );
+    if (!activity.ok) return activity;
+    const status = kind === 'skip' ? 'skipped' : 'cancelled';
+
+    let ended: Occurrence;
+    let next: Occurrence[];
+    if (derived) {
+      const result = transitionOccurrence(occurrence, status, now);
+      if (!result.ok) return result;
+      const recorded = await recordChange(deps, repos, resolved.value, kind, {
+        reason: input.reason,
+      });
+      if (!recorded.ok) return recorded;
+      ended = result.value;
+      next = await followOn(repos, schedule, now);
+    } else {
+      const moved = transitionOccurrence(occurrence, status, now);
+      if (!moved.ok) return moved;
+      await repos.occurrences.save(moved.value);
+      ended = moved.value;
+      // A repeating schedule carries on: the next one is worked out from today.
+      next = schedule ? await ensureOccurrences(deps, repos, activity.value, schedule) : [];
+    }
+    await repos.audit.add(
+      auditEvent(deps, 'occurrence', ended.id, 'updated', input.reason ?? kind + 'ped'),
+    );
+    return ok({ occurrence: ended, nextOccurrences: next });
   });
 }
 
 /** Skips an occurrence on purpose. A skip restarts a completion interval. */
-export async function skipOccurrence(
+export const skipOccurrence = (
   deps: Deps,
   input: { occurrenceId: OccurrenceId; reason?: string | undefined },
-): Promise<Result<{ occurrence: Occurrence; nextOccurrences: readonly Occurrence[] }>> {
-  return transact(deps, async (repos) => {
-    const now = deps.clock.now();
-    const loaded = found(
-      'Occurrence',
-      input.occurrenceId,
-      await repos.occurrences.getById(input.occurrenceId),
-    );
-    if (!loaded.ok) return loaded;
-    const activity = found(
-      'Activity',
-      loaded.value.activityId,
-      await repos.activities.getById(loaded.value.activityId),
-    );
-    if (!activity.ok) return activity;
-
-    const skipped = transitionOccurrence(loaded.value, 'skipped', now);
-    if (!skipped.ok) return skipped;
-    await repos.occurrences.save(skipped.value);
-    await repos.audit.add(
-      auditEvent(deps, 'occurrence', skipped.value.id, 'updated', input.reason ?? 'skipped'),
-    );
-
-    const schedule = loaded.value.scheduleId
-      ? await repos.schedules.getById(loaded.value.scheduleId)
-      : null;
-    const nextOccurrences = schedule
-      ? await ensureOccurrences(deps, repos, activity.value, schedule, {
-          lastResolvedOn: localDateOf(now, schedule.timeZone),
-        })
-      : [];
-    return ok({ occurrence: skipped.value, nextOccurrences });
-  });
-}
+) => endOccurrence(deps, input, 'skip');
 
 /**
- * Removes an occurrence that should not be on the list (it no longer applies, or
- * should never have been there). Unlike a skip it is not an outcome: Insights does
- * not count it, and that date is not generated again. History still records it.
+ * Removes an occurrence that should not be on the list (it no longer applies, or should never
+ * have been there). Unlike a skip it is not an outcome: Insights does not count it, and that
+ * date does not come back. History still records it.
  */
-export async function cancelOccurrence(
+export const cancelOccurrence = (
   deps: Deps,
   input: { occurrenceId: OccurrenceId; reason?: string | undefined },
-): Promise<Result<{ occurrence: Occurrence; nextOccurrences: readonly Occurrence[] }>> {
-  return transact(deps, async (repos) => {
-    const now = deps.clock.now();
-    const loaded = found(
-      'Occurrence',
-      input.occurrenceId,
-      await repos.occurrences.getById(input.occurrenceId),
-    );
-    if (!loaded.ok) return loaded;
-    const activity = found(
-      'Activity',
-      loaded.value.activityId,
-      await repos.activities.getById(loaded.value.activityId),
-    );
-    if (!activity.ok) return activity;
-
-    const cancelled = transitionOccurrence(loaded.value, 'cancelled', now);
-    if (!cancelled.ok) return cancelled;
-    await repos.occurrences.save(cancelled.value);
-    await repos.audit.add(
-      auditEvent(deps, 'occurrence', cancelled.value.id, 'updated', input.reason ?? 'cancelled'),
-    );
-
-    // A repeating schedule carries on: the next one is worked out from today, as for a skip.
-    const schedule = loaded.value.scheduleId
-      ? await repos.schedules.getById(loaded.value.scheduleId)
-      : null;
-    const nextOccurrences = schedule
-      ? await ensureOccurrences(deps, repos, activity.value, schedule, {
-          lastResolvedOn: localDateOf(now, schedule.timeZone),
-        })
-      : [];
-    return ok({ occurrence: cancelled.value, nextOccurrences });
-  });
-}
+) => endOccurrence(deps, input, 'cancel');
 
 export async function snoozeOccurrence(
   deps: Deps,
@@ -306,19 +323,26 @@ export async function snoozeOccurrence(
     const until = parseLocalDate(input.until);
     if (!until.ok)
       return err(validationError([{ path: 'until', message: 'must be a YYYY-MM-DD date' }]));
-    const loaded = found(
+    const now = deps.clock.now();
+    const resolved = found(
       'Occurrence',
       input.occurrenceId,
-      await repos.occurrences.getById(input.occurrenceId),
+      await resolveOccurrence(repos, input.occurrenceId, now),
     );
-    if (!loaded.ok) return loaded;
+    if (!resolved.ok) return resolved;
+    const { occurrence, derived } = resolved.value;
 
-    const snoozed = transitionOccurrence(loaded.value, 'snoozed', deps.clock.now(), {
-      snoozedUntil: until.value,
-    });
+    const snoozed = transitionOccurrence(occurrence, 'snoozed', now, { snoozedUntil: until.value });
     if (!snoozed.ok) return snoozed;
-    await repos.occurrences.save(snoozed.value);
-    await auditChange(deps, repos, loaded.value, `snoozed until ${until.value}`);
+    if (derived) {
+      const recorded = await recordChange(deps, repos, resolved.value, 'snooze', {
+        target: until.value,
+      });
+      if (!recorded.ok) return recorded;
+    } else {
+      await repos.occurrences.save(snoozed.value);
+    }
+    await auditChange(deps, repos, occurrence, `snoozed until ${until.value}`);
     return ok(snoozed.value);
   });
 }
@@ -330,27 +354,31 @@ export async function rescheduleOccurrence(
   return transact(deps, async (repos) => {
     const to = parseLocalDate(input.to);
     if (!to.ok) return err(validationError([{ path: 'to', message: 'must be a YYYY-MM-DD date' }]));
-    const loaded = found(
+    const now = deps.clock.now();
+    const resolved = found(
       'Occurrence',
       input.occurrenceId,
-      await repos.occurrences.getById(input.occurrenceId),
+      await resolveOccurrence(repos, input.occurrenceId, now),
     );
-    if (!loaded.ok) return loaded;
+    if (!resolved.ok) return resolved;
+    const { occurrence, derived } = resolved.value;
 
-    const clash = (
-      await repos.occurrences.list({
-        activityId: loaded.value.activityId,
-        status: ['pending', 'snoozed'],
-        dueFrom: to.value,
-        dueTo: to.value,
-      })
-    ).some((o) => o.id !== loaded.value.id);
+    const clash = (await listDue(repos, now, { activityId: occurrence.activityId })).some(
+      ({ occurrence: o }) => o.id !== occurrence.id && effectiveDueOn(o) === to.value,
+    );
     if (clash) return err(invariantError(`Another occurrence is already due on ${to.value}`));
 
-    const moved = rescheduleOccurrenceEntity(loaded.value, to.value, deps.clock.now());
+    const moved = rescheduleOccurrenceEntity(occurrence, to.value, now);
     if (!moved.ok) return moved;
-    await repos.occurrences.save(moved.value);
-    await auditChange(deps, repos, loaded.value, `moved to ${to.value}`);
+    if (derived) {
+      const recorded = await recordChange(deps, repos, resolved.value, 'move', {
+        target: to.value,
+      });
+      if (!recorded.ok) return recorded;
+    } else {
+      await repos.occurrences.save(moved.value);
+    }
+    await auditChange(deps, repos, occurrence, `moved to ${to.value}`);
     return ok(moved.value);
   });
 }

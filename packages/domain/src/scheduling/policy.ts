@@ -4,6 +4,7 @@ import { touch } from '../entities/meta';
 import { transitionOccurrence, type Occurrence } from '../entities/occurrence';
 import type { Schedule } from '../entities/schedule';
 import { addDays } from './local-date';
+import { localDateOf } from './zone';
 
 export type OccurrenceTiming = 'upcoming' | 'due' | 'in_grace' | 'overdue';
 
@@ -57,37 +58,12 @@ export function pauseSchedule(s: Schedule, now: Instant): Result<Schedule, Domai
  */
 export function resumeSchedule(s: Schedule, now: Instant): Result<Schedule, DomainError> {
   if (s.pausedAt === undefined) return err(invariantError('Schedule is not paused'));
-  return ok({ ...s, meta: touch(s.meta, now), pausedAt: undefined });
-}
-
-/**
- * Missed-occurrence consolidation (spec 6.5). When several occurrences of the
- * same activity are past due, keep only the most recent and mark the rest
- * `missed`, so a long absence yields one overdue item instead of a pile while
- * history still records that they were missed. Nothing is deleted.
- */
-export function consolidateMissed(
-  occurrences: readonly Occurrence[],
-  today: LocalDate,
-  now: Instant,
-): Occurrence[] {
-  const overdue = occurrences.filter((o) => isOutstanding(o) && effectiveDueOn(o) < today);
-  const byActivity = new Map<string, Occurrence[]>();
-  for (const o of overdue) {
-    const group = byActivity.get(o.activityId) ?? [];
-    group.push(o);
-    byActivity.set(o.activityId, group);
-  }
-
-  const missed: Occurrence[] = [];
-  for (const group of byActivity.values()) {
-    group.sort((a, b) => (effectiveDueOn(a) < effectiveDueOn(b) ? -1 : 1));
-    for (const o of group.slice(0, -1)) {
-      const r = transitionOccurrence(o, 'missed', now);
-      if (r.ok) missed.push(r.value);
-    }
-  }
-  return missed;
+  return ok({
+    ...s,
+    meta: touch(s.meta, now),
+    pausedAt: undefined,
+    baselineOn: localDateOf(now, s.timeZone),
+  });
 }
 
 export type ScheduleChangePolicy = 'keep_outstanding' | 'supersede_future';

@@ -38,7 +38,7 @@ describe('logCompletion', () => {
     expect(r.completion.occurrenceId).toBeUndefined();
     expect(r.completion.plannedFor).toBeUndefined();
 
-    const history = await getHistory(h.repos, { timeZone: KOLKATA });
+    const history = await getHistory(h.repos, { now: h.clock.now(), timeZone: KOLKATA });
     expect(history.entries.map((e) => e.kind)).toEqual(['completed']);
     const insights = await getInsights(h.repos, {
       today: '2026-11-05' as never,
@@ -79,9 +79,9 @@ describe('logCompletion', () => {
     const a = must(
       await createActivity(h.deps, { name: 'Chore', type: 'routine', schedule: weekly }),
     );
-    const before = await h.repos.occurrences.list({ activityId: a.activity.id });
+    const before = await h.due(a.activity.id);
     must(await logCompletion(h.deps, { activityId: a.activity.id }));
-    const after = await h.repos.occurrences.list({ activityId: a.activity.id });
+    const after = await h.due(a.activity.id);
     expect(after.map((o) => [o.id, o.status])).toEqual(before.map((o) => [o.id, o.status]));
   });
 
@@ -104,10 +104,7 @@ describe('logCompletion', () => {
       }),
     );
     expect(r.nextOccurrences.map((o) => o.dueOn)).toEqual(['2026-12-02']);
-    const open = await h.repos.occurrences.list({
-      activityId: a.activity.id,
-      status: ['pending', 'snoozed'],
-    });
+    const open = await h.due(a.activity.id);
     expect(open.map((o) => o.dueOn)).toEqual(['2026-12-02']);
   });
 
@@ -176,7 +173,9 @@ describe('dated and planned one-offs', () => {
     const h = createHarness();
     const a = must(await createActivity(h.deps, { name: 'Paint fence', type: 'routine' }));
     const planned = async () =>
-      (await listActivities(h.repos)).find((i) => i.activity.id === a.activity.id)!.planned;
+      (await listActivities(h.repos, { now: h.clock.now() })).find(
+        (i) => i.activity.id === a.activity.id,
+      )!.planned;
     expect(await planned()).toBe(true);
 
     const o = must(
@@ -195,7 +194,7 @@ describe('dated and planned one-offs', () => {
     const h = createHarness();
     const a = must(await createActivity(h.deps, { name: 'Paint fence', type: 'routine' }));
     must(await logCompletion(h.deps, { activityId: a.activity.id }));
-    expect((await listActivities(h.repos))[0]!.planned).toBe(false);
+    expect((await listActivities(h.repos, { now: h.clock.now() }))[0]!.planned).toBe(false);
   });
 
   it('refuses a date for a repeating activity, and a bad date', async () => {

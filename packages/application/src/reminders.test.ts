@@ -150,7 +150,7 @@ describe('getReminderStatus', () => {
     });
     expect(status.fired[0]).toMatchObject({ daysUntilDue: -3 });
     // Done: gone.
-    const occ = (await h.repos.occurrences.list({ status: ['pending'] }))[0]!;
+    const occ = (await h.due())[0]!;
     must(await completeOccurrence(h.deps, { occurrenceId: occ.id }));
     status = await getReminderStatus(h.repos, {
       now: at('2026-11-08T04:00:00.000Z'),
@@ -187,7 +187,7 @@ describe('getReminderStatus', () => {
 
   it('follows a snooze, so the reminder moves with the new date', async () => {
     const { h } = await setup(0, '09:00');
-    const occ = (await h.repos.occurrences.list({ status: ['pending'] }))[0]!;
+    const occ = (await h.due())[0]!;
     h.clock.set('2026-11-05T04:00:00.000Z');
     must(await snoozeOccurrence(h.deps, { occurrenceId: occ.id, until: '2026-11-07' as never }));
     const status = await getReminderStatus(h.repos, {
@@ -335,9 +335,7 @@ describe('deliverDueReminders', () => {
       timeZone: KOLKATA,
       deliver: out.deliver,
     });
-    const occ = (await h.repos.occurrences.list({ status: ['pending'] })).find(
-      (o) => o.dueOn === '2026-11-05',
-    )!;
+    const occ = (await h.due()).find((o) => o.dueOn === '2026-11-05')!;
     must(await snoozeOccurrence(h.deps, { occurrenceId: occ.id, until: '2026-11-07' as never }));
 
     h.clock.set('2026-11-07T04:00:00.000Z');

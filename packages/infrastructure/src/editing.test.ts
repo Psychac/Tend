@@ -1,6 +1,7 @@
 import {
   archiveActivity,
   createActivity,
+  listDue,
   setActivitySchedule,
   unarchiveActivity,
   updateActivity,
@@ -84,12 +85,12 @@ describe('editing over SQL', () => {
         },
       }),
     );
-    const open = await repos.occurrences.list({ status: ['pending'] });
-    expect(open.map((o) => o.dueOn)).toEqual(['2026-11-05', '2026-12-05']); // weekly extras were superseded
+    const open = await listDue(repos, deps.clock.now());
+    expect(open.map((o) => o.occurrence.dueOn)).toEqual(['2026-11-05', '2026-12-05']); // the monthly rule applies at once
 
     must(await archiveActivity(deps, { activityId: a.activity.id }));
     must(await unarchiveActivity(deps, { activityId: a.activity.id }));
-    const again = await repos.occurrences.list({ status: ['pending'] });
-    expect(again.map((o) => o.dueOn)).toEqual(['2026-11-05', '2026-12-05']);
+    const again = await listDue(repos, deps.clock.now());
+    expect(again.map((o) => o.occurrence.dueOn)).toEqual(['2026-11-05', '2026-12-05']);
   });
 });

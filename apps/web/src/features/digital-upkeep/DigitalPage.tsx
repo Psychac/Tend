@@ -9,13 +9,16 @@ import { formatDate, useLiveQuery } from '../../shared/hooks';
 
 /** Digital upkeep: renewals, backups and reviews, listed by next due date. */
 export function DigitalPage() {
-  const items = useLiveQuery(async ({ repos }) => {
+  const items = useLiveQuery(async ({ repos, deps }) => {
     const wanted = DIGITAL_CATEGORY.toLowerCase();
     const category = (await listCategories(repos)).find(
       (c) => c.category.name.trim().toLowerCase() === wanted,
     );
     if (!category) return [];
-    const list = await listActivities(repos, { categoryId: category.category.id });
+    const list = await listActivities(repos, {
+      now: deps.clock.now(),
+      categoryId: category.category.id,
+    });
     // Soonest first; items with nothing scheduled go last.
     return [...list].sort((a, b) =>
       a.nextDueOn && b.nextDueOn

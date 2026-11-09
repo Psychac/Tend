@@ -9,7 +9,7 @@ import type { SqlDatabase, SqlExecutor, SqlValue } from './sql';
 
 export const BACKUP_FORMAT = 'tend-backup';
 /** Bump when the shape of an export changes, and add a step to `MIGRATIONS`. */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 export type BackupRow = Readonly<Record<string, SqlValue>>;
 export type BackupTables = Readonly<Record<TableName, readonly BackupRow[]>>;
@@ -35,10 +35,12 @@ const REFERENCES: Readonly<Record<string, Readonly<Record<string, TableName>>>> 
   activities: { category_id: 'categories', asset_id: 'assets' },
   schedules: { activity_id: 'activities' },
   occurrences: { activity_id: 'activities', schedule_id: 'schedules' },
-  completions: { activity_id: 'activities', occurrence_id: 'occurrences' },
+  // `occurrence_id` is not checked: it names a derived date (activity and date), not a row.
+  completions: { activity_id: 'activities' },
+  due_changes: { activity_id: 'activities' },
   completion_voids: { completion_id: 'completions', replaced_by: 'completions' },
   reminders: { activity_id: 'activities' },
-  reminder_deliveries: { reminder_id: 'reminders', occurrence_id: 'occurrences' },
+  reminder_deliveries: { reminder_id: 'reminders' },
   measurements: { asset_id: 'assets', activity_id: 'activities', completion_id: 'completions' },
 };
 
@@ -53,6 +55,7 @@ const ADDED_IN: Readonly<Partial<Record<TableName, number>>> = {
   reminders: 3,
   reminder_deliveries: 3,
   attachments: 4,
+  due_changes: 5,
 };
 
 const tableNamesFor = (version: number): TableName[] =>

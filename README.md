@@ -9,16 +9,16 @@ accounts and no server. Sync, sign-in and a backend are Phase 2 (see the spec, Â
 
 ## Documents
 
-| File                                                       | What it is                                                           |
-| ---------------------------------------------------------- | -------------------------------------------------------------------- |
-| [docs/Tend.md](docs/Tend.md)                               | The product and engineering specification                            |
-| [docs/GAPS.md](docs/GAPS.md)                               | Where the implementation differs from the spec, and what was done    |
-| [docs/ARCHITECTURE-AUDIT.md](docs/ARCHITECTURE-AUDIT.md)   | Code, test and Phase 2 risks found by an architecture audit          |
-| [docs/SPIKE-derived-due.md](docs/SPIKE-derived-due.md)     | Handoff for the next spike: derive what is due, store no occurrences |
-| [docs/DESIGN.md](docs/DESIGN.md)                           | The UI and UX design spec                                            |
-| [docs/UX-AUDIT.md](docs/UX-AUDIT.md)                       | What using the app is like, found by driving it in a browser         |
-| [docs/decisions/](docs/decisions/README.md)                | Architecture decisions                                               |
-| [deployment/vercel/README.md](deployment/vercel/README.md) | Deploying the static app                                             |
+| File                                                       | What it is                                                        |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| [docs/Tend.md](docs/Tend.md)                               | The product and engineering specification                         |
+| [docs/GAPS.md](docs/GAPS.md)                               | Where the implementation differs from the spec, and what was done |
+| [docs/ARCHITECTURE-AUDIT.md](docs/ARCHITECTURE-AUDIT.md)   | Code, test and Phase 2 risks found by an architecture audit       |
+| [docs/SPIKE-derived-due.md](docs/SPIKE-derived-due.md)     | The spike behind derived due dates, and what was adopted          |
+| [docs/DESIGN.md](docs/DESIGN.md)                           | The UI and UX design spec                                         |
+| [docs/UX-AUDIT.md](docs/UX-AUDIT.md)                       | What using the app is like, found by driving it in a browser      |
+| [docs/decisions/](docs/decisions/README.md)                | Architecture decisions                                            |
+| [deployment/vercel/README.md](deployment/vercel/README.md) | Deploying the static app                                          |
 
 ## Requirements
 

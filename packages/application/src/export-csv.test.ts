@@ -18,7 +18,7 @@ describe('exportHistoryCsv', () => {
         cost: { minor: 123456, currency: 'INR' },
       }),
     );
-    const csv = await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId);
+    const csv = await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId, h.clock.now());
     expect(csv.split('\r\n')).toEqual([
       'Date,Activity,What happened,Planned for,Cost,Currency,Notes',
       '2026-11-05,"Service, car",Done,,1234.56,INR,"said ""ok"""',
@@ -30,13 +30,13 @@ describe('exportHistoryCsv', () => {
     const h = createHarness();
     const a = must(await createActivity(h.deps, { name: '=HYPERLINK("x")', type: 'routine' }));
     must(await logCompletion(h.deps, { activityId: a.activity.id }));
-    const csv = await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId);
+    const csv = await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId, h.clock.now());
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
   });
 
   it('is just the header when there is nothing', async () => {
     const h = createHarness();
-    expect(await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId)).toBe(
+    expect(await exportHistoryCsv(h.repos, 'Asia/Kolkata' as TimeZoneId, h.clock.now())).toBe(
       'Date,Activity,What happened,Planned for,Cost,Currency,Notes\r\n',
     );
   });

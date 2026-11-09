@@ -93,7 +93,7 @@ due_on)`. That changes the schema and the backup format (version 4 today). Pre-l
 | Date       | State                                                                                                                                  |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-09 | Places merge ([ADR 0003](decisions/0003-places-are-assets.md)) done first; its migration code was then removed (pre-launch, no users). |
-| 2026-11-09 | **Spike run** on `spike/derived-due`. Result below. Nothing is wired into the app.                                                     |
+| 2026-11-09 | **Spike run** on `spike/derived-due`. Result below.                                                                                    |
 
 ## Result (2026-11-09)
 
@@ -152,3 +152,10 @@ explicit tests:
 
 **Not done by the spike:** override persistence and its sync behaviour, reminders, Insights, History and
 Calendar on the derived path, and any UI change. Estimated at one to two weeks for the full move.
+
+## Adopted (2026-11-09)
+
+The owner ruled on point 2 and asked for derived due dates to be built. It is done for calendar, fixed-interval
+and after-completion schedules, on this branch: see [ADR 0004](decisions/0004-derived-due-dates.md). The differential
+test was removed once the stored flow it compared against was gone; `derive.test.ts` and `derived-due.test.ts` now
+cover the behaviour. Usage, condition and event schedules were left stored.

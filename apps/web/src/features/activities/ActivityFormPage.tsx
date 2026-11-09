@@ -617,7 +617,9 @@ export function ActivityForm({ initial }: { initial?: ActivityFormInitial | unde
               />
             </label>
           </div>
-          {initial?.schedule ? (
+          {/* Dates that follow a rule are worked out, not stored, so only a usage schedule has
+              items already created to keep or replace. */}
+          {initial?.schedule && repeat === 'usage' ? (
             <fieldset>
               <legend className="text-sm font-medium">Upcoming items already created</legend>
               <label className="flex items-start gap-2 text-sm">

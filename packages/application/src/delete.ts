@@ -27,7 +27,11 @@ export async function deleteActivity(
     const [done] = await repos.completions.list({ activityId: id, limit: 1 });
     const past = await repos.occurrences.list({ activityId: id, status: HISTORY, limit: 1 });
     const readings = await repos.measurements.list({ activityId: id, limit: 1 });
-    if (done || past.length > 0 || readings.length > 0) {
+    // A skipped or cancelled date is a decision worth keeping; snoozes and moves are not.
+    const ended = (await repos.dueChanges.list({ activityId: id })).some(
+      (c) => c.kind === 'skip' || c.kind === 'cancel',
+    );
+    if (done || past.length > 0 || readings.length > 0 || ended) {
       return err(
         invariantError('This activity has history, so it can only be archived, not deleted'),
       );
@@ -41,6 +45,7 @@ export async function deleteActivity(
     for (const o of await repos.occurrences.list({ activityId: id })) {
       await repos.occurrences.delete(o.id);
     }
+    await repos.dueChanges.deleteByActivity(id);
     for (const s of await repos.schedules.listForActivity(id)) await repos.schedules.delete(s.id);
     for (const r of await repos.reminders.list({ activityId: id })) {
       await repos.reminders.delete(r.id);

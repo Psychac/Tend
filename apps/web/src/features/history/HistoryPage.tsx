@@ -39,10 +39,13 @@ export function HistoryPage() {
   const [kind, setKind] = useState<KindFilter>('all');
   const [shown, setShown] = useState(PAGE);
 
-  const activities = useLiveQuery(({ repos }) => listActivities(repos, { includeArchived: true }));
+  const activities = useLiveQuery(({ repos, deps }) =>
+    listActivities(repos, { now: deps.clock.now(), includeArchived: true }),
+  );
   const history = useLiveQuery(
-    ({ repos }) =>
+    ({ repos, deps }) =>
       getHistory(repos, {
+        now: deps.clock.now(),
         activityId: activityId ? (activityId as ActivityId) : undefined,
         kind: kind === 'all' ? undefined : kind,
         limit: shown,

@@ -11,6 +11,7 @@ import {
   parseLocalDate,
   planScheduleChange,
   touch,
+  transitionOccurrence,
   validationError,
   type Activity,
   type ActivityId,
@@ -29,7 +30,8 @@ import {
 import { parseScheduleDates, type ScheduleInput } from './activities';
 import { auditEvent, found, transact, type Deps } from './deps';
 import { checkParentPlace } from './organise';
-import { ensureOccurrences, lastResolvedOn, usageReading } from './generation';
+import { isRuleSchedule } from './due';
+import { ensureOccurrences, usageReading } from './generation';
 
 export interface ChecklistEdit {
   /** Present for an existing item, so past completions keep pointing at it. */
@@ -129,7 +131,15 @@ export async function unarchiveActivity(
     await repos.activities.save(restored);
     for (const schedule of await repos.schedules.list()) {
       if (schedule.activityId === restored.id) {
-        await ensureOccurrences(deps, repos, restored, schedule);
+        // Dates that passed while it was archived are not owed.
+        const now = deps.clock.now();
+        const fresh = {
+          ...schedule,
+          meta: touch(schedule.meta, now),
+          baselineOn: localDateOf(now, schedule.timeZone),
+        };
+        await repos.schedules.save(fresh);
+        await ensureOccurrences(deps, repos, restored, fresh);
       }
     }
     await repos.audit.add(auditEvent(deps, 'activity', restored.id, 'restored', restored.name));
@@ -151,6 +161,9 @@ export interface SetScheduleInput {
 }
 
 /** Gives an activity a schedule, or changes its existing one. */
+const sameRule = (a: Schedule, b: Schedule): boolean =>
+  JSON.stringify(a.strategy) === JSON.stringify(b.strategy) && a.startsOn === b.startsOn;
+
 export async function setActivitySchedule(
   deps: Deps,
   input: SetScheduleInput,
@@ -192,17 +205,37 @@ export async function setActivitySchedule(
     });
     if (!built.ok) return built;
     const schedule: Schedule = existing
-      ? { ...built.value, meta: touch(existing.meta, now), pausedAt: existing.pausedAt }
+      ? {
+          ...built.value,
+          meta: touch(existing.meta, now),
+          pausedAt: existing.pausedAt,
+          // Changing only the policy keeps what is already owed; a new rule starts afresh.
+          baselineOn: sameRule(existing, built.value)
+            ? existing.baselineOn
+            : built.value.baselineOn,
+        }
       : built.value;
 
     await repos.schedules.save(schedule);
 
     let superseded = 0;
-    // Event schedules have no dates of their own to compare against; their follow-ups are kept.
-    if (
+    if (existing && isRuleSchedule(schedule)) {
+      // Dates follow the rule, so there is nothing to supersede, except anything stored for the
+      // strategy this one replaced (a usage or event follow-up).
+      const leftover = await repos.occurrences.list({
+        activityId: input.activityId,
+        status: ['pending', 'snoozed'],
+      });
+      for (const o of leftover.filter((x) => x.scheduleId === schedule.id)) {
+        const gone = transitionOccurrence(o, 'superseded', now);
+        if (gone.ok) {
+          await repos.occurrences.save(gone.value);
+          superseded += 1;
+        }
+      }
+    } else if (
       existing &&
-      schedule.strategy.kind !== 'event' &&
-      schedule.strategy.kind !== 'condition' &&
+      schedule.strategy.kind === 'usage' &&
       (input.outstanding ?? 'supersede_future') === 'supersede_future'
     ) {
       const today = localDateOf(now, schedule.timeZone);
@@ -213,20 +246,16 @@ export async function setActivitySchedule(
       const wanted: LocalDate[] = missingDueDates(schedule, {
         today,
         existingDueDates: [],
-        lastResolvedOn:
-          schedule.strategy.kind === 'completion_interval'
-            ? await lastResolvedOn(repos, schedule)
-            : undefined,
-        usage:
-          schedule.strategy.kind === 'usage'
-            ? await usageReading(repos, activity.value, schedule.strategy.meterKey)
-            : undefined,
+        usage: await usageReading(repos, activity.value, schedule.strategy.meterKey),
       });
       const plan = planScheduleChange(outstanding, wanted, 'supersede_future', today, now);
       for (const o of plan.superseded) await repos.occurrences.save(o);
       superseded = plan.superseded.length;
     }
-    const created = await ensureOccurrences(deps, repos, activity.value, schedule);
+    // Rule-based dates are derived, so nothing is created; only a usage schedule stores items.
+    const created = isRuleSchedule(schedule)
+      ? []
+      : await ensureOccurrences(deps, repos, activity.value, schedule);
     await repos.audit.add(
       auditEvent(deps, 'schedule', schedule.id, existing ? 'updated' : 'created', 'schedule'),
     );

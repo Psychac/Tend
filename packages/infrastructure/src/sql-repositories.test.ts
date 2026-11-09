@@ -141,6 +141,7 @@ describe('SQL repositories: round trips', () => {
         policy: { graceDays: 3 },
         timeZone: 'Asia/Kolkata' as TimeZoneId,
         startsOn: '2026-11-05' as LocalDate,
+        baselineOn: '2026-11-05' as LocalDate,
         endsOn: undefined,
         pausedAt: undefined,
       };
@@ -421,8 +422,9 @@ describe('application use cases against SQL', () => {
 
     clock.set('2026-12-20T06:30:00.000Z');
     const first = must(await reconcileSchedules(deps));
-    expect(first).toEqual({ created: 4, missed: 3 }); // Nov 12, 19, 26 missed; Dec 3 stays
-    expect(must(await reconcileSchedules(deps))).toEqual({ created: 0, missed: 0 });
+    // Nothing is stored for a rule-based schedule, so there is nothing to generate.
+    expect(first).toEqual({ created: 0 });
+    expect(must(await reconcileSchedules(deps))).toEqual({ created: 0 });
   });
 
   it('detects usage-based maintenance from odometer readings', async () => {
@@ -496,7 +498,10 @@ describe('history over SQL', () => {
     clock.set('2026-11-06T06:30:00.000Z');
     must(await skipOccurrence(deps, { occurrenceId: created.occurrences[1]!.id }));
 
-    const all = await getHistory(repos, { timeZone: 'Asia/Kolkata' as TimeZoneId });
+    const all = await getHistory(repos, {
+      now: clock.now(),
+      timeZone: 'Asia/Kolkata' as TimeZoneId,
+    });
     expect(all.entries.map((e) => e.kind)).toEqual(['skipped', 'completed']);
     const done = all.entries[1];
     expect(done?.kind === 'completed' && done.completion.cost).toEqual({
@@ -504,7 +509,11 @@ describe('history over SQL', () => {
       currency: 'KWD',
     });
 
-    const page = await getHistory(repos, { timeZone: 'Asia/Kolkata' as TimeZoneId, limit: 1 });
+    const page = await getHistory(repos, {
+      now: clock.now(),
+      timeZone: 'Asia/Kolkata' as TimeZoneId,
+      limit: 1,
+    });
     expect(page.entries).toHaveLength(1);
     expect(page.hasMore).toBe(true);
   });

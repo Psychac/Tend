@@ -1,4 +1,5 @@
 import type { Repositories } from '@tend/contracts';
+import { listDue } from './due';
 import {
   createReminder,
   daysBetween,
@@ -112,11 +113,12 @@ async function computeItems(
   repos: Repositories,
   options: ReminderOptions,
 ): Promise<ReminderItem[]> {
-  const [reminders, activities, outstanding] = await Promise.all([
+  const [reminders, activities, due] = await Promise.all([
     repos.reminders.list(),
     repos.activities.list({ includeArchived: false }),
-    repos.occurrences.list({ status: ['pending', 'snoozed'] }),
+    listDue(repos, options.now),
   ]);
+  const outstanding = due.map((d) => d.occurrence);
   const activityById = new Map(activities.map((a) => [a.id, a]));
   const today = localDateOf(options.now, options.timeZone);
 

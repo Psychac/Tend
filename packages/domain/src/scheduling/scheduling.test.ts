@@ -13,7 +13,6 @@ import {
 import { addDays, addMonths, addYears, daysBetween, isoWeekday } from './local-date';
 import {
   classifyOccurrence,
-  consolidateMissed,
   pauseSchedule,
   planScheduleChange,
   rescheduleOccurrence,
@@ -40,6 +39,7 @@ function schedule(
     policy: { graceDays: 0 },
     timeZone: tz('Asia/Kolkata'),
     startsOn: d(startsOn),
+    baselineOn: d(startsOn),
     ...extra,
   };
   return s;
@@ -338,21 +338,6 @@ describe('occurrence policies', () => {
     if (!paused.ok) throw new Error('setup failed');
     expect(pauseSchedule(paused.value, NOW).ok).toBe(false);
     expect(paused.value.meta.version).toBe(2);
-  });
-
-  it('consolidates a pile of missed occurrences into the most recent one', () => {
-    const activity = ids.next<'Activity'>() as ActivityId;
-    const other = occ('2026-10-01');
-    const missed = [
-      occ('2026-10-28', 'pending', activity),
-      occ('2026-11-01', 'pending', activity),
-      occ('2026-11-03', 'pending', activity),
-    ];
-    const future = occ('2026-11-10', 'pending', activity);
-    const done = occ('2026-10-20', 'completed', activity);
-    const result = consolidateMissed([...missed, future, done, other], TODAY, NOW);
-    expect(result.map((o) => o.dueOn).sort()).toEqual(['2026-10-28', '2026-11-01']);
-    expect(result.every((o) => o.status === 'missed')).toBe(true);
   });
 
   it('applies an explicit policy when a schedule changes', () => {

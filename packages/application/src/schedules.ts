@@ -1,6 +1,4 @@
 import {
-  consolidateMissed,
-  localDateOf,
   ok,
   pauseSchedule,
   resumeSchedule,
@@ -60,36 +58,22 @@ export async function resumeActivitySchedule(
 
 export interface ReconcileSummary {
   readonly created: number;
-  readonly missed: number;
 }
 
 /**
- * Run on startup and when the app resumes (spec 11). Marks piles of
- * overdue occurrences as missed and fills in whatever each active schedule is missing.
+ * Run on startup and when the app resumes (spec 11). Rule-based schedules need nothing: what is
+ * due is derived on read. Usage schedules depend on the latest reading, so they are checked here.
  * Safe to run repeatedly.
  */
 export async function reconcileSchedules(deps: Deps): Promise<Result<ReconcileSummary>> {
   return transact(deps, async (repos) => {
-    const now = deps.clock.now();
     let created = 0;
-    let missed = 0;
-
     for (const schedule of await repos.schedules.list()) {
-      if (schedule.pausedAt !== undefined) continue;
+      if (schedule.pausedAt !== undefined || schedule.strategy.kind !== 'usage') continue;
       const activity = await repos.activities.getById(schedule.activityId);
       if (!activity || activity.archivedAt !== undefined) continue;
-
-      const today = localDateOf(now, schedule.timeZone);
-      const outstanding = await repos.occurrences.list({
-        activityId: activity.id,
-        status: ['pending', 'snoozed'],
-      });
-      for (const o of consolidateMissed(outstanding, today, now)) {
-        await repos.occurrences.save(o);
-        missed += 1;
-      }
       created += (await ensureOccurrences(deps, repos, activity, schedule)).length;
     }
-    return ok({ created, missed });
+    return ok({ created });
   });
 }

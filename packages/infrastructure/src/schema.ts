@@ -87,6 +87,7 @@ export const TABLES = {
       grace_days: 'integer',
       time_zone: 'text',
       starts_on: 'text',
+      baseline_on: 'text',
       ends_on: 'text',
       paused_at: 'text',
     },
@@ -139,6 +140,18 @@ export const TABLES = {
       delivered_at: 'text',
     },
     indexes: { by_reminder: ['reminder_id'] },
+  },
+  due_changes: {
+    columns: {
+      ...META,
+      activity_id: 'text',
+      due_on: 'text',
+      kind: 'text',
+      target: 'text',
+      made_on: 'text',
+      reason: 'text',
+    },
+    indexes: { by_activity: ['activity_id'] },
   },
   completion_voids: {
     columns: {

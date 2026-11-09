@@ -7,6 +7,7 @@ import {
   categoryMapper,
   completionMapper,
   completionVoidMapper,
+  dueChangeMapper,
   attachmentMapper,
   measurementMapper,
   reminderDeliveryMapper,
@@ -136,6 +137,7 @@ function buildRepositories(runner: Runner): Repositories {
   const occurrences = new SqlTable(runner, 'occurrences', occurrenceMapper);
   const completions = new SqlTable(runner, 'completions', completionMapper);
   const completionVoids = new SqlTable(runner, 'completion_voids', completionVoidMapper);
+  const dueChanges = new SqlTable(runner, 'due_changes', dueChangeMapper);
   const reminders = new SqlTable(runner, 'reminders', reminderMapper);
   const reminderDeliveries = new SqlTable(runner, 'reminder_deliveries', reminderDeliveryMapper);
   const measurements = new SqlTable(runner, 'measurements', measurementMapper);
@@ -269,6 +271,24 @@ function buildRepositories(runner: Runner): Repositories {
         return new Set(rows.map((d) => deliveryKey(d.reminderId, d.occurrenceId, d.dueOn)));
       },
       list: () => reminderDeliveries.query({ orderBy: 'delivered_at ASC' }),
+    },
+    dueChanges: {
+      add: (c) => dueChanges.append(c),
+      deleteByActivity: async (activityId) => {
+        for (const c of await dueChanges.query({
+          where: ['activity_id = ?'],
+          params: [activityId],
+          orderBy: 'id',
+        })) {
+          await dueChanges.remove(c.id);
+        }
+      },
+      list: (f = {}) =>
+        dueChanges.query({
+          where: f.activityId ? ['activity_id = ?'] : [],
+          params: f.activityId ? [f.activityId] : [],
+          orderBy: 'created_at ASC, id ASC',
+        }),
     },
     completionVoids: {
       add: (v) => completionVoids.append(v),

@@ -80,12 +80,14 @@ describe('editing an activity', () => {
     expect(within(dueToday).getByRole('checkbox', { name: 'Check oil' })).toBeInTheDocument();
   });
 
-  it('changes the schedule and offers what to do with upcoming items', async () => {
+  it('changes the schedule, which applies at once because dates are derived', async () => {
     const { user } = renderApp('/activities/new');
     await createDaily(user, 'Water plants');
     await user.click(await screen.findByRole('link', { name: 'Edit Water plants' }));
 
-    expect(await screen.findByText(/Upcoming items already created/)).toBeInTheDocument();
+    // Dates follow the rule, so there are no stored items to keep or replace.
+    expect(await screen.findByLabelText('Unit')).toBeInTheDocument();
+    expect(screen.queryByText(/Upcoming items already created/)).not.toBeInTheDocument();
     // Once repeating, an activity can no longer be set back to "does not repeat" here.
     expect(screen.queryByRole('option', { name: 'Does not repeat' })).not.toBeInTheDocument();
 

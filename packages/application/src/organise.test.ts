@@ -184,14 +184,18 @@ describe('using categories and places', () => {
     );
     must(await createActivity(h.deps, { name: 'Pay rent', type: 'administrative' }));
 
-    const all = await listActivities(h.repos);
+    const all = await listActivities(h.repos, { now: h.clock.now() });
     const wipe = all.find((i) => i.activity.name === 'Wipe counters');
     expect(wipe).toMatchObject({ categoryName: 'Cleaning', locationPath: 'House › Kitchen' });
 
     expect(
-      (await listActivities(h.repos, { categoryId: cat.id })).map((i) => i.activity.name),
+      (await listActivities(h.repos, { now: h.clock.now(), categoryId: cat.id })).map(
+        (i) => i.activity.name,
+      ),
     ).toEqual(['Wipe counters']);
-    expect((await listActivities(h.repos, { placeId: kitchen.id })).length).toBe(1);
+    expect(
+      (await listActivities(h.repos, { now: h.clock.now(), placeId: kitchen.id })).length,
+    ).toBe(1);
   });
 
   it('assigns and clears them when editing an activity or an asset', async () => {
@@ -249,10 +253,12 @@ describe('one model for places and things', () => {
     );
     must(await createActivity(h.deps, { name: 'Pay rent', type: 'administrative' }));
 
-    const [coils] = await listActivities(h.repos, { placeId: kitchen.id });
+    const [coils] = await listActivities(h.repos, { now: h.clock.now(), placeId: kitchen.id });
     expect(coils?.activity.name).toBe('Clean coils');
     expect(coils?.locationPath).toBe('Kitchen');
-    expect((await listActivities(h.repos, { placeId: kitchen.id })).length).toBe(1);
+    expect(
+      (await listActivities(h.repos, { now: h.clock.now(), placeId: kitchen.id })).length,
+    ).toBe(1);
   });
 
   it('only lets a thing sit inside a place, never inside an item', async () => {

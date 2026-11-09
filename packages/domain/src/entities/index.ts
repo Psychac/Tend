@@ -6,3 +6,4 @@ export * from './occurrence';
 export * from './history';
 export * from './supporting';
 export * from './reminder';
+export * from './due-change';

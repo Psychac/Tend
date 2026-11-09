@@ -78,15 +78,19 @@ describe('corrections over SQL', () => {
       fixed.completion.id,
     );
 
-    const page = await getHistory(repos, { timeZone: 'Asia/Kolkata' as TimeZoneId });
+    const page = await getHistory(repos, {
+      now: NOW as Instant,
+      timeZone: 'Asia/Kolkata' as TimeZoneId,
+    });
     expect(page.entries).toHaveLength(1);
     expect(page.entries[0]?.kind === 'completed' && page.entries[0].edited).toBe(true);
 
     const undone = must(await undoCompletion(deps, { completionId: fixed.completion.id }));
     expect(undone.reopened?.status).toBe('pending');
-    expect((await getHistory(repos, { timeZone: 'Asia/Kolkata' as TimeZoneId })).entries).toEqual(
-      [],
-    );
+    expect(
+      (await getHistory(repos, { now: NOW as Instant, timeZone: 'Asia/Kolkata' as TimeZoneId }))
+        .entries,
+    ).toEqual([]);
   });
 
   it('survives a backup and restore, so undone work stays undone', async () => {
@@ -106,7 +110,8 @@ describe('corrections over SQL', () => {
     expect(await restored.completions.list({})).toEqual([]);
     expect(await restored.completions.list({ includeVoided: true })).toHaveLength(1);
     expect(
-      (await getHistory(restored, { timeZone: 'Asia/Kolkata' as TimeZoneId })).entries,
+      (await getHistory(restored, { now: NOW as Instant, timeZone: 'Asia/Kolkata' as TimeZoneId }))
+        .entries,
     ).toEqual([]);
   });
 

@@ -131,7 +131,7 @@ describe('asset alerts', () => {
         ['no_recent_service', 'No maintenance has been recorded yet'],
       ]);
 
-      const [open] = await h.repos.occurrences.list({ status: ['pending'] });
+      const [open] = await h.due();
       must(await completeOccurrence(h.deps, { occurrenceId: open!.id }));
       expect(await getAssetAlerts(h.repos, opts)).toEqual([]);
     });

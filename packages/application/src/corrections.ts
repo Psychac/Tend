@@ -1,6 +1,5 @@
 import {
   createCompletionVoid,
-  localDateOf,
   err,
   invariantError,
   ok,
@@ -9,12 +8,14 @@ import {
   type Completion,
   type CompletionId,
   type Measurement,
+  type LocalDate,
   type Occurrence,
+  type OccurrenceId,
   type Result,
 } from '@tend/domain';
 import { auditEvent, found, transact, type Deps } from './deps';
 import { moveAttachments } from './attachments';
-import { ensureOccurrences } from './generation';
+import { parseDerivedId, resolveOccurrence } from './due';
 import { buildCompletion, type CompletionDetails } from './occurrences';
 
 const alreadyVoided = () => err(invariantError('This entry was already undone or corrected'));
@@ -104,6 +105,10 @@ export async function undoCompletion(
     }
 
     await repos.completionVoids.add(voided.value);
+    // A derived date has no row to reopen: with the completion voided it simply comes back.
+    if (!occurrence && completion.value.occurrenceId) {
+      reopened = (await resolveOccurrence(repos, completion.value.occurrenceId, now))?.occurrence;
+    }
     const activity = await repos.activities.getById(completion.value.activityId);
     await repos.audit.add(
       auditEvent(
@@ -144,15 +149,24 @@ export async function correctCompletion(
     );
     if (!activity.ok) return activity;
     // Work done outside any schedule has no occurrence; it can still be corrected.
-    let occurrence: Occurrence | undefined;
+    let occurrence: { readonly id: OccurrenceId; readonly dueOn: LocalDate } | undefined;
     if (original.value.occurrenceId) {
-      const loaded = found(
-        'Occurrence',
-        original.value.occurrenceId,
-        await repos.occurrences.getById(original.value.occurrenceId),
-      );
-      if (!loaded.ok) return loaded;
-      occurrence = loaded.value;
+      const derivedId = parseDerivedId(original.value.occurrenceId);
+      if (derivedId) {
+        // A derived date has no row: the completion keeps the date it answered and was planned for.
+        occurrence = {
+          id: original.value.occurrenceId,
+          dueOn: original.value.plannedFor ?? derivedId.dueOn,
+        };
+      } else {
+        const loaded = found(
+          'Occurrence',
+          original.value.occurrenceId,
+          await repos.occurrences.getById(original.value.occurrenceId),
+        );
+        if (!loaded.ok) return loaded;
+        occurrence = loaded.value;
+      }
     }
 
     const built = buildCompletion(
@@ -183,34 +197,6 @@ export async function correctCompletion(
       { type: 'completion', id: original.value.id },
       { type: 'completion', id: completion.id },
     );
-
-    // After-completion schedules count from the latest completion. If this one moved, the
-    // follow-on item that was based on the old date must be recalculated from the new one.
-    const schedule = occurrence?.scheduleId
-      ? await repos.schedules.getById(occurrence.scheduleId)
-      : null;
-    if (
-      schedule?.strategy.kind === 'completion_interval' &&
-      completion.completedAt !== original.value.completedAt
-    ) {
-      const [latest] = await repos.completions.list({
-        activityId: completion.activityId,
-        limit: 1,
-      });
-      if (latest?.id === completion.id) {
-        const open = await repos.occurrences.list({
-          activityId: completion.activityId,
-          status: ['pending', 'snoozed'],
-        });
-        for (const other of open.filter((o) => o.scheduleId === schedule.id)) {
-          const gone = transitionOccurrence(other, 'superseded', now);
-          if (gone.ok) await repos.occurrences.save(gone.value);
-        }
-        await ensureOccurrences(deps, repos, activity.value, schedule, {
-          lastResolvedOn: localDateOf(completion.completedAt, schedule.timeZone),
-        });
-      }
-    }
 
     await repos.audit.add(
       auditEvent(deps, 'completion', completion.id, 'updated', `${activity.value.name}: corrected`),

@@ -1,5 +1,5 @@
 import type { Repositories } from '@tend/contracts';
-import { currencyExponent, localDateOf, type TimeZoneId } from '@tend/domain';
+import { currencyExponent, localDateOf, type Instant, type TimeZoneId } from '@tend/domain';
 import { getHistory } from './queries';
 
 /** Quotes a cell. Text a spreadsheet would run as a formula gets a leading apostrophe. */
@@ -14,8 +14,12 @@ const WHAT = { completed: 'Done', skipped: 'Skipped', missed: 'Missed', cancelle
  * Everything in History as CSV, newest first: one row per entry, with the date in the person's
  * own zone and any cost as a plain decimal in its own currency (never converted).
  */
-export async function exportHistoryCsv(repos: Repositories, timeZone: TimeZoneId): Promise<string> {
-  const { entries } = await getHistory(repos, { timeZone, limit: 1_000_000 });
+export async function exportHistoryCsv(
+  repos: Repositories,
+  timeZone: TimeZoneId,
+  now: Instant,
+): Promise<string> {
+  const { entries } = await getHistory(repos, { timeZone, now, limit: 1_000_000 });
   const rows = [['Date', 'Activity', 'What happened', 'Planned for', 'Cost', 'Currency', 'Notes']];
   for (const e of entries) {
     const date = localDateOf(e.at, timeZone);

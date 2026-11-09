@@ -6,6 +6,7 @@ import type {
   CategoryRepository,
   CompletionRepository,
   CompletionVoidRepository,
+  DueChangeRepository,
   MeasurementRepository,
   OccurrenceRepository,
   ReminderDeliveryRepository,
@@ -22,6 +23,7 @@ export interface Repositories {
   readonly occurrences: OccurrenceRepository;
   readonly completions: CompletionRepository;
   readonly completionVoids: CompletionVoidRepository;
+  readonly dueChanges: DueChangeRepository;
   readonly reminders: ReminderRepository;
   readonly reminderDeliveries: ReminderDeliveryRepository;
   readonly measurements: MeasurementRepository;

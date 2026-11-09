@@ -118,7 +118,7 @@ function BackupSection() {
   /** A spreadsheet-friendly copy of History. It is not a backup: it cannot be restored. */
   async function doExportCsv() {
     setBusy(true);
-    const csv = await exportHistoryCsv(repos, deviceTimeZone());
+    const csv = await exportHistoryCsv(repos, deviceTimeZone(), deps.clock.now());
     download(
       `tend-history-${deps.clock.now().slice(0, 10)}.csv`,
       new Blob([csv], { type: 'text/csv' }),
