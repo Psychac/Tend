@@ -24,7 +24,6 @@ The architecture audit added items G-46 to G-58. Open items, with where each is 
 | G-24 | Repository structure drift from §16 (remaining rows) | M    | H2                                                                                                                                                                                                                                                                        |
 | G-25 | Notifier contract                                    | S    | D3                                                                                                                                                                                                                                                                        |
 | G-26 | shadcn/ui not used                                   | S    | D2                                                                                                                                                                                                                                                                        |
-| G-27 | Zustand dependency unused                            | S    | N5                                                                                                                                                                                                                                                                        |
 | G-29 | Spec document is stale                               | S    | H1                                                                                                                                                                                                                                                                        |
 | G-46 | Repository tests on the real database                | M    | P1                                                                                                                                                                                                                                                                        |
 | G-48 | Date rollover                                        | S    | N6                                                                                                                                                                                                                                                                        |
@@ -35,7 +34,7 @@ The architecture audit added items G-46 to G-58. Open items, with where each is 
 | G-54 | P3                                                   | S    | Import-boundary and type-aware lint rules; split `ActivityFormPage`, `AssetsPage`, `SettingsPage` (C1, C2)                                                                                                                                                                |
 | G-56 | Optional `Asset` → `Thing` rename                    | S    | H6                                                                                                                                                                                                                                                                        |
 
-Closed since the last refresh: **G-47** (flaky tests, format, pre-push hook), **G-50** (usage reset), **G-57** (moved occurrences generated again) and **G-58** (derived due dates, built, awaiting your
+Closed since the last refresh: **G-27** (Zustand removed, spec §3.1 updated), **G-47** (flaky tests, format, pre-push hook), **G-50** (usage reset), **G-57** (moved occurrences generated again) and **G-58** (derived due dates, built, awaiting your
 sign-off, BACKLOG D1). Phase 2 (P4) is untouched by design.
 
 ---
@@ -165,10 +164,6 @@ Spec §5.1 puts notification adapters in infrastructure. They now sit in `apps/w
 #### G-26 shadcn/ui not used — S (decide)
 
 §3.1 says "shadcn/ui, selectively". Nothing in the repo uses shadcn or Radix; the UI is hand-rolled Tailwind (`btn`, `badge`, …). Either adopt it for complex controls (dialog, select, date picker) or amend the spec.
-
-#### G-27 Zustand dependency unused — S
-
-Listed in §3.1 and declared in `apps/web/package.json`, but no source file imports it. Remove it, or use it for the transient UI state it was chosen for.
 
 #### G-29 Spec document is stale — S
 

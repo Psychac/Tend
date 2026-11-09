@@ -104,7 +104,7 @@ Do not store passwords, authentication secrets, or recovery codes.
 | Styling | Tailwind CSS |
 | UI components | shadcn/ui, selectively |
 | Client database | PowerSync Web SDK / SQLite WASM |
-| Client state | Zustand for transient UI state |
+| Client state | React state and context for transient UI state; add a store only when shared state needs one |
 | Data queries | PowerSync query APIs and reactive observers |
 | Routing | React Router |
 | Testing | Vitest, React Testing Library, Playwright |

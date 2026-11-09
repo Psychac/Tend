@@ -77,7 +77,7 @@ B5 is for you to rule on. Per the standing rule, the spec is not edited to fit t
 | C4  | No CI (G-06, deferred by decision). A3 and the format failures show the manual gate slipping. A local pre-push hook running lint, typecheck and test is the cheap mitigation and does not reopen G-06.            | G-47       |
 | C5  | Doc drift: GAPS.md names different unformatted files than the two that fail, is pinned to commit `b5cffc3`, and says the version is `0.0.0` (it is `0.1.0`).                                                      | G-54       |
 | C6  | Browser coverage is Chromium only; Firefox and WebKit behaviour for SQLite WASM persistence and multi-tab is the largest unverified assumption.                                                                   | G-21       |
-| C7  | `zustand` is declared and never imported; no accessibility automation or reduced-motion handling.                                                                                                                 | G-27, G-20 |
+| C7  | `zustand` was declared and never imported (removed 9 Nov 2026); no accessibility automation or reduced-motion handling.                                                                                           | G-27, G-20 |
 
 ## Recommended order
 
