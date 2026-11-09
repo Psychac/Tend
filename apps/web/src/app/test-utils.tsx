@@ -26,7 +26,12 @@ export function fakeNotifier(permission: ReturnType<Notifier['permission']> = 'd
 
 export function renderApp(
   path = '/',
-  options: { db?: SqlDatabase; notifier?: Notifier; files?: AttachmentStorage } = {},
+  options: {
+    db?: SqlDatabase;
+    notifier?: Notifier;
+    files?: AttachmentStorage;
+    dayCheckMs?: number;
+  } = {},
 ) {
   const db = options.db ?? createNodeSqliteDatabase();
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -35,6 +40,7 @@ export function renderApp(
       open={() => Promise.resolve(db)}
       notifier={options.notifier ?? fakeNotifier().notifier}
       files={options.files ?? createMemoryAttachmentStorage()}
+      {...(options.dayCheckMs !== undefined ? { dayCheckMs: options.dayCheckMs } : {})}
     >
       <RouterProvider router={router} />
     </AppProvider>,

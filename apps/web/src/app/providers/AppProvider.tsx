@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { reconcileSchedules, sweepOrphanFiles, type Deps } from '@tend/application';
+import { deviceTimeZone } from '../../shared/hooks';
 import { recordError } from '../../shared/utilities/diagnostics';
 import { browserNotifier, type Notifier } from '../../infrastructure/notifications/notifier';
 import { REMINDER_CHECK_MS, runReminders } from '../../infrastructure/notifications/reminderEngine';
@@ -24,7 +25,14 @@ import {
   type StorageControl,
 } from '../../shared/utilities/storage';
 import type { AttachmentStorage, Repositories, SyncStatusSource } from '@tend/contracts';
-import { instantFromDate, type Clock, type Id, type IdGenerator, type UserId } from '@tend/domain';
+import {
+  instantFromDate,
+  localDateOf,
+  type Clock,
+  type Id,
+  type IdGenerator,
+  type UserId,
+} from '@tend/domain';
 import {
   createSqlRepositories,
   createSqlUnitOfWork,
@@ -146,6 +154,8 @@ interface Props {
   readonly syncStatus?: SyncStatusSource;
   /** Where attachment files are kept; replaceable in tests. */
   readonly files?: AttachmentStorage;
+  /** How often to check whether the date has changed; replaceable in tests. */
+  readonly dayCheckMs?: number;
 }
 
 /**
@@ -160,6 +170,7 @@ export function AppProvider({
   storage = browserStorage,
   syncStatus = localOnlySyncStatus,
   files = browserFiles,
+  dayCheckMs = REMINDER_CHECK_MS,
 }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [storageFull, setStorageFull] = useState(false);
@@ -176,6 +187,7 @@ export function AppProvider({
     let cancelled = false;
     let onVisible: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let dayTimer: ReturnType<typeof setInterval> | undefined;
 
     // Another tab changed the shared database: re-read, without announcing again.
     channel.current = openChangeChannel(() => setRevision((r) => r + 1));
@@ -228,6 +240,16 @@ export function AppProvider({
         // While the app is open, keep checking. Opening or returning to the app also checks,
         // so nothing depends on this timer running (spec 11).
         timer = setInterval(() => void remind(), REMINDER_CHECK_MS);
+        // Screens work out "today" when they re-read, and they only re-read on a change. An app
+        // left open overnight would keep showing yesterday, so a new date triggers a refresh.
+        const today = () => localDateOf(services.deps.clock.now(), deviceTimeZone());
+        let day = today();
+        dayTimer = setInterval(() => {
+          const now = today();
+          if (now === day) return;
+          day = now;
+          reconcile();
+        }, dayCheckMs);
         setState({ status: 'ready', services });
       })
       .catch((e: unknown) => {
@@ -243,8 +265,9 @@ export function AppProvider({
       channel.current = null;
       if (onVisible) document.removeEventListener('visibilitychange', onVisible);
       if (timer) clearInterval(timer);
+      if (dayTimer) clearInterval(dayTimer);
     };
-  }, [open, notifier, storage, syncStatus, files, notifyChanged]);
+  }, [open, notifier, storage, syncStatus, files, notifyChanged, dayCheckMs]);
 
   if (state.status === 'loading') {
     return <p className="p-4 text-muted">Opening your data…</p>;

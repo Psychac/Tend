@@ -27,7 +27,6 @@ These block other work or change what gets built. None needs code first.
 
 | #   | Item                                                                                                                                                                                                                        | Size | Source         |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- |
-| N6  | **Detect a date rollover** on the existing minute tick so an app left open overnight does not show yesterday as "today". Likely bug, never reproduced.                                                                      | S    | A4, G-48       |
 | N7  | **Check a real Vercel preview deploy:** install, add an activity and reload, go offline and reload, deploy a new version and see the update banner. Steps in [deployment/vercel/README.md](../deployment/vercel/README.md). | S    | G-05 follow-up |
 
 ## 3. Protect the data
@@ -95,7 +94,7 @@ Notifications only firing while the app is open is Phase 2 (G-33), not listed he
 
 ## Suggested order
 
-1. **D1–D3** (a few minutes of your time), then **N6–N7** in one batch.
+1. **D1–D3** (a few minutes of your time), then **N7** (the only code-free item left in "do next").
 2. **P1–P3**: they protect everything built afterwards.
 3. **Q1**, then **Q3 → Q4 → Q2**.
 4. **H1, H3, H5**, then **S1** before Phase 2 starts.
