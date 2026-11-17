@@ -5,7 +5,17 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['**/dist', '**/node_modules', '**/coverage'] },
+  {
+    ignores: [
+      '**/dist',
+      '**/node_modules',
+      '**/coverage',
+      // Flutter / Dart projects and their generated output
+      'app/**',
+      'packages/tend_domain/**',
+      '**/.dart_tool',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
