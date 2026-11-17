@@ -12,11 +12,11 @@ Tend is a phone app that remembers everything recurring in a person's life (chor
 
 v1 is for two people: the owner and one friend. Both use Android phones and install the app as an APK. v1 ships in three stages, and each stage must work before the next begins:
 
-| Stage | Ships | Backend |
-| --- | --- | --- |
-| **v0.1 Solo** | Items, schedules, presets, Today, Everything, reminders with Done, streaks, export | None. Fully offline, no account |
-| **v0.2 Together** | Sign-in, invites, People tab, one habit kept together (each person's own copy, linked), cheers, server push | Hosted Supabase + PowerSync |
-| **v0.3 Shared** | "One of us does it": one item, either person marks it done | Same |
+| Stage             | Ships                                                                                                       | Backend                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **v0.1 Solo**     | Items, schedules, presets, Today, Everything, reminders with Done, streaks, export                          | None. Fully offline, no account |
+| **v0.2 Together** | Sign-in, invites, People tab, one habit kept together (each person's own copy, linked), cheers, server push | Hosted Supabase + PowerSync     |
+| **v0.3 Shared**   | "One of us does it": one item, either person marks it done                                                  | Same                            |
 
 Build stages in order. Do not add v0.2 code paths to v0.1 screens except the groundwork in section 9.1.
 
@@ -46,13 +46,13 @@ Success targets the UI must meet: add an item from a preset or quick pick in und
 
 **Existing repo (current Tend, a web PWA in TypeScript).** The stack changed from Expo to Flutter, so the TypeScript packages are not reused as code. They stay on `main` as the reference for behaviour. Plan:
 
-| Old | Plan |
-| --- | --- |
-| `packages/domain` | Port to Dart, extending for the v1 model. Keep scheduling strategies, grace days, pause, skip, append-only facts. Port its unit tests as the behaviour reference. |
-| `packages/application` | Port only what v1 needs (due, logging, undo, corrections, export). Assets, attachments, alerts, calendar and insights are parked. |
-| `packages/contracts` | Becomes Dart repository interfaces |
-| `packages/infrastructure` | New SQLite/PowerSync adapter in Dart |
-| `apps/web` | Not extended. The new app is `app/` (Flutter). |
+| Old                       | Plan                                                                                                                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`         | Port to Dart, extending for the v1 model. Keep scheduling strategies, grace days, pause, skip, append-only facts. Port its unit tests as the behaviour reference. |
+| `packages/application`    | Port only what v1 needs (due, logging, undo, corrections, export). Assets, attachments, alerts, calendar and insights are parked.                                 |
+| `packages/contracts`      | Becomes Dart repository interfaces                                                                                                                                |
+| `packages/infrastructure` | New SQLite/PowerSync adapter in Dart                                                                                                                              |
+| `apps/web`                | Not extended. The new app is `app/` (Flutter).                                                                                                                    |
 
 The Dart domain lives in its own pure-Dart package (`packages/tend_domain`) with no Flutter imports, so its tests run with plain `dart test`.
 
@@ -81,16 +81,16 @@ One kind of thing: an **item**. Chores, maintenance, admin and habits are all it
 
 ```ts
 type Item = {
-  id: string;                 // UUID, generated on device
+  id: string; // UUID, generated on device
   name: string;
   schedule: Schedule;
   measure: Measure;
-  reminderTime?: string;      // "HH:mm" local; also decides the Today group
-  graceDays: number;          // default 0 for daily, 1 for weekly+, 3 for monthly+ (ASSUMED)
-  timezone: string;           // IANA zone of the creator's device at creation
-  mode: 'solo' | 'together' | 'shared';   // 'solo' only in v0.1
-  createdBy: string;          // local user id; becomes the account id after sign-in
-  createdAt: string;          // ISO UTC
+  reminderTime?: string; // "HH:mm" local; also decides the Today group
+  graceDays: number; // default 0 for daily, 1 for weekly+, 3 for monthly+ (ASSUMED)
+  timezone: string; // IANA zone of the creator's device at creation
+  mode: 'solo' | 'together' | 'shared'; // 'solo' only in v0.1
+  createdBy: string; // local user id; becomes the account id after sign-in
+  createdAt: string; // ISO UTC
   archivedAt?: string;
   presetId?: string;
 };
@@ -104,11 +104,16 @@ Map these to the existing domain strategies where they exist. Add `perPeriod` an
 
 ```ts
 type Schedule =
-  | { kind: 'interval'; every: number; unit: 'day' | 'week' | 'month' | 'year';
-      countFrom: 'fixed' | 'lastDone'; start: string /* ISO date */ }
-  | { kind: 'weekdays'; days: (0|1|2|3|4|5|6)[] }            // e.g. Mon, Wed, Fri
+  | {
+      kind: 'interval';
+      every: number;
+      unit: 'day' | 'week' | 'month' | 'year';
+      countFrom: 'fixed' | 'lastDone';
+      start: string; /* ISO date */
+    }
+  | { kind: 'weekdays'; days: (0 | 1 | 2 | 3 | 4 | 5 | 6)[] } // e.g. Mon, Wed, Fri
   | { kind: 'perPeriod'; times: number; period: 'week' | 'month' } // "3 times a week, any days"
-  | { kind: 'none' };                                          // log when it happens; never due
+  | { kind: 'none' }; // log when it happens; never due
 ```
 
 - `countFrom: 'fixed'` ("On fixed dates") means the next due date follows the calendar, whether or not the last one was done late.
@@ -119,8 +124,8 @@ type Schedule =
 
 ```ts
 type Measure =
-  | { kind: 'check' }                                          // default
-  | { kind: 'count'; target: number; unit: string };           // "8 glasses"; at least target
+  | { kind: 'check' } // default
+  | { kind: 'count'; target: number; unit: string }; // "8 glasses"; at least target
 ```
 
 "At most" amounts, ratings (mood or energy) and habits to avoid are not in v1.
@@ -131,15 +136,15 @@ Every user action that changes history is a new row. Rows are never edited or de
 
 ```ts
 type Fact = {
-  id: string;                 // UUID
+  id: string; // UUID
   itemId: string;
-  windowKey: string;          // ISO date that identifies the window (section 5.1)
+  windowKey: string; // ISO date that identifies the window (section 5.1)
   userId: string;
   kind: 'done' | 'skipped' | 'undo';
-  amount?: number;            // count measures: amount logged in this fact
-  at: string;                 // ISO UTC timestamp
-  tz: string;                 // device IANA zone at the time
-  undoes?: string;            // for kind 'undo': id of the fact it cancels
+  amount?: number; // count measures: amount logged in this fact
+  at: string; // ISO UTC timestamp
+  tz: string; // device IANA zone at the time
+  undoes?: string; // for kind 'undo': id of the fact it cancels
 };
 ```
 
@@ -155,14 +160,14 @@ All of this is pure Dart in `tend_domain`, deterministic, and unit-tested.
 
 A window is the span in which one completion is expected.
 
-| Schedule | Window | windowKey |
-| --- | --- | --- |
-| interval, fixed | From one due date to the day before the next | The due date |
+| Schedule           | Window                                              | windowKey    |
+| ------------------ | --------------------------------------------------- | ------------ |
+| interval, fixed    | From one due date to the day before the next        | The due date |
 | interval, lastDone | From the due date (last done + interval) until done | The due date |
-| weekdays | That day | The date |
-| perPeriod week | Monday–Sunday (**ASSUMED** week start: Monday) | The Monday |
-| perPeriod month | Calendar month | The 1st |
-| none | No windows; never due, never missed | The log date |
+| weekdays           | That day                                            | The date     |
+| perPeriod week     | Monday–Sunday (**ASSUMED** week start: Monday)      | The Monday   |
+| perPeriod month    | Calendar month                                      | The 1st      |
+| none               | No windows; never due, never missed                 | The log date |
 
 Use the **item's timezone** for day boundaries. A window's outcome is final at window end plus `graceDays`.
 
@@ -221,40 +226,40 @@ Typed schedules (Should): parse only simple patterns ("every 3 days", "every 2 w
 
 ### 6.4 Presets (ASSUMED list; easy to edit in one file)
 
-| Preset | Default schedule | Measure |
-| --- | --- | --- |
-| Change bedsheets | Every 2 weeks, from when last done | check |
-| Clean the fridge | Every month, from when last done | check |
-| Descale the kettle | Every 2 months, from when last done | check |
-| Water plants | Every 3 days, from when last done | check |
-| Take out the trash | Weekdays: user picks (default Mon, Thu) | check |
-| Vacuum | Every week | check |
-| Clean the bathroom | Every week | check |
-| Clean the AC filter | Every 3 months | check |
-| Water purifier filter | Every 6 months | check |
-| Wash the car | Every 2 weeks | check |
-| Car service | Every 12 months, fixed | check |
-| Pay electricity bill | Every month, fixed date | check |
-| Renew insurance | Every year, fixed date | check |
-| Renew a domain | Every year, fixed date | check |
-| Back up the phone | Every month | check |
-| Drink water | Daily | count, 8 glasses |
-| Read | Daily | check |
-| Go to the gym | 3 times a week | check |
-| Walk | Daily | check |
-| Stretch | Daily | check |
+| Preset                | Default schedule                        | Measure          |
+| --------------------- | --------------------------------------- | ---------------- |
+| Change bedsheets      | Every 2 weeks, from when last done      | check            |
+| Clean the fridge      | Every month, from when last done        | check            |
+| Descale the kettle    | Every 2 months, from when last done     | check            |
+| Water plants          | Every 3 days, from when last done       | check            |
+| Take out the trash    | Weekdays: user picks (default Mon, Thu) | check            |
+| Vacuum                | Every week                              | check            |
+| Clean the bathroom    | Every week                              | check            |
+| Clean the AC filter   | Every 3 months                          | check            |
+| Water purifier filter | Every 6 months                          | check            |
+| Wash the car          | Every 2 weeks                           | check            |
+| Car service           | Every 12 months, fixed                  | check            |
+| Pay electricity bill  | Every month, fixed date                 | check            |
+| Renew insurance       | Every year, fixed date                  | check            |
+| Renew a domain        | Every year, fixed date                  | check            |
+| Back up the phone     | Every month                             | check            |
+| Drink water           | Daily                                   | count, 8 glasses |
+| Read                  | Daily                                   | check            |
+| Go to the gym         | 3 times a week                          | check            |
+| Walk                  | Daily                                   | check            |
+| Stretch               | Daily                                   | check            |
 
 ### 6.5 Display adapts automatically
 
-| Item is | Status line and detail show |
-| --- | --- |
-| Frequent (daily, several a week) | Current and best streak, 4-week grid |
-| Infrequent (monthly, yearly) | "Next: Sun 23 Nov · last done 12 Oct" |
-| Count | "3 of 8 glasses today" |
-| perPeriod | "2 of 3 this week" |
-| No schedule | "Last: 4 days ago" |
-| Together (v0.2) | Adds the partner's progress |
-| Shared (v0.3) | Adds "Done by Asha, Tue" |
+| Item is                          | Status line and detail show           |
+| -------------------------------- | ------------------------------------- |
+| Frequent (daily, several a week) | Current and best streak, 4-week grid  |
+| Infrequent (monthly, yearly)     | "Next: Sun 23 Nov · last done 12 Oct" |
+| Count                            | "3 of 8 glasses today"                |
+| perPeriod                        | "2 of 3 this week"                    |
+| No schedule                      | "Last: 4 days ago"                    |
+| Together (v0.2)                  | Adds the partner's progress           |
+| Shared (v0.3)                    | Adds "Done by Asha, Tue"              |
 
 Schedule sentences: "Every 2 weeks on Sunday · next: Sun 23 Nov", "3 times a week · 2 of 3 done this week".
 
@@ -295,13 +300,13 @@ The user-facing wording when adding someone: **"We each do it"** (Together) and 
 
 ### 8.3 Sync conflict rules (these are test cases)
 
-| Situation | Rule |
-| --- | --- |
+| Situation                                         | Rule                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Both mark the same Shared item done while offline | Keep both facts. The window counts as done once. Credit goes to the earlier `at`. History shows both. |
-| Undo | Only cancels the undoer's own fact; never the partner's |
-| Two edits to a Shared item's schedule | Last write wins; the change is recorded and visible to both |
-| Together copies | No conflicts possible: each person writes only to their own copy |
-| Clock skew | Order by `at`, break ties by `id`; never derive outcomes from server receive time |
+| Undo                                              | Only cancels the undoer's own fact; never the partner's                                               |
+| Two edits to a Shared item's schedule             | Last write wins; the change is recorded and visible to both                                           |
+| Together copies                                   | No conflicts possible: each person writes only to their own copy                                      |
+| Clock skew                                        | Order by `at`, break ties by `id`; never derive outcomes from server receive time                     |
 
 ## 9. Accounts, invites, sync (v0.2)
 
@@ -330,6 +335,7 @@ The user-facing wording when adding someone: **"We each do it"** (Together) and 
 `profiles(id, display_name, push_token)`, `items`, `item_members(item_id, user_id, role)`, `facts`, `pauses`, `pairings(id, target, period)`, `pairing_members(pairing_id, user_id, item_id)`, `invites`.
 
 **RLS:**
+
 - A user reads items they are a member of, plus the partner items linked through a pairing (read-only).
 - A user writes facts only as themselves and only to items they are a member of.
 
@@ -356,11 +362,11 @@ The user-facing wording when adding someone: **"We each do it"** (Together) and 
 
 **Stage gates:**
 
-| Stage | Done when |
-| --- | --- |
-| v0.1 | Both people use it daily for 2 weeks (**ASSUMED** duration). No lost completions. Each has 10 or more items. |
-| v0.2 | The friend joins in under 5 minutes unaided. The Together habit syncs both ways. Push arrives. 2 weeks of use. |
-| v0.3 | An offline double completion reconciles to one. All 8.3 rules pass. Reminders clear by push. 2 weeks of use. |
+| Stage | Done when                                                                                                      |
+| ----- | -------------------------------------------------------------------------------------------------------------- |
+| v0.1  | Both people use it daily for 2 weeks (**ASSUMED** duration). No lost completions. Each has 10 or more items.   |
+| v0.2  | The friend joins in under 5 minutes unaided. The Together habit syncs both ways. Push arrives. 2 weeks of use. |
+| v0.3  | An offline double completion reconciles to one. All 8.3 rules pass. Reminders clear by push. 2 weeks of use.   |
 
 ## 11. Not in v1 (do not build)
 
@@ -388,16 +394,16 @@ The user-facing wording when adding someone: **"We each do it"** (Together) and 
 
 ## 13. Open decisions (build the ASSUMED default until told otherwise)
 
-| Decision | Default to build |
-| --- | --- |
-| Is there a real shared chore or bill for v0.3? | Assume yes; v0.3 waits if not |
-| First Together habit | Any; not a code decision |
-| Days of use per stage | 2 weeks |
-| Minimum version | Not in v1 |
-| Take turns | Not in v1 |
-| Sign-in method | Email one-time code |
-| Import data from current Tend | Not in v1; start fresh, keep the old export |
-| App name | "Tend" |
-| Week start | Monday |
-| Default grace days | 0 daily, 1 weekly or longer, 3 monthly or longer |
-| Push transport | Firebase Cloud Messaging |
+| Decision                                       | Default to build                                 |
+| ---------------------------------------------- | ------------------------------------------------ |
+| Is there a real shared chore or bill for v0.3? | Assume yes; v0.3 waits if not                    |
+| First Together habit                           | Any; not a code decision                         |
+| Days of use per stage                          | 2 weeks                                          |
+| Minimum version                                | Not in v1                                        |
+| Take turns                                     | Not in v1                                        |
+| Sign-in method                                 | Email one-time code                              |
+| Import data from current Tend                  | Not in v1; start fresh, keep the old export      |
+| App name                                       | "Tend"                                           |
+| Week start                                     | Monday                                           |
+| Default grace days                             | 0 daily, 1 weekly or longer, 3 monthly or longer |
+| Push transport                                 | Firebase Cloud Messaging                         |

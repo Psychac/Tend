@@ -1,24 +1,56 @@
 # Tend
 
-Tend keeps track of the upkeep that your home, vehicles, belongings and digital life need:
-recurring chores, maintenance, renewals and reviews, with reminders and a history of what was
-done. It is an installable web app (PWA) that works offline.
+Tend remembers everything recurring in your life (chores, maintenance, life admin and habits), so you
+don't have to. You tell it once, it works out what is due, and marking something done takes one tap.
+Later, you can share an item or keep a habit going together with a friend.
 
-**Phase 1 is fully offline.** Everything is stored on the device, in the browser. There are no
-accounts and no server. Sync, sign-in and a backend are Phase 2 (see the spec, §3.5).
+**Current direction (17 Nov 2026):** a phone-first **Flutter** app, Android first. It is being built in
+three stages: v0.1 Solo (offline, no account), v0.2 Together, v0.3 Shared.
 
 ## Documents
 
-| File                                                       | What it is                                                        |
-| ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| [docs/Tend.md](docs/Tend.md)                               | The product and engineering specification                         |
-| [docs/GAPS.md](docs/GAPS.md)                               | Where the implementation differs from the spec, and what was done |
-| [docs/ARCHITECTURE-AUDIT.md](docs/ARCHITECTURE-AUDIT.md)   | Code, test and Phase 2 risks found by an architecture audit       |
-| [docs/SPIKE-derived-due.md](docs/SPIKE-derived-due.md)     | The spike behind derived due dates, and what was adopted          |
-| [docs/DESIGN.md](docs/DESIGN.md)                           | The UI and UX design spec                                         |
-| [docs/UX-AUDIT.md](docs/UX-AUDIT.md)                       | What using the app is like, found by driving it in a browser      |
-| [docs/decisions/](docs/decisions/README.md)                | Architecture decisions                                            |
-| [deployment/vercel/README.md](deployment/vercel/README.md) | Deploying the static app                                          |
+Start at [docs/README.md](docs/README.md).
+
+| File                                                    | What it is                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------- |
+| [docs/tend-full-scope.md](docs/tend-full-scope.md)      | Vision, scope, product design, decisions, roadmap, open questions |
+| [docs/tend-mvp.md](docs/tend-mvp.md)                    | The build brief for v1. The authority for behaviour               |
+| [docs/tend-v0.1-status.md](docs/tend-v0.1-status.md)    | What is done and pending for v0.1                                 |
+| [docs/archive/web-pwa/](docs/archive/web-pwa/README.md) | The old web app's spec, audits and decisions. **Superseded**      |
+
+## Where things are
+
+```
+app/                     The Flutter app (Today, Everything, You, add and edit)
+packages/tend_domain/    Pure-Dart domain: schedules, windows, outcomes, streaks, presets, export
+```
+
+Everything else (`apps/web`, `packages/domain`, `application`, `contracts`, `infrastructure`, `tests/e2e`)
+is the old TypeScript web app. It is kept as the behaviour reference for the Dart port and is not part of v1.
+
+## Running the Flutter app
+
+Needs Flutter 3.50 or newer.
+
+```bash
+cd packages/tend_domain && dart test          # domain tests, no device needed
+cd app && flutter test                        # app tests
+cd app && flutter run -d web-server --web-port 8080   # then open http://localhost:8080
+```
+
+Use `-d web-server` rather than `-d chrome` if your browser policy blocks Flutter's debugging launch.
+Android-only parts (notifications, PowerSync storage, the widget) need the Android SDK and are tracked in
+`docs/tend-v0.1-status.md`.
+
+---
+
+# Legacy: the old web app (superseded)
+
+> Everything below describes the previous offline-only PWA, which is **not** the current plan. It still
+> builds and runs from `main`, and its spec now lives in `docs/archive/web-pwa/`.
+
+The old Tend kept track of the upkeep that homes, vehicles, belongings and digital life need, as an
+installable web app that works offline. It was fully offline, with no accounts or server.
 
 ## Requirements
 
@@ -117,12 +149,12 @@ live in each package's `testing/` folder. End-to-end tests are in `tests/e2e`.
 
 - **Data lives in the browser.** Clearing site data or losing the device loses it. Settings has
   backup and restore (JSON, or a zip with attached files). Backups and local data are **not
-  encrypted** ([ADR 0002](docs/decisions/0002-local-data-protection.md)).
+  encrypted** ([ADR 0002](docs/archive/web-pwa/decisions/0002-local-data-protection.md)).
 - **Reminders are computed on demand**, when the app is open or comes back into view. Nothing
   runs in the background before Web Push exists (ADR-019).
 - **Local schema changes** are additive where possible. Anything that needs code goes in
   `packages/infrastructure/src/migrations.ts`
-  ([ADR 0001](docs/decisions/0001-local-schema-migrations.md)). Backups carry their own format
+  ([ADR 0001](docs/archive/web-pwa/decisions/0001-local-schema-migrations.md)). Backups carry their own format
   version.
 - **No secrets in the app.** It tells people not to store passwords, authentication secrets or
   recovery codes, and the client holds no server credentials.
@@ -135,5 +167,5 @@ live in each package's `testing/` folder. End-to-end tests are in `tests/e2e`.
 
 Tend is a static site. [deployment/vercel/README.md](deployment/vercel/README.md) covers the
 Vercel setup. There is no continuous
-integration, and none is planned (G-06 in the gap list is deferred), so run `pnpm lint`,
+integration, and none is planned (G-06 in the archived gap list is deferred), so run `pnpm lint`,
 `pnpm typecheck` and `pnpm test` before a change goes out.

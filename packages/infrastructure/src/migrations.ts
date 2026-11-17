@@ -2,7 +2,7 @@ import type { SqlDatabase, SqlExecutor } from './sql';
 
 /**
  * Versioned migrations for data already on a device (spec 8.4, 9.3). See
- * docs/decisions/0001-local-schema-migrations.md for when one is needed.
+ * docs/archive/web-pwa/decisions/0001-local-schema-migrations.md for when one is needed.
  *
  * Version 1 is the baseline: every database from before migrations existed counts as
  * version 1, as does a brand-new one, so each migration must also be safe on empty tables.

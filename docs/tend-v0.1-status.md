@@ -5,6 +5,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 **Stack:** Flutter (Dart). Chosen over Expo on 17 Nov 2026 (see the decisions log in `tend-full-scope.md`).
 
 **Where things are**
+
 - `packages/tend_domain`: pure Dart, no Flutter. 58 tests.
 - `app/`: the Flutter app. 10 widget tests.
 - The old TypeScript packages and `apps/web` are untouched on this branch. They are the behaviour reference and are not part of v1.
@@ -14,6 +15,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 ## Done
 
 ### Domain (`tend_domain`)
+
 - Item, Schedule (interval, weekdays, per-period, none), Measure (check, count), Fact, Pause.
 - Windows for every schedule kind, using the item's time zone for day boundaries. Old zone names such as `Asia/Calcutta` resolve; unknown zones fall back to UTC.
 - Outcomes: done, skipped, paused, missed, open. Grace days, open-ended pauses, count targets, per-period distinct days.
@@ -27,6 +29,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Determinism test: fact order does not change results.
 
 ### App (`app/`)
+
 - Today, Everything and You tabs, with the "+" button on the first two.
 - Today: groups, one-tap done, undo toast (about 5 seconds, no confirm dialogs), count items add one per tap, long-press amount entry, row menu with Skip, Pause and Open, "All done for today" state, first-run preset chips.
 - Everything: list by next due, search.
@@ -37,9 +40,16 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Data persists between sessions (shared preferences, behind a `TendStore` interface). The screens refresh when the date changes or the app resumes.
 - Groundwork from section 9.1 of the brief: ids are UUIDs generated on the device, and every item carries `createdBy`.
 
+### Docs
+
+- Old web-app docs (`Tend.md`, `GAPS.md`, `BACKLOG.md`, `DESIGN.md`, the audits, the spike note and the decision records) moved to `docs/archive/web-pwa/` with a README marking them superseded. Their content is unchanged. `docs/README.md` says which docs are current and which wins.
+- Root `README.md` now leads with the Flutter app; the old web-app instructions sit under a "Legacy" heading.
+- `.prettierignore` skips the Flutter and Dart folders, so the repo-wide `format:check` is not tripped by generated files.
+
 ## Pending for v0.1
 
 ### Needs Android (do on the home PC)
+
 - **Stack spike (gate before v0.1 is declared done):**
   1. Domain package runs inside the Flutter app on a phone. (Passes tests here; not yet on a device.)
   2. PowerSync works local-only on a phone.
@@ -50,6 +60,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Build and install the APK, plus the one-page install guide.
 
 ### Can be done here (not started)
+
 - Haptic and a small tick animation on done (Today rule in the brief).
 - Edit in the Today row menu (it is currently only on the item detail screen).
 - Settings in You: notifications, default grace, week start. The brief lists them; week start is fixed to Monday for now.
@@ -62,11 +73,12 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Show a pause on Today and add a way to pause with an end date (pauses are open-ended today).
 
 ### Process
-- Update the old docs (`Tend.md`, `GAPS.md`, `BACKLOG.md`, `DESIGN.md`) to mark them superseded for the new direction. Not done; they are untouched so as not to change the old spec by accident.
+
 - Dart checks are not in the pre-push hook or any CI yet. The existing hook only covers the TypeScript packages.
 - Branch is local only. It has not been pushed, so the home PC cannot pull it yet.
 
 ## Assumptions made that the owner has not confirmed
+
 - A window that is already met counts as done even while it is still open (for example 3 of 3 weekly sessions on day 4).
 - "From when I last did it" items get a nominal window end of one interval after the due date, so a long-undone item eventually becomes missed and the cadence continues.
 - A fixed-date item stays due, and shows under "Needs attention", from its due date until the day before the next one, unless done.
@@ -74,9 +86,11 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Presets and default grace days are as listed in the brief (marked ASSUMED there).
 
 ## Stage gate for v0.1 (from the brief)
+
 Not started. Done when both people use it daily for 2 weeks, with no lost completions and 10 or more items each. This cannot begin until reminders and real storage are on a phone.
 
 ## Suggested order from here
+
 1. Here: haptic and tick, row-menu Edit, settings, file export and import, corrections UI, typed schedules.
 2. Home PC: install the Android toolchain, run the stack spike, then build reminders and PowerSync storage.
 3. First install on the friend's phone; start the 2-week trial.

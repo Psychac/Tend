@@ -29,7 +29,7 @@ const chore = (): CreateActivityInput => ({
 
 /**
  * Rule-based dates are derived from the schedule, the completions and the person's changes
- * (docs/SPIKE-derived-due.md). Nothing is generated, so nothing can be duplicated or go stale.
+ * (docs/archive/web-pwa/SPIKE-derived-due.md). Nothing is generated, so nothing can be duplicated or go stale.
  */
 describe('derived due dates', () => {
   it('stores no occurrences, however often it is reconciled', async () => {

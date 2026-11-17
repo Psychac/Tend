@@ -4,7 +4,7 @@ import { DEFAULT_HORIZON_DAYS, sequenceDatesBetween } from './generate';
 import { addDays, addUnits, maxDate } from './local-date';
 
 /**
- * SPIKE (docs/SPIKE-derived-due.md). What is due, worked out from the rule plus what a person
+ * SPIKE (docs/archive/web-pwa/SPIKE-derived-due.md). What is due, worked out from the rule plus what a person
  * did, with nothing generated or stored. Pure and deterministic, so two devices holding the same
  * completions and overrides always agree. Covers calendar, fixed-interval and
  * completion-interval schedules.
