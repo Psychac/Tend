@@ -1,5 +1,6 @@
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend_domain/tend_domain.dart';
 
 import 'state/controller.dart';
 import 'state/store.dart';
@@ -20,7 +21,7 @@ Future<void> main() async {
 
 Future<String> _deviceTimezone() async {
   try {
-    return (await FlutterTimezone.getLocalTimezone()).identifier;
+    return canonicalZone((await FlutterTimezone.getLocalTimezone()).identifier);
   } catch (_) {
     return 'UTC';
   }

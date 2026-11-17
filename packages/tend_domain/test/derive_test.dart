@@ -339,6 +339,15 @@ void main() {
       );
     });
 
+    test('old zone names resolve and unknown ones fall back to UTC', () {
+      expect(canonicalZone('Asia/Calcutta'), 'Asia/Kolkata');
+      expect(canonicalZone('Asia/Kolkata'), 'Asia/Kolkata');
+      expect(canonicalZone('Not/AZone'), 'UTC');
+      final at = DateTime.parse('2026-01-01T20:00:00Z');
+      expect(localDateOf(at, 'Asia/Calcutta'), d('2026-01-02'));
+      expect(() => localDateOf(at, 'Not/AZone'), returnsNormally);
+    });
+
     test('perPeriod distinct days use the item zone', () {
       final it = item(
         const PerPeriodSchedule(times: 2, period: Period.week),

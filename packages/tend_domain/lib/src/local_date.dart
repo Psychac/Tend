@@ -86,14 +86,46 @@ class LocalDate implements Comparable<LocalDate> {
 
 bool _tzReady = false;
 
+/// Old IANA names that browsers and phones still report, mapped to the
+/// names the bundled timezone database knows.
+const _zoneAliases = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Dacca': 'Asia/Dhaka',
+  'Asia/Thimbu': 'Asia/Thimphu',
+  'Asia/Istanbul': 'Europe/Istanbul',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'Pacific/Samoa': 'Pacific/Pago_Pago',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+};
+
+void _ensureTz() {
+  if (_tzReady) return;
+  tzdata.initializeTimeZones();
+  _tzReady = true;
+}
+
+/// A zone name the database knows. Maps old aliases, and falls back to UTC
+/// for anything unknown so a strange device setting never crashes the app.
+String canonicalZone(String zone) {
+  _ensureTz();
+  final name = _zoneAliases[zone] ?? zone;
+  try {
+    tz.getLocation(name);
+    return name;
+  } on tz.LocationNotFoundException {
+    return 'UTC';
+  }
+}
+
 /// The calendar date of the instant [at] in the IANA zone [zone].
 ///
 /// Day boundaries always use the item's zone, never the device's current one.
 LocalDate localDateOf(DateTime at, String zone) {
-  if (!_tzReady) {
-    tzdata.initializeTimeZones();
-    _tzReady = true;
-  }
-  final t = tz.TZDateTime.from(at.toUtc(), tz.getLocation(zone));
+  final t = tz.TZDateTime.from(at.toUtc(), tz.getLocation(canonicalZone(zone)));
   return LocalDate(t.year, t.month, t.day);
 }
