@@ -78,8 +78,9 @@ LocalDate? completionDate(Item item, LocalDate key, List<Fact> effective) {
     final days = <LocalDate>{};
     for (final f in inWindow) {
       days.add(localDateOf(f.at, item.timezone));
-      if (days.length >= schedule.times)
+      if (days.length >= schedule.times) {
         return localDateOf(f.at, item.timezone);
+      }
     }
     return null;
   }
@@ -202,12 +203,13 @@ WindowResult evaluateWindow(
   }
 
   final met = completionDate(item, window.key, effective) != null;
-  if (met)
+  if (met) {
     return WindowResult(
       window: window,
       outcome: Outcome.done,
       progress: progress,
     );
+  }
   if (forWindow.any((f) => f.kind == FactKind.skipped)) {
     return WindowResult(
       window: window,
