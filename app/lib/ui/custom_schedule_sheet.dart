@@ -1,5 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
+
+import 'tokens.dart';
+import 'widgets.dart';
 
 enum _Mode { repeat, days, times, log }
 
@@ -11,7 +15,6 @@ Future<Schedule?> showCustomSchedule(
 }) => showModalBottomSheet<Schedule>(
   context: context,
   isScrollControlled: true,
-  showDragHandle: true,
   builder: (_) => _Sheet(initial: initial, today: today),
 );
 
@@ -66,29 +69,58 @@ class _SheetState extends State<_Sheet> {
     _Mode.log => const NoSchedule(),
   };
 
-  Widget _stepper(int value, void Function(int) set, {int min = 1, int max = 99}) => Row(
-    mainAxisSize: MainAxisSize.min,
+  Widget _stepper(int value, void Function(int) set, {int min = 1, int max = 99}) {
+    final c = context.colors;
+    Widget button(IconData icon, String label, bool enabled, VoidCallback onTap) => Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(color: c.surface, shape: Corner.shape(Corner.sm)),
+        child: TendIconButton(icon: icon, label: label, color: c.ink, onTap: enabled ? onTap : null),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        button(Icons.remove, 'Less', value > min, () {
+          HapticFeedback.selectionClick();
+          setState(() => set(value - 1));
+        }),
+        SizedBox(
+          width: 56,
+          child: Text('$value', textAlign: TextAlign.center, style: context.type.numeral),
+        ),
+        button(Icons.add, 'More', value < max, () {
+          HapticFeedback.selectionClick();
+          setState(() => set(value + 1));
+        }),
+      ],
+    );
+  }
+
+  Widget _chips<T>({
+    required List<T> values,
+    required T selected,
+    required String Function(T) label,
+    required void Function(T) onSelect,
+  }) => Wrap(
+    spacing: Space.x8,
+    runSpacing: Space.x4,
     children: [
-      IconButton.outlined(
-        tooltip: 'Less',
-        icon: const Icon(Icons.remove),
-        onPressed: value > min ? () => setState(() => set(value - 1)) : null,
-      ),
-      SizedBox(
-        width: 44,
-        child: Text('$value', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
-      ),
-      IconButton.outlined(
-        tooltip: 'More',
-        icon: const Icon(Icons.add),
-        onPressed: value < max ? () => setState(() => set(value + 1)) : null,
-      ),
+      for (final v in values)
+        TendChip(
+          label: label(v),
+          selected: v == selected,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => onSelect(v));
+          },
+        ),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final t = context.type;
     final schedule = _schedule;
     final draft = Item(
       id: 'draft',
@@ -102,110 +134,101 @@ class _SheetState extends State<_Sheet> {
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          Space.margin,
+          0,
+          Space.margin,
+          Space.x16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SegmentedButton<_Mode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: _Mode.repeat, label: Text('Every…')),
-                  ButtonSegment(value: _Mode.days, label: Text('On days')),
-                  ButtonSegment(value: _Mode.times, label: Text('Times')),
-                  ButtonSegment(value: _Mode.log, label: Text('Just log')),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
+              _chips<_Mode>(
+                values: _Mode.values,
+                selected: _mode,
+                label: (m) => switch (m) {
+                  _Mode.repeat => 'Every…',
+                  _Mode.days => 'On days',
+                  _Mode.times => 'Times',
+                  _Mode.log => 'Just log',
+                },
+                onSelect: (m) => _mode = m,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Space.x24),
               if (_mode == _Mode.repeat) ...[
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
+                Row(
                   children: [
-                    const Text('Every'),
+                    Text('Every', style: t.body),
+                    const SizedBox(width: Space.x12),
                     _stepper(_every, (v) => _every = v),
-                    DropdownButton<IntervalUnit>(
-                      value: _unit,
-                      onChanged: (u) => setState(() => _unit = u!),
-                      items: [
-                        for (final u in IntervalUnit.values)
-                          DropdownMenuItem(
-                            value: u,
-                            child: Text('${u.name}${_every == 1 ? '' : 's'}'),
-                          ),
-                      ],
-                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                SegmentedButton<CountFrom>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: CountFrom.fixed, label: Text('On fixed dates')),
-                    ButtonSegment(
-                      value: CountFrom.lastDone,
-                      label: Text('From when I last did it'),
-                    ),
-                  ],
-                  selected: {_from},
-                  onSelectionChanged: (s) => setState(() => _from = s.first),
+                const SizedBox(height: Space.x16),
+                _chips<IntervalUnit>(
+                  values: IntervalUnit.values,
+                  selected: _unit,
+                  label: (u) => '${u.name}${_every == 1 ? '' : 's'}',
+                  onSelect: (u) => _unit = u,
+                ),
+                const SizedBox(height: Space.x16),
+                _chips<CountFrom>(
+                  values: CountFrom.values,
+                  selected: _from,
+                  label: (f) => f == CountFrom.fixed ? 'On fixed dates' : 'From when I last did it',
+                  onSelect: (f) => _from = f,
                 ),
               ],
               if (_mode == _Mode.days)
                 Wrap(
-                  spacing: 8,
+                  spacing: Space.x8,
+                  runSpacing: Space.x4,
                   children: [
                     for (final d in const [1, 2, 3, 4, 5, 6, 0])
-                      FilterChip(
-                        label: Text(const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]),
+                      TendChip(
+                        label: const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d],
                         selected: _days.contains(d),
-                        onSelected: (on) => setState(() {
-                          on ? _days.add(d) : _days.remove(d);
-                        }),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _days.contains(d) ? _days.remove(d) : _days.add(d));
+                        },
                       ),
                   ],
                 ),
-              if (_mode == _Mode.times)
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
+              if (_mode == _Mode.times) ...[
+                Row(
                   children: [
                     _stepper(_times, (v) => _times = v, max: 31),
-                    const Text('times a'),
-                    SegmentedButton<Period>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: Period.week, label: Text('week')),
-                        ButtonSegment(value: Period.month, label: Text('month')),
-                      ],
-                      selected: {_period},
-                      onSelectionChanged: (s) => setState(() => _period = s.first),
-                    ),
+                    const SizedBox(width: Space.x12),
+                    Text('times a', style: t.body),
                   ],
                 ),
+                const SizedBox(height: Space.x16),
+                _chips<Period>(
+                  values: Period.values,
+                  selected: _period,
+                  label: (p) => p.name,
+                  onSelect: (p) => _period = p,
+                ),
+              ],
               if (_mode == _Mode.log)
-                const Text('Log it whenever it happens. It is never due and never missed.'),
-              const SizedBox(height: 20),
-              Text(scheduleSentence(schedule), style: text.titleMedium),
+                Text('Log it whenever it happens. It is never due and never missed.', style: t.subhead),
+              const SizedBox(height: Space.x24),
+              Text(scheduleSentence(schedule), style: t.title3),
               if (dates.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: Space.x4),
                   child: Text(
                     'Next: ${dates.map((d) => formatDate(d, widget.today)).join(', ')}',
-                    style: text.bodyMedium,
+                    style: t.subhead,
                   ),
                 ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const ValueKey('use-schedule'),
-                  onPressed: () => Navigator.pop(context, schedule),
-                  child: const Text('Use this'),
-                ),
+              const SizedBox(height: Space.x24),
+              TendButton(
+                key: const ValueKey('use-schedule'),
+                label: 'Use this',
+                onPressed: () => Navigator.pop(context, schedule),
               ),
             ],
           ),

@@ -1,0 +1,719 @@
+import 'dart:async';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'tokens.dart';
+
+/// Wraps anything tappable. Reacts on touch-down (not release) with a spring
+/// scale and a dim, hands back to a spring on release, cancels if the finger
+/// drags away. Guarantees a 44 × 44 hit target.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.pressedScale = 0.97,
+    this.dim = 0.0,
+    this.semanticLabel,
+    this.minSize = Space.hit,
+    this.haptic = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double pressedScale;
+
+  /// How much to fade the child while pressed (0 to 1).
+  final double dim;
+  final String? semanticLabel;
+  final double minSize;
+
+  /// Light impact on tap, for things that commit.
+  final bool haptic;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController.unbounded(vsync: this, value: 0);
+
+  void _to(double target) {
+    if (reduceMotion(context)) {
+      _c.value = target;
+      return;
+    }
+    _c.animateWith(SpringSimulation(TendSpring.press, _c.value, target, _c.velocity));
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _to(1) : null,
+        onTapCancel: enabled ? () => _to(0) : null,
+        onTapUp: enabled ? (_) => _to(0) : null,
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                if (widget.haptic) HapticFeedback.lightImpact();
+                widget.onTap!();
+              },
+        onLongPress: widget.onLongPress == null
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                _to(0);
+                widget.onLongPress!();
+              },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: widget.minSize, minHeight: widget.minSize),
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (_, child) {
+              final p = _c.value;
+              return Opacity(
+                opacity: (1 - widget.dim * p).clamp(0.0, 1.0),
+                child: Transform.scale(scale: 1 - (1 - widget.pressedScale) * p, child: child),
+              );
+            },
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one primary button of a screen. Filled accent, squircle, 50 tall.
+class TendButton extends StatelessWidget {
+  const TendButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.tone = TendButtonTone.primary,
+    this.expand = true,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final TendButtonTone tone;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final enabled = onPressed != null;
+    final (bg, fg) = switch (tone) {
+      TendButtonTone.primary => (c.accent, c.onAccent),
+      TendButtonTone.secondary => (c.accentTint, c.accent),
+      TendButtonTone.quiet => (c.surface, c.ink),
+    };
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Pressable(
+        onTap: onPressed,
+        haptic: true,
+        pressedScale: 0.97,
+        dim: 0.08,
+        minSize: 50,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: Space.x20, vertical: Space.x12),
+          decoration: ShapeDecoration(color: bg, shape: Corner.shape(Corner.md)),
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: fg),
+                const SizedBox(width: Space.x8),
+              ],
+              Flexible(
+                child: Text(label, style: context.type.headline.copyWith(color: fg), textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum TendButtonTone { primary, secondary, quiet }
+
+/// A selectable pill. Used for presets, quick picks and day chips.
+class TendChip extends StatelessWidget {
+  const TendChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.96,
+      minSize: Space.hit,
+      child: Semantics(
+        selected: selected,
+        child: AnimatedContainer(
+          duration: Fade.state,
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: Space.x8 + Space.x2),
+          decoration: ShapeDecoration(
+            color: selected ? c.accent : c.surface,
+            shape: const StadiumBorder(),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: selected ? c.onAccent : c.ink),
+                const SizedBox(width: Space.x8),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: context.type.callout.copyWith(
+                    color: selected ? c.onAccent : c.ink,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Icon-only button: scales to 0.88 and dims on touch-down, 44 × 44 target.
+class TendIconButton extends StatelessWidget {
+  const TendIconButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: label,
+      child: Pressable(
+        onTap: onTap,
+        pressedScale: 0.88,
+        dim: 0.4,
+        semanticLabel: label,
+        child: SizedBox(
+          width: Space.hit,
+          height: Space.hit,
+          child: Icon(icon, size: 22, color: color ?? c.inkSecondary),
+        ),
+      ),
+    );
+  }
+}
+
+/// The circle at the start of a Today row. Draws a check when completed, then
+/// hands over to [onDone]. Count items show a plus and just bump.
+class CheckButton extends StatefulWidget {
+  const CheckButton({super.key, required this.onDone, this.count = false, required this.label});
+
+  final VoidCallback onDone;
+  final bool count;
+  final String label;
+
+  @override
+  State<CheckButton> createState() => _CheckButtonState();
+}
+
+class _CheckButtonState extends State<CheckButton> with TickerProviderStateMixin {
+  late final AnimationController _draw = AnimationController(vsync: this, duration: Fade.draw);
+  late final AnimationController _pop = AnimationController.unbounded(vsync: this, value: 1);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _draw.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _springTo(double target) {
+    if (reduceMotion(context)) {
+      _pop.value = target;
+      return;
+    }
+    _pop.animateWith(SpringSimulation(TendSpring.bouncy, _pop.value, target, _pop.velocity));
+  }
+
+  Future<void> _tap() async {
+    if (_busy) return;
+    if (widget.count) {
+      HapticFeedback.lightImpact();
+      _pop.value = 0.86;
+      _springTo(1);
+      widget.onDone();
+      return;
+    }
+    _busy = true;
+    HapticFeedback.mediumImpact();
+    _pop.value = 0.86;
+    _springTo(1);
+    if (reduceMotion(context)) {
+      _draw.value = 1;
+    } else {
+      await _draw.forward();
+    }
+    if (!mounted) return;
+    widget.onDone();
+    _busy = false;
+    // The row usually leaves; if it stays (undo), reset quietly.
+    if (mounted) _draw.value = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: widget.label,
+      child: Pressable(
+        onTap: _tap,
+        pressedScale: 0.9,
+        semanticLabel: widget.label,
+        child: SizedBox(
+          width: Space.hit,
+          height: Space.hit,
+          child: Center(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_draw, _pop]),
+              builder: (_, _) => Transform.scale(
+                scale: _pop.value,
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CustomPaint(
+                    painter: _CheckPainter(
+                      progress: _draw.value,
+                      ring: c.inkTertiary,
+                      fill: c.accent,
+                      mark: c.onAccent,
+                      plus: widget.count,
+                      plusColor: c.accent,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckPainter extends CustomPainter {
+  _CheckPainter({
+    required this.progress,
+    required this.ring,
+    required this.fill,
+    required this.mark,
+    required this.plus,
+    required this.plusColor,
+  });
+
+  final double progress;
+  final Color ring;
+  final Color fill;
+  final Color mark;
+  final bool plus;
+  final Color plusColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.width / 2;
+    final fillT = Curves.easeOut.transform((progress * 2).clamp(0.0, 1.0));
+    canvas.drawCircle(
+      center,
+      r - 0.75,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Color.lerp(ring, fill, fillT)!,
+    );
+    if (fillT > 0) {
+      canvas.drawCircle(center, (r - 0.75) * fillT, Paint()..color = fill);
+    }
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (plus) {
+      stroke.color = plusColor;
+      canvas
+        ..drawLine(center.translate(-5, 0), center.translate(5, 0), stroke)
+        ..drawLine(center.translate(0, -5), center.translate(0, 5), stroke);
+      return;
+    }
+    if (progress <= 0) return;
+    stroke.color = mark;
+    final path = Path()
+      ..moveTo(center.dx - 5.5, center.dy + 0.5)
+      ..lineTo(center.dx - 1.5, center.dy + 4.5)
+      ..lineTo(center.dx + 6, center.dy - 3.5);
+    final t = ((progress - 0.35) / 0.65).clamp(0.0, 1.0);
+    for (final m in path.computeMetrics()) {
+      canvas.drawPath(m.extractPath(0, m.length * t), stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.progress != progress || old.ring != ring || old.fill != fill;
+}
+
+/// Large serif title at the top of a root screen, with an optional small
+/// label above it and a subtitle below.
+class ScreenHeader extends StatelessWidget {
+  const ScreenHeader({super.key, required this.title, this.eyebrow, this.subtitle, this.count, this.countUnit});
+
+  final String title;
+  final String? eyebrow;
+  final String? subtitle;
+
+  /// A number shown before [countUnit] that rolls when it changes.
+  final int? count;
+  final String? countUnit;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.margin, Space.x32, Space.margin, Space.x8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (eyebrow != null) ...[
+            Text(eyebrow!.toUpperCase(), style: t.caption),
+            const SizedBox(height: Space.x4),
+          ],
+          Semantics(header: true, child: Text(title, style: t.largeTitle)),
+          if (subtitle != null) ...[
+            const SizedBox(height: Space.x8),
+            Text(subtitle!, style: t.subhead),
+          ],
+          if (count != null) ...[
+            const SizedBox(height: Space.x8),
+            Row(
+              children: [
+                RollingText('$count', style: t.subhead),
+                Flexible(child: Text(' $countUnit', style: t.subhead)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Small tracked label above a group. No box, just space.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.top = Space.x32});
+  final String text;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(Space.margin, top, Space.margin, Space.x4),
+    child: Semantics(header: true, child: Text(text.toUpperCase(), style: context.type.caption)),
+  );
+}
+
+/// A hairline inset to line up with the row text.
+class Hairline extends StatelessWidget {
+  const Hairline({super.key, this.indent = Space.margin});
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(left: indent, right: Space.margin),
+    child: Divider(color: context.colors.hairline, thickness: 0.5, height: 0.5),
+  );
+}
+
+/// Empty and finished states: a large mark, a serif headline, one line, one
+/// optional action. Sits slightly above the middle.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.type;
+    return Align(
+      alignment: const Alignment(0, -0.25),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.x40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: c.inkTertiary),
+            const SizedBox(height: Space.x20),
+            Text(title, style: t.title1, textAlign: TextAlign.center),
+            const SizedBox(height: Space.x8),
+            Text(body, style: t.subhead.copyWith(fontSize: 16), textAlign: TextAlign.center),
+            if (action != null) ...[const SizedBox(height: Space.x24), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A single-line settings-style row used on You and in sheets.
+class ActionRow extends StatelessWidget {
+  const ActionRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.type;
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 1,
+      dim: 0.5,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: c.ink),
+            const SizedBox(width: Space.x16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: t.body),
+                  if (subtitle != null) Text(subtitle!, style: t.subhead),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder rows shaped like Today's rows. Appears only after 300 ms so a
+/// fast load never flashes it; pulses slowly (still when Reduce Motion is on).
+class TodaySkeleton extends StatefulWidget {
+  const TodaySkeleton({super.key});
+
+  @override
+  State<TodaySkeleton> createState() => _TodaySkeletonState();
+}
+
+class _TodaySkeletonState extends State<TodaySkeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+  Timer? _delay;
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _delay = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() => _show = true);
+      if (!reduceMotion(context)) _pulse.repeat(reverse: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: ShapeDecoration(color: c.surface, shape: Corner.shape(Corner.xs)),
+    );
+    return ExcludeSemantics(
+      child: AnimatedOpacity(
+        opacity: _show ? 1 : 0,
+        duration: Fade.standard,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (_, child) => Opacity(opacity: 1 - 0.4 * _pulse.value, child: child),
+          child: Column(
+            children: [
+              for (var i = 0; i < 5; i++)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.margin, Space.x12, Space.margin, Space.x12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: ShapeDecoration(color: c.surface, shape: const CircleBorder()),
+                      ),
+                      const SizedBox(width: Space.x16),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [bar(160 - i * 12, 16), const SizedBox(height: Space.x8), bar(110, 12)],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet inline banner for a problem that still lets you keep working.
+class StatusBanner extends StatelessWidget {
+  const StatusBanner({super.key, required this.message, required this.actionLabel, required this.onAction});
+
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(Space.x16, Space.x8, Space.x16, 0),
+        padding: const EdgeInsets.only(left: Space.x16),
+        decoration: ShapeDecoration(color: c.surface, shape: Corner.shape(Corner.md)),
+        child: Row(
+          children: [
+            Expanded(child: Text(message, style: context.type.subhead.copyWith(color: c.ink))),
+            Pressable(
+              onTap: onAction,
+              dim: 0.4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: Space.x12),
+                child: Text(actionLabel, style: context.type.headline.copyWith(color: c.accent)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Text that rolls digit by digit when it changes. Tabular figures keep the
+/// width steady. With Reduce Motion it just crossfades.
+class RollingText extends StatelessWidget {
+  const RollingText(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = reduceMotion(context);
+    final s = style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final chars = text.split('');
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < chars.length; i++)
+            ClipRect(
+              child: AnimatedSwitcher(
+                duration: reduce ? Fade.standard : const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) {
+                  if (reduce) return FadeTransition(opacity: anim, child: child);
+                  final incoming = child.key == ValueKey('${chars.length - i}:${chars[i]}');
+                  final offset = Tween<Offset>(
+                    begin: Offset(0, incoming ? 0.6 : -0.6),
+                    end: Offset.zero,
+                  ).animate(anim);
+                  return FadeTransition(opacity: anim, child: SlideTransition(position: offset, child: child));
+                },
+                child: Text(chars[i], key: ValueKey('${chars.length - i}:${chars[i]}'), style: s),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

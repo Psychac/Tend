@@ -10,6 +10,7 @@ Item mk(
   Schedule schedule, {
   Measure measure = const CheckMeasure(),
   String? reminder,
+  List<String> slots = const [],
   String created = '2026-01-01T00:00:00Z',
   int? grace,
   DateTime? archivedAt,
@@ -18,7 +19,7 @@ Item mk(
   name: id,
   schedule: schedule,
   measure: measure,
-  reminderTime: reminder,
+  slots: [...slots, ?reminder],
   timezone: 'UTC',
   createdBy: 'u1',
   createdAt: DateTime.parse(created),

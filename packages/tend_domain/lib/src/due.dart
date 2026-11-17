@@ -1,6 +1,7 @@
 import 'derive.dart';
 import 'local_date.dart';
 import 'model.dart';
+import 'slots.dart';
 
 enum TodayGroup { overdue, morning, afternoon, evening, anytime }
 
@@ -10,6 +11,7 @@ class ItemState {
     required this.item,
     required this.results,
     required this.current,
+    this.slotCurrents = const [],
     required this.nextDue,
     required this.lastDone,
     required this.today,
@@ -20,6 +22,21 @@ class ItemState {
 
   /// The open window the person can act on, or null if nothing is due.
   final WindowResult? current;
+
+  /// Every open window of the current day, in day order. More than one only
+  /// for items due several times a day.
+  final List<WindowResult> slotCurrents;
+
+  /// This item as seen from one of its open slots: [current] is that slot.
+  ItemState focusedOn(WindowResult slot) => ItemState(
+    item: item,
+    results: results,
+    current: slot,
+    slotCurrents: slotCurrents,
+    nextDue: nextDue,
+    lastDone: lastDone,
+    today: today,
+  );
 
   /// Start of the next window after today, when nothing is due now.
   final LocalDate? nextDue;
@@ -38,7 +55,7 @@ class ItemState {
     return c.window.key.isBefore(today);
   }
 
-  Streak get streak => streakOf(results);
+  Streak get streak => streakOf(dayResults(results));
 }
 
 /// The day a completion counts for, in the item's zone.
@@ -79,33 +96,53 @@ ItemState stateOf(
   );
   // Only the latest window can be due: this never stacks copies of one item.
   final latest = results.isEmpty ? null : results.last;
-  final current = latest != null && latest.outcome == Outcome.open
-      ? latest
-      : null;
+  final open = latest == null
+      ? const <WindowResult>[]
+      : [
+          for (final r in results.reversed.takeWhile(
+            (r) => r.window.key == latest.window.key,
+          ))
+            if (r.outcome == Outcome.open) r,
+        ].reversed.toList();
+  final current = open.isEmpty ? null : open.first;
   return ItemState(
     item: item,
     results: results,
     current: current,
+    slotCurrents: open,
     nextDue: current != null ? null : nextWindowAfter(item, itemFacts, today),
     lastDone: lastDoneOn(item, itemFacts),
     today: today,
   );
 }
 
-TodayGroup groupOf(Item item) {
-  final t = item.reminderTime;
-  if (t == null) return TodayGroup.anytime;
-  final hour = int.tryParse(t.split(':').first);
+/// The Today group for a slot: morning before 12:00, afternoon 12:00-16:59,
+/// evening from 17:00. No slot means anytime.
+TodayGroup groupOfSlot(String? slot) {
+  if (slot == null) return TodayGroup.anytime;
+  final hour = int.tryParse(slotClock(slot).split(':').first);
   if (hour == null) return TodayGroup.anytime;
   if (hour < 12) return TodayGroup.morning;
   if (hour < 17) return TodayGroup.afternoon;
   return TodayGroup.evening;
 }
 
+String? _firstSlot(Item item) =>
+    item.activeSlots.isEmpty ? null : item.activeSlots.first;
+
+/// The group of an item's first slot.
+TodayGroup groupOf(Item item) => groupOfSlot(_firstSlot(item));
+
+/// One row on Today: an item, or one slot of an item due several times a day.
+/// [state] is already focused on this row's window, so marking it done acts on
+/// the right slot.
 class TodayEntry {
-  const TodayEntry({required this.state, required this.group});
+  const TodayEntry({required this.state, required this.group, this.slot});
   final ItemState state;
   final TodayGroup group;
+
+  /// The slot this row is for; null for items with one window a day.
+  final String? slot;
 }
 
 /// Everything due now: overdue first, then Morning, Afternoon, Evening and
@@ -121,12 +158,16 @@ List<TodayEntry> buildToday(
     if (item.archivedAt != null) continue;
     final s = stateOf(item, facts: facts, pauses: pauses, today: today);
     if (!s.isDue) continue;
-    entries.add(
-      TodayEntry(
-        state: s,
-        group: s.isOverdue ? TodayGroup.overdue : groupOf(item),
-      ),
-    );
+    for (final r in s.slotCurrents) {
+      final slot = r.window.slot ?? _firstSlot(item);
+      entries.add(
+        TodayEntry(
+          state: s.focusedOn(r),
+          group: s.isOverdue ? TodayGroup.overdue : groupOfSlot(slot),
+          slot: r.window.slot,
+        ),
+      );
+    }
   }
   entries.sort((a, b) {
     final g = a.group.index.compareTo(b.group.index);
@@ -137,9 +178,12 @@ List<TodayEntry> buildToday(
       );
       if (k != 0) return k;
     }
-    final t = (a.state.item.reminderTime ?? '').compareTo(
-      b.state.item.reminderTime ?? '',
-    );
+    String clock(TodayEntry e) {
+      final slot = e.slot ?? _firstSlot(e.state.item);
+      return slot == null ? '' : slotClock(slot);
+    }
+
+    final t = clock(a).compareTo(clock(b));
     if (t != 0) return t;
     return a.state.item.name.toLowerCase().compareTo(
       b.state.item.name.toLowerCase(),

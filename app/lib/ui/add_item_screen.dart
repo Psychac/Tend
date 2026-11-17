@@ -5,6 +5,8 @@ import 'package:tend_domain/tend_domain.dart';
 import '../state/controller.dart';
 import 'custom_schedule_sheet.dart';
 import 'scope.dart';
+import 'tokens.dart';
+import 'widgets.dart';
 
 /// Add (or edit) an item: What? When? Save. Everything else is under
 /// "More options".
@@ -24,7 +26,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   Preset? _preset;
   Schedule? _schedule;
   bool _count = false;
-  String? _reminder;
+  List<String> _slots = const [];
 
   @override
   void initState() {
@@ -33,7 +35,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     if (e != null) {
       _name.text = e.name;
       _schedule = e.schedule;
-      _reminder = e.reminderTime;
+      _slots = e.slots;
       _grace.text = e.graceDays.toString();
       final m = e.measure;
       if (m is CountMeasure) {
@@ -83,9 +85,102 @@ class _AddItemScreenState extends State<AddItemScreen> {
   Measure get _measure {
     final target = num.tryParse(_target.text);
     if (_count && target != null && target > 0) {
-      return CountMeasure(target: target, unit: _unit.text.trim().isEmpty ? 'times' : _unit.text.trim());
+      return CountMeasure(
+        target: target,
+        unit: _unit.text.trim().isEmpty ? 'times' : _unit.text.trim(),
+      );
     }
     return const CheckMeasure();
+  }
+
+  /// The chosen times of day, cut to one when the schedule cannot repeat in a
+  /// day (only daily and weekday schedules can).
+  List<String> _slotsFor(Schedule s) =>
+      allowsManySlots(s) ? _slots : _slots.take(1).toList();
+
+  void _toggleSlot(Schedule s, String slot) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      final current = _slotsFor(s);
+      if (current.contains(slot)) {
+        _slots = [
+          for (final x in current)
+            if (x != slot) x,
+        ];
+      } else if (allowsManySlots(s)) {
+        _slots = normalizeSlots([...current, slot]);
+      } else {
+        _slots = [slot];
+      }
+    });
+  }
+
+  Future<void> _addSpecificTime(Schedule s) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (picked == null) return;
+    final hh = picked.hour.toString().padLeft(2, '0');
+    final mm = picked.minute.toString().padLeft(2, '0');
+    final slot = '$hh:$mm';
+    if (!_slotsFor(s).contains(slot)) _toggleSlot(s, slot);
+  }
+
+  Widget _timeOfDay(BuildContext context, Schedule schedule) {
+    final t = context.type;
+    final slots = _slotsFor(schedule);
+    final many = allowsManySlots(schedule);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Time of day', style: t.footnote),
+        const SizedBox(height: Space.x4),
+        Wrap(
+          spacing: Space.x8,
+          runSpacing: Space.x4,
+          children: [
+            TendChip(
+              key: const ValueKey('slot-anytime'),
+              label: 'Anytime',
+              selected: slots.isEmpty,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _slots = const []);
+              },
+            ),
+            for (final part in dayParts)
+              TendChip(
+                key: ValueKey('slot-$part'),
+                label: slotLabel(part),
+                selected: slots.contains(part),
+                onTap: () => _toggleSlot(schedule, part),
+              ),
+            for (final time in slots.where(isTimeSlot))
+              TendChip(
+                key: ValueKey('slot-$time'),
+                label: slotLabel(time),
+                selected: true,
+                icon: Icons.schedule,
+                onTap: () => _toggleSlot(schedule, time),
+              ),
+            TendChip(
+              key: const ValueKey('slot-specific'),
+              icon: Icons.add,
+              label: 'Specific time',
+              onTap: () => _addSpecificTime(schedule),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.x4),
+        Text(
+          many
+              ? 'Pick more than one to be reminded several times a day.'
+              : 'Several times a day works for daily and weekday items.',
+          style: t.subhead,
+        ),
+      ],
+    );
   }
 
   Item _draft(TendController c, Schedule s) => Item(
@@ -93,6 +188,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     name: _name.text,
     schedule: s,
     measure: _measure,
+    slots: _slotsFor(s),
     timezone: c.timezone,
     createdBy: c.userId,
     createdAt: c.now,
@@ -109,7 +205,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           name: name,
           schedule: schedule,
           measure: _measure,
-          reminderTime: _reminder,
+          slots: _slotsFor(schedule),
           graceDays: grace,
           presetId: _preset?.id,
         ),
@@ -121,7 +217,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           name: name,
           schedule: schedule,
           measure: _measure,
-          reminderTime: _reminder,
+          slots: normalizeSlots(_slotsFor(schedule)),
           graceDays: grace,
           timezone: e.timezone,
           mode: e.mode,
@@ -138,7 +234,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final text = Theme.of(context).textTheme;
+    final t = context.type;
+    final colors = context.colors;
     final hasName = _name.text.trim().isNotEmpty;
     final picks = _quickPicks(c);
     final schedule = _schedule ?? picks.first;
@@ -146,41 +243,58 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final presetMatches = filterPresets(_name.text).take(8).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.existing == null ? 'Add' : 'Edit')),
+      appBar: AppBar(
+        title: Text(
+          widget.existing == null ? 'Add' : 'Edit',
+          style: t.headline,
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x8,
+          Space.margin,
+          Space.x24,
+        ),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          Text('What?', style: text.titleMedium),
-          const SizedBox(height: 8),
+          Text('What', style: t.footnote),
+          const SizedBox(height: Space.x8),
           TextField(
             key: const ValueKey('name-field'),
             controller: _name,
             autofocus: widget.existing == null,
             textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            style: t.title3,
             decoration: const InputDecoration(
               hintText: 'What do you want to keep up with?',
-              border: OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
           ),
           if (showPresets) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.x16),
+            Text('Suggestions', style: t.footnote),
+            const SizedBox(height: Space.x4),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: Space.x8,
+              runSpacing: Space.x4,
               children: [
                 for (final p in presetMatches)
-                  ActionChip(
+                  TendChip(
                     key: ValueKey('add-preset-${p.id}'),
-                    label: Text(p.name),
-                    onPressed: () => setState(() {
+                    label: p.name,
+                    onTap: () => setState(() {
                       _preset = p;
                       _name.text = p.name;
                       _schedule = p.schedule(c.today);
                       final m = p.measure;
                       _count = m is CountMeasure;
                       if (m is CountMeasure) {
-                        _target.text = '${m.target}'.replaceAll(RegExp(r'\.0$'), '');
+                        _target.text = '${m.target}'.replaceAll(
+                          RegExp(r'\.0$'),
+                          '',
+                        );
                         _unit.text = m.unit;
                       }
                     }),
@@ -189,24 +303,27 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
           ],
           if (hasName) ...[
-            const SizedBox(height: 28),
-            Text('When?', style: text.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.x32),
+            Text('When', style: t.footnote),
+            const SizedBox(height: Space.x4),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: Space.x8,
+              runSpacing: Space.x4,
               children: [
                 for (final s in picks)
-                  ChoiceChip(
-                    label: Text(scheduleSentence(s)),
+                  TendChip(
+                    label: scheduleSentence(s),
                     selected: scheduleSentence(s) == scheduleSentence(schedule),
-                    onSelected: (_) => setState(() => _schedule = s),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _schedule = s);
+                    },
                   ),
-                ActionChip(
+                TendChip(
                   key: const ValueKey('custom-schedule'),
-                  avatar: const Icon(Icons.tune, size: 18),
-                  label: const Text('Custom'),
-                  onPressed: () async {
+                  icon: Icons.tune,
+                  label: 'Custom',
+                  onTap: () async {
                     final picked = await showCustomSchedule(
                       context,
                       initial: schedule,
@@ -217,57 +334,61 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.x16),
             _Preview(item: _draft(c, schedule), schedule: schedule),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.x24),
+            _timeOfDay(context, schedule),
+            const SizedBox(height: Space.x16),
             ExpansionTile(
               key: const ValueKey('more-options'),
               tilePadding: EdgeInsets.zero,
-              title: const Text('More options'),
+              childrenPadding: EdgeInsets.zero,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              iconColor: colors.inkSecondary,
+              collapsedIconColor: colors.inkSecondary,
+              title: Text(
+                'More options',
+                style: t.callout.copyWith(color: colors.inkSecondary),
+              ),
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Reminder'),
-                  subtitle: Text(_reminder ?? 'None'),
-                  trailing: _reminder == null
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear reminder',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() => _reminder = null),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.x8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Count a number each time', style: t.body),
+                            Text('Like 8 glasses of water', style: t.subhead),
+                          ],
                         ),
-                  onTap: () async {
-                    final t = await showTimePicker(
-                      context: context,
-                      initialTime: const TimeOfDay(hour: 9, minute: 0),
-                    );
-                    if (t != null) {
-                      setState(() {
-                        _reminder =
-                            '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-                      });
-                    }
-                  },
+                      ),
+                      Switch(
+                        value: _count,
+                        onChanged: (v) => setState(() => _count = v),
+                      ),
+                    ],
+                  ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Count a number each time'),
-                  subtitle: const Text('Like 8 glasses of water'),
-                  value: _count,
-                  onChanged: (v) => setState(() => _count = v),
-                ),
-                if (_count)
+                if (_count) ...[
+                  const SizedBox(height: Space.x8),
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: _target,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          decoration: const InputDecoration(labelText: 'Target'),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'Target',
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: Space.x16),
                       Expanded(
                         child: TextField(
                           controller: _unit,
@@ -276,6 +397,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       ),
                     ],
                   ),
+                ],
+                const SizedBox(height: Space.x16),
                 TextField(
                   controller: _grace,
                   keyboardType: TextInputType.number,
@@ -285,7 +408,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     hintText: '${defaultGraceDays(schedule)}',
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Space.x8),
               ],
             ),
           ],
@@ -293,11 +416,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
+          padding: const EdgeInsets.all(Space.x16),
+          child: TendButton(
             key: const ValueKey('save'),
+            label: 'Save',
             onPressed: hasName ? () => _save(c, schedule) : null,
-            child: const Text('Save'),
           ),
         ),
       ),
@@ -315,11 +438,18 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final dates = nextDates(item, facts: const [], today: c.today, count: 4);
-    final style = Theme.of(context).textTheme.bodyMedium;
+    final t = context.type;
     final sentence = scheduleSentence(schedule);
     final next = dates.isEmpty
         ? ''
         : '  ·  ${dates.map((d) => formatDate(d, c.today)).join(', ')}';
-    return Text('$sentence$next', key: const ValueKey('preview'), style: style);
+    return AnimatedSwitcher(
+      duration: Fade.standard,
+      child: Text(
+        '$sentence$next',
+        key: const ValueKey('preview'),
+        style: t.subhead,
+      ),
+    );
   }
 }

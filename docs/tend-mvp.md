@@ -85,7 +85,7 @@ type Item = {
   name: string;
   schedule: Schedule;
   measure: Measure;
-  reminderTime?: string; // "HH:mm" local; also decides the Today group
+  slots?: string[]; // when in the day: 'morning' | 'afternoon' | 'evening' | "HH:mm" local. Empty = anytime. Also decides the Today group and reminder time
   graceDays: number; // default 0 for daily, 1 for weekly+, 3 for monthly+ (ASSUMED)
   timezone: string; // IANA zone of the creator's device at creation
   mode: 'solo' | 'together' | 'shared'; // 'solo' only in v0.1
@@ -139,6 +139,7 @@ type Fact = {
   id: string; // UUID
   itemId: string;
   windowKey: string; // ISO date that identifies the window (section 5.1)
+  slot?: string; // which of the item's slots this is about, when it has several a day (section 5.1)
   userId: string;
   kind: 'done' | 'skipped' | 'undo';
   amount?: number; // count measures: amount logged in this fact
@@ -169,6 +170,13 @@ A window is the span in which one completion is expected.
 | perPeriod month    | Calendar month                                      | The 1st      |
 | none               | No windows; never due, never missed                 | The log date |
 
+**Slots (several times a day).** `slots` says when in the day something is due. A day part stands for a representative time (Morning 08:00, Afternoon 13:00, Evening 19:00); a specific time is an `"HH:mm"`.
+
+- One slot or none: the day is still one window. The slot only sets the Today group and the reminder time.
+- Two or more slots, on **weekdays** schedules and **every-day** intervals counted from fixed dates only: each due day has **one window per slot**. They share the `windowKey` (the date) and are told apart by the fact's `slot`. Each slot is done, skipped or missed on its own, and a slot's window runs to the end of that day (plus grace). Other schedules use only their first slot.
+- A fact with no `slot` counts for the item's first slot. This keeps older history valid when slots are added later.
+- Count measures: the target applies to each slot.
+
 Use the **item's timezone** for day boundaries. A window's outcome is final at window end plus `graceDays`.
 
 ### 5.2 Window outcome
@@ -185,7 +193,7 @@ Count only `done` facts that have not been undone.
 
 ### 5.3 Streaks: "never miss twice"
 
-- Walk windows in order, ignoring neutral ones (skipped, paused).
+- Walk windows in order, ignoring neutral ones (skipped, paused). For an item with several slots a day, a streak counts **days**: a day is missed if any slot was missed, done if at least one was done and none missed.
 - The **current streak** is the number of done windows since the streak began.
 - **One missed window does not end the streak.** A second missed window in a row (neutral windows between them don't separate them) ends it. A missed window adds 0 to the count.
 - The **best streak** is the maximum ever, computed from history.
@@ -193,7 +201,7 @@ Count only `done` facts that have not been undone.
 
 ### 5.4 What is due
 
-- **Today:** items with an open window whose due date is today or earlier (overdue first), plus perPeriod items not yet met this period.
+- **Today:** items with an open window whose due date is today or earlier (overdue first), plus perPeriod items not yet met this period. An item with several slots a day shows **one row per open slot**, each in its own group.
 - **Overdue:** the window's due date has passed and it is still within grace. Once past grace, the window becomes missed and the next window opens. The app never stacks multiple missed copies of one item.
 - **Everything:** all active items sorted by next due date. Items with no schedule sort last, by last logged.
 
@@ -203,7 +211,7 @@ Bottom tabs: **Today · Everything · You**. People arrives in v0.2. The "+" add
 
 ### 6.1 Today
 
-- Groups: **Morning** (reminder before 12:00), **Afternoon** (12:00–16:59), **Evening** (17:00 or later), **Anytime** (no reminder). **Overdue** sits above all groups.
+- Groups: **Morning** (slot before 12:00), **Afternoon** (12:00–16:59), **Evening** (17:00 or later), **Anytime** (no slot). **Overdue** sits above all groups.
 - Each row shows the name and one plain status line (6.5). Tapping the row's check marks it done, with a small tick animation, a haptic and an undo toast.
 - A count item increments by 1 per tap and shows "3 of 8". Long-press opens an amount entry.
 - Swipe or a row menu offers Skip, Pause, Edit. There is one primary action per row: done.
@@ -220,7 +228,8 @@ All items sorted by next due, with search. Tapping opens the item detail: the sc
 2. **When?** Pre-filled from the preset or name, with exactly **3 quick picks** plus "Custom".
    - Custom is a tappable sentence: Every **[2] [weeks]** on **[Sun]**, counting from **[fixed dates | when I last did it]**. Tapping a bold part changes only that part.
    - Show a live preview of the next 4–5 dates.
-3. **Save.** Reminder time, count target and grace sit under "More options".
+3. **Time of day** (visible, not under More options): **Anytime** (default), **Morning**, **Afternoon**, **Evening**, and **+ Specific time**. On daily and weekday schedules, more than one can be chosen ("Morning and evening", or 8:00 am and 8:30 pm). On other schedules choosing one replaces the last.
+4. **Save.** Count target and grace sit under "More options".
 
 Typed schedules (Should): parse only simple patterns ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily"). Echo the result back as the tappable sentence. If parsing fails, keep the quick picks. Never block saving.
 
@@ -270,6 +279,7 @@ Settings (notifications, default grace, week start), **Export** (all items, paus
 ## 7. Reminders (v0.1)
 
 - These are local notifications, scheduled on device. They must fire offline with the app closed.
+- A slot is its own reminder: one notification per open slot, at the specific time or the day part's representative time. Done acts on that slot.
 - Each notification has a **Done** action that writes a `done` fact without opening the app, plus a tap target that opens the item.
 - Reschedule notifications after any change to an item, its facts or its pauses. Schedule at most the next window per item.
 - Ask for notification permission when the first reminder is set, not at first launch.

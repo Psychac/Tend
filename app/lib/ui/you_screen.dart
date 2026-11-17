@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'scope.dart';
+import 'tokens.dart';
+import 'widgets.dart';
 
 class YouScreen extends StatelessWidget {
   const YouScreen({super.key});
@@ -9,34 +11,54 @@ class YouScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final text = Theme.of(context).textTheme;
+    final t = context.type;
     final active = c.items.where((i) => i.archivedAt == null).length;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.only(bottom: 120),
       children: [
+        const ScreenHeader(title: 'You'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-          child: Text('You', style: text.headlineMedium),
+          padding: const EdgeInsets.fromLTRB(Space.margin, Space.x16, Space.margin, Space.x8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RollingText('$active', style: t.numeral.copyWith(fontSize: 56, height: 1)),
+              const SizedBox(height: Space.x4),
+              Text(active == 1 ? 'thing you’re keeping up with' : 'things you’re keeping up with', style: t.subhead),
+            ],
+          ),
         ),
-        ListTile(
-          title: const Text('Keeping track of'),
-          subtitle: Text(active == 1 ? '1 thing' : '$active things'),
-        ),
-        ListTile(
+        const SizedBox(height: Space.x24),
+        ActionRow(
           key: const ValueKey('export'),
-          leading: const Icon(Icons.download_outlined),
-          title: const Text('Export everything'),
-          subtitle: const Text('Copies all your items and history as JSON'),
+          icon: Icons.download_outlined,
+          title: 'Export everything',
+          subtitle: 'Copies all your items and history as JSON',
           onTap: () async {
             final messenger = ScaffoldMessenger.of(context);
             await Clipboard.setData(ClipboardData(text: c.exportJson()));
+            messenger.clearSnackBars();
             messenger.showSnackBar(const SnackBar(content: Text('Copied to the clipboard')));
           },
         ),
-        const ListTile(
-          leading: Icon(Icons.info_outline),
-          title: Text('About Tend'),
-          subtitle: Text('Remembers everything recurring, so you don’t have to.'),
+        const Hairline(indent: Space.margin + 22 + Space.x16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, size: 22, color: context.colors.ink),
+              const SizedBox(width: Space.x16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('About Tend', style: t.body),
+                    Text('Remembers everything recurring, so you don’t have to.', style: t.subhead),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

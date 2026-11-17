@@ -4,11 +4,16 @@ import 'package:tend/main.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/store.dart';
+import 'package:tend/ui/widgets.dart';
 
 /// Tuesday 17 Nov 2026, 09:00 UTC.
 final _t0 = DateTime.utc(2026, 11, 17, 9);
 
-Future<TendController> pumpApp(WidgetTester tester, {DateTime Function()? clock, MemoryStore? store}) async {
+Future<TendController> pumpApp(
+  WidgetTester tester, {
+  DateTime Function()? clock,
+  MemoryStore? store,
+}) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -83,10 +88,18 @@ void main() {
     final c = await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Call mum');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Call mum',
+    );
     await tester.pumpAndSettle();
     // Exactly three suggestions plus Custom.
-    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    bool isSlotChip(Widget w) =>
+        w is TendChip && w.key.toString().contains('slot-');
+    expect(
+      find.byWidgetPredicate((w) => w is TendChip && !isSlotChip(w)),
+      findsNWidgets(3 + 1),
+    );
     expect(find.byKey(const ValueKey('custom-schedule')), findsOneWidget);
     await tester.tap(find.text('Every week on Tuesday'));
     await tester.pumpAndSettle();
@@ -100,7 +113,10 @@ void main() {
     final c = await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Water filter');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Water filter',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('custom-schedule')));
     await tester.pumpAndSettle();
@@ -148,14 +164,175 @@ void main() {
     expect(find.text('Walk'), findsOneWidget);
   });
 
+  testWidgets('small phone with the largest text size does not overflow', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'water'));
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'bedsheets'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final tab in ['Everything', 'You', 'Today']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
+
+  testWidgets('swiping a row right marks it done, left skips it', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'vacuum'));
+    await tester.pumpAndSettle();
+    final id = c.items.firstWhere((i) => i.name == 'Walk').id;
+    await tester.drag(find.byKey(ValueKey('today-$id')), const Offset(500, 0));
+    await tester.pumpAndSettle();
+    expect(c.facts.single.kind.name, 'done');
+    expect(find.text('Undo'), findsOneWidget);
+
+    final other = c.items.firstWhere((i) => i.name == 'Vacuum').id;
+    await tester.drag(
+      find.byKey(ValueKey('today-$other')),
+      const Offset(-500, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(c.facts.last.kind.name, 'skipped');
+  });
+
+  testWidgets('a skeleton shows only if loading takes a moment', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = TendController(
+      store: MemoryStore(),
+      timezone: 'UTC',
+      clock: () => _t0,
+    );
+    await tester.pumpWidget(TendApp(controller: c));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(TodaySkeleton), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    await c.load();
+    await tester.pumpAndSettle();
+    expect(find.byType(TodaySkeleton), findsNothing);
+    expect(find.text('Go to the gym'), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows a quiet banner with a retry', (
+    tester,
+  ) async {
+    final store = _FlakyStore();
+    final c = await pumpApp(tester, store: store);
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t save your last change.'), findsOneWidget);
+    expect(find.text('Walk'), findsOneWidget); // the change is still on screen
+    store.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t save your last change.'), findsNothing);
+  });
+
+  testWidgets('tapping the active tab scrolls back to the top', (tester) async {
+    final c = await pumpApp(tester);
+    tester.view.physicalSize = const Size(400, 700);
+    for (final p in presets.take(14)) {
+      await c.addFromPreset(p);
+    }
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(ListView), const Offset(0, -600), 2000);
+    await tester.pumpAndSettle();
+    final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    expect(list.position.pixels, greaterThan(0));
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    expect(list.position.pixels, 0);
+  });
+
   testWidgets('data saved by one session loads in the next', (tester) async {
     final store = MemoryStore();
     final c = await pumpApp(tester, store: store);
     await tester.tap(find.byKey(const ValueKey('preset-gym')));
     await tester.pumpAndSettle();
     expect(c.items, hasLength(1));
-    final again = TendController(store: store, timezone: 'UTC', clock: () => _t0);
+    final again = TendController(
+      store: store,
+      timezone: 'UTC',
+      clock: () => _t0,
+    );
     await again.load();
     expect(again.items.single.name, 'Go to the gym');
   });
+
+  testWidgets('time of day is on the add screen, and a daily item can repeat', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Take meds',
+    );
+    await tester.pumpAndSettle();
+    // Visible without opening "More options".
+    expect(find.byKey(const ValueKey('slot-morning')), findsOneWidget);
+    expect(find.byKey(const ValueKey('slot-specific')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('slot-evening')));
+    await tester.tap(find.byKey(const ValueKey('slot-morning')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    expect(c.items.single.slots, ['morning', 'evening']);
+
+    // One row per slot, in the right groups.
+    expect(find.text('Take meds'), findsNWidgets(2));
+    expect(find.textContaining('Morning'), findsWidgets);
+    expect(find.textContaining('Evening'), findsWidgets);
+
+    // Done on the first row finishes only the morning.
+    await tester.tap(find.byTooltip('Done').first);
+    await tester.pumpAndSettle();
+    expect(c.facts.single.slot, 'morning');
+    expect(find.text('Take meds'), findsOneWidget);
+    expect(c.todayEntries.single.slot, 'evening');
+  });
+
+  testWidgets('a weekly item keeps one time of day', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Call mum',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every week on Tuesday'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('slot-morning')));
+    await tester.tap(find.byKey(const ValueKey('slot-evening')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    expect(c.items.single.slots, ['evening']);
+  });
+}
+
+/// A store whose writes can be made to fail.
+class _FlakyStore extends MemoryStore {
+  bool fail = true;
+
+  @override
+  Future<void> save(TendData data) async {
+    if (fail) throw StateError('disk full');
+    return super.save(data);
+  }
 }

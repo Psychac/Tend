@@ -14,9 +14,10 @@ Future<void> main() async {
     store: PrefsStore(),
     timezone: await _deviceTimezone(),
   );
+  // Paint first; Today shows a skeleton if reading storage takes a moment.
+  runApp(TendApp(controller: controller));
   await controller.load();
   controller.startClock();
-  runApp(TendApp(controller: controller));
 }
 
 Future<String> _deviceTimezone() async {
@@ -55,13 +56,18 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
+  bool get _reduceMotion => WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+
+  @override
   Widget build(BuildContext context) {
     return TendScope(
       controller: widget.controller,
       child: MaterialApp(
         title: 'Tend',
-        theme: tendTheme(Brightness.light),
-        darkTheme: tendTheme(Brightness.dark),
+        theme: tendTheme(Brightness.light, reduceMotion: _reduceMotion),
+        darkTheme: tendTheme(Brightness.dark, reduceMotion: _reduceMotion),
         home: const Shell(),
       ),
     );

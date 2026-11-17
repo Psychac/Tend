@@ -5,14 +5,26 @@ import 'model.dart';
 /// inclusive. For "from when I last did it" schedules the window is open until
 /// done; [end] is then the nominal end (one interval after [start]), used only
 /// to decide when it has been missed.
+///
+/// An item due more than once a day has one window per slot, all with the same
+/// [key] and dates and told apart by [slot].
 class Window {
-  const Window({required this.key, required this.start, required this.end});
+  const Window({
+    required this.key,
+    required this.start,
+    required this.end,
+    this.slot,
+  });
   final LocalDate key;
   final LocalDate start;
   final LocalDate end;
 
+  /// The slot of the day this window is for; null when there is one a day.
+  final String? slot;
+
   @override
-  String toString() => 'Window($key: $start..$end)';
+  String toString() =>
+      'Window($key${slot == null ? "" : " $slot"}: $start..$end)';
 }
 
 enum Outcome { done, skipped, paused, missed, open }
@@ -68,10 +80,29 @@ LocalDate _addUnit(LocalDate d, IntervalUnit u, int n, {int? anchorDay}) =>
       IntervalUnit.year => d.addMonths(12 * n, anchorDay: anchorDay),
     };
 
+/// Whether [f] belongs to [slot]. No slot means every fact of the window
+/// counts. A fact logged before the item had slots counts for the first one.
+bool _inSlot(Item item, Fact f, String? slot) =>
+    slot == null ||
+    f.slot == slot ||
+    (f.slot == null &&
+        item.activeSlots.isNotEmpty &&
+        slot == item.activeSlots.first);
+
 /// The local day on which a window's requirement was first met, or null.
-LocalDate? completionDate(Item item, LocalDate key, List<Fact> effective) {
+LocalDate? completionDate(
+  Item item,
+  LocalDate key,
+  List<Fact> effective, {
+  String? slot,
+}) {
   final inWindow = effective
-      .where((f) => f.kind == FactKind.done && f.windowKey == key)
+      .where(
+        (f) =>
+            f.kind == FactKind.done &&
+            f.windowKey == key &&
+            _inSlot(item, f, slot),
+      )
       .toList();
   final schedule = item.schedule;
   if (schedule is PerPeriodSchedule) {
@@ -169,7 +200,12 @@ List<Window> windowsFor(
         }
       }
   }
-  return out;
+  if (!item.isMultiSlot) return out;
+  return [
+    for (final w in out)
+      for (final slot in item.activeSlots)
+        Window(key: w.key, start: w.start, end: w.end, slot: slot),
+  ];
 }
 
 bool _inPause(Window w, Iterable<Pause> pauses) => pauses.any(
@@ -184,7 +220,9 @@ WindowResult evaluateWindow(
   Iterable<Pause> pauses,
   LocalDate today,
 ) {
-  final forWindow = effective.where((f) => f.windowKey == window.key).toList();
+  final forWindow = effective
+      .where((f) => f.windowKey == window.key && _inSlot(item, f, window.slot))
+      .toList();
   final schedule = item.schedule;
 
   num progress;
@@ -202,7 +240,8 @@ WindowResult evaluateWindow(
     progress = forWindow.any((f) => f.kind == FactKind.done) ? 1 : 0;
   }
 
-  final met = completionDate(item, window.key, effective) != null;
+  final met =
+      completionDate(item, window.key, effective, slot: window.slot) != null;
   if (met) {
     return WindowResult(
       window: window,
@@ -242,6 +281,46 @@ List<WindowResult> resultsFor(
     for (final w in windowsFor(item, until: today, facts: facts))
       evaluateWindow(item, w, effective, itemPauses, today),
   ];
+}
+
+/// One result per day for items due several times a day, so a streak counts
+/// days, not slots. A day is missed if any slot was missed, open while any
+/// slot can still be done, done if at least one was done, otherwise neutral.
+List<WindowResult> dayResults(List<WindowResult> results) {
+  if (results.every((r) => r.window.slot == null)) return results;
+  final out = <WindowResult>[];
+  var i = 0;
+  while (i < results.length) {
+    var j = i;
+    while (j < results.length &&
+        results[j].window.key == results[i].window.key) {
+      j++;
+    }
+    final day = results.sublist(i, j);
+    bool has(Outcome o) => day.any((r) => r.outcome == o);
+    final outcome = has(Outcome.missed)
+        ? Outcome.missed
+        : has(Outcome.open)
+        ? Outcome.open
+        : has(Outcome.done)
+        ? Outcome.done
+        : has(Outcome.skipped)
+        ? Outcome.skipped
+        : Outcome.paused;
+    out.add(
+      WindowResult(
+        window: Window(
+          key: day.first.window.key,
+          start: day.first.window.start,
+          end: day.first.window.end,
+        ),
+        outcome: outcome,
+        progress: day.fold<num>(0, (s, r) => s + r.progress),
+      ),
+    );
+    i = j;
+  }
+  return out;
 }
 
 /// "Never miss twice": one missed window keeps the streak, a second in a row

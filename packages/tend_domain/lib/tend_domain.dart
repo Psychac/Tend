@@ -8,3 +8,4 @@ export 'src/local_date.dart';
 export 'src/model.dart';
 export 'src/presets.dart';
 export 'src/sentence.dart';
+export 'src/slots.dart';

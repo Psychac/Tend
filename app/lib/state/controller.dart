@@ -36,10 +36,33 @@ class TendController extends ChangeNotifier {
   DateTime get now => _clock().toUtc();
   LocalDate get today => localDateOf(now, timezone);
 
+  /// False until the first read from storage finishes.
+  bool loaded = false;
+
+  /// True when the last write to storage failed. The change is still on
+  /// screen; [retrySave] writes it again.
+  bool saveFailed = false;
+
   Future<void> load() async {
     _data = await store.load();
     _lastToday = today;
+    loaded = true;
     notifyListeners();
+  }
+
+  Future<void> retrySave() => _write(_data);
+
+  Future<void> _write(TendData data) async {
+    try {
+      await store.save(data);
+      if (saveFailed) {
+        saveFailed = false;
+        notifyListeners();
+      }
+    } catch (_) {
+      saveFailed = true;
+      notifyListeners();
+    }
   }
 
   /// Refreshes the screens when the date changes while the app stays open.
@@ -65,7 +88,7 @@ class TendController extends ChangeNotifier {
   Future<void> _commit(TendData next) async {
     _data = next;
     notifyListeners();
-    await store.save(next);
+    await _write(next);
   }
 
   // ---- Reading ----------------------------------------------------------
@@ -104,9 +127,9 @@ class TendController extends ChangeNotifier {
     };
   }
 
-  String exportJson() => const JsonEncoder.withIndent('  ').convert(
-    exportData(_data, exportedAt: now),
-  );
+  String exportJson() =>
+      const JsonEncoder.withIndent('  ')
+          .convert(exportData(_data, exportedAt: now));
 
   // ---- Items ------------------------------------------------------------
 
@@ -116,7 +139,7 @@ class TendController extends ChangeNotifier {
     required String name,
     required Schedule schedule,
     Measure measure = const CheckMeasure(),
-    String? reminderTime,
+    List<String> slots = const [],
     int? graceDays,
     String? presetId,
   }) => Item(
@@ -124,7 +147,7 @@ class TendController extends ChangeNotifier {
     name: name,
     schedule: schedule,
     measure: measure,
-    reminderTime: reminderTime,
+    slots: normalizeSlots(slots),
     graceDays: graceDays,
     timezone: timezone,
     createdBy: userId,
@@ -147,9 +170,8 @@ class TendController extends ChangeNotifier {
     return item;
   }
 
-  Future<void> addItem(Item item) => _commit(
-    TendData(items: [...items, item], pauses: pauses, facts: facts),
-  );
+  Future<void> addItem(Item item) =>
+      _commit(TendData(items: [...items, item], pauses: pauses, facts: facts));
 
   Future<void> updateItem(Item item) => _commit(
     TendData(
@@ -168,7 +190,7 @@ class TendController extends ChangeNotifier {
     name: i.name,
     schedule: i.schedule,
     measure: i.measure,
-    reminderTime: i.reminderTime,
+    slots: i.slots,
     graceDays: i.graceDays,
     timezone: i.timezone,
     mode: i.mode,
@@ -180,22 +202,28 @@ class TendController extends ChangeNotifier {
 
   // ---- Facts: done, skip, undo ------------------------------------------
 
-  Fact _fact(Item item, LocalDate key, FactKind kind, {num? amount, String? undoes}) =>
-      Fact(
-        id: newId(),
-        itemId: item.id,
-        windowKey: key,
-        userId: userId,
-        kind: kind,
-        amount: amount,
-        at: now,
-        tz: timezone,
-        undoes: undoes,
-      );
-
-  Future<void> _addFact(Fact f) => _commit(
-    TendData(items: items, pauses: pauses, facts: [...facts, f]),
+  Fact _fact(
+    Item item,
+    LocalDate key,
+    FactKind kind, {
+    String? slot,
+    num? amount,
+    String? undoes,
+  }) => Fact(
+    id: newId(),
+    itemId: item.id,
+    windowKey: key,
+    slot: slot,
+    userId: userId,
+    kind: kind,
+    amount: amount,
+    at: now,
+    tz: timezone,
+    undoes: undoes,
   );
+
+  Future<void> _addFact(Fact f) =>
+      _commit(TendData(items: items, pauses: pauses, facts: [...facts, f]));
 
   /// Marks the item done for its current window. A count item adds [amount]
   /// (1 by default). Returns the new fact so the caller can offer undo.
@@ -207,6 +235,7 @@ class TendController extends ChangeNotifier {
       s.item,
       c.window.key,
       FactKind.done,
+      slot: c.window.slot,
       amount: isCount ? (amount ?? 1) : null,
     );
     await _addFact(f);
@@ -223,25 +252,35 @@ class TendController extends ChangeNotifier {
   Future<Fact?> skip(ItemState s) async {
     final c = s.current;
     if (c == null) return null;
-    final f = _fact(s.item, c.window.key, FactKind.skipped);
+    final f = _fact(
+      s.item,
+      c.window.key,
+      FactKind.skipped,
+      slot: c.window.slot,
+    );
     await _addFact(f);
     return f;
   }
 
-  Future<void> undo(Fact fact) =>
-      _addFact(_fact(
-        itemById(fact.itemId)!,
-        fact.windowKey,
-        FactKind.undo,
-        undoes: fact.id,
-      ));
+  Future<void> undo(Fact fact) => _addFact(
+    _fact(
+      itemById(fact.itemId)!,
+      fact.windowKey,
+      FactKind.undo,
+      slot: fact.slot,
+      undoes: fact.id,
+    ),
+  );
 
   // ---- Pauses -----------------------------------------------------------
 
   Future<void> pause(Item item) => _commit(
     TendData(
       items: items,
-      pauses: [...pauses, Pause(id: newId(), itemId: item.id, from: today)],
+      pauses: [
+        ...pauses,
+        Pause(id: newId(), itemId: item.id, from: today),
+      ],
       facts: facts,
     ),
   );
@@ -253,7 +292,14 @@ class TendController extends ChangeNotifier {
       if (!open) {
         next.add(p);
       } else if (p.from.isBefore(today)) {
-        next.add(Pause(id: p.id, itemId: p.itemId, from: p.from, to: today.addDays(-1)));
+        next.add(
+          Pause(
+            id: p.id,
+            itemId: p.itemId,
+            from: p.from,
+            to: today.addDays(-1),
+          ),
+        );
       }
       // A pause that started today and ends today never covered a day.
     }

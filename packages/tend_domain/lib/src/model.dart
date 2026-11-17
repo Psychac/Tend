@@ -1,4 +1,5 @@
 import 'local_date.dart';
+import 'slots.dart';
 
 enum IntervalUnit { day, week, month, year }
 
@@ -66,7 +67,7 @@ class Item {
     required this.name,
     required this.schedule,
     this.measure = const CheckMeasure(),
-    this.reminderTime,
+    this.slots = const [],
     int? graceDays,
     required this.timezone,
     this.mode = ItemMode.solo,
@@ -81,8 +82,9 @@ class Item {
   final Schedule schedule;
   final Measure measure;
 
-  /// "HH:mm" local time. Also decides the Today group.
-  final String? reminderTime;
+  /// When in the day it is due: day parts or "HH:mm" times, in day order.
+  /// Empty means anytime. Callers pass them through `normalizeSlots`. Also decides the Today group and the reminder time.
+  final List<String> slots;
   final int? _graceDays;
 
   /// IANA zone of the creator's device at creation.
@@ -92,6 +94,14 @@ class Item {
   final DateTime createdAt;
   final DateTime? archivedAt;
   final String? presetId;
+
+  /// The slots that split a day into separate windows. Schedules that cannot
+  /// be due twice in a day use only their first slot, as a Today group.
+  List<String> get activeSlots =>
+      allowsManySlots(schedule) ? slots : slots.take(1).toList();
+
+  /// True when each day has more than one window (e.g. morning and evening).
+  bool get isMultiSlot => activeSlots.length > 1;
 
   /// Explicit grace if set, otherwise the default for the schedule.
   int get graceDays => _graceDays ?? defaultGraceDays(schedule);
@@ -127,6 +137,7 @@ class Fact {
     required this.id,
     required this.itemId,
     required this.windowKey,
+    this.slot,
     required this.userId,
     required this.kind,
     this.amount,
@@ -138,6 +149,9 @@ class Fact {
   final String id;
   final String itemId;
   final LocalDate windowKey;
+
+  /// Which slot of the day this is about; null for items with one window a day.
+  final String? slot;
   final String userId;
   final FactKind kind;
   final num? amount;

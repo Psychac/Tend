@@ -2,6 +2,7 @@ import 'derive.dart';
 import 'due.dart';
 import 'local_date.dart';
 import 'model.dart';
+import 'slots.dart';
 
 const _weekdayLong = [
   'Sunday',
@@ -101,8 +102,15 @@ String _daysAgo(LocalDate then, LocalDate today) {
 
 String _num(num n) => n == n.roundToDouble() ? n.toInt().toString() : '$n';
 
-/// The one plain status line shown under an item's name.
+/// The one plain status line shown under an item's name. A row for one slot of
+/// a several-times-a-day item starts with that slot ("Evening · Streak 4").
 String statusLine(ItemState s) {
+  final slot = s.current?.window.slot;
+  final line = _statusLine(s);
+  return slot == null ? line : '${slotLabel(slot)} · $line';
+}
+
+String _statusLine(ItemState s) {
   final item = s.item;
   final schedule = item.schedule;
   final measure = item.measure;

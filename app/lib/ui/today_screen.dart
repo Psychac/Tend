@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -6,6 +8,8 @@ import 'feedback.dart';
 import 'item_detail_screen.dart';
 import 'scope.dart';
 import 'theme.dart';
+import 'tokens.dart';
+import 'widgets.dart';
 
 const _groupTitles = {
   TodayGroup.overdue: 'Needs attention',
@@ -15,161 +19,367 @@ const _groupTitles = {
   TodayGroup.anytime: 'Anytime',
 };
 
+const _weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _dateLine(LocalDate d) =>
+    '${_weekdays[d.weekday0]} ${d.day} ${_months[d.month - 1]}';
+
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
+    if (!c.loaded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ScreenHeader(eyebrow: _dateLine(c.today), title: 'Today'),
+          const SizedBox(height: Space.x16),
+          const TodaySkeleton(),
+        ],
+      );
+    }
     final active = c.items.where((i) => i.archivedAt == null).toList();
     if (active.isEmpty) return const _FirstRun();
 
     final entries = c.todayEntries;
-    if (entries.isEmpty) return const _AllDone();
+    final eyebrow = _dateLine(c.today);
+    if (entries.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ScreenHeader(eyebrow: eyebrow, title: 'Today'),
+          const Expanded(
+            child: EmptyState(
+              icon: Icons.eco_outlined,
+              title: 'All done for today',
+              body: 'Nothing else needs you. Enjoy the rest of your day.',
+            ),
+          ),
+        ],
+      );
+    }
 
     final children = <Widget>[];
     TodayGroup? last;
     for (final e in entries) {
-      if (e.group != last) {
+      final first = e.group != last;
+      if (first) {
         last = e.group;
-        children.add(_SectionHeader(_groupTitles[e.group]!));
+        children.add(
+          SectionLabel(
+            _groupTitles[e.group]!,
+            top: children.isEmpty ? Space.x16 : Space.x32,
+          ),
+        );
       }
-      children.add(_TodayRow(state: e.state));
+      children.add(
+        _TodayRow(
+          key: ValueKey('row-${e.state.item.id}-${e.slot ?? ''}'),
+          state: e.state,
+          showHairline: !first,
+        ),
+      );
     }
+    final left = entries.length;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.only(bottom: 120),
       children: [
-        const _Heading('Today'),
+        ScreenHeader(
+          eyebrow: eyebrow,
+          title: 'Today',
+          count: left,
+          countUnit: left == 1 ? 'thing left' : 'things left',
+        ),
         ...children,
       ],
     );
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
+class _TodayRow extends StatelessWidget {
+  const _TodayRow({super.key, required this.state, required this.showHairline});
+  final ItemState state;
+  final bool showHairline;
+
+  void _open(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ItemDetailScreen(itemId: state.item.id),
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-    child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
-  );
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final item = state.item;
+    final isCount = item.measure is CountMeasure;
+    final colors = context.colors;
+    Widget swipeBackground(
+      Alignment align,
+      IconData icon,
+      Color bg,
+      Color fg,
+    ) => Container(
+      color: bg,
+      alignment: align,
+      padding: const EdgeInsets.symmetric(horizontal: Space.x24),
+      child: Icon(icon, color: fg),
+    );
+    // Swipe right to finish, left to skip. The row never leaves on its own: the
+    // action changes the data, and the list reacts. Release springs back first.
+    return Dismissible(
+      key: ValueKey(
+        'today-${item.id}${state.current?.window.slot == null ? '' : '-${state.current!.window.slot}'}',
+      ),
+      dismissThresholds: const {DismissDirection.horizontal: 0.35},
+      background: swipeBackground(
+        Alignment.centerLeft,
+        isCount ? Icons.add : Icons.check,
+        colors.accentTint,
+        colors.accent,
+      ),
+      secondaryBackground: swipeBackground(
+        Alignment.centerRight,
+        Icons.redo,
+        colors.surface,
+        colors.inkSecondary,
+      ),
+      onUpdate: (d) {
+        if (d.reached && !d.previousReached) HapticFeedback.mediumImpact();
+      },
+      confirmDismiss: (dir) async {
+        if (dir == DismissDirection.startToEnd) {
+          await doneWithUndo(context, state);
+        } else {
+          await skipWithUndo(context, state);
+        }
+        return false;
+      },
+      child: Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(label: isCount ? 'Add one' : 'Mark done'): () =>
+              doneWithUndo(context, state),
+          const CustomSemanticsAction(label: 'Skip this time'): () =>
+              skipWithUndo(context, state),
+        },
+        child: _rowBody(context, t, item, isCount),
+      ),
+    );
+  }
+
+  Widget _rowBody(BuildContext context, TendType t, Item item, bool isCount) {
+    return Column(
+      children: [
+        if (showHairline)
+          const Hairline(indent: Space.margin + Space.hit + Space.x8),
+        Pressable(
+          onTap: () => _open(context),
+          onLongPress: () => _showActions(context, state),
+          pressedScale: 1,
+          dim: 0.5,
+          minSize: 64,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.x8 + Space.x4,
+              Space.x8,
+              Space.x4,
+              Space.x8,
+            ),
+            child: Row(
+              children: [
+                CheckButton(
+                  label: isCount ? 'Add one' : 'Done',
+                  count: isCount,
+                  onDone: () => doneWithUndo(context, state),
+                ),
+                const SizedBox(width: Space.x8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: t.headline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: Space.x2),
+                      Text(
+                        statusLine(state),
+                        style: t.subhead,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                TendIconButton(
+                  icon: Icons.more_horiz,
+                  label: 'More',
+                  color: context.colors.inkTertiary,
+                  onTap: () => _showActions(context, state),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
+/// The long-press and "more" menu: skip, pause, open, amount for counts.
+Future<void> _showActions(BuildContext context, ItemState s) async {
+  final item = s.item;
+  final isCount = item.measure is CountMeasure;
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: Space.x8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.margin,
+                Space.x4,
+                Space.margin,
+                Space.x8,
+              ),
+              child: Text(item.name, style: ctx.type.title2),
+            ),
+            if (isCount)
+              ActionRow(
+                icon: Icons.edit_outlined,
+                title: 'Enter an amount',
+                onTap: () => Navigator.pop(ctx, 'amount'),
+              ),
+            ActionRow(
+              icon: Icons.redo,
+              title: 'Skip this time',
+              onTap: () => Navigator.pop(ctx, 'skip'),
+            ),
+            ActionRow(
+              icon: Icons.pause_outlined,
+              title: 'Pause',
+              onTap: () => Navigator.pop(ctx, 'pause'),
+            ),
+            ActionRow(
+              icon: Icons.open_in_new,
+              title: 'Open',
+              onTap: () => Navigator.pop(ctx, 'open'),
+            ),
+          ],
+        ),
       ),
     ),
   );
-}
-
-class _TodayRow extends StatelessWidget {
-  const _TodayRow({required this.state});
-  final ItemState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = TendScope.of(context);
-    final item = state.item;
-    final isCount = item.measure is CountMeasure;
-    return ListTile(
-      key: ValueKey('today-${item.id}'),
-      leading: IconButton.filledTonal(
-        tooltip: isCount ? 'Add one' : 'Done',
-        icon: Icon(isCount ? Icons.add : Icons.check),
-        onPressed: () => doneWithUndo(context, state),
-      ),
-      title: Text(item.name),
-      subtitle: Text(statusLine(state)),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: item.id)),
-      ),
-      onLongPress: isCount ? () => _enterAmount(context, state) : null,
-      trailing: PopupMenuButton<String>(
-        tooltip: 'More',
-        onSelected: (v) {
-          switch (v) {
-            case 'skip':
-              skipWithUndo(context, state);
-            case 'pause':
-              c.pause(item);
-              showUndo(context, 'Paused ${item.name}', () => c.resume(item));
-            case 'open':
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ItemDetailScreen(itemId: item.id),
-                ),
-              );
-          }
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'skip', child: Text('Skip this time')),
-          PopupMenuItem(value: 'pause', child: Text('Pause')),
-          PopupMenuItem(value: 'open', child: Text('Open')),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _enterAmount(BuildContext context, ItemState s) async {
-    final c = TendScope.of(context);
-    final controller = TextEditingController();
-    final unit = (s.item.measure as CountMeasure).unit;
-    final amount = await showDialog<num>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('How many $unit?'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          onSubmitted: (v) => Navigator.pop(ctx, num.tryParse(v)),
+  if (action == null || !context.mounted) return;
+  final c = TendScope.of(context);
+  switch (action) {
+    case 'skip':
+      await skipWithUndo(context, s);
+    case 'pause':
+      await c.pause(item);
+      if (context.mounted) {
+        showUndo(context, 'Paused ${item.name}', () => c.resume(item));
+      }
+    case 'open':
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ItemDetailScreen(itemId: item.id),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, num.tryParse(controller.text)),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (amount == null || amount <= 0) return;
-    final fact = await c.markDone(s, amount: amount);
-    if (fact == null || !context.mounted) return;
-    showUndo(context, 'Added $amount $unit', () => c.undo(fact));
+      );
+    case 'amount':
+      await _enterAmount(context, s);
   }
 }
 
-class _AllDone extends StatelessWidget {
-  const _AllDone();
+Future<void> _enterAmount(BuildContext context, ItemState s) async {
+  final c = TendScope.of(context);
+  final unit = (s.item.measure as CountMeasure).unit;
+  final amount = await showModalBottomSheet<num>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _AmountSheet(unit: unit),
+  );
+  if (amount == null || amount <= 0) return;
+  final fact = await c.markDone(s, amount: amount);
+  if (fact == null || !context.mounted) return;
+  showUndo(context, 'Added $amount $unit', () => c.undo(fact));
+}
+
+class _AmountSheet extends StatefulWidget {
+  const _AmountSheet({required this.unit});
+  final String unit;
+
+  @override
+  State<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends State<_AmountSheet> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
+    return SafeArea(
       child: Padding(
-        padding: pagePadding,
+        padding: EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x4,
+          Space.margin,
+          Space.x16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.spa_outlined, size: 72, color: scheme.primary),
-            const SizedBox(height: 16),
-            Text('All done for today', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              'Nothing else needs you. Enjoy the rest of your day.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
+            Text('How many ${widget.unit}?', style: context.type.title2),
+            const SizedBox(height: Space.x16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              style: context.type.title3,
+              onSubmitted: (v) => Navigator.pop(context, num.tryParse(v)),
+            ),
+            const SizedBox(height: Space.x16),
+            TendButton(
+              label: 'Add',
+              onPressed: () =>
+                  Navigator.pop(context, num.tryParse(_controller.text)),
             ),
           ],
         ),
@@ -185,39 +395,51 @@ class _FirstRun extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
+    final t = context.type;
     final quick = presets.where(
-      (p) => const {'water', 'gym', 'vacuum', 'car-service', 'bedsheets', 'walk'}.contains(p.id),
+      (p) => const {
+        'water',
+        'gym',
+        'vacuum',
+        'car-service',
+        'bedsheets',
+        'walk',
+      }.contains(p.id),
     );
     return ListView(
       padding: pagePadding,
       children: [
-        const SizedBox(height: 16),
-        Text('Tend remembers, so you don’t have to.',
-            style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.x48),
+        Text('Tend remembers, so you don’t have to.', style: t.largeTitle),
+        const SizedBox(height: Space.x12),
         Text(
           'Tap anything you do regularly. You can change it later.',
-          style: Theme.of(context).textTheme.bodyLarge,
+          style: t.subhead.copyWith(fontSize: 16),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Space.x32),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: Space.x8,
+          runSpacing: Space.x4,
           children: [
             for (final p in quick)
-              ActionChip(
+              TendChip(
                 key: ValueKey('preset-${p.id}'),
-                label: Text(p.name),
-                onPressed: () => c.addFromPreset(p),
+                label: p.name,
+                onTap: () => c.addFromPreset(p),
               ),
           ],
         ),
-        const SizedBox(height: 24),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add your own'),
+        const SizedBox(height: Space.x32),
+        TendButton(
+          label: 'Add your own',
+          icon: Icons.add,
+          tone: TendButtonTone.secondary,
+          expand: false,
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AddItemScreen()),
+            MaterialPageRoute<void>(
+              builder: (_) => const AddItemScreen(),
+              fullscreenDialog: true,
+            ),
           ),
         ),
       ],

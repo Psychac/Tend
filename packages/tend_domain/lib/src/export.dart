@@ -1,5 +1,6 @@
 import 'local_date.dart';
 import 'model.dart';
+import 'slots.dart';
 
 const exportVersion = 1;
 
@@ -67,7 +68,7 @@ Map<String, Object?> itemToJson(Item i) => {
   'name': i.name,
   'schedule': _scheduleToJson(i.schedule),
   'measure': _measureToJson(i.measure),
-  'reminderTime': i.reminderTime,
+  'slots': i.slots,
   'graceDays': i.graceDays,
   'timezone': i.timezone,
   'mode': i.mode.name,
@@ -82,7 +83,12 @@ Item itemFromJson(Map<String, dynamic> j) => Item(
   name: j['name'] as String,
   schedule: _scheduleFromJson(j['schedule'] as Map<String, dynamic>),
   measure: _measureFromJson(j['measure'] as Map<String, dynamic>),
-  reminderTime: j['reminderTime'] as String?,
+  // Older exports kept one optional "HH:mm" reminder time.
+  slots: normalizeSlots([
+    ...((j['slots'] as List?) ?? const []).cast<String>(),
+    if (j['slots'] == null && j['reminderTime'] is String)
+      j['reminderTime'] as String,
+  ]),
   graceDays: j['graceDays'] as int?,
   timezone: j['timezone'] as String,
   mode: ItemMode.values.byName(j['mode'] as String),
@@ -98,6 +104,7 @@ Map<String, Object?> factToJson(Fact f) => {
   'id': f.id,
   'itemId': f.itemId,
   'windowKey': f.windowKey.toIso(),
+  'slot': f.slot,
   'userId': f.userId,
   'kind': f.kind.name,
   'amount': f.amount,
@@ -110,6 +117,7 @@ Fact factFromJson(Map<String, dynamic> j) => Fact(
   id: j['id'] as String,
   itemId: j['itemId'] as String,
   windowKey: LocalDate.parse(j['windowKey'] as String),
+  slot: j['slot'] as String?,
   userId: j['userId'] as String,
   kind: FactKind.values.byName(j['kind'] as String),
   amount: j['amount'] as num?,

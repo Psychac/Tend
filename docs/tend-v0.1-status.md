@@ -6,8 +6,8 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter. 58 tests.
-- `app/`: the Flutter app. 10 widget tests.
+- `packages/tend_domain`: pure Dart, no Flutter. 74 tests.
+- `app/`: the Flutter app. 17 widget tests.
 - The old TypeScript packages and `apps/web` are untouched on this branch. They are the behaviour reference and are not part of v1.
 
 **Verification so far:** `dart test`, `flutter test`, `flutter analyze` and `flutter build web` all pass. The app has been run in Chrome by the owner (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`). It has not been run on an Android device.
@@ -21,7 +21,8 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Outcomes: done, skipped, paused, missed, open. Grace days, open-ended pauses, count targets, per-period distinct days.
 - Undo is a new fact and only cancels the undoer's own fact. Facts are never edited.
 - Never-miss-twice streaks (current and best). Streaks only for frequent items.
-- Today list: Overdue, Morning, Afternoon, Evening, Anytime. One entry per item. Empty means all done.
+- Today list: Overdue, Morning, Afternoon, Evening, Anytime. One entry per item, or one per open slot for items due several times a day. Empty means all done.
+- Time of day: items have `slots` (Morning, Afternoon, Evening or a specific time). Daily and weekday items can have several; each slot is its own window with its own done, skip and missed, and streaks count days. Older exports with a single reminder time import as one slot.
 - Everything list: sorted by next due, no-schedule items last.
 - Plain-words schedule sentences, relative dates, one status line per item type, next-dates preview.
 - All 20 presets from the brief (one file), with filtering.
@@ -34,7 +35,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
 - Today: groups, one-tap done, undo toast (about 5 seconds, no confirm dialogs), count items add one per tap, long-press amount entry, row menu with Skip, Pause and Open, "All done for today" state, first-run preset chips.
 - Everything: list by next due, search.
 - Item detail: schedule sentence, status line, next 5 dates, 4-week grid for frequent items, best streak, Edit, Pause or Resume, Archive with undo.
-- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, Save. More options holds reminder time, count target and unit, and grace days.
+- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, a visible Time of day row (Anytime, Morning, Afternoon, Evening, Specific time), Save. More options holds count target and unit, and grace days.
 - Custom schedule sheet: Every N units (fixed dates or from when last done), On days, N times a week or month, Just log.
 - You: item count, export (copies JSON to the clipboard), About.
 - Data persists between sessions (shared preferences, behind a `TendStore` interface). The screens refresh when the date changes or the app resumes.
@@ -55,7 +56,7 @@ As of 17 Nov 2026, branch `feat/tend-v1-mobile`. Scope and rules are in `tend-mv
   2. PowerSync works local-only on a phone.
   3. A reminder fires with the app killed, and its Done button records a completion.
   4. A home-screen widget shows Today (Should; must never block the stage).
-- **Reminders (section 7 of the brief):** local notifications with a Done action and a tap-to-open target. Ask for permission when the first reminder is set. Reschedule after any change to items, facts or pauses. Schedule at most the next window per item. The reminder time is already saved on items; nothing fires yet.
+- **Reminders (section 7 of the brief):** local notifications with a Done action and a tap-to-open target. Ask for permission when the first reminder is set. Reschedule after any change to items, facts or pauses. Schedule at most the next window per item. Each item's slots (time of day) are already saved; nothing fires yet. One notification per open slot.
 - **Real storage:** replace `PrefsStore` with the PowerSync SQLite implementation behind the same `TendStore` interface.
 - Build and install the APK, plus the one-page install guide.
 
