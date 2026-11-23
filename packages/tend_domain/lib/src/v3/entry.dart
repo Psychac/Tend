@@ -1,0 +1,191 @@
+import '../local_date.dart';
+import 'core.dart';
+
+/// What an entry does (5.2).
+enum EntryOp {
+  add,
+  set,
+  reading,
+  complete,
+  skip,
+  fail,
+  snooze,
+  cancel,
+  trigger,
+  void_('void');
+
+  const EntryOp([this._wire]);
+  final String? _wire;
+
+  /// The stored name. `void` is a Dart keyword, so the constant is `void_`.
+  String get wire => _wire ?? name;
+
+  static EntryOp fromWire(Object? wire) {
+    for (final op in values) {
+      if (op.wire == wire) return op;
+    }
+    throw FormatException('Unknown entry op: $wire');
+  }
+}
+
+/// Where an entry came from (5.1).
+enum EntrySource { manual, increment, timer, calendar, import, integration }
+
+/// Whether a result met the full target or the minimum one (5.5).
+enum EntryLevel { full, minimum }
+
+/// Who may see an entry (PV1).
+enum Visibility { private, shared }
+
+/// Everything the person did (5.1). Append-only: an entry is never edited;
+/// a correction is a `void` plus a new entry that supersedes it (E6).
+class Entry {
+  const Entry({
+    required this.id,
+    required this.userId,
+    required this.deviceId,
+    required this.itemId,
+    this.trackId,
+    this.subItemId,
+    this.meterId,
+    required this.op,
+    this.amount,
+    this.slot,
+    this.forPeriod,
+    this.level,
+    this.visibility = Visibility.private,
+    required this.occurredOn,
+    this.occurredAt,
+    required this.recordedAt,
+    required this.tz,
+    this.source = EntrySource.manual,
+    this.voids,
+    this.supersedes,
+    this.timerSessionId,
+    this.blockId,
+    required this.idempotencyKey,
+    this.note,
+  });
+
+  final String id;
+  final String userId;
+  final String deviceId;
+  final String itemId;
+  final String? trackId;
+  final String? subItemId;
+  final String? meterId;
+  final EntryOp op;
+
+  /// In the track's unit, or the rating. Never negative (E4).
+  final num? amount;
+
+  /// Which time-of-day slot this was for (6.4).
+  final String? slot;
+
+  /// Start date of the period it counts for, when not the one containing
+  /// [occurredOn] (FP1).
+  final LocalDate? forPeriod;
+
+  /// Null means full.
+  final EntryLevel? level;
+  final Visibility visibility;
+
+  /// The tracking date, computed once at write time (T1).
+  final LocalDate occurredOn;
+
+  /// The instant, if a time of day is known.
+  final DateTime? occurredAt;
+
+  /// When it was written. The device clock is trusted (TX37).
+  final DateTime recordedAt;
+
+  /// The writer's device zone, for display only (T5).
+  final String tz;
+  final EntrySource source;
+
+  /// The entry this one retracts (E5).
+  final String? voids;
+
+  /// The entry this one replaces (E6).
+  final String? supersedes;
+  final String? timerSessionId;
+  final String? blockId;
+
+  /// Makes a double tap or a retried sync write one entry (E8).
+  final String idempotencyKey;
+  final String? note;
+
+  /// The order entries are folded in (E1): `(recordedAt, deviceId, id)`.
+  static int compareForFold(Entry a, Entry b) {
+    final byTime = a.recordedAt.compareTo(b.recordedAt);
+    if (byTime != 0) return byTime;
+    final byDevice = a.deviceId.compareTo(b.deviceId);
+    return byDevice != 0 ? byDevice : a.id.compareTo(b.id);
+  }
+
+  /// The row for the `entries` table.
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'item_id': itemId,
+    'user_id': userId,
+    'device_id': deviceId,
+    'track_id': trackId,
+    'sub_item_id': subItemId,
+    'meter_id': meterId,
+    'op': op.wire,
+    'amount': amount?.toDouble(),
+    'occurred_on': occurredOn.toIso(),
+    'occurred_at': occurredAt == null ? null : formatInstant(occurredAt!),
+    'recorded_at': formatInstant(recordedAt),
+    'tz': tz,
+    'source': source.name,
+    'for_period': forPeriod?.toIso(),
+    'level': level?.name,
+    'slot': slot,
+    'visibility': visibility.name,
+    'voids': voids,
+    'supersedes': supersedes,
+    'timer_session_id': timerSessionId,
+    'block_id': blockId,
+    'idempotency_key': idempotencyKey,
+    'note': note,
+  };
+
+  factory Entry.fromRow(Map<String, Object?> row) {
+    final forPeriod = row['for_period'] as String?;
+    final occurredAt = row['occurred_at'] as String?;
+    final level = row['level'] as String?;
+    return Entry(
+      id: field<String>(row, 'id'),
+      userId: field<String>(row, 'user_id'),
+      deviceId: field<String>(row, 'device_id'),
+      itemId: field<String>(row, 'item_id'),
+      trackId: row['track_id'] as String?,
+      subItemId: row['sub_item_id'] as String?,
+      meterId: row['meter_id'] as String?,
+      op: EntryOp.fromWire(row['op']),
+      amount: row['amount'] as num?,
+      slot: row['slot'] as String?,
+      forPeriod: forPeriod == null ? null : LocalDate.parse(forPeriod),
+      level: level == null
+          ? null
+          : enumByName(EntryLevel.values, level, 'entry level'),
+      visibility: enumByName(
+        Visibility.values,
+        row['visibility'] ?? 'private',
+        'visibility',
+      ),
+      occurredOn: LocalDate.parse(field<String>(row, 'occurred_on')),
+      occurredAt: occurredAt == null ? null : parseInstant(occurredAt),
+      recordedAt: parseInstant(field<String>(row, 'recorded_at')),
+      tz: field<String>(row, 'tz'),
+      source: enumByName(EntrySource.values, row['source'], 'entry source'),
+      voids: row['voids'] as String?,
+      supersedes: row['supersedes'] as String?,
+      timerSessionId: row['timer_session_id'] as String?,
+      blockId: row['block_id'] as String?,
+      idempotencyKey: field<String>(row, 'idempotency_key'),
+      note: row['note'] as String?,
+    );
+  }
+}

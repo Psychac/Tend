@@ -1,0 +1,302 @@
+import '../local_date.dart';
+import 'core.dart';
+
+/// Unit for `Every` and `AfterCompletion` (6.1).
+enum EveryUnit { day, week, month, year }
+
+/// Period of a `PeriodQuota` (6.1).
+enum QuotaPeriod { week, month }
+
+/// When something is expected (6.1 and 6.2). The kinds that v0.1 does not
+/// generate occurrences for are still modelled so stored data round trips
+/// (SP, spec 3.3): `Usage`, `Triggered` and `AnyOf` reach the UI in v2.
+sealed class ScheduleRule with JsonEquality {
+  const ScheduleRule();
+
+  @override
+  Map<String, Object?> toJson();
+
+  factory ScheduleRule.fromJson(Map<String, Object?> json) {
+    final kind = field<String>(json, 'kind');
+    switch (kind) {
+      case 'every':
+        return Every(
+          field<int>(json, 'n'),
+          enumByName(EveryUnit.values, json['unit'], 'unit'),
+          LocalDate.parse(field<String>(json, 'anchor')),
+        );
+      case 'weekdays':
+        return Weekdays(_intSet(json, 'days'));
+      case 'monthDays':
+        return MonthDays(_intSet(json, 'days'));
+      case 'nthWeekday':
+        return NthWeekday(field<int>(json, 'n'), field<int>(json, 'weekday'));
+      case 'yearDates':
+        return YearDates([
+          for (final s in field<List<Object?>>(json, 'dates'))
+            YearDate.parse(s as String),
+        ]);
+      case 'specificDates':
+        return SpecificDates([
+          for (final s in field<List<Object?>>(json, 'dates'))
+            LocalDate.parse(s as String),
+        ]);
+      case 'periodQuota':
+        return PeriodQuota(
+          enumByName(QuotaPeriod.values, json['period'], 'period'),
+        );
+      case 'afterCompletion':
+        return AfterCompletion(
+          field<int>(json, 'n'),
+          enumByName(EveryUnit.values, json['unit'], 'unit'),
+        );
+      case 'oneTime':
+        final due = json['dueOn'] as String?;
+        return OneTime(due == null ? null : LocalDate.parse(due));
+      case 'asNeeded':
+        return const AsNeeded();
+      case 'usage':
+        return Usage(field<String>(json, 'meterId'), field<num>(json, 'every'));
+      case 'triggered':
+        return Triggered(field<String>(json, 'eventName'));
+      case 'anyOf':
+        return AnyOf([
+          for (final s in field<List<Object?>>(json, 'schedules'))
+            Schedule.fromJson(s as Map<String, Object?>),
+        ]);
+      default:
+        throw FormatException('Unknown schedule kind: $kind');
+    }
+  }
+
+  static Set<int> _intSet(Map<String, Object?> json, String key) => {
+    for (final v in field<List<Object?>>(json, key)) v as int,
+  };
+}
+
+/// Every [n] [unit]s counted from [anchor]. Daily is `Every(1, day)`.
+class Every extends ScheduleRule {
+  const Every(this.n, this.unit, this.anchor);
+  final int n;
+  final EveryUnit unit;
+  final LocalDate anchor;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'every',
+    'n': n,
+    'unit': unit.name,
+    'anchor': anchor.toIso(),
+  };
+}
+
+/// On the chosen weekdays, ISO numbering (Monday 1 to Sunday 7).
+class Weekdays extends ScheduleRule {
+  const Weekdays(this.days);
+  final Set<int> days;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'weekdays',
+    'days': days.toList()..sort(),
+  };
+}
+
+/// Chosen days of the month; [lastDay] stands for the last day (-1).
+class MonthDays extends ScheduleRule {
+  const MonthDays(this.days);
+  final Set<int> days;
+  static const lastDay = -1;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'monthDays',
+    'days': days.toList()..sort(),
+  };
+}
+
+/// For example the second Tuesday: [n] 1 to 5, or -1 for the last.
+class NthWeekday extends ScheduleRule {
+  const NthWeekday(this.n, this.weekday);
+  final int n;
+  final int weekday;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'nthWeekday',
+    'n': n,
+    'weekday': weekday,
+  };
+}
+
+/// A month and day, with no year (for `YearDates`). Text form is `MM-DD`.
+class YearDate with JsonEquality {
+  const YearDate(this.month, this.day);
+  final int month;
+  final int day;
+
+  factory YearDate.parse(String text) {
+    final m = RegExp(r'^(\d{2})-(\d{2})$').firstMatch(text);
+    if (m == null) throw FormatException('Not a month and day: $text');
+    return YearDate(int.parse(m.group(1)!), int.parse(m.group(2)!));
+  }
+
+  @override
+  String toJson() =>
+      '${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+}
+
+/// Chosen month and day pairs, every year.
+class YearDates extends ScheduleRule {
+  const YearDates(this.dates);
+  final List<YearDate> dates;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'yearDates',
+    'dates': [for (final d in dates) d.toJson()],
+  };
+}
+
+/// An explicit list of dates.
+class SpecificDates extends ScheduleRule {
+  const SpecificDates(this.dates);
+  final List<LocalDate> dates;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'specificDates',
+    'dates': [for (final d in dates) d.toIso()],
+  };
+}
+
+/// Anywhere in a week or month, no fixed day ("3 times a week").
+class PeriodQuota extends ScheduleRule {
+  const PeriodQuota(this.period);
+  final QuotaPeriod period;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'periodQuota',
+    'period': period.name,
+  };
+}
+
+/// [n] units after the last completion.
+class AfterCompletion extends ScheduleRule {
+  const AfterCompletion(this.n, this.unit);
+  final int n;
+  final EveryUnit unit;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'afterCompletion',
+    'n': n,
+    'unit': unit.name,
+  };
+}
+
+/// A single occurrence, optionally due on a date.
+class OneTime extends ScheduleRule {
+  const OneTime([this.dueOn]);
+  final LocalDate? dueOn;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'oneTime',
+    if (dueOn != null) 'dueOn': dueOn!.toIso(),
+  };
+}
+
+/// No expectation; the person logs it when it happens.
+class AsNeeded extends ScheduleRule {
+  const AsNeeded();
+
+  @override
+  Map<String, Object?> toJson() => {'kind': 'asNeeded'};
+}
+
+/// Due when [meterId] advances [every] units since the last completion (v2).
+class Usage extends ScheduleRule {
+  const Usage(this.meterId, this.every);
+  final String meterId;
+  final num every;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'usage',
+    'meterId': meterId,
+    'every': every,
+  };
+}
+
+/// A `trigger` entry opens an occurrence due immediately (v2).
+class Triggered extends ScheduleRule {
+  const Triggered(this.eventName);
+  final String eventName;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'triggered',
+    'eventName': eventName,
+  };
+}
+
+/// Due when the first of several schedules is due (v2).
+class AnyOf extends ScheduleRule {
+  const AnyOf(this.schedules);
+  final List<Schedule> schedules;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'anyOf',
+    'schedules': [for (final s in schedules) s.toJson()],
+  };
+}
+
+/// A rule plus the modifiers common to every kind (6.1): when it starts and
+/// ends, dates to skip, and the times of day it is due (6.4).
+class Schedule with JsonEquality {
+  const Schedule(
+    this.rule, {
+    this.startOn,
+    this.endOn,
+    this.excludedDates = const [],
+    this.slots = const [],
+  });
+
+  final ScheduleRule rule;
+  final LocalDate? startOn;
+  final LocalDate? endOn;
+  final List<LocalDate> excludedDates;
+
+  /// Day parts or "HH:mm" times, in day order (6.4). Empty means anytime.
+  final List<String> slots;
+
+  factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
+    ScheduleRule.fromJson(field<Map<String, Object?>>(json, 'rule')),
+    startOn: _date(json['startOn']),
+    endOn: _date(json['endOn']),
+    excludedDates: [
+      for (final d in (json['excludedDates'] as List<Object?>? ?? const []))
+        LocalDate.parse(d as String),
+    ],
+    slots: [
+      for (final s in (json['slots'] as List<Object?>? ?? const []))
+        s as String,
+    ],
+  );
+
+  static LocalDate? _date(Object? v) =>
+      v == null ? null : LocalDate.parse(v as String);
+
+  @override
+  Map<String, Object?> toJson() => {
+    'rule': rule.toJson(),
+    if (startOn != null) 'startOn': startOn!.toIso(),
+    if (endOn != null) 'endOn': endOn!.toIso(),
+    if (excludedDates.isNotEmpty)
+      'excludedDates': [for (final d in excludedDates) d.toIso()],
+    if (slots.isNotEmpty) 'slots': slots,
+  };
+}
