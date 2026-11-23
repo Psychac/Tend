@@ -95,7 +95,7 @@ Four layers, each depending only on those above it.
 | Items, versions, entries, scheduling, evaluation, profiles (sections 4 to 8) | Specified                                                              |
 | Timers, reminders, calendar, views, analytics, privacy, export (9 to 11, 13) | Specified                                                              |
 | Social (12)                                                                  | Specified; its sync rules are validated in the sync spike before v0.2  |
-| Minimum version (5.5)                                                        | Specified; ships after v1                                              |
+| Minimum version (5.5)                                                        | Specified; ships in v2 (MV5)                                           |
 | Usage, trigger and any-of schedules (6.2)                                    | Specified; usage schedules reach the UI at v2; `Condition` is reserved |
 | Engagement (14)                                                              | Extension; not scheduled                                               |
 | Goal hierarchies, strict per-slot rules beyond 6.4                           | Reserved                                                               |
@@ -326,11 +326,14 @@ Target {
 
 A smaller version of a target that still counts (the "two-minute rule").
 
-- **[MV1]** A track may define `minimumTarget` (same comparator, smaller value). An entry carries `level: full | minimum`.
+- **[MV1]** A track may define `minimumTarget` (same comparator, smaller value) and an optional `minimumLabel`. An entry carries `level: full | minimum`.
 - **[MV2]** A period met only at the minimum is `completed` with `reason: minimum`. It **counts fully** for the streak.
 - **[MV3]** For strength, a minimum-level period counts at `minimumWeight` (default 0.5): `r = ratio × weight`, where the ratio is that of the minimum target.
 - **[MV4]** Level is per entry. When both levels exist in a period, the full target is checked first; if it is not met, the minimum is checked.
-- **[MV5]** Whether the first release includes it is a product decision (open, section 20). The model reserves it either way.
+- **[MV5]** Minimum version is **not in v1**; it ships in v2 (decided 23 Nov 2026). The model carries the fields from the start.
+- **[MV6]** Only **at-least** tracks (counts, amounts, durations) can have a minimum. Check habits, rating tracks and avoid or limit habits cannot.
+- **[MV7]** If a full entry follows a minimum entry in the same period, both stay (E5, append-only) and the period is `completed` at full level (MV4).
+- **[MV8]** Reminders always ask for the full habit; a minimum never changes reminder behaviour. A minimum period is shown as a lighter cell in the grid and a "min" mark in history, never as a failure.
 
 ### 5.6 Input method
 
@@ -994,7 +997,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 
 | Topic                                             | State                                                                                                 |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Minimum version in v1                             | Product decision pending; specified in 5.5, planned for after v1 (MV5)                                |
+| Minimum version in v1                             | Not in v1; ships in v2 (MV5)                                                                          |
 | `Condition` schedules                             | Reserved (6.2); to be designed when needed                                                            |
 | Social edge cases                                 | Take-turns rotation, compete scoring and merge rules (12) are validated in the sync spike before v0.2 |
 | Engagement economy                                | Extension; the evaluation must happen before any design is built (14)                                 |

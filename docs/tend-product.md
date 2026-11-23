@@ -158,7 +158,7 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 - Consequences are off by default.
 - Three measures: check, amount, rating.
 - **Never miss twice:** a streak survives one missed window and ends on the second. Skips are neutral. A strict streak is opt-in.
-- Minimum version (two-minute rule): provisional. It counts fully for the streak and at half weight for strength.
+- Minimum version (two-minute rule): v2. Only for at-least targets. It counts fully for the streak and at half weight for strength (configurable).
 - Small wins: first week, 10th time, best streak beaten.
 - Difficulty suggestions: raise an easy target, or shrink an often-missed one.
 - Logging feels rewarding.
@@ -188,40 +188,40 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 
 ## 12. Decisions log
 
-| Area                          | Decision                                                                                                      | Status                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Goal                          | Lower the mental load of keeping up with recurring things                                                     | Decided                     |
-| Users                         | One person alone or with others; distinct but combinable                                                      | Decided                     |
-| v1 audience                   | Owner and one friend; onboarding seamless for anyone                                                          | Decided                     |
-| v1 shape                      | Three stages: Solo, then Together, then Shared                                                                | Decided                     |
-| Social modes                  | Shared (one item, many owners) and Together (linked copies)                                                   | Decided                     |
-| Shared reminders and rotation | Per item via "Who does it?" (Anyone, Take turns, Everyone)                                                    | Decided (Anyone only in v1) |
-| Together schedules            | Each person keeps their own; pairing links people and goal                                                    | Provisional                 |
-| Leaving                       | History stays; sync stops; item becomes Just me                                                               | Decided                     |
-| Habits                        | Basic habits and self-tracking, from a consolidated vision                                                    | Decided; vision not written |
-| Never miss twice              | Streak survives one miss                                                                                      | Decided                     |
-| Minimum version               | In the first release per the brief; v1 scope moves it to v2                                                   | Open                        |
-| Asset inventory               | Parked; upkeep tasks stay                                                                                     | Decided                     |
-| Finances                      | Separate app                                                                                                  | Decided                     |
-| UX rule                       | Minimal cognitive load; Hick's law                                                                            | Decided                     |
-| Primary device                | Phone; PC secondary                                                                                           | Decided                     |
-| Tech stack                    | Flutter (Dart), PowerSync; replaces the earlier Expo choice                                                   | Provisional (spike)         |
-| Occurrences                   | Derived from facts, not stored                                                                                | Provisional                 |
-| Domain model                  | `tend-domain-spec.md` replaces the old tend-model proposal; built from the research                           | Decided                     |
-| Docs structure                | Six live docs: product, domain spec, tech spec, UX spec, delivery, plus README; reference and archive folders | Decided                     |
-| Item identity                 | One item; its behaviour profile (habit, task, chore, routine, goal) is derived from the setup, never chosen   | Decided                     |
-| Time zone                     | Each item has its own fixed zone                                                                              | Decided                     |
-| Facts and periods             | A fact may name its period; done early or late is explicit                                                    | Decided                     |
-| Strength and consequences     | Strength is an indicator and always falls on a miss; consequences are opt-in things done to the person        | Decided                     |
-| Heavy optional features       | Dependencies, priority and calendar blocks exist but are off and hidden by default                            | Decided                     |
-| Account split                 | Solo works offline without an account; account turns on sync                                                  | Decided                     |
-| Encryption                    | Later, not v1                                                                                                 | Decided                     |
-| Backend                       | Hosted Supabase + PowerSync for v1; re-evaluate with self-hosting in mind                                     | Open                        |
-| Phones                        | Android for owner and first partner                                                                           | Decided                     |
-| Distribution                  | APK first; stores much later                                                                                  | Decided                     |
-| iOS                           | Delayed                                                                                                       | Decided                     |
-| Self-hosting                  | Later; proposed: chosen at sign-in, carried by invite                                                         | Proposed                    |
-| Sync conflict rules           | Earlier timestamp gets credit; undo own facts only; last write wins on edits; the item's own time zone        | Proposed                    |
+| Area                          | Decision                                                                                                         | Status                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Goal                          | Lower the mental load of keeping up with recurring things                                                        | Decided                     |
+| Users                         | One person alone or with others; distinct but combinable                                                         | Decided                     |
+| v1 audience                   | Owner and one friend; onboarding seamless for anyone                                                             | Decided                     |
+| v1 shape                      | Three stages: Solo, then Together, then Shared                                                                   | Decided                     |
+| Social modes                  | Shared (one item, many owners) and Together (linked copies)                                                      | Decided                     |
+| Shared reminders and rotation | Per item via "Who does it?" (Anyone, Take turns, Everyone)                                                       | Decided (Anyone only in v1) |
+| Together schedules            | Each person keeps their own; pairing links people and goal                                                       | Provisional                 |
+| Leaving                       | History stays; sync stops; item becomes Just me                                                                  | Decided                     |
+| Habits                        | Basic habits and self-tracking, from a consolidated vision                                                       | Decided; vision not written |
+| Never miss twice              | Streak survives one miss                                                                                         | Decided                     |
+| Minimum version               | Not in v1; ships in v2. At-least targets only; full streak credit, half strength weight (domain spec MV1 to MV8) | Decided                     |
+| Asset inventory               | Parked; upkeep tasks stay                                                                                        | Decided                     |
+| Finances                      | Separate app                                                                                                     | Decided                     |
+| UX rule                       | Minimal cognitive load; Hick's law                                                                               | Decided                     |
+| Primary device                | Phone; PC secondary                                                                                              | Decided                     |
+| Tech stack                    | Flutter (Dart), PowerSync; replaces the earlier Expo choice                                                      | Provisional (spike)         |
+| Occurrences                   | Derived from facts, not stored                                                                                   | Provisional                 |
+| Domain model                  | `tend-domain-spec.md` replaces the old tend-model proposal; built from the research                              | Decided                     |
+| Docs structure                | Six live docs: product, domain spec, tech spec, UX spec, delivery, plus README; reference and archive folders    | Decided                     |
+| Item identity                 | One item; its behaviour profile (habit, task, chore, routine, goal) is derived from the setup, never chosen      | Decided                     |
+| Time zone                     | Each item has its own fixed zone                                                                                 | Decided                     |
+| Facts and periods             | A fact may name its period; done early or late is explicit                                                       | Decided                     |
+| Strength and consequences     | Strength is an indicator and always falls on a miss; consequences are opt-in things done to the person           | Decided                     |
+| Heavy optional features       | Dependencies, priority and calendar blocks exist but are off and hidden by default                               | Decided                     |
+| Account split                 | Solo works offline without an account; account turns on sync                                                     | Decided                     |
+| Encryption                    | Later, not v1                                                                                                    | Decided                     |
+| Backend                       | Hosted Supabase + PowerSync for v1; re-evaluate with self-hosting in mind                                        | Open                        |
+| Phones                        | Android for owner and first partner                                                                              | Decided                     |
+| Distribution                  | APK first; stores much later                                                                                     | Decided                     |
+| iOS                           | Delayed                                                                                                          | Decided                     |
+| Self-hosting                  | Later; proposed: chosen at sign-in, carried by invite                                                            | Proposed                    |
+| Sync conflict rules           | Earlier timestamp gets credit; undo own facts only; last write wins on edits; the item's own time zone           | Proposed                    |
 
 ## 13. Open questions
 
@@ -229,7 +229,6 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 
 - [ ] Rank the four goals for when they conflict.
 - [ ] Name: keep Tend or find a better one.
-- [ ] Minimum version mechanics, and whether it is in v1.
 - [ ] Write the consolidated habit vision.
 - [ ] Is there a real shared chore or bill for v0.3? Which habit goes first for v0.2?
 - [ ] Days of use per stage (2 weeks proposed).

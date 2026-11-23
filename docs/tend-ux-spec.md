@@ -49,7 +49,7 @@ Bottom tabs: **Today · Everything · You**. **People** arrives in v0.2 (shared 
 - Each row shows the name and one plain status line (3.5). Tapping the row's check marks it done, with a small tick animation, a haptic and an undo toast.
 - A count item increments by 1 per tap and shows "3 of 8". Long-press opens an amount entry.
 - A limit habit shows an **allowance counting down** ("2 left") with a minus control and a "Done for today" action (domain spec 7.3; after v1). An unconfirmed day is shown calmly (section 7).
-- Swipe or a row menu offers Skip, Pause and Edit. There is one primary action per row: done.
+- Swipe or a row menu offers Skip, Pause and Edit. There is one primary action per row: done. On count, amount and duration items that have a minimum (after v1), long-press or the row menu also offers **Just the minimum**; it never competes with the check.
 - Overdue rows show their severity (domain spec S4a) through calm visual weight and ordering, never alarm colours or shaming copy. A collapsed row reads "Overdue ×N, since Tue".
 - When everything is done, show a clear "All done for today" state.
 - Empty first run: show presets (3.4), not a blank list.
