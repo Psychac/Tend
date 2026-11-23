@@ -13,6 +13,7 @@ export default tseslint.config(
       // Flutter / Dart projects and their generated output
       'app/**',
       'packages/tend_domain/**',
+      'packages/tend_data/**',
       '**/.dart_tool',
     ],
   },

@@ -114,6 +114,7 @@ The order is indicative; trial results decide it.
 **Where things are**
 
 - `packages/tend_domain`: pure Dart, no Flutter. 74 tests.
+- `packages/tend_data`: the v0.1 local schema (step 1 below), declared once as a PowerSync `Schema`, with a plain-SQLite DDL generator so `dart test` runs it against real SQLite here. 45 tests. No repositories or PowerSync database yet.
 - `app/`: the Flutter app. 17 widget tests.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
@@ -123,7 +124,7 @@ The order is indicative; trial results decide it.
 
 The code below implements the **earlier v1 model** (windows, `windowKey`, one schedule per item, no versions). The new domain spec (v3) replaces that model. Work order:
 
-1. Build the v1 subset of the database schema defined in [tend-tech-spec.md](tend-tech-spec.md) section 4 (the schema is designed; it is not built).
+1. ~~Build the v1 subset of the database schema defined in [tend-tech-spec.md](tend-tech-spec.md) section 4.~~ **Done** in `packages/tend_data` (14 tables; v2, v0.2 and extension tables left out). Not enforced there, by design (TX17): foreign keys, unique `idempotency_key`, append-only and set-once rules. The repositories must enforce them.
 2. Rebuild `tend_domain` to the spec and port tests by rule ID; keep the existing tests where the rule is unchanged.
 3. Adapt `TendController` and the screens.
 
