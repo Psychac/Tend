@@ -7,9 +7,9 @@ it as the spec.**
 The current direction (17 Nov 2026) is a phone-first Flutter app with habits and social items. Read these
 instead:
 
-- [`../../tend-full-scope.md`](../../tend-full-scope.md): vision, scope, product design, decisions
-- [`../../tend-mvp.md`](../../tend-mvp.md): the build brief for v1
-- [`../../tend-v0.1-status.md`](../../tend-v0.1-status.md): what is done and pending
+- [`../../tend-product.md`](../../tend-product.md): vision, scope, principles, decisions
+- [`../../tend-domain-spec.md`](../../tend-domain-spec.md), [`../../tend-tech-spec.md`](../../tend-tech-spec.md) and [`../../tend-ux-spec.md`](../../tend-ux-spec.md): behaviour, build and screens for v1
+- [`../../tend-delivery.md`](../../tend-delivery.md): stages, gates and what is done and pending
 
 ## What is here and what it is still good for
 
@@ -21,7 +21,7 @@ instead:
 | `SPIKE-derived-due.md`, `decisions/0004-derived-due-dates.md` | The derived-due idea                                        | Adopted into the new model: occurrences are derived, never stored                                                                                 |
 | `decisions/0001`, `0002`                                      | Local schema migrations and data protection for the web app | Not applicable to the Flutter app                                                                                                                 |
 | `decisions/0003-places-are-assets.md`                         | Asset inventory                                             | Parked; assets are out of scope for v1                                                                                                            |
-| `DESIGN.md`                                                   | Visual and interaction spec for the web UI                  | Ideas for polish. The new rules (one primary action per screen, three or fewer choices, calm and no guilt) are in `tend-mvp.md`                   |
+| `DESIGN.md`                                                   | Visual and interaction spec for the web UI                  | Ideas for polish. The new rules (one primary action per screen, three or fewer choices, calm and no guilt) are in `tend-ux-spec.md`               |
 
 ## What else is old
 

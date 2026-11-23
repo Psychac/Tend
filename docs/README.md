@@ -1,20 +1,31 @@
 # Tend docs
 
-Tend is a phone-first Flutter app that remembers everything recurring in your life, with optional social items.
-These are the current documents. Start here.
+Tend is a phone-first Flutter app that remembers everything recurring in your life, with optional social items. These are the current documents. Start here.
 
-| File                                          | What it is                                                                                    |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [tend-full-scope.md](tend-full-scope.md)      | Vision, goals, scope, product design, technology, decisions log, roadmap, open questions      |
-| [tend-mvp.md](tend-mvp.md)                    | The build brief for v1 (v0.1 Solo, v0.2 Together, v0.3 Shared). The authority for behaviour   |
-| [tend-v0.1-status.md](tend-v0.1-status.md)    | What is done and what is pending for v0.1. Update it when something moves                     |
-| [archive/web-pwa/](archive/web-pwa/README.md) | The old offline web app's spec, audits and decisions. **Superseded**; kept for reference only |
+| File                                       | Question it answers                                                                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [tend-product.md](tend-product.md)         | What are we building and why? Vision, goals, scope, principles, decisions log, open questions                                                          |
+| [tend-domain-spec.md](tend-domain-spec.md) | How does tracking behave? The model, rules, evaluation, social, settings. **The authority on behaviour**                                               |
+| [tend-tech-spec.md](tend-tech-spec.md)     | How is it built? Stack, repo, storage, sync, notifications, backend, testing                                                                           |
+| [tend-ux-spec.md](tend-ux-spec.md)         | What do screens look and feel like? Navigation, screens, copy, plain words                                                                             |
+| [tend-delivery.md](tend-delivery.md)       | What ships when, and where are we? Stages, gates, not-in-v1, risks, status. Update it when something moves                                             |
+| [reference/](reference/)                   | Inputs that rarely change: the [competitor research](reference/habit-apps-research.md) and the general [design standard](reference/design-standard.md) |
+| [archive/](archive/README.md)              | Superseded documents. Reference only                                                                                                                   |
 
 ## Which one wins
 
-1. `tend-mvp.md` decides what v1 does and does not include.
-2. `tend-full-scope.md` gives the reasons and the longer-term direction.
-3. Anything in `archive/` loses to both.
+If two current docs disagree, fix the doc; do not guess.
 
-If two current docs disagree, fix the doc; do not guess. The decisions log in `tend-full-scope.md` records
-what was decided and what is still open.
+1. **Behaviour:** the domain spec.
+2. **Implementation:** the tech spec.
+3. **Screens and copy:** the UX spec.
+4. **Scope and priority:** the product doc.
+5. **What ships in a stage:** the delivery doc.
+
+Anything in `reference/` informs but does not decide. Anything in `archive/` loses to everything above.
+
+## Keeping this tidy
+
+- One topic lives in one doc; other docs link to it instead of repeating it.
+- Rules in the domain spec have stable IDs (for example `[E3]`); cite them rather than restating.
+- When something moves, update [tend-delivery.md](tend-delivery.md). When a doc is replaced, move it to `archive/` with a "superseded by" note.

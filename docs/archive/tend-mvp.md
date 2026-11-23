@@ -1,3 +1,5 @@
+> **Superseded on 19 Nov 2026.** This build brief was split into [tend-domain-spec.md](../tend-domain-spec.md) (data model, derivation, behaviour), [tend-tech-spec.md](../tend-tech-spec.md) (stack, sync, backend, testing), [tend-ux-spec.md](../tend-ux-spec.md) (screens, copy) and [tend-delivery.md](../tend-delivery.md) (stages, gates, not-in-v1, open decisions). Kept for reference only.
+
 # Tend v1 (MVP): build brief for coding agents
 
 Status: scope agreed 17 Nov 2026. Items marked **ASSUMED** are defaults the owner has not yet confirmed (see section 13). Build them as written and keep them easy to change.

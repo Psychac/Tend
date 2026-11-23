@@ -11,12 +11,14 @@ three stages: v0.1 Solo (offline, no account), v0.2 Together, v0.3 Shared.
 
 Start at [docs/README.md](docs/README.md).
 
-| File                                                    | What it is                                                        |
-| ------------------------------------------------------- | ----------------------------------------------------------------- |
-| [docs/tend-full-scope.md](docs/tend-full-scope.md)      | Vision, scope, product design, decisions, roadmap, open questions |
-| [docs/tend-mvp.md](docs/tend-mvp.md)                    | The build brief for v1. The authority for behaviour               |
-| [docs/tend-v0.1-status.md](docs/tend-v0.1-status.md)    | What is done and pending for v0.1                                 |
-| [docs/archive/web-pwa/](docs/archive/web-pwa/README.md) | The old web app's spec, audits and decisions. **Superseded**      |
+| File                                                    | What it is                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------ |
+| [docs/tend-product.md](docs/tend-product.md)            | Vision, scope, principles, decisions, open questions         |
+| [docs/tend-domain-spec.md](docs/tend-domain-spec.md)    | The domain model. The authority for behaviour                |
+| [docs/tend-tech-spec.md](docs/tend-tech-spec.md)        | Stack, storage, sync, notifications, testing                 |
+| [docs/tend-ux-spec.md](docs/tend-ux-spec.md)            | Screens, copy, plain words                                   |
+| [docs/tend-delivery.md](docs/tend-delivery.md)          | Stages, gates, risks and what is done and pending            |
+| [docs/archive/web-pwa/](docs/archive/web-pwa/README.md) | The old web app's spec, audits and decisions. **Superseded** |
 
 ## Where things are
 
@@ -40,7 +42,7 @@ cd app && flutter run -d web-server --web-port 8080   # then open http://localho
 
 Use `-d web-server` rather than `-d chrome` if your browser policy blocks Flutter's debugging launch.
 Android-only parts (notifications, PowerSync storage, the widget) need the Android SDK and are tracked in
-`docs/tend-v0.1-status.md`.
+`docs/tend-delivery.md`.
 
 ---
 

@@ -1,0 +1,1050 @@
+# Tend domain specification
+
+**Status:** current. Version 3.1, consolidated 20 November 2026. This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+
+Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
+
+---
+
+## 1. About this document
+
+### 1.1 What it covers
+
+This document defines the behaviour of the system independent of storage, platform and screens: what an item is, what a person records, how schedules produce expectations, how results, streaks and strength are derived, and how people share items.
+
+| Question                                              | Document                               |
+| ----------------------------------------------------- | -------------------------------------- |
+| What are we building and why?                         | [tend-product.md](tend-product.md)     |
+| What does the app compute?                            | **this document**                      |
+| How is it built (stack, schema, sync, notifications)? | [tend-tech-spec.md](tend-tech-spec.md) |
+| What do screens look like?                            | [tend-ux-spec.md](tend-ux-spec.md)     |
+| What ships when?                                      | [tend-delivery.md](tend-delivery.md)   |
+
+### 1.2 Conventions
+
+- Rules carry stable IDs such as `[E3]`. One rule maps to at least one test (Q1). **Section numbers may change; rule IDs do not.** Appendix A maps ID prefixes to sections.
+- Every default value is a setting (X8). Where a default is stated, it is the value used when nothing else is configured (ST1).
+- Type sketches show shape only. Implementations may name things differently as long as the behaviour is the same.
+- Features are marked **specified**, **reserved** (named so the model leaves room, not designed) or **extension** (designed, not scheduled). The maturity of each area is in 3.3.
+
+### 1.3 Glossary
+
+| Term           | Meaning                                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Item**       | The thing a person tracks: "Take meds", "Clean the fridge", "Call the dentist". The product plan calls it an item; the research called it an activity |
+| **Structure**  | How an item was created: `simple`, `routine` or `goal`. Fixed at creation                                                                             |
+| **Profile**    | Habit, task, chore, routine or goal: the behaviour an item has. **Derived**, never chosen (4.3)                                                       |
+| **Version**    | An immutable definition of an item (schedule, tracks, policy) that applies from a date                                                                |
+| **Schedule**   | When something is expected                                                                                                                            |
+| **Track**      | One measured quantity of an item: a measurement type plus an optional target                                                                          |
+| **Target**     | What counts as success for a track in a period                                                                                                        |
+| **Period**     | The span in which one expectation is judged (a day, a week, an interval)                                                                              |
+| **Occurrence** | One expected instance: a period with its resolved target                                                                                              |
+| **Entry**      | One recorded fact about what a person did. Append-only                                                                                                |
+| **Sub-item**   | A checklist item, routine step or goal milestone                                                                                                      |
+| **Meter**      | A running reading such as an odometer or hour counter                                                                                                 |
+| **Event**      | A lifecycle record: archive, restore, goal status                                                                                                     |
+| **Pause**      | A date range in which missed periods are excused                                                                                                      |
+| **Override**   | A plan change for one occurrence: move it                                                                                                             |
+
+---
+
+## 2. Principles
+
+1. **[X1] Entries are truth.** Everything a person did is an append-only entry. Everything else (due, done, missed, streak, strength, progress, status text) is derived from definitions, entries and today. Derived values are never the source of anything. Caches may exist but are rebuildable.
+2. **[X2] Separate what the research separates.** Definition is not history. Schedule is not target. Measurement is not input method. Plan (calendar) is not actual (entry) is not notification (reminder). Streak is not strength. Tracking is not gamification.
+3. **[X3] Events are more fundamental than the period that displays them.** A weekly view is a view over daily facts.
+4. **[X4] Behaviours keep their own rules.** Habit, task, chore, routine and goal behave differently and share infrastructure. The engine has separate evaluation strategies for them, but the person never has to choose one (X9).
+5. **[X5] Edits never rewrite history.** Definitions are versioned; entries are immutable; corrections are new entries.
+6. **[X6] Missing is not failing.** Ignoring a reminder, or not opening the app, never produces a failure by itself.
+7. **[X7] Local-first and deterministic.** The same entries, definitions, `today` and settings give the same results on any device.
+8. **[X8] Configurable by design.** Anything that can reasonably be a setting is a setting, with a sensible default (4.6). Defaults are chosen for the common case and are never hard-coded rules.
+9. **[X9] One item, no forced classification.** A person creates an item, not a "habit" or a "task". The app works out the profile from how the item is set up (4.3); the person can override it under More options.
+10. **[X10] Powerful model, calm interface.** Everything configurable is in the model; the interface shows smart defaults first, a few options second, and the rest behind More options. A new person should not need Settings in their first week.
+
+**Naming.** The research uses "goal" for two things. Here the measurable success condition of a track is a **target**; **goal** (the profile) is a long-term outcome.
+
+---
+
+## 3. Architecture and scope
+
+### 3.1 Layers
+
+Four layers, each depending only on those above it.
+
+| Layer                       | Contents                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1. Core                     | Item and its profiles (habit, task, chore, routine, goal); category, tag                             |
+| 2. Shared infrastructure    | Entry log, measurement, scheduling, sub-items and checklists, timers, reminders, calendar projection |
+| 3. Evaluation and analytics | Period evaluation, streak, strength, metrics, caches, views                                          |
+| 4. Engagement (extension)   | Scoring, progression, rewards, achievements, challenges                                              |
+
+- **[A1]** Layers 1 to 3 work with layer 4 absent. Layer 4 only reads entries and derived results; it never writes to them.
+
+### 3.2 Scope boundaries
+
+- **[SP1]** **Dependencies** (tasks and routine ordering), **priority** and **calendar blocks** are in the model but **off and hidden by default** (`features`, 4.6). Tend is not a project manager or a calendar replacement; these exist for people who turn them on.
+- **[SP2]** Cost recorded on a chore completion is reference only. Tend does no accounting.
+- **[SP3]** Asset inventory is parked. Upkeep items attached to a thing stay in scope.
+- **[SP4]** Engagement (section 14) is an extension, not part of v1 or v2.
+
+### 3.3 Maturity of each area
+
+| Area                                                                         | Status                                                                 |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Items, versions, entries, scheduling, evaluation, profiles (sections 4 to 8) | Specified                                                              |
+| Timers, reminders, calendar, views, analytics, privacy, export (9 to 11, 13) | Specified                                                              |
+| Social (12)                                                                  | Specified; its sync rules are validated in the sync spike before v0.2  |
+| Minimum version (5.5)                                                        | Specified; ships after v1                                              |
+| Usage, trigger and any-of schedules (6.2)                                    | Specified; usage schedules reach the UI at v2; `Condition` is reserved |
+| Engagement (14)                                                              | Extension; not scheduled                                               |
+| Goal hierarchies, strict per-slot rules beyond 6.4                           | Reserved                                                               |
+
+---
+
+## 4. The item
+
+### 4.1 Item
+
+```
+Item {
+  id
+  structure       // simple | routine | goal; fixed at creation (U1)
+  name, notes?, categoryId?, tags[]
+  timezone        // IANA zone, fixed at creation (T5)
+  mode            // just_me | shared | together (12.1)
+  members[]       // for shared items
+  presetId?
+  createdBy, createdAt
+  versions[]      // append-only, ordered by effectiveFrom (4.2)
+  events[]        // append-only lifecycle events (4.4)
+}
+profile           // derived: habit | task | chore | routine | goal (4.3)
+```
+
+`structure` never changes. `profile` is derived from the current version and may change when a new version changes the schedule; history is not rewritten.
+
+### 4.2 Versions
+
+```
+ItemVersion {
+  id, effectiveFrom: LocalDate
+  tracks[]        // measurement and target pairs (5.3)
+  schedule        // section 6
+  policy          // behaviour, partial policy, grace, streak, switches, consequences (section 7)
+  extra           // profile-specific data: task rules, chore interval, routine steps, goal links
+}
+```
+
+- **[V1]** Editing a definition appends a version. Old versions are never changed.
+- **[V2]** **A period is judged under the version in effect on the period's first day.** A new version applies to periods that start on or after its `effectiveFrom`. A period already open finishes under the version it started with.
+- **[V3]** The default `effectiveFrom` is the start of the next period ("from next week" for a weekly habit, "from today" for a daily one). The person may choose the start of the **current** open period, which re-evaluates that period only. Closed periods are never re-judged by an edit.
+- **[V4]** Entries store the unit they were recorded in. A unit change mid-history is a new track; amounts are never silently converted.
+
+Presentational data (name, notes, category, tags, reminders) is not versioned. Changing it never changes a past result.
+
+### 4.3 Profiles
+
+- **[U1]** There is **one entity**. The person never picks "task", "chore" or "habit". Besides the normal path (`structure: simple`) there are two creation paths that the person describes rather than classifies: **Group steps** (`structure: routine`) and **Goal** (`structure: goal`).
+- **[U2]** For `structure: simple` the profile is derived from the current schedule. Three switches carry the behaviour; a profile is their default bundle.
+
+| Setup                                                                                         | Profile                                     | A miss is judged as                    | Streak and strength   | Calendar projection                    |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------- | --------------------- | -------------------------------------- |
+| `OneTime`                                                                                     | task                                        | overdue only (`onMiss: overdue`)       | no                    | manual                                 |
+| `AfterCompletion`, `Usage` or `Triggered`                                                     | chore                                       | overdue only                           | no                    | manual                                 |
+| `AnyOf`                                                                                       | follows its members (state-based, so chore) | overdue only                           | no                    | manual                                 |
+| Calendar schedule with a period of at most `habitMaxPeriodDays` (default 7), or `PeriodQuota` | habit                                       | `failed` or `partial` (`onMiss: fail`) | yes (`trackStreak`)   | automatic if a slot or estimate exists |
+| Calendar schedule with a longer period                                                        | recurring task                              | overdue only                           | no                    | manual                                 |
+| `AsNeeded`                                                                                    | habit without periods (HB3)                 | never                                  | none; days since last | none                                   |
+| Any `avoid*` policy                                                                           | habit                                       | per 7.3                                | per K7                | none                                   |
+
+- **[U3]** `onMiss` (`fail` or `overdue`), `trackStreak` (on or off) and `habitMaxPeriodDays` are settings. A preset may set them and the person can change them under More options. Example: "Change bedsheets weekly" is a habit by the default rule, and its preset sets `onMiss: overdue` so a missed week is overdue, not failed.
+- **[U4]** `onMiss: overdue` uses the overdue and severity rules (S4, S4a, TK6) and never produces `failed`. `onMiss: fail` uses the period evaluation in 7.3.
+- **[U5]** The profile can change when a new version changes the schedule. History keeps the profile it was judged under (V2).
+
+Section 8 describes the rules of each profile.
+
+### 4.4 Lifecycle
+
+```
+active ──archive──> archived ──restore──> active
+                        │
+                        └──purge (explicit, irreversible)──> (gone)
+```
+
+- **[L1]** **Archive and restore are events**, not a flag, so the archived intervals are known. Archiving hides the item, stops reminders and stops new entries; all history stays. Periods that closed while archived are `skipped(reason: archived)`, not misses.
+- **[L2]** A **pause** is a range `{from, to?}` on one item or on all items (vacation). An open-ended pause has no `to`. A period whose **last day** falls in a pause and that is not otherwise met is `skipped(reason: pause)`. Entries made during a pause are accepted and count.
+- **[L3]** **Purge** is separate from archive, needs explicit confirmation, and is the only way history is destroyed. On a shared item only its creator may purge; other members leave instead (12.2).
+- **[L4]** A pause's end is **set-once**: an open pause may be closed once, and closing it again is a no-op, so two devices resuming the same pause agree.
+- **[L5]** Goals have status events too: `achieved`, `abandoned`, `paused`, `resumed` (PG5). Events are append-only and carry a date and the user who recorded them.
+
+### 4.5 Time and calendar
+
+| Setting        | Default | Meaning                                                                       |
+| -------------- | ------- | ----------------------------------------------------------------------------- |
+| `homeTimezone` | device  | Default zone for new items. Each item keeps its own (T5)                      |
+| `dayStartHour` | 0       | The tracking day rolls over at this local hour (for example 4 for night owls) |
+| `weekStart`    | Monday  | First day of a week period                                                    |
+
+- **[T1]** `occurredOn` (the tracking date) of an instant is `date(localTime(instant, item.timezone) − dayStartHour)`. It is computed **once, at write time**, and stored on the entry.
+- **[T2]** Changing `dayStartHour`, `weekStart` or a zone affects only future entries and future period boundaries. Stored `occurredOn` values are never re-bucketed.
+- **[T3]** A period closes at the next day start after its last day, plus grace (P1).
+- **[T4]** Durations are measured in instants, so daylight saving never changes a duration.
+- **[T5]** **Each item has its own timezone**, fixed at creation and defaulting to `homeTimezone`. Periods, `occurredOn` and "today" for that item are computed in it, so every member of a shared item sees the same period boundaries. Each entry still records the zone of the device it was written on (`tz`) for display. Changing an item's zone is a new version that applies to future periods only (T2).
+
+### 4.6 Settings
+
+Every default in this specification is a setting. Settings that change how a period is judged live **inside the item version**, so changing them is versioned and never rewrites history (V1 to V3). Settings about the user live at user level and affect the future only (T2).
+
+| Setting                                                  | Lives in            | Default                                           | Rule       |
+| -------------------------------------------------------- | ------------------- | ------------------------------------------------- | ---------- |
+| `homeTimezone`, `dayStartHour`, `weekStart`              | user                | device / 0 / Monday                               | 4.5        |
+| `futureTolerance`                                        | user                | 5 minutes                                         | E7         |
+| `graceDays`                                              | version             | 0 (1-day periods), 1 (7 to 27 days), 3 (28+ days) | P1         |
+| `partialPolicy`                                          | version             | neutral                                           | K3         |
+| `missTolerance`                                          | version             | 1 (never miss twice)                              | K4         |
+| `slotEvaluation`                                         | version             | total                                             | S8         |
+| `limitResolution`                                        | version             | confirm                                           | 7.3        |
+| `strengthHalfLife`                                       | version / user      | 14 day periods, 5 week periods                    | H2         |
+| `minimumWeight`                                          | version             | 0.5                                               | MV3        |
+| `habitMaxPeriodDays`, `trackStreak`, `onMiss`            | version             | 7, derived, derived                               | U2, U3     |
+| `consequences`                                           | item / user default | none (user default off)                           | CQ2        |
+| `severityBasis` and thresholds                           | item / user         | days late; 1, 3, 7, 14                            | S4a        |
+| `overduePolicy`                                          | task                | collapse                                          | TK6        |
+| `blocking`                                               | task                | soft                                              | TK4        |
+| `orderEnforcement`                                       | routine             | soft                                              | R5         |
+| `oneOffLeadDays`                                         | user                | 7                                                 | DV1        |
+| `suggestRaiseAfter`, `suggestShrinkAfter`                | user                | 21 periods, 3 of the last 5                       | DV4        |
+| `features`: `dependencies`, `calendarBlocks`, `priority` | user                | off (hidden)                                      | SP1        |
+| `maxConcurrentTimers`, `maxTimerSession`                 | user                | 1, 12 hours                                       | TM5, TM6   |
+| `gamification` on/off                                    | user                | off                                               | section 14 |
+| `backfillMultiplier`, `maxBackfillDays`                  | gamification        | 0.5, none                                         | GM4        |
+
+- **[ST1]** **Resolution order:** item version, then category default, then user default, then app default. The first one set wins.
+- **[ST2]** Settings are data, not code: they are part of export and import, and the evaluation function takes them as inputs (Q2), so results stay reproducible.
+
+---
+
+## 5. Entries and measurement
+
+### 5.1 Entry
+
+```
+Entry {
+  id, userId, deviceId, itemId
+  trackId?, subItemId?, meterId?
+  op            // add | set | reading | complete | skip | fail | snooze | cancel | trigger | void
+  amount?       // for add, set and reading, in the track's unit (or a rating)
+  slot?         // which time-of-day slot this was for (6.4)
+  forPeriod?    // start date of the period it counts for (FP1)
+  level?        // full | minimum (5.5); default full
+  visibility    // private | shared (PV1)
+  occurredOn    // tracking date (T1)
+  occurredAt?   // instant, if a time of day is known
+  recordedAt    // instant written
+  tz, source    // source: manual | increment | timer | calendar | import | integration
+  refs { timerSessionId?, blockId?, voids?, supersedes?, idempotencyKey }
+  note?
+}
+```
+
+### 5.2 Operations and rules
+
+| Op         | Meaning                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| `add`      | Adds `amount` to the day's progress for the track                                                                   |
+| `set`      | Replaces the day's progress with `amount`; `set 0` clears                                                           |
+| `complete` | One action that meets the whole target of the period it falls in ("complete all")                                   |
+| `skip`     | Intentionally not expected this period. Neutral                                                                     |
+| `fail`     | The person states they did not do it. A deliberate resolution                                                       |
+| `reading`  | Records an absolute meter value (odometer, hours) for usage schedules (6.2)                                         |
+| `snooze`   | Hides the occurrence or its reminder until a date. No effect on evaluation                                          |
+| `cancel`   | This occurrence is not expected (same effect as an `exclude` override). The period is `skipped(cancelled)`, neutral |
+| `trigger`  | An event happened that opens an occurrence (6.2)                                                                    |
+| `void`     | Retracts the entry named in `refs.voids`                                                                            |
+
+- **[E1]** **Day progress** for a track on a date is a left fold over that day's effective `add` and `set` entries ordered by `(recordedAt, deviceId, id)`: `add` increments, `set` replaces. `set` always applies to the **day** it carries, never to a whole week.
+- **[E2]** **Period progress** is the sum of day progress over the period's days, or the count of days with progress above zero when the target aggregates by distinct days (5.4).
+- **[E3]** `complete` makes the period count as meeting its target regardless of numeric progress. Numeric entries on the same period are still recorded.
+- **[E4]** `amount` must be zero or more. To remove progress, `void` the entry or `set` a lower value. `add` never takes a negative.
+- **[E5]** An entry is **effective** unless a `void` names it. A `void` cannot itself be voided; to undo a void, write a new entry.
+- **[E6]** **Corrections.** An edit is a `void` plus a new entry whose `refs.supersedes` points at the old one. Entries are never mutated.
+- **[E7]** **Retrospective logging.** `occurredOn` may be any past date. `recordedAt` always records when the entry was really made. An entry is "backfilled" when the tracking date of its `recordedAt` is after `occurredOn`. A future `occurredOn` is rejected for habits, chores and routines (an instant up to `futureTolerance` ahead of the device clock is accepted, to allow for clock error). Tasks get future dates only through the schedule, not through entries.
+- **[E8]** `idempotencyKey` makes a double tap or a retried sync write one entry.
+- **[E9]** **Resolution precedence** within a period: a met target always wins over `skip` and `fail`. Otherwise the latest effective `skip` or `fail` wins. A resolution entry applies to the period containing its `occurredOn`, or to `forPeriod` if set.
+- **[E10]** **Reproducibility.** Every derived value can be computed "as of" an instant by ignoring entries with a later `recordedAt`, so past results can be explained and tested.
+- **[E11]** **The only mutations of entries** are purge (L3) and the one-time rewrite of `userId` when a local-only user creates an account, which replaces the local id by the account id on that user's rows and changes nothing else. Normal operation never updates or deletes an entry.
+
+### 5.3 Tracks and measurement
+
+```
+Track {
+  id, label?, required: bool
+  measurement { type, unit?, step?, scale? }
+  target?                      // 5.4; absent for counters and unrated tracks
+  minimumTarget?               // 5.5
+  inputMethod                  // preference only (5.6)
+}
+```
+
+| Type       | Stored as               | Example                   |
+| ---------- | ----------------------- | ------------------------- |
+| `boolean`  | complete or not         | Meditate                  |
+| `count`    | whole number            | Cigarettes, workouts      |
+| `duration` | seconds                 | Read 30 minutes           |
+| `quantity` | number plus custom unit | 8 glasses, 5 km, 12 pages |
+| `rating`   | whole number on a scale | Mood 1 to 5               |
+
+- **[M1]** A boolean track is a count track with target 1 whose natural entry is `complete`.
+- **[M2]** An item version holds a **list of tracks**, so one item can carry several independent targets or units ("30 minutes **and** 10 pages"). The first release shows one track in the UI; the model needs no change to add more.
+- **[M3]** All required tracks must be met for the period to be met. Optional tracks are recorded and shown but never affect the result.
+
+**Rating tracks** record how something was (mood, energy).
+
+- **[RT1]** `scale { min, max, labels? }`, default 1 to 5. A rating is a `set` entry with `amount` in range; out of range is rejected.
+- **[RT2]** The day's rating is the **latest effective** `set` that day. Several ratings per day are allowed (history keeps them all); `average` is available as an analytics view.
+- **[RT3]** A rating track has no target by default, so its periods are `tracked` (neutral). An optional target (`atLeast` or `atMost`, aggregation `latest` or `average`) makes it evaluable.
+- **[RT4]** Ratings are private unless explicitly marked shared (PV1).
+
+### 5.4 Target
+
+```
+Target {
+  comparator    // atLeast | atMost
+  value
+  aggregation   // sum | distinctDays (| latest | average for ratings)
+  dayOverrides? // { weekday: value }
+}
+```
+
+- **[G1]** `atLeast` is the normal "do this much" target. `atMost` is a limit (avoid habits, 8.1).
+- **[G2]** `distinctDays` counts days with progress, so "gym on 3 different days" is not satisfied by three entries on one day.
+- **[G3]** `dayOverrides` makes the target vary by weekday (45 minutes on Saturday, 20 on weekdays). The target is **resolved when the occurrence is generated** (S7), so the occurrence carries its own value.
+- **[G4]** A target never has a different period from the schedule. It always belongs to the period the schedule produces (6.3).
+
+### 5.5 Minimum version
+
+A smaller version of a target that still counts (the "two-minute rule").
+
+- **[MV1]** A track may define `minimumTarget` (same comparator, smaller value). An entry carries `level: full | minimum`.
+- **[MV2]** A period met only at the minimum is `completed` with `reason: minimum`. It **counts fully** for the streak.
+- **[MV3]** For strength, a minimum-level period counts at `minimumWeight` (default 0.5): `r = ratio × weight`, where the ratio is that of the minimum target.
+- **[MV4]** Level is per entry. When both levels exist in a period, the full target is checked first; if it is not met, the minimum is checked.
+- **[MV5]** Whether the first release includes it is a product decision (open, section 20). The model reserves it either way.
+
+### 5.6 Input method
+
+`increment(step)`, `manual`, `completeAll`, `timer`.
+
+- **[I1]** Input method decides **how the UI records**, never how results are evaluated. The same duration habit can be logged by timer or by typing; both produce `add` entries, with `source` recording which.
+- **[I2]** `increment(step)` writes `add step`. `manual` writes `add` or `set` as the person chose. `completeAll` writes `complete`. `timer` writes `add` from a stopped session (section 9).
+
+### 5.7 Sub-items and checklists
+
+A **sub-item** is a checklist item, a routine step or a goal milestone. Checklists are one piece of infrastructure used by every profile.
+
+```
+SubItem { id, itemId, text, order, optional?: bool, removedAt? }
+```
+
+- **[C1]** Checking a sub-item is an entry with `op: complete` and `subItemId`.
+- **[C2]** For a recurring item the checklist **resets each period**: a sub-item is checked for a period if an effective `complete` entry with that `subItemId` falls in it.
+- **[C3]** A target may take its progress from the checklist (`source: checklist`): progress is sub-items checked, and the target is all required ones by default. This gives partial completion (checked out of total).
+- **[C4]** Task subtasks are sub-items. A subtask can later be promoted to its own item, which keeps its entries.
+- **[C5]** A removed sub-item is soft-removed: it stays in history and stops being required from the next version or period.
+
+### 5.8 Which period an entry counts for
+
+- **[FP1]** An entry counts for the period named by `forPeriod` (the period's start date) if set, otherwise for the period containing `occurredOn`. All folds in E1 and E2 are applied per `(period, day)`, where the day is `occurredOn`.
+- **[FP2]** **Done early or late** is explicit: the person logs against the next open period ("done early") or a past one, which sets `forPeriod`. Nothing is attached to a future period automatically. A chore due on the 1st and done on the 28th before is therefore recorded for the period due on the 1st.
+- **[FP3]** An entry whose `forPeriod` matches no period (the schedule changed) is kept, ignored by evaluation and surfaced as a warning.
+- **[FP4]** "Missed" is never stored. It is derived after grace. The person's explicit "I did not do it" is a `fail` entry.
+
+---
+
+## 6. Scheduling
+
+A schedule answers **when is this expected**. A target answers **what counts as success**. Neither contains the other.
+
+### 6.1 Schedule kinds
+
+| Kind                       | Expectation                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `Every(n, unit, anchor)`   | Every n days, weeks, months or years from an anchor date. Daily is `Every(1, day)` |
+| `Weekdays(set)`            | On the chosen weekdays                                                             |
+| `MonthDays(set)`           | Chosen days of the month, including "last"                                         |
+| `NthWeekday(n, weekday)`   | For example the second Tuesday, or the last Friday                                 |
+| `YearDates(set)`           | Chosen month and day pairs                                                         |
+| `SpecificDates(list)`      | An explicit list                                                                   |
+| `PeriodQuota(period)`      | Anywhere in a week or month, no fixed day (3 times a week)                         |
+| `AfterCompletion(n, unit)` | n units after it was last done                                                     |
+| `OneTime(dueOn?)`          | A single occurrence, optionally due on a date                                      |
+| `AsNeeded`                 | No expectation; just log when it happens                                           |
+
+Common modifiers on every kind: `startOn`, `endOn?`, `excludedDates[]`, `slots[]` (6.4).
+
+- **[S1]** Month arithmetic keeps the anchor day and clamps to month end (31 Jan, 28 Feb, 29 Feb in leap years). Yearly 29 Feb falls on 28 Feb in common years.
+- **[S2]** `PeriodQuota(week)` with a count target of 3 means "three completions this week". The four daily and weekly combinations map exactly: daily-once is `Every(1, day)` with value 1, daily-many is value n, weekly-once is `PeriodQuota(week)` with value 1, weekly-many is value n.
+
+### 6.2 State-based schedules
+
+| Kind                      | Meaning                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Usage(meterId, every n)` | Due after the meter advances n units since the last completion ("every 10,000 km")              |
+| `Triggered(eventName)`    | A `trigger` entry opens an occurrence that is due immediately ("after a storm", "after a trip") |
+| `AnyOf(schedules[])`      | Due when the first of several schedules is due ("10,000 km or 12 months, whichever first")      |
+| `Condition(expression)`   | Due when a derived value crosses a threshold. **Reserved**, not designed                        |
+
+- **[UC1]** A **meter** is `{ id, unit, shared? }`. A `reading` entry records its absolute value.
+- **[UC2]** Completing a usage item records the meter value at that moment in `amount`. `dueAtReading = thatAmount + n`.
+- **[UC3]** Status is derived: `untilDue = dueAtReading − latestReading`, shown as distance or hours left. A projected due date from the recent rate of use is **display only**.
+- **[UC4]** A usage item has the chore profile (4.3): overdue only, no streak.
+- **[UC5]** `Condition(expression)` is **reserved**: not designed yet.
+- **[UC6]** Reminders (10.1) accept non-time triggers: `onTrigger`, `whenUntilDue(lessThan)`. This leaves room for habit stacking later.
+
+### 6.3 Periods and occurrences
+
+An **occurrence** is one expected instance, generated deterministically from a version and a date range. Occurrences are derived, not stored.
+
+```
+Occurrence { itemId, versionId, periodStart, periodEnd, dueOn, target (resolved) }
+```
+
+| Schedule                                                                             | Period of one occurrence                                                                       |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `Every(1, day)`, `Weekdays`, `MonthDays`, `NthWeekday`, `YearDates`, `SpecificDates` | One day                                                                                        |
+| `Every(n, unit)` for n above 1 or a longer unit                                      | The n-unit span ending the day before the next occurrence                                      |
+| `PeriodQuota(week or month)`                                                         | The week or month                                                                              |
+| `AfterCompletion`                                                                    | From the day it becomes due (last effective completion plus n units) until the next occurrence |
+| `OneTime`                                                                            | From `startOn` to `dueOn` (or open-ended)                                                      |
+
+- **[S3]** `dueOn` is the day the thing is expected: the period start for chore-like occurrences, the period end for quotas, `dueOn` for one-time.
+- **[S4]** A period is **overdue** when it is open, not met and `dueOn` is before today.
+- **[S4a]** **Overdue severity** is derived from how overdue a period is: `none`, `mild`, `elevated`, `high`, `critical`. `severityBasis` is `daysLate` (default thresholds 1, 3, 7, 14 days) or `occurrences` (1, 2, 4, 8 missed occurrences). Thresholds are configurable per item, category and user (ST1). Severity changes only display, sort order and optional reminder escalation; it never changes a period state, a streak or strength. A collapsed row (TK6) shows "overdue ×N, since <date>" at the highest severity it covers.
+- **[S5]** An entry on a day that belongs to no period (a Tuesday for a Monday, Wednesday, Friday habit) is **unscheduled activity**: kept in history and totals, ignored by period results. To count it, move an occurrence (6.5).
+- **[S6]** `AfterCompletion` periods chain from **effective** completions. Backfilling or voiding an entry therefore recomputes later periods. This is intended and deterministic.
+- **[S7]** `occurrences(version, from, to)` is a pure function of the schedule and the date range. Target resolution (`dayOverrides`) happens here.
+
+### 6.4 Slots and times of day
+
+`slots` is a list of `morning | afternoon | evening | HH:mm` (08:00, 13:00 and 19:00 for the named ones).
+
+- **[S8]** `slotEvaluation` is `total` (default) or `perSlot`. With `total`, slots are **planning data** (reminders, calendar) and evaluation counts total progress: "medication twice daily" is `Every(1, day)` with a count target of 2 and slots `[morning, evening]`, and two doses in the morning still meet it.
+- **[S9]** With `perSlot`, each slot is its own requirement. It is valid only when the target value is a multiple of the number of slots; each slot needs `value ÷ slots`. An entry counts toward the slot written on it; the app fills the slot in from the time of day and the person can change it. Entries with no slot count toward totals but toward no slot. The period `ratio` is slots met ÷ slots; the period is `completed` only when every slot is met, and `partial` at close if some are.
+
+### 6.5 Occurrence overrides
+
+```
+OccurrenceOverride { itemId, originalPeriodStart, action: move(newDate) | exclude }
+```
+
+Append-only. `move` shifts one occurrence ("do Wednesday's session on Thursday"); `exclude` removes it from expectation without skipping. An override changes the plan, never an entry. For one-off removals the UI writes a `cancel` entry instead (5.2), which syncs and undoes like any other entry.
+
+---
+
+## 7. Evaluation
+
+### 7.1 Behaviour policy
+
+Chosen per version for habits and routines.
+
+| Policy            | Target    | Success                                                                                              |
+| ----------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `build` (default) | `atLeast` | Reach the target                                                                                     |
+| `avoidCounter`    | none      | No pass or fail; the person logs occurrences and sees counts and time since last                     |
+| `avoidLimit`      | `atMost`  | Stay at or under the limit. Shown as an **allowance counting down** (7.3); never completes by itself |
+
+### 7.2 Period result
+
+```
+PeriodResult { state, progress, target, ratio, reason? }
+states: upcoming | open | completed | partial | failed | skipped | tracked | unconfirmed
+```
+
+| State         | Meaning                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `upcoming`    | Period not yet started                                                                                    |
+| `open`        | Started, not met, not yet closed                                                                          |
+| `completed`   | Target met (for limits: stayed within it)                                                                 |
+| `partial`     | Closed with some progress but under target                                                                |
+| `failed`      | Closed with none, or limit exceeded, or an explicit `fail`                                                |
+| `skipped`     | Intentionally not expected. `reason`: user, pause, archived, cancelled                                    |
+| `tracked`     | `avoidCounter` and untargeted ratings: no evaluation, progress still reported                             |
+| `unconfirmed` | `avoidLimit` only: the period closed and nobody confirmed it. Neutral: never counts as success or failure |
+
+`ratio` is `min(progress ÷ target, 1)`, used for strength and display.
+
+### 7.3 Evaluation algorithm
+
+For one occurrence, one required track, effective entries `E` and today `d`:
+
+1. `progress` comes from `E` per E1 and E2. If a `complete` entry exists, the target is met (E3).
+2. **build.** Met gives `completed`. Else a resolution (E9): `skip` gives `skipped(user)`, `fail` gives `failed`. Else a covering pause gives `skipped(pause)`. Else if `d` is after `periodEnd + grace`: progress above zero gives `partial`, zero gives `failed`. Else `open` (or `upcoming` before `periodStart`).
+3. **avoidLimit.** The period starts with an **allowance** equal to the limit. `remaining = limit − progress`; the person logs what they used (a "subtract 1" control writes `add 1`) and the app shows `remaining`.
+   - `remaining < 0`: `failed` immediately (reverses if entries are voided or lowered).
+   - `remaining = 0` **with a limit above 0 and something used**: `completed` (the allowance is used up and not exceeded). Another entry makes it `failed`.
+   - **Limit 0** ("avoid completely") starts with 0 remaining but is **not** complete: it stays `open` until the person confirms the day. Any entry is a slip and makes it `failed`.
+   - `remaining > 0`: stays `open` until the person confirms with "done for today" (a `complete` entry), which makes it `completed`.
+   - A resolution or pause applies as in step 2.
+   - Closed with `remaining > 0` and no confirmation: `unconfirmed`. **There is never an automatic success**, so streaks cannot grow while the app is unused. A past day can still be confirmed later by backfill (E7).
+   - `limitResolution: auto` is the opt-in alternative: an unconfirmed closed period counts as `completed`.
+4. **avoidCounter.** Always `tracked`.
+5. **Several required tracks.** `completed` only if all are; `failed` only if all failed or none progressed; otherwise `partial`.
+
+- **[P1]** **Grace** (`graceDays`) is how long after `periodEnd` a period stays open for late logging. Default 0 for one-day periods, 1 for 7 to 27 days, 3 for 28 days or more. Overridable per version.
+- **[P2]** A period met early is `completed` immediately; later entries still record but do not change the state.
+- **[P3]** **Overdue** (S4) is a display flag, separate from the state. A one-time task never reaches `failed` (8.2). Severity (S4a) is display only.
+
+### 7.4 Streak
+
+- **[K1]** A streak counts **consecutive periods**, never calendar days (so Monday, Wednesday, Friday and "3 per week" both work).
+- **[K2]** `completed` extends it. `failed` breaks it. `skipped`, `tracked` and `unconfirmed` are neutral: ignored, neither extending nor breaking. `partial` follows `partialPolicy`.
+- **[K3]** `partialPolicy` is `neutral` (default; neither extends nor breaks), `miss` (breaks) or `done` (extends).
+- **[K4]** `missTolerance` (default **1**, "never miss twice") is the number of consecutive `failed` or `miss` periods forgiven before the streak ends. Set 0 for a strict streak.
+- **[K5]** A streak is shown as the current run (`current`) and the longest ever (`best`). `current` ends at the latest closed period; an `open` period never breaks it.
+- **[K6]** Streaks are shown only for habits and routines, never for tasks, chores or goals.
+- **[K7]** `avoidCounter` has no streak and shows "days since last" instead. `avoidLimit` streaks count consecutive `completed` periods.
+
+### 7.5 Habit strength
+
+A separate measure of accumulated consistency. It does not replace the streak.
+
+```
+S₀ = 0
+for each closed, non-neutral period in order:
+    r = ratio                        // partial progress earns fractional credit
+    S = S · α + r · (1 − α)
+α = 0.5 ^ (1 / H)                    // H = half-life, in periods
+```
+
+- **[H1]** Neutral periods (`skipped`, `tracked`, `unconfirmed`) do not update the score. Missed periods lower it, but several misses do not erase a long history.
+- **[H2]** `H` defaults to 14 for day periods and 5 for week periods, and is configurable per habit, per user and per app default (ST1). The result is between 0 and 1 and is shown as a percentage.
+- **[H3]** Strength is a pure function of period results, so it is reproducible from entries (E10).
+- **[H4]** This follows the _idea_ documented for Loop Habit Tracker (exponential smoothing). Loop's GPL-3.0 source is **not** copied; the formula above is this project's own specification and must be implemented from this text.
+
+### 7.6 Strength and consequences
+
+- **[CQ1]** **Strength is an indicator, not a penalty.** It always falls when periods are missed (7.5). It is never a "consequence".
+- **[CQ2]** **Consequences** are things that happen _to the person_ because of a miss. They are opt-in per item, with a user-level default for new items that starts **off**:
+
+```
+consequences { strictStreak?: bool,      // sets missTolerance to 0
+               pointsPenalty?: int,      // needs engagement (14)
+               notifyPartner?: bool,     // needs social (12)
+               stake?: { ... } }         // agreed with a partner; needs social
+```
+
+- **[CQ3]** With no consequences set, a miss costs nothing: skips and pauses are neutral, and a missed period only affects the displayed state, the streak (per `missTolerance`) and strength.
+
+---
+
+## 8. Profiles
+
+Each profile is the same item with different rules switched on (4.3). A profile uses the entry log, tracks, schedule and evaluation above; this section says what is specific to each.
+
+### 8.1 Habit
+
+A behaviour to cultivate or avoid. It uses any schedule, a behaviour policy (7.1), streak and strength.
+
+- **[HB1]** A habit evaluates every period; none is skipped unless a person or a pause says so.
+- **[HB2]** Doing and avoiding are separate habits: this specification does not model one habit with both directions (Habitica-style). The same effect comes from scoring rules (GM6).
+- **[HB3]** `AsNeeded` habits (journal whenever I feel like it) have no periods, no failures and no streak; they show history, count per week and time since last.
+
+**Avoid habits** (positive-direction "avoid" items such as smoking or junk food):
+
+- **[AV1]** An avoid item with limit 0 ("avoid completely") shows **days since the last slip**, derived from the latest effective entry.
+- **[AV2]** A limit above 0 is "at most N". The counter policy (`avoidCounter`) is "just show me the numbers".
+- **[AV3]** With limit 0 the day is `completed` only when the person confirms it (7.3); any entry is a slip.
+
+State transitions of a **period** (the only moving part):
+
+```
+upcoming ──start──> open ──target met──────────────> completed
+                      │   ──close, progress>0────> partial
+                      │   ──close, none / fail───> failed
+                      └─── skip / pause / archive > skipped
+ (limit)  open ──over limit──> failed        open ──close within limit, confirmed──> completed
+                                              open ──close, unconfirmed──────────────> unconfirmed
+```
+
+Late entries inside grace, backfilled entries, `void`s and `set`s all re-run the algorithm; the state follows the effective entries, never the other way round.
+
+### 8.2 Task
+
+An obligation to complete. Missing a deadline has no streak consequence.
+
+```
+extra { dueOn?, remindAt?, priority?, subtasks (sub-items), dependsOn[], recurrence? }
+```
+
+- **[TK1]** A task is **open**, **completed** (a `complete` entry) or **skipped** (dropped, a `skip` entry). `overdue` is derived (due date before today, still open).
+- **[TK2]** A task never becomes `failed` and never touches streak or strength (K6).
+- **[TK3]** **Subtasks** are sub-items (C4). Completing the last required subtask does not auto-complete the task; it prompts. Completing the task with open subtasks is allowed.
+- **[TK4]** **Dependencies:** `dependsOn[]` references other tasks. The graph must be acyclic (rejected on save). A task with an open dependency is `blocked` (derived). `blocking` is `soft` (default: shown and warned, completion still permitted) or `hard` (completion refused until dependencies are done), per task.
+- **[TK5]** **Recurring tasks** use the richer schedule kinds (`MonthDays`, `NthWeekday`, `YearDates`, `Every`, `AfterCompletion`). Each occurrence is its own completable instance.
+- **[TK6]** `overduePolicy` per task: `collapse` (default) shows one row for all overdue occurrences, with count, since-date and the severity of S4a; `accumulate` shows every overdue occurrence as its own row. A daily task ignored for 40 days is one row ("overdue ×40") at high severity, not forty rows.
+- **[TK7]** Tasks are time-boxed on the calendar by the person (manual blocks, 10.2); they are not auto-scheduled.
+
+|                     | Habit                       | Recurring task                                    |
+| ------------------- | --------------------------- | ------------------------------------------------- |
+| Streak and strength | Yes                         | No                                                |
+| A miss means        | `failed`, affects analytics | Still due, overdue                                |
+| Schedule richness   | Common cases                | Full recurrence set                               |
+| Calendar            | Can auto-project            | Manual                                            |
+| Example             | Read daily                  | Submit the expense report on the last working day |
+
+### 8.3 Chore
+
+A maintenance item: **state-based** (how long since it was last done), not period-based.
+
+```
+extra { interval: (n, unit), warnBefore (days), seasonal?, lastDone (derived) }
+```
+
+- **[CH1]** `dueOn = lastDoneOn + interval` (or `startOn` if never done). A chore never closes a period and never becomes `failed`.
+- **[CH2]** Status is derived from today: `ok`, then `dueSoon` (within `warnBefore`), then `due` (today), then `overdue` (N days). Overdue grows without limit; severity (S4a) rises with how late it is but never produces a failure.
+- **[CH3]** A **maintenance record** is an ordinary entry (`complete`) with optional structured metadata: `performedBy?`, `durationSeconds?`, `cost?`, `note`. Metadata never affects evaluation.
+- **[CH4]** `skip` means "not needed this time": the next due is computed from the skip date. `postpone(until)` is an occurrence override (6.5). Neither is a miss.
+- **[CH5]** Backfilling a record in the past recomputes `lastDone` and everything after it (S6).
+- **[CH6]** No streak, no strength. Analytics show intervals actually kept against planned.
+
+|                 | Chore                        | Recurring task          |
+| --------------- | ---------------------------- | ----------------------- |
+| Next due from   | The last time it was done    | A calendar rule         |
+| Several overdue | No, just "overdue by N days" | Possibly (TK6)          |
+| Records         | Maintenance history          | Completion per instance |
+
+### 8.4 Routine
+
+An organized collection of steps done together.
+
+```
+extra {
+  steps[]: { subItemId, order, kind: inline | linked, title?, linkedItemId?,
+             required: bool, estimateSeconds?, after[]? }
+  mode: ordered | anyOrder
+  window?: { start, end }       // time of day
+}
+```
+
+- **[R1]** An **inline** step is completed by an entry on the routine with that step's `subItemId`. A **linked** step points at another item (a habit) and counts as done when that item meets its target for the routine's day. There is one source of truth: checking a linked step writes an entry on the **linked** item, with a reference back to the routine.
+- **[R2]** The routine has a schedule and periods like a habit. Its per-period state uses 7.2 with `ratio = requiredStepsDone ÷ requiredSteps` (optionally weighted by `estimateSeconds`), so partial completion is natural.
+- **[R3]** `completed` needs all required steps; optional steps never affect state.
+- **[R4]** Routines get streak and strength through the same engine, with the routine's period as the unit.
+- **[R5]** **Order:** `after[]` forms an acyclic graph (rejected otherwise). `orderEnforcement` is `none`, `soft` (default: the UI shows the order and warns when out of order, never blocks) or `hard`. `mode: ordered` uses `order` as an implicit `after` chain.
+- **[R6]** Removing or archiving a linked item makes the step `detached`; it stops being required from the next period (a new routine version), and history is unchanged.
+- **[R7]** The same habit may be linked in several routines; one completion of it counts for all of them that day.
+- **[R8]** A timer-assisted run (step by step, with estimates) is an input method over the same entries, not a new entity.
+
+### 8.5 Goal
+
+A longer-term desired outcome. It owns no daily entries; it **reads** other items' entries.
+
+```
+extra {
+  targetDate?, why?
+  progress: milestones | metric | linked
+  milestones[]: sub-items with { due?, doneOn? }
+  metric? { sources[], aggregation: sum | count | completionRate | streak, value, since }
+  links[]: { itemId, role: supports | measures }
+}
+status (derived from events): active | achieved | abandoned | paused
+```
+
+- **[PG1]** **Progress is derived**: `milestones` is done ÷ total; `metric` is the aggregation over linked entries since `since`, divided by `value`, clamped to 0 to 1; `linked` is the average of the linked items' completion rates.
+- **[PG2]** `since` bounds history so old entries do not count unless the person chooses so.
+- **[PG3]** **Achieved** is an explicit person action. When a metric reaches its value the app **offers** "Mark as achieved?"; it never completes the goal itself.
+- **[PG4]** A goal never fails. Past `targetDate` and not achieved it shows `pastTarget`, derived, with no state change.
+- **[PG5]** `abandoned`, `paused` and `resumed` retain history and links. Status changes are **item events** (L5), so they are reproducible (E10).
+- **[PG6]** Reserved: `parentGoalId` for hierarchies.
+
+---
+
+## 9. Timers and focus
+
+```
+TimerSession { id, itemId?, kind: stopwatch | countdown | pomodoro,
+               state: running | paused | stopped | abandoned,
+               segments[{start, end}], label? }
+```
+
+```
+running ⇄ paused ──stop──> stopped
+   └───────────────────────> abandoned (discarded, no entry)
+```
+
+- **[TM1]** Stopping a session writes `add` entries for the **focus time only** (breaks excluded) with `source: timer` and `refs.timerSessionId`. A session may split into several entries.
+- **[TM2]** A session crossing the day start is split into one entry per tracking day.
+- **[TM3]** A session without an `itemId` (focus on something unplanned) is a **focus session** with a free label. It still counts in focus analytics and can be assigned to an item afterwards.
+- **[TM4]** The pomodoro pattern (focus, short break, long break counts) is session configuration. One engine serves studying, coding, reading and project work.
+- **[TM5]** `maxConcurrentTimers` defaults to 1: starting a second session stops the first. Raise it to allow several.
+- **[TM6]** A session left running is offered for recovery or discard on the next launch, capped at `maxTimerSession` (default 12 hours), and never silently turned into time.
+
+---
+
+## 10. Reminders and calendar
+
+### 10.1 Reminders
+
+```
+Reminder { itemId, rule: atTime | atSlot | relativeToDue(offset) | dayBefore | onTrigger | whenUntilDue(lessThan),
+           repeat?, onlyIfUnmet: true, snooze? }
+Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | delivered | actedOn | dismissed | suppressed }
+```
+
+- **[RM1]** Reminders are generated from occurrences and re-planned whenever versions, entries, pauses, overrides or settings change.
+- **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
+- **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries.
+- **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).
+
+### 10.2 Calendar projection
+
+```
+CalendarBlock { id, itemId, occurrenceKey?, start, end, origin: auto | manual,
+                state: planned | moved | cancelled }
+```
+
+- **[CL1]** A block is a **plan**. It never creates an entry, and the absence of an entry for a block is not a failure.
+- **[CL2]** Habits and routines with slots or an estimate can **auto-project** blocks, derived from the schedule and stored only when the person moves or cancels one. Tasks and chores are blocked manually. One task may have several blocks.
+- **[CL3]** "Log from block" is a convenience that writes an ordinary entry with `refs.blockId`; the block itself is unchanged.
+- **[CL4]** A habit can exist with no calendar time. Overlapping blocks are allowed with a warning.
+
+---
+
+## 11. Views, presets and analytics
+
+Everything here is computed, never stored (X1).
+
+### 11.1 Today, Everything and the status line
+
+- **[DV1]** **Today:** every open occurrence whose period has opened, one row each. Order: overdue (by severity) first, then Morning (before 12:00), Afternoon (12:00 to 16:59), Evening (17:00 on), then Anytime. A one-off shows from its start date, or from `oneOffLeadDays` (default 7) before its due date.
+- **[DV2]** **Everything:** active items by next due. `AsNeeded` items last, by latest log. Finished one-offs leave and appear under a Done filter.
+- **[DV3]** **Status line** per item, by what the item is:
+
+| Item is            | Shown as                                        |
+| ------------------ | ----------------------------------------------- |
+| Frequent           | Streak, strength, small grid                    |
+| Infrequent         | "Next: Sun 23 Nov, last done 12 Oct"            |
+| Usage-based        | Distance or hours until due                     |
+| Count or quantity  | "3 of 8 glasses", "2 of 3 this week"            |
+| Rating             | Today's rating and a trend                      |
+| To avoid           | Days since the last slip, or the allowance left |
+| No schedule        | "Last: 4 days ago", how often                   |
+| Shared or together | Who did it, or the partner's progress           |
+
+### 11.2 Presets
+
+- **[PR1]** A **preset** is a bundle of defaults (name, schedule, measurement, the switches from U3, slots) selected by `presetId`. It is data, not code, and the add flow can fill a whole item from one line of text or one preset. Editing the item afterwards never changes the preset.
+
+### 11.3 Small wins, suggestions, grid and review
+
+- **[DV4]** **Small wins** are milestones derived from entries: first week, 10th completion, best streak beaten. **Suggestions** are shown, never applied: raise an easy target (completed in full for `suggestRaiseAfter` periods in a row, default 21), or shrink an often-missed one (missed or partial in `suggestShrinkAfter`, default 3 of the last 5). Both thresholds are settings.
+- **[DV5]** **Year grid:** one cell per day showing the period state of that day, for habits.
+- **[DV6]** **Weekly review:** the last 7 days summarised: completed, partial and missed counts, best streak, small wins, suggestions.
+
+### 11.4 Analytics
+
+| Metric                    | Definition                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| Completion rate           | `completed ÷ (completed + partial + failed)` over a window (neutral excluded) |
+| Current and best streak   | 7.4                                                                           |
+| Strength                  | 7.5                                                                           |
+| Total progress            | Sum of day progress over a window, including unscheduled days                 |
+| Average per period        | Total ÷ non-neutral periods                                                   |
+| Best weekday, time of day | From the `occurredOn` and `occurredAt` distributions                          |
+| Focus time                | From timer entries, per item and per day                                      |
+| Days since last           | From the latest effective entry (counters, chores, `AsNeeded`)                |
+
+- **[AN1]** **Period caches** and **metric snapshots** are keyed by `(itemId, versionId, periodStart, logWatermark)`. They are rebuildable and never authoritative; a cache miss recomputes (X1).
+- **[AN2]** Edits, voids and backfills advance the watermark and invalidate only the affected periods.
+
+---
+
+## 12. Social
+
+Entries carry `userId`, so several users' entries can feed one derived result. Social is optional: the core loop never depends on another person.
+
+### 12.1 Modes
+
+```
+mode: just_me | shared | together
+Pairing { id, memberItemIds[], goal?, style: collaborate | compete, round? }
+```
+
+- **[SO1]** Every item has exactly one mode. An item is never both together and shared.
+- **[SO2]** Sharing is per item. A member can leave quietly; others see "left". There are no permanent leaderboards and no broken-streak announcements.
+
+### 12.2 Shared: one item, several people ("one of us does it")
+
+`assignment` decides who is expected:
+
+| Assignment         | Done when                                                    | Reminders to                |
+| ------------------ | ------------------------------------------------------------ | --------------------------- |
+| `anyone` (default) | The first member's effective entry meets the occurrence      | Everyone                    |
+| `takeTurns`        | The member whose turn it is marks it; then the turn moves on | The person whose turn it is |
+| `everyone`         | Each member has done their part ("2 of 3 done")              | Members who haven't         |
+
+Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
+
+- **[SO3]** **Turn** is derived, never stored: the next member in rotation after the last effective completer of the previous occurrence. A `skip` keeps the turn with that member. Someone else completing it on your turn counts, and the turn moves on from **you**.
+- **[SO4]** For `everyone`, the occurrence has one expectation per member. If the period closes with some done, it is `partial`, not `failed`. The **group streak** counts full periods only, and a partial period pauses it (`partialPolicy` is forced to `neutral`).
+- **[SO5]** The first shared release builds only `anyone`; the others are specified so the model does not change.
+- **[SO6]** Fairness over time is a derived view: completions per member over a window.
+
+### 12.3 Together: each person has a copy ("we each do it")
+
+- **[SO7]** Two items, one per person, each with its own schedule, entries and versions, linked by a pairing. The pairing links people and the goal, **not** schedules.
+- **[SO8]** **Collaborate** (default): a shared goal ("24 sessions between us this month") derived from both members' entries, with cheers and nudges.
+- **[SO9]** **Compete** (opt-in): rounds that reset weekly, scored on each person's **completion rate against their own target**, not raw totals. Targets lock at round start, which V2 already guarantees.
+- **[SO10]** **Leaving** turns each copy into a `just_me` item; everyone keeps their history and sync stops.
+
+### 12.4 Merging and conflict rules
+
+- **[SC1]** For a shared item a period is met when any member's effective entries meet it. Duplicate completions of the same occurrence are all kept and counted once.
+- **[SY1]** Entries are a grow-only set (E5, E8). Merging devices cannot lose or duplicate an entry.
+- **[SY2]** Two members completing the same occurrence offline: both entries stay; it counts once, **credited to the earlier `recordedAt`**.
+- **[SY3]** A `void` may only retract an entry written by the **same user**.
+- **[SY4]** **Definition edits:** last write wins per field, applied as a new version (V1).
+- **[SY5]** Period boundaries use the item's timezone (T5).
+- **[SY6]** Order for `set` and for credit ties: `(recordedAt, deviceId, id)`.
+
+---
+
+## 13. Privacy, export and import
+
+### 13.1 Privacy
+
+- **[PV1]** Every entry has `visibility: private | shared`. On a `just_me` item entries are private. On a `shared` or `together` item entries are `shared` by default, because the person chose to share the item. **Notes and the amounts of rating tracks are always private** unless that entry is explicitly marked shared. Self-tracking items (mood, energy) are never shared unless marked.
+- **[PV2]** A member of a shared or together item sees, for other members' shared entries: who, when (`occurredOn`, `occurredAt`), the operation, the period and the numeric amount of non-rating tracks. They never see private entries, notes or rating amounts, and never see a member's other items.
+- **[PV3]** Solo items need no account and no network. Turning on an account syncs entries and keeps their ids (E11).
+
+### 13.2 Export and import
+
+- **[XP1]** Export is available at any time and contains **sources only**: items with all versions, events and settings, entries, overrides, pauses, meters, timer sessions, sub-items, presets used, and user settings. Derived values are never exported (X1).
+- **[XP2]** The file carries a `formatVersion`. It is valid with zero items.
+- **[XP3]** Import is idempotent: an entry already present (same `id` or `idempotencyKey`) is skipped.
+- **[XP4]** Files from the previous model are not supported; nothing from it has shipped. A converter may be offered later if it proves useful.
+
+---
+
+## 14. Engagement (extension)
+
+**Scope.** Designed, **not part of v1 or v2** (SP4). The product plan lists points, rewards and penalties as "to evaluate" and says to avoid currencies, shops and lives. Nothing here is built until that evaluation is done.
+
+It is enabled per user and off by default. When off, **nothing in layers 1 to 3 changes**.
+
+```
+ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
+```
+
+| Component          | Responsibility                                                          |
+| ------------------ | ----------------------------------------------------------------------- |
+| Scoring engine     | Maps events to points under rules (difficulty, streak multiplier, caps) |
+| Progression engine | Experience and levels from the ledger                                   |
+| Reward economy     | User-defined rewards with a cost in a currency                          |
+| Achievement engine | Rules over derived metrics ("30-day streak", "100 km total")            |
+| Challenge engine   | Shared objectives (consumes social, section 12)                         |
+
+- **[GM1]** Layer 4 **subscribes** to entry events and derived results. It never edits entries or definitions.
+- **[GM2]** The ledger is append-only and idempotent per `entryId`. A `void` writes a compensating ledger line; a negative balance is allowed (no hidden clawback loops).
+- **[GM3]** An achievement rule may emit a reward.
+- **[GM4]** Per-item daily caps and a `backfilled` flag let the rules down-weight backfilled and `set`-edited progress, so the economy cannot be inflated by retro entries. Backfilled entries earn `backfillMultiplier` of the normal reward (default 0.5, range 0 to 1), and nothing beyond `maxBackfillDays` late if that is set (default none). The entry still counts fully for streaks and stats.
+- **[GM5]** Enabling the layer later may offer **retroactive** scoring from history, as an explicit one-time action.
+- **[GM6]** Positive and negative scoring (Habitica-style) is expressed as scoring rules on `avoid*` habits, not as a model property.
+
+---
+
+## 15. Edge cases
+
+| Case                                           | Rule                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Edit a target mid-week                         | V2, V3: applies from the next period unless the person restarts the current one                    |
+| Change the schedule kind (daily to weekly)     | New version; old periods keep the old schedule; the streak spans the change period by period       |
+| Same-day concurrent `set` on two devices       | E1 order `(recordedAt, deviceId, id)`: the later wins, both stay in history                        |
+| Double tap on increment                        | E8 idempotency                                                                                     |
+| Entry before `startOn`                         | Allowed, kept in totals, not evaluated                                                             |
+| Entry on an archived item                      | Rejected; restore first                                                                            |
+| `skip` entered, then target met                | E9: met wins                                                                                       |
+| `fail` entered, then target met                | Met wins; the `fail` stays in history                                                              |
+| Void a `complete` that closed a period         | The period re-evaluates; streak and strength follow                                                |
+| Resolution entry whose period no longer exists | Ignored in evaluation, surfaced as a warning (FP3)                                                 |
+| `AfterCompletion` backfill                     | S6 recomputes the chain                                                                            |
+| Month-end schedules                            | S1 clamping                                                                                        |
+| Day start changed                              | T2: past entries keep their `occurredOn`                                                           |
+| Time-zone travel                               | The item zone (T5) decides the period; the entry's `tz` is display only, so nothing is re-bucketed |
+| Dependency or routine-order cycle              | Rejected at save                                                                                   |
+| Linked item archived or purged                 | R6: the step becomes detached                                                                      |
+| Limit habit never logged or confirmed          | Closes `unconfirmed` (neutral); never an automatic success                                         |
+| Units change                                   | V4: new track, no silent conversion                                                                |
+| Pause covering the period end, but target met  | Met wins; a pause only excuses                                                                     |
+| Negative or huge `amount`                      | Rejected (E4) with a sane upper bound per measurement type                                         |
+| Pause resumed on two devices                   | L4: set-once, the first wins                                                                       |
+| Another member tries to void your entry        | Rejected (SY3)                                                                                     |
+| Local user creates an account                  | E11: `userId` rewritten once, nothing else changes                                                 |
+| Purge on a shared item by a non-creator        | Rejected; they leave instead (L3)                                                                  |
+| Entry dated in the future                      | Rejected beyond `futureTolerance` (E7)                                                             |
+
+---
+
+## 16. Worked examples
+
+| Example                                 | Definition                                                                                               | Result                                                                                                                                                                                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Reading Mon/Wed/Fri, 30 min**         | `Weekdays{Mon,Wed,Fri}`, duration `atLeast 30m`, `build`                                                 | Monday: 20 plus 15 minutes by timer gives progress 35, so `completed`. Tuesday reading is unscheduled (S5)                                                                                                                                        |
+| **Gym 3× a week**                       | `PeriodQuota(week)`, count `atLeast 3`, `distinctDays`                                                   | A week with entries Monday and Wednesday closes `partial` (ratio 0.67). With the neutral policy the streak is unchanged and strength rises by the partial credit                                                                                  |
+| **Water, 8 glasses**                    | `Every(1, day)`, quantity `atLeast 8`, `increment(1)`                                                    | Eight `add 1` entries give `completed`. A later `set 6` that day returns it to `open` while within grace and today                                                                                                                                |
+| **Meds twice daily**                    | `Every(1, day)`, count `atLeast 2`, slots `[morning, evening]`                                           | Two entries any time that day give `completed`. One entry at day close gives `partial`. With `slotEvaluation: perSlot`, two entries both labelled morning meet only the morning slot, so the day closes `partial`                                 |
+| **Cigarettes, limit 3**                 | `avoidLimit`, count `atMost 3`                                                                           | The day starts with 3 left. Each use counts down: 2, 1, 0. At 0, `completed`. A 4th gives `failed` immediately; voiding it returns to `completed`. With 1 left, "done for today" gives `completed`. Never opened: `unconfirmed`, streak unchanged |
+| **Cigarettes, counter**                 | `avoidCounter`                                                                                           | Always `tracked`; shows the count and days since last                                                                                                                                                                                             |
+| **Change the air filter**               | Chore, interval 90 days                                                                                  | Done 1 Mar, due 30 May. `dueSoon` from 23 May. A backfilled record moves the date                                                                                                                                                                 |
+| **Car service, 10,000 km or 12 months** | `AnyOf(Usage(odometer, 10000), Every(12, month))`                                                        | Chore profile. Status shows km left and the date, whichever comes first. A completion records the odometer reading                                                                                                                                |
+| **Monthly expense report**              | Task, `MonthDays{last}`, `collapse`                                                                      | A missed month shows one overdue row; completing it never touches a streak                                                                                                                                                                        |
+| **Morning routine**                     | Routine, steps: stretch (inline), meditate (linked habit), journal (inline); all required except journal | Logging the meditate habit elsewhere also checks the routine step. Two of three required done at close gives `partial`, ratio 0.67                                                                                                                |
+| **Mood**                                | Rating track 1 to 5, no target                                                                           | Periods are `tracked`; the latest rating each day is shown with a trend; private by default                                                                                                                                                       |
+| **Half-marathon by March**              | Goal, `metric sum` of running distance since 1 Nov, value 150 km                                         | Progress is derived from entries on the linked run habit; at 150 km the app offers "Mark as achieved?"                                                                                                                                            |
+
+---
+
+## 17. Test strategy
+
+- **[Q1]** Every rule ID in this document has at least one test; the ID appears in the test name.
+- **[Q2]** Evaluation is pure: `(definitions, entries, settings, today) → results`. Tests need no clock or database.
+- **[Q3]** Property tests: the result is independent of entry order for entries with distinct `(recordedAt, deviceId, id)`; voiding then re-adding an entry restores the same results; `asOf` before an entry's `recordedAt` ignores it (E10).
+- **[Q4]** Golden tests for each worked example in section 16 and each row in section 15.
+- **[Q5]** Boundary tests: day start at 4am, week start Sunday, DST transitions, month-end clamps, leap day.
+
+---
+
+## 18. Decision log
+
+Decisions made while building this model, in the order they were settled. All are confirmed unless noted. Each is a setting where it can be one (X8).
+
+### 18.1 Questions from the research
+
+| #   | Decision                                                                | Rules           |
+| --- | ----------------------------------------------------------------------- | --------------- |
+| 1   | An item can carry several tracks (targets); the first release shows one | M2, M3          |
+| 2   | Targets can vary by weekday                                             | G3              |
+| 3   | A partly met period follows a configurable policy; default neutral      | K3              |
+| 4   | Routine step order is soft by default                                   | R5              |
+| 5   | Definitions are versioned; past results are never re-judged             | V1 to V3        |
+| 6   | Avoid habits support both a counter and a limit                         | 7.1, AV1 to AV3 |
+| 7   | Achievements may emit rewards                                           | GM3             |
+| 8   | Several units are allowed; a unit change is a new track                 | M2, V4          |
+| 9   | Several sessions per day are allowed and add up                         | E1, E2          |
+| 10  | One checklist infrastructure for every profile                          | C1 to C5        |
+
+### 18.2 Decisions made in this specification
+
+| #   | Decision                                                                | Rules    |
+| --- | ----------------------------------------------------------------------- | -------- |
+| 11  | One running timer by default                                            | TM5      |
+| 12  | "Never miss twice" is the default streak                                | K4       |
+| 13  | A goal is achieved only by the person's action                          | PG3      |
+| 14  | Doing and avoiding are separate habits                                  | HB2      |
+| 15  | Slots are planning data by default; per-slot checking is an option      | S8, S9   |
+| 16  | Entries on unscheduled days are kept but not judged                     | S5       |
+| 17  | Limit habits use an allowance countdown and never succeed automatically | 7.3, AV3 |
+| 18  | Backfilled entries earn reduced rewards (default half)                  | GM4      |
+| 19  | Task blocking is soft by default                                        | TK4      |
+| 20  | Missed recurring tasks collapse to one row, with overdue severity       | TK6, S4a |
+| 21  | Day starts at 00:00 and weeks at Monday                                 | 4.5      |
+| 22  | Strength half-life is 14 day periods or 5 week periods, configurable    | H2       |
+
+### 18.3 Alignment with the product plan
+
+| #   | Decision                                                                                                                            | Rules                     |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 23  | One item; its profile is derived, never chosen                                                                                      | U1 to U5                  |
+| 24  | Dependencies, priority and calendar blocks exist but are off and hidden                                                             | SP1                       |
+| 25  | Engagement is an extension, not v1 or v2                                                                                            | SP4, 14                   |
+| 26  | Strength always falls on a miss; consequences are separate and opt-in                                                               | CQ1 to CQ3                |
+| 27  | An entry may name its period; early and late logging is explicit; `snooze` and `cancel` exist                                       | FP1 to FP4                |
+| 28  | Each item has its own fixed time zone                                                                                               | T5                        |
+| 29  | Rating measure, minimum version, usage and trigger schedules, social model, privacy, export and derived views are part of the model | 5.3, 5.5, 6.2, 12, 13, 11 |
+
+### 18.4 Clarifications from deriving the schema (20 Nov 2026)
+
+These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are applied here. They are the newest decisions and the most likely to need a second look.
+
+| #   | Decision                                                                                                                 | Rules    |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 30  | Archive and goal status are events, not flags                                                                            | L1, L5   |
+| 31  | A pause's end is set-once                                                                                                | L4       |
+| 32  | Purge and the one-time sign-in id rewrite are the only mutations of entries                                              | E11, L3  |
+| 33  | Only a shared item's creator may purge it                                                                                | L3       |
+| 34  | Entries on shared items are shared by default; notes and rating amounts always stay private; what members see is defined | PV1, PV2 |
+| 35  | A small clock tolerance (default 5 minutes) is allowed for future dates                                                  | E7       |
+
+**Standing rule from the owner:** anything that can reasonably be configurable should be (X8).
+
+---
+
+## 19. Related documents
+
+- [tend-product.md](tend-product.md): vision, scope and the decisions log for the product.
+- [tend-tech-spec.md](tend-tech-spec.md): how this specification is implemented (schema, sync, notifications, testing).
+- [tend-ux-spec.md](tend-ux-spec.md): how results are shown, in plain words.
+- [tend-delivery.md](tend-delivery.md): stages, gates and status.
+- [reference/habit-apps-research.md](reference/habit-apps-research.md): the six-app teardown this model is built from.
+
+---
+
+## 20. Open questions and reserved features
+
+| Topic                                             | State                                                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Minimum version in v1                             | Product decision pending; specified in 5.5, planned for after v1 (MV5)                                |
+| `Condition` schedules                             | Reserved (6.2); to be designed when needed                                                            |
+| Social edge cases                                 | Take-turns rotation, compete scoring and merge rules (12) are validated in the sync spike before v0.2 |
+| Engagement economy                                | Extension; the evaluation must happen before any design is built (14)                                 |
+| Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4, U2)                                     |
+| Goal hierarchies                                  | Reserved (PG6)                                                                                        |
+| Strict per-slot rules beyond 6.4                  | Reserved                                                                                              |
+
+---
+
+## Appendix A. Rule ID index
+
+Rule IDs are stable; section numbers are not. Use this table to find a rule.
+
+| Prefix | Topic                                        | Section      |
+| ------ | -------------------------------------------- | ------------ |
+| X      | Principles                                   | 2            |
+| A      | Layers                                       | 3.1          |
+| SP     | Scope boundaries                             | 3.2          |
+| V      | Versions                                     | 4.2          |
+| U      | Profile derivation                           | 4.3          |
+| L      | Lifecycle, pause, purge, events              | 4.4          |
+| T      | Time zones and day boundaries                | 4.5          |
+| ST     | Settings resolution                          | 4.6          |
+| E      | Entries                                      | 5.2          |
+| M      | Tracks                                       | 5.3          |
+| RT     | Rating tracks                                | 5.3          |
+| G      | Targets                                      | 5.4          |
+| MV     | Minimum version                              | 5.5          |
+| I      | Input methods                                | 5.6          |
+| C      | Sub-items and checklists                     | 5.7          |
+| FP     | Which period an entry counts for             | 5.8          |
+| S      | Schedules, periods, slots                    | 6            |
+| UC     | Usage schedules and meters                   | 6.2          |
+| P      | Evaluation: grace, early completion, overdue | 7.3          |
+| K      | Streaks                                      | 7.4          |
+| H      | Habit strength                               | 7.5          |
+| CQ     | Consequences                                 | 7.6          |
+| HB, AV | Habits and avoid habits                      | 8.1          |
+| TK     | Tasks                                        | 8.2          |
+| CH     | Chores                                       | 8.3          |
+| R      | Routines                                     | 8.4          |
+| PG     | Goals                                        | 8.5          |
+| TM     | Timers                                       | 9            |
+| RM     | Reminders                                    | 10.1         |
+| CL     | Calendar                                     | 10.2         |
+| DV, PR | Views, presets, suggestions                  | 11           |
+| AN     | Analytics caches                             | 11.4         |
+| SO     | Social modes                                 | 12.1 to 12.3 |
+| SC, SY | Merge and conflict rules                     | 12.4         |
+| PV     | Privacy                                      | 13.1         |
+| XP     | Export and import                            | 13.2         |
+| GM     | Engagement                                   | 14           |
+| Q      | Tests                                        | 17           |
