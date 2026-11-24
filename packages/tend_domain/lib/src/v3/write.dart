@@ -1,0 +1,555 @@
+import '../local_date.dart';
+import 'core.dart';
+import 'entry.dart';
+import 'item.dart';
+import 'measure.dart';
+import 'occurrences.dart';
+import 'policy.dart';
+import 'presets.dart';
+import 'schedule.dart';
+import 'settings.dart';
+import 'time.dart';
+import 'track.dart';
+import 'validate.dart';
+import 'views.dart';
+
+// Writes are pure (tech spec 3.2): `intent + context -> rows to append`.
+// Repositories only persist what these return, and refuse anything that comes
+// back with issues (TX17).
+
+/// Makes a new unique id. The domain draws no randomness itself (TX5); the app
+/// passes a UUID v4 generator (TX15).
+typedef IdGenerator = String Function();
+
+/// Who is writing, on which device and when.
+class WriteContext {
+  WriteContext({
+    required this.userId,
+    required this.deviceId,
+    required this.deviceZone,
+    required this.clock,
+    required this.zones,
+    required this.newId,
+    UserSettings? settings,
+  }) : settings = settings ?? UserSettings();
+
+  final String userId;
+  final String deviceId;
+
+  /// The zone of this device, recorded on each entry for display (T5).
+  final String deviceZone;
+  final Clock clock;
+  final ZoneResolver zones;
+  final IdGenerator newId;
+  final UserSettings settings;
+
+  DateTime get now => clock.now();
+
+  /// The tracking date of now for an item in [zone] (T1).
+  LocalDate todayFor(String zone) => occurredOnFor(now, zone, zones, settings);
+}
+
+/// The outcome of a write: the value to persist, or the reasons it was
+/// refused.
+class WriteResult<T> {
+  const WriteResult.ok(T this.value) : issues = const [];
+  const WriteResult.refused(this.issues) : value = null;
+
+  final T? value;
+  final List<ValidationIssue> issues;
+  bool get ok => issues.isEmpty;
+
+  /// The value, or throws [StateError] naming the issues. For callers that
+  /// have already checked [ok].
+  T get require {
+    if (!ok) throw StateError(issues.join('; '));
+    return value as T;
+  }
+}
+
+/// A key for a Done pressed on a notification (TX32): derived from what the
+/// notification is for, so a double tap or a retry writes one entry (E8).
+String notificationDoneKey(
+  String itemId,
+  LocalDate occurrenceKey, {
+  String? slot,
+}) => 'notif:$itemId:${occurrenceKey.toIso()}:${slot ?? '-'}';
+
+/// A key for a Done pressed in the app, which is fresh per tap unless the
+/// caller supplies one to make a retry safe.
+String _keyOrNew(WriteContext ctx, String? key) => key ?? ctx.newId();
+
+Visibility _visibilityFor(Item item, Track? track) {
+  if (item.mode == ItemMode.justMe) return Visibility.private;
+  // PV1: rating amounts are private unless explicitly shared.
+  if (track?.measurement.type == MeasureType.rating) return Visibility.private;
+  return Visibility.shared;
+}
+
+Entry _buildEntry(
+  WriteContext ctx,
+  ItemView view,
+  Occurrence occurrence,
+  EntryOp op, {
+  num? amount,
+  String? slot,
+  LocalDate? onDate,
+  String? trackId,
+  EntrySource source = EntrySource.manual,
+  String? idempotencyKey,
+  String? note,
+  EntryLevel? level,
+  String? voids,
+  String? supersedes,
+}) {
+  final item = view.item;
+  final occurredOn = onDate ?? ctx.todayFor(item.timezone);
+  // FP2: logging against a period the date is outside of (early or late)
+  // names that period.
+  final forPeriod = occurrence.contains(occurredOn) ? null : occurrence.key;
+  final track = trackId == null
+      ? mainTrack(view.version)
+      : view.version.tracks.where((t) => t.id == trackId).firstOrNull;
+  return Entry(
+    id: ctx.newId(),
+    userId: ctx.userId,
+    deviceId: ctx.deviceId,
+    itemId: item.id,
+    trackId: trackId,
+    op: op,
+    amount: amount,
+    slot: slot,
+    forPeriod: forPeriod,
+    level: level,
+    visibility: _visibilityFor(item, track),
+    occurredOn: occurredOn,
+    occurredAt: onDate == null ? ctx.now : null,
+    recordedAt: ctx.now,
+    tz: ctx.deviceZone,
+    source: source,
+    voids: voids,
+    supersedes: supersedes,
+    idempotencyKey: _keyOrNew(ctx, idempotencyKey),
+    note: note,
+  );
+}
+
+WriteResult<Entry> _validated(
+  WriteContext ctx,
+  ItemView view,
+  Entry entry,
+  Iterable<Entry> itemEntries,
+) {
+  final issues = validateEntry(
+    entry,
+    version: view.version,
+    log: EntryLog(itemEntries),
+    now: ctx.now,
+    today: ctx.todayFor(view.item.timezone),
+    settings: ctx.settings,
+    archived: view.archived,
+  );
+  return issues.isEmpty ? WriteResult.ok(entry) : WriteResult.refused(issues);
+}
+
+const _noOccurrence = [
+  ValidationIssue('DV1', 'Nothing is due for this item right now'),
+];
+
+/// Marks an item done: one tap on Today (UX 3.1).
+///
+/// A check item records `complete`. A count, amount or duration item records
+/// `add` of [amount], or of the track's step (1 by default), so each tap adds
+/// one. A rating records `set` and needs [amount]. When the occurrence's
+/// period does not contain the date, the entry names it with `forPeriod`, so
+/// completing an overdue task counts (FP2).
+///
+/// [slot] is the slot of the row tapped. [onDate] logs for another day ("I did
+/// it yesterday"); the date must not be in the future (E7).
+WriteResult<Entry> markDone(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  Occurrence? occurrence,
+  String? slot,
+  num? amount,
+  LocalDate? onDate,
+  String? idempotencyKey,
+  String? note,
+}) {
+  final o = occurrence ?? view.current?.occurrence;
+  if (o == null) return const WriteResult.refused(_noOccurrence);
+  final track = mainTrack(view.version) ?? view.version.tracks.first;
+  final type = track.measurement.type;
+
+  final EntryOp op;
+  num? value = amount;
+  var source = EntrySource.manual;
+  switch (type) {
+    case MeasureType.boolean:
+      op = EntryOp.complete;
+    case MeasureType.rating:
+      op = EntryOp.set;
+    case MeasureType.count || MeasureType.quantity || MeasureType.duration:
+      if (track.inputMethod == InputMethod.completeAll && amount == null) {
+        op = EntryOp.complete;
+      } else {
+        op = EntryOp.add;
+        if (value == null) {
+          value = track.measurement.step ?? 1;
+          source = EntrySource.increment;
+        }
+      }
+  }
+
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    op,
+    amount: value,
+    slot: slot,
+    onDate: onDate,
+    trackId: track.id,
+    source: source,
+    idempotencyKey: idempotencyKey,
+    note: note,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// Replaces the day's progress with [amount] (a typed amount, `set`). `set 0`
+/// clears the day (E1).
+WriteResult<Entry> setProgress(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  required num amount,
+  Occurrence? occurrence,
+  String? slot,
+  LocalDate? onDate,
+  String? idempotencyKey,
+}) {
+  final o = occurrence ?? view.current?.occurrence;
+  if (o == null) return const WriteResult.refused(_noOccurrence);
+  final track = mainTrack(view.version) ?? view.version.tracks.first;
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.set,
+    amount: amount,
+    slot: slot,
+    onDate: onDate,
+    trackId: track.id,
+    idempotencyKey: idempotencyKey,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// "Not this time" (UX 3.1): skips the occurrence. Neutral for streaks.
+WriteResult<Entry> skipOccurrence(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  Occurrence? occurrence,
+  String? idempotencyKey,
+}) {
+  final o = occurrence ?? view.current?.occurrence;
+  if (o == null) return const WriteResult.refused(_noOccurrence);
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.skip,
+    idempotencyKey: idempotencyKey,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// The person states they did not do it (E9). A deliberate resolution.
+WriteResult<Entry> failOccurrence(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  Occurrence? occurrence,
+  String? idempotencyKey,
+}) {
+  final o = occurrence ?? view.current?.occurrence;
+  if (o == null) return const WriteResult.refused(_noOccurrence);
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.fail,
+    idempotencyKey: idempotencyKey,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// Undo (the toast): retracts [entryId] with a `void` entry (E5). Nothing is
+/// deleted.
+WriteResult<Entry> undoEntry(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  required String entryId,
+}) {
+  final target = itemEntries.where((e) => e.id == entryId).firstOrNull;
+  final o =
+      view.current?.occurrence ??
+      Occurrence(
+        itemId: view.item.id,
+        versionId: view.version.id,
+        periodStart: target?.occurredOn ?? view.today,
+      );
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.void_,
+    onDate: target?.occurredOn,
+    voids: entryId,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// Corrects an entry's amount (E6): a `void` of the old one plus a new entry
+/// that names it in `supersedes`. Both are appended together.
+WriteResult<List<Entry>> correctEntry(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  required String entryId,
+  required num amount,
+}) {
+  final old = itemEntries.where((e) => e.id == entryId).firstOrNull;
+  if (old == null) {
+    return const WriteResult.refused([
+      ValidationIssue('E6', 'The entry to correct does not exist'),
+    ]);
+  }
+  final o = Occurrence(
+    itemId: view.item.id,
+    versionId: view.version.id,
+    periodStart: old.forPeriod ?? old.occurredOn,
+  );
+  final voided = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.void_,
+    onDate: old.occurredOn,
+    voids: old.id,
+  );
+  final replacement = Entry(
+    id: ctx.newId(),
+    userId: ctx.userId,
+    deviceId: ctx.deviceId,
+    itemId: old.itemId,
+    trackId: old.trackId,
+    subItemId: old.subItemId,
+    meterId: old.meterId,
+    op: old.op,
+    amount: amount,
+    slot: old.slot,
+    forPeriod: old.forPeriod,
+    level: old.level,
+    visibility: old.visibility,
+    occurredOn: old.occurredOn,
+    occurredAt: old.occurredAt,
+    recordedAt: ctx.now,
+    tz: ctx.deviceZone,
+    source: EntrySource.manual,
+    supersedes: old.id,
+    idempotencyKey: ctx.newId(),
+    note: old.note,
+  );
+  final v = _validated(ctx, view, voided, itemEntries);
+  if (!v.ok) return WriteResult.refused(v.issues);
+  final r = _validated(ctx, view, replacement, [...itemEntries, voided]);
+  if (!r.ok) return WriteResult.refused(r.issues);
+  return WriteResult.ok([voided, replacement]);
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle (4.4)
+
+/// Archives an item (L1): hides it, stops reminders and new entries. All
+/// history stays.
+ItemEvent archiveItem(WriteContext ctx, Item item) =>
+    _event(ctx, item, ItemEventKind.archive);
+
+/// Restores an archived item.
+ItemEvent restoreItem(WriteContext ctx, Item item) =>
+    _event(ctx, item, ItemEventKind.restore);
+
+ItemEvent _event(WriteContext ctx, Item item, ItemEventKind kind) => ItemEvent(
+  id: ctx.newId(),
+  itemId: item.id,
+  kind: kind,
+  onDate: ctx.todayFor(item.timezone),
+  recordedAt: ctx.now,
+  userId: ctx.userId,
+);
+
+/// Starts an open-ended pause (L2). A null [item] pauses every item.
+Pause pauseItem(
+  WriteContext ctx, {
+  Item? item,
+  LocalDate? from,
+  LocalDate? until,
+}) => Pause(
+  id: ctx.newId(),
+  itemId: item?.id,
+  from: from ?? ctx.todayFor(item?.timezone ?? ctx.deviceZone),
+  to: until,
+  createdAt: ctx.now,
+  createdBy: ctx.userId,
+);
+
+/// Ends a pause on [on]. Closing one already closed changes nothing (L4).
+Pause resumePause(Pause pause, LocalDate on) => pause.close(on);
+
+// ---------------------------------------------------------------------------
+// Creating and editing items
+
+/// The first day a new item's first version applies from: the start of the
+/// current period for a weekly or monthly quota, so the week it is created in
+/// already counts, and today otherwise.
+LocalDate firstEffectiveFrom(
+  Schedule schedule,
+  LocalDate today, {
+  int weekStart = DateTime.monday,
+}) {
+  final rule = schedule.rule;
+  if (rule is PeriodQuota) {
+    return rule.period == QuotaPeriod.week
+        ? weekStartOf(today, weekStart)
+        : today.firstOfMonth;
+  }
+  return today;
+}
+
+/// A new item and its first version.
+class NewItem {
+  const NewItem(this.item, this.version);
+  final Item item;
+  final ItemVersion version;
+}
+
+/// Creates an item with its first version. Refused when the name is empty or
+/// the version is invalid (6, 4.6). The zone defaults to the home zone, then
+/// the device zone, and is fixed for life (T5).
+WriteResult<NewItem> createItem(
+  WriteContext ctx, {
+  required String name,
+  required Schedule schedule,
+  List<Track>? tracks,
+  Policy policy = const Policy(),
+  Structure structure = Structure.simple,
+  ItemMode mode = ItemMode.justMe,
+  String? notes,
+  String? categoryId,
+  String? presetId,
+  String? timezone,
+  Map<String, Object?>? extra,
+}) {
+  final zone = timezone ?? ctx.settings.homeTimezone ?? ctx.deviceZone;
+  final today = ctx.todayFor(zone);
+  final itemId = ctx.newId();
+  final version = ItemVersion(
+    id: ctx.newId(),
+    itemId: itemId,
+    effectiveFrom: firstEffectiveFrom(
+      schedule,
+      today,
+      weekStart: ctx.settings.weekStart,
+    ),
+    tracks: tracks ?? [Track.check()],
+    schedule: schedule,
+    policy: policy,
+    extra: extra,
+    createdAt: ctx.now,
+    createdBy: ctx.userId,
+  );
+  final issues = [
+    if (name.trim().isEmpty)
+      const ValidationIssue('4.1', 'An item needs a name'),
+    ...validateVersion(version),
+  ];
+  if (issues.isNotEmpty) return WriteResult.refused(issues);
+  return WriteResult.ok(
+    NewItem(
+      Item(
+        id: itemId,
+        structure: structure,
+        name: name.trim(),
+        notes: notes,
+        categoryId: categoryId,
+        timezone: zone,
+        mode: mode,
+        createdBy: ctx.userId,
+        createdAt: ctx.now,
+        presetId: presetId,
+      ),
+      version,
+    ),
+  );
+}
+
+/// Creates an item from a preset (11.2).
+WriteResult<NewItem> createFromPreset(
+  WriteContext ctx,
+  Preset preset, {
+  String? timezone,
+}) {
+  final zone = timezone ?? ctx.settings.homeTimezone ?? ctx.deviceZone;
+  final def = preset.definition(ctx.todayFor(zone));
+  return createItem(
+    ctx,
+    name: preset.name,
+    schedule: def.schedule,
+    tracks: def.tracks,
+    policy: def.policy,
+    presetId: preset.id,
+    timezone: zone,
+  );
+}
+
+/// Edits an item's definition by appending a version (V1). It applies from
+/// the start of the next period unless [effectiveFrom] is given (V3). Old
+/// versions never change, and closed periods are never re-judged.
+WriteResult<ItemVersion> editVersion(
+  WriteContext ctx,
+  Item item, {
+  required Schedule schedule,
+  List<Track>? tracks,
+  Policy? policy,
+  Map<String, Object?>? extra,
+  LocalDate? effectiveFrom,
+  List<LocalDate> completions = const [],
+}) {
+  final today = ctx.todayFor(item.timezone);
+  final current = currentVersion(item, today);
+  final version = ItemVersion(
+    id: ctx.newId(),
+    itemId: item.id,
+    effectiveFrom:
+        effectiveFrom ??
+        defaultEffectiveFrom(
+          current,
+          today,
+          weekStart: ctx.settings.weekStart,
+          completions: completions,
+        ),
+    tracks: tracks ?? current.tracks,
+    schedule: schedule,
+    policy: policy ?? current.policy,
+    extra: extra ?? current.extra,
+    createdAt: ctx.now,
+    createdBy: ctx.userId,
+  );
+  final issues = validateVersion(version);
+  return issues.isEmpty ? WriteResult.ok(version) : WriteResult.refused(issues);
+}

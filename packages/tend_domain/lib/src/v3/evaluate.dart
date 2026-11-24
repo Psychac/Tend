@@ -574,7 +574,7 @@ List<EvaluatedPeriod> evaluateItem({
         return evaluatePeriod(
           occurrence: o,
           version: v,
-          entries: log.forPeriod(o.periodStart, o.periodEnd ?? _farFuture()),
+          entries: entriesForOccurrence(log, o),
           today: today,
           profile: profileOf(item, v),
           pauses: itemPauses,
@@ -601,3 +601,16 @@ List<LocalDate> _chainDates(Iterable<Entry> effective) => ({
         e.op == EntryOp.skip)
       e.occurredOn,
 }.toList()..sort());
+
+/// The effective entries counting for [o] (FP1). An occurrence an override
+/// moved is still named by its original start in `forPeriod` (6.5), so those
+/// entries count for it too.
+List<Entry> entriesForOccurrence(EntryLog log, Occurrence o) {
+  final base = log.forPeriod(o.periodStart, o.periodEnd ?? _farFuture());
+  if (o.key == o.periodStart) return base;
+  return [
+    ...base,
+    for (final e in log.effective)
+      if (e.forPeriod == o.key) e,
+  ];
+}
