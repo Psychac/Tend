@@ -1,0 +1,478 @@
+import '../local_date.dart';
+import 'entry.dart';
+import 'item.dart';
+import 'schedule.dart';
+import 'track.dart';
+
+/// One expected instance of an item (6.3). Derived, never stored.
+class Occurrence {
+  const Occurrence({
+    required this.itemId,
+    required this.versionId,
+    required this.periodStart,
+    this.periodEnd,
+    this.dueOn,
+    this.originalPeriodStart,
+    this.targets = const {},
+    this.slots = const [],
+  });
+
+  final String itemId;
+  final String versionId;
+
+  /// First day of the period. Entries with `forPeriod` equal to this date
+  /// count for it (FP1).
+  final LocalDate periodStart;
+
+  /// Last day of the period; null while open-ended (a one-off with no due
+  /// date, or an after-completion item nothing has been done for yet).
+  final LocalDate? periodEnd;
+
+  /// The day it is expected (S3): the period start for chore-like
+  /// occurrences, the period end for quotas, the due date for one-offs.
+  final LocalDate? dueOn;
+
+  /// Where the period started before an override moved it (6.5). Equal to
+  /// [periodStart] when nothing moved it.
+  final LocalDate? originalPeriodStart;
+
+  /// Each track's target with weekday overrides applied (S7, G3).
+  final Map<String, Target> targets;
+
+  /// Time-of-day slots from the schedule (6.4).
+  final List<String> slots;
+
+  /// The date other code should use to refer to this occurrence: where it
+  /// started before any move.
+  LocalDate get key => originalPeriodStart ?? periodStart;
+
+  /// Whether [date] is inside the period.
+  bool contains(LocalDate date) =>
+      !date.isBefore(periodStart) &&
+      (periodEnd == null || !date.isAfter(periodEnd!));
+
+  /// Number of days in the period, or null while open-ended.
+  int? get lengthDays =>
+      periodEnd == null ? null : periodStart.daysUntil(periodEnd!) + 1;
+
+  /// The last day the period can still be met, after [grace] days (T3).
+  LocalDate? lastOpenDay(int grace) => periodEnd?.addDays(grace);
+
+  Occurrence _with({
+    LocalDate? periodStart,
+    LocalDate? periodEnd,
+    LocalDate? dueOn,
+    LocalDate? originalPeriodStart,
+  }) => Occurrence(
+    itemId: itemId,
+    versionId: versionId,
+    periodStart: periodStart ?? this.periodStart,
+    periodEnd: periodEnd ?? this.periodEnd,
+    dueOn: dueOn ?? this.dueOn,
+    originalPeriodStart: originalPeriodStart ?? this.originalPeriodStart,
+    targets: targets,
+    slots: slots,
+  );
+
+  @override
+  String toString() => 'Occurrence($periodStart..$periodEnd due $dueOn)';
+}
+
+/// Default grace for a period of [lengthDays] (P1): 0 for a day, 1 for 7 to
+/// 27 days, 3 for 28 or more. Open-ended periods get 0.
+int defaultGraceDays(int? lengthDays) {
+  if (lengthDays == null || lengthDays < 7) return 0;
+  return lengthDays >= 28 ? 3 : 1;
+}
+
+/// Grace for [occurrence] under [version]: the version's setting, or the
+/// default for the period length (P1).
+int graceDaysFor(ItemVersion version, Occurrence occurrence) =>
+    version.policy.graceDays ?? defaultGraceDays(occurrence.lengthDays);
+
+/// First day of the week containing [date], for a week that starts on ISO
+/// weekday [weekStart] (1 Monday to 7 Sunday).
+LocalDate weekStartOf(LocalDate date, int weekStart) =>
+    date.addDays(-((date.isoWeekday - weekStart) % 7));
+
+/// The version in effect on [date] (V2): the latest whose `effectiveFrom` is
+/// on or before it. Null when [date] is before every version.
+ItemVersion? versionInEffect(List<ItemVersion> versions, LocalDate date) {
+  ItemVersion? best;
+  for (final v in versions) {
+    if (v.effectiveFrom.isAfter(date)) continue;
+    if (best == null ||
+        v.effectiveFrom.isAfter(best.effectiveFrom) ||
+        (v.effectiveFrom == best.effectiveFrom && _newer(v, best))) {
+      best = v;
+    }
+  }
+  return best;
+}
+
+bool _newer(ItemVersion a, ItemVersion b) {
+  final byTime = a.createdAt.compareTo(b.createdAt);
+  return byTime != 0 ? byTime > 0 : a.id.compareTo(b.id) > 0;
+}
+
+/// The completion dates of [entries] (effective `complete` entries for the
+/// whole item, not sub-items), sorted and unique. Used to chain
+/// `AfterCompletion` occurrences (S6).
+List<LocalDate> completionDatesOf(Iterable<Entry> entries) => ({
+  for (final e in entries)
+    if (e.op == EntryOp.complete && e.subItemId == null) e.occurredOn,
+}.toList()..sort());
+
+/// The occurrences of [versions] whose period overlaps `from` to `to`
+/// inclusive (S7), after overrides (6.5). Pure.
+///
+/// Each version generates the occurrences that start in its own span, from
+/// its `effectiveFrom` up to the next version's. A period already open when
+/// a new version starts finishes under the version it started with (V2).
+///
+/// [completions] are the effective completion dates, for `AfterCompletion`
+/// (S6); [weekStart] is the first ISO weekday of a week period (4.5).
+List<Occurrence> occurrences({
+  required String itemId,
+  required List<ItemVersion> versions,
+  required LocalDate from,
+  required LocalDate to,
+  List<OccurrenceOverride> overrides = const [],
+  List<LocalDate> completions = const [],
+  int weekStart = DateTime.monday,
+}) {
+  final ordered = [...versions]
+    ..sort((a, b) {
+      final c = a.effectiveFrom.compareTo(b.effectiveFrom);
+      return c != 0 ? c : (_newer(a, b) ? 1 : -1);
+    });
+  // A later version with the same start replaces an earlier one.
+  final spans = <ItemVersion>[];
+  for (final v in ordered) {
+    if (spans.isNotEmpty && spans.last.effectiveFrom == v.effectiveFrom) {
+      spans.removeLast();
+    }
+    spans.add(v);
+  }
+
+  final latestOverride = <LocalDate, OccurrenceOverride>{};
+  final byTime = [...overrides.where((o) => o.itemId == itemId)]
+    ..sort((a, b) {
+      final c = a.createdAt.compareTo(b.createdAt);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+  for (final o in byTime) {
+    latestOverride[o.originalPeriodStart] = o;
+  }
+
+  final out = <Occurrence>[];
+  for (var i = 0; i < spans.length; i++) {
+    final v = spans[i];
+    final until = i + 1 < spans.length
+        ? spans[i + 1].effectiveFrom.addDays(-1)
+        : null;
+    for (var o in _generate(v, from, to, completions, weekStart)) {
+      if (o.periodStart.isBefore(v.effectiveFrom)) continue;
+      if (until != null && o.periodStart.isAfter(until)) continue;
+      final override = latestOverride[o.periodStart];
+      if (override != null) {
+        if (override.action == OverrideAction.exclude) continue;
+        o = _move(o, override.newDate);
+      }
+      if (_overlaps(o, from, to)) out.add(o);
+    }
+  }
+  out.sort((a, b) => a.periodStart.compareTo(b.periodStart));
+  return out;
+}
+
+bool _overlaps(Occurrence o, LocalDate from, LocalDate to) =>
+    !o.periodStart.isAfter(to) &&
+    (o.periodEnd == null || !o.periodEnd!.isBefore(from));
+
+/// Applies a `move` (6.5). A one-day period moves whole; a longer period
+/// keeps its span, grows to include the new date and is due on it.
+Occurrence _move(Occurrence o, LocalDate? newDate) {
+  if (newDate == null) return o;
+  if (o.lengthDays == 1) {
+    return o._with(
+      periodStart: newDate,
+      periodEnd: newDate,
+      dueOn: newDate,
+      originalPeriodStart: o.periodStart,
+    );
+  }
+  final start = newDate.isBefore(o.periodStart) ? newDate : o.periodStart;
+  final end = o.periodEnd != null && o.periodEnd!.isAfter(newDate)
+      ? o.periodEnd!
+      : newDate;
+  return o._with(
+    periodStart: start,
+    periodEnd: end,
+    dueOn: newDate,
+    originalPeriodStart: o.periodStart,
+  );
+}
+
+/// The occurrence whose period contains [date], or null.
+Occurrence? occurrenceContaining(List<Occurrence> list, LocalDate date) {
+  for (final o in list) {
+    if (o.contains(date)) return o;
+  }
+  return null;
+}
+
+/// The default `effectiveFrom` for a new version (V3): the start of the next
+/// period (a weekly habit takes effect next week), or [today] for a schedule
+/// with one-day periods. [current] is the version being replaced.
+LocalDate defaultEffectiveFrom(
+  ItemVersion current,
+  LocalDate today, {
+  int weekStart = DateTime.monday,
+  List<LocalDate> completions = const [],
+}) {
+  final here = _generate(
+    current,
+    today,
+    today,
+    completions,
+    weekStart,
+  ).where((o) => o.contains(today)).toList();
+  if (here.isEmpty) return today;
+  final o = here.first;
+  if (o.lengthDays == null || o.lengthDays == 1) return today;
+  return o.periodEnd!.addDays(1);
+}
+
+// ---------------------------------------------------------------------------
+// Generation per schedule kind (6.1, 6.3). Candidates may start before `from`
+// so a period that began earlier but still overlaps the range is found; the
+// caller filters by overlap.
+
+List<Occurrence> _generate(
+  ItemVersion v,
+  LocalDate from,
+  LocalDate to,
+  List<LocalDate> completions,
+  int weekStart,
+) {
+  final s = v.schedule;
+  final lower = _max(s.startOn ?? v.effectiveFrom, v.effectiveFrom);
+  final endOn = s.endOn;
+  final excluded = s.excludedDates.toSet();
+
+  Occurrence build(
+    LocalDate start,
+    LocalDate? end,
+    LocalDate? due, {
+    bool daily = true,
+  }) => Occurrence(
+    itemId: v.itemId,
+    versionId: v.id,
+    periodStart: start,
+    periodEnd: end,
+    dueOn: due,
+    targets: _resolveTargets(v.tracks, daily ? due : null),
+    slots: s.slots,
+  );
+
+  Occurrence day(LocalDate d) => build(d, d, d);
+
+  // Days of the query range, padded back so long periods are found.
+  final scanFrom = _max(lower, from);
+  final days = <LocalDate>[];
+  List<LocalDate> eachDay(LocalDate a, LocalDate b) {
+    final r = <LocalDate>[];
+    for (var d = a; !d.isAfter(b); d = d.addDays(1)) {
+      r.add(d);
+    }
+    return r;
+  }
+
+  List<Occurrence> result;
+  switch (s.rule) {
+    case Every r:
+      result = _every(v, r, from, to, build);
+    case Weekdays r:
+      days.addAll(
+        eachDay(scanFrom, to).where((d) => r.days.contains(d.isoWeekday)),
+      );
+      result = [for (final d in days) day(d)];
+    case MonthDays r:
+      result = [
+        for (final d in eachDay(scanFrom, to))
+          if (_monthDayMatches(r.days, d)) day(d),
+      ];
+    case NthWeekday r:
+      result = [
+        for (final d in eachDay(scanFrom, to))
+          if (_nthWeekdayMatches(r, d)) day(d),
+      ];
+    case YearDates r:
+      result = [
+        for (final d in eachDay(scanFrom, to))
+          if (r.dates.any((yd) => _yearDateMatches(yd, d))) day(d),
+      ];
+    case SpecificDates r:
+      result = [
+        for (final d in {...r.dates}.toList()..sort())
+          if (!d.isBefore(scanFrom) && !d.isAfter(to)) day(d),
+      ];
+    case PeriodQuota r:
+      result = _quota(r, v, from, to, weekStart, lower, build);
+    case AfterCompletion r:
+      result = _afterCompletion(r, lower, to, completions, build);
+    case OneTime r:
+      result = [build(lower, r.dueOn, r.dueOn, daily: false)];
+    case AsNeeded():
+    case Usage():
+    case Triggered():
+    case AnyOf():
+      // No expectation (AsNeeded) or reserved until v2.
+      result = const [];
+  }
+
+  return [
+    for (final o in result)
+      if (!o.periodStart.isBefore(lower) &&
+          (endOn == null || !o.periodStart.isAfter(endOn)) &&
+          !excluded.contains(o.periodStart))
+        o,
+  ];
+}
+
+LocalDate _max(LocalDate a, LocalDate b) => a.isAfter(b) ? a : b;
+
+/// Targets with the weekday override for [due] applied (G3, S7). A null [due]
+/// (quotas, one-offs) uses the base value.
+Map<String, Target> _resolveTargets(List<Track> tracks, LocalDate? due) => {
+  for (final t in tracks)
+    if (t.target != null)
+      t.id: due != null && t.target!.dayOverrides.containsKey(due.isoWeekday)
+          ? Target(
+              t.target!.comparator,
+              t.target!.dayOverrides[due.isoWeekday]!,
+              aggregation: t.target!.aggregation,
+              dayOverrides: t.target!.dayOverrides,
+            )
+          : t.target!,
+};
+
+typedef _Build = Occurrence Function(
+  LocalDate start,
+  LocalDate? end,
+  LocalDate? due, {
+  bool daily,
+});
+
+/// The date [k] steps of [n] [unit]s after [anchor] (S1: month arithmetic
+/// keeps the anchor day and clamps to month end).
+LocalDate _step(LocalDate anchor, int n, EveryUnit unit, int k) =>
+    switch (unit) {
+      EveryUnit.day => anchor.addDays(n * k),
+      EveryUnit.week => anchor.addDays(n * 7 * k),
+      EveryUnit.month => anchor.addMonths(n * k, anchorDay: anchor.day),
+      EveryUnit.year => anchor.addMonths(n * 12 * k, anchorDay: anchor.day),
+    };
+
+List<Occurrence> _every(
+  ItemVersion v,
+  Every r,
+  LocalDate from,
+  LocalDate to,
+  _Build build,
+) {
+  if (r.n < 1) return const [];
+  // Start a step or two early so the period before `from` is included.
+  final approxDays = switch (r.unit) {
+    EveryUnit.day => r.n,
+    EveryUnit.week => r.n * 7,
+    EveryUnit.month => r.n * 31,
+    EveryUnit.year => r.n * 366,
+  };
+  var k = r.anchor.daysUntil(from) ~/ approxDays - 2;
+  if (k < 0) k = 0;
+  final out = <Occurrence>[];
+  while (true) {
+    final start = _step(r.anchor, r.n, r.unit, k);
+    if (start.isAfter(to)) break;
+    final next = _step(r.anchor, r.n, r.unit, k + 1);
+    out.add(build(start, next.addDays(-1), start));
+    k++;
+  }
+  return out;
+}
+
+bool _monthDayMatches(Set<int> days, LocalDate d) {
+  final last = d.lastOfMonth.day;
+  for (final m in days) {
+    if (m == MonthDays.lastDay && d.day == last) return true;
+    if (m > 0 && (m > last ? last : m) == d.day) return true;
+  }
+  return false;
+}
+
+bool _nthWeekdayMatches(NthWeekday r, LocalDate d) {
+  if (d.isoWeekday != r.weekday) return false;
+  if (r.n == -1) return d.addDays(7).month != d.month;
+  return (d.day - 1) ~/ 7 + 1 == r.n;
+}
+
+bool _yearDateMatches(YearDate yd, LocalDate d) {
+  if (yd.month != d.month) return false;
+  if (yd.month == 2 && yd.day == 29) {
+    final leap = d.lastOfMonth.day == 29;
+    return leap ? d.day == 29 : d.day == 28; // S1
+  }
+  return yd.day == d.day;
+}
+
+List<Occurrence> _quota(
+  PeriodQuota r,
+  ItemVersion v,
+  LocalDate from,
+  LocalDate to,
+  int weekStart,
+  LocalDate lower,
+  _Build build,
+) {
+  final out = <Occurrence>[];
+  var start = r.period == QuotaPeriod.week
+      ? weekStartOf(_max(lower, from), weekStart)
+      : _max(lower, from).firstOfMonth;
+  while (!start.isAfter(to)) {
+    final end = r.period == QuotaPeriod.week
+        ? start.addDays(6)
+        : start.lastOfMonth;
+    out.add(build(start, end, end, daily: false)); // S3: due at period end
+    start = end.addDays(1);
+  }
+  return out;
+}
+
+List<Occurrence> _afterCompletion(
+  AfterCompletion r,
+  LocalDate lower,
+  LocalDate to,
+  List<LocalDate> completions,
+  _Build build,
+) {
+  if (r.n < 1) return const [];
+  final out = <Occurrence>[];
+  var due = lower;
+  final done = [...completions]..sort();
+  while (!due.isAfter(to)) {
+    final c = done.cast<LocalDate?>().firstWhere(
+      (d) => !d!.isBefore(due),
+      orElse: () => null,
+    );
+    if (c == null) {
+      out.add(build(due, null, due)); // open-ended until done
+      break;
+    }
+    final next = _step(c, r.n, r.unit, 1);
+    out.add(build(due, next.addDays(-1), due));
+    due = next;
+  }
+  return out;
+}

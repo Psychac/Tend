@@ -2,6 +2,8 @@ import '../local_date.dart';
 import 'entry.dart';
 import 'item.dart';
 import 'measure.dart';
+import 'policy.dart';
+import 'schedule.dart';
 import 'settings.dart';
 import 'track.dart';
 
@@ -123,5 +125,104 @@ List<ValidationIssue> validateEntry(
     if (!ok) add('MV6', 'Only at-least tracks with a minimum can use it');
   }
 
+  return issues;
+}
+
+/// Checks an item version before it is saved (spec 6, 4.6). Used by the UI
+/// and the importer. An empty list means the version is valid.
+List<ValidationIssue> validateVersion(ItemVersion version) {
+  final issues = <ValidationIssue>[];
+  void add(String rule, String message) =>
+      issues.add(ValidationIssue(rule, message));
+
+  final s = version.schedule;
+  switch (s.rule) {
+    case Every r:
+      if (r.n < 1) add('6.1', 'Every needs a step of at least 1');
+    case Weekdays r:
+      if (r.days.isEmpty) add('6.1', 'Pick at least one weekday');
+      if (r.days.any((d) => d < 1 || d > 7)) {
+        add('6.1', 'Weekdays are 1 (Monday) to 7 (Sunday)');
+      }
+    case MonthDays r:
+      if (r.days.isEmpty) add('6.1', 'Pick at least one day of the month');
+      if (r.days.any((d) => d != MonthDays.lastDay && (d < 1 || d > 31))) {
+        add('6.1', 'Days of the month are 1 to 31, or last');
+      }
+    case NthWeekday r:
+      if (r.weekday < 1 || r.weekday > 7) {
+        add('6.1', 'Weekdays are 1 (Monday) to 7 (Sunday)');
+      }
+      if (r.n != -1 && (r.n < 1 || r.n > 5)) {
+        add('6.1', 'Pick the 1st to 5th, or the last');
+      }
+    case YearDates r:
+      if (r.dates.isEmpty) add('6.1', 'Pick at least one date');
+      for (final yd in r.dates) {
+        final ok =
+            yd.month >= 1 &&
+            yd.month <= 12 &&
+            yd.day >= 1 &&
+            yd.day <= DateTime.utc(2024, yd.month + 1, 0).day;
+        if (!ok) add('6.1', 'Not a real month and day: ${yd.toJson()}');
+      }
+    case SpecificDates r:
+      if (r.dates.isEmpty) add('6.1', 'Pick at least one date');
+    case AfterCompletion r:
+      if (r.n < 1) add('6.1', 'After completion needs a step of at least 1');
+    case PeriodQuota():
+    case OneTime():
+    case AsNeeded():
+    case Usage():
+    case Triggered():
+    case AnyOf():
+      break;
+  }
+
+  if (s.startOn != null && s.endOn != null && s.endOn!.isBefore(s.startOn!)) {
+    add('6.1', 'The end date is before the start date');
+  }
+
+  for (final slot in s.slots) {
+    if (!(const ['morning', 'afternoon', 'evening'].contains(slot) ||
+        RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(slot))) {
+      add('6.4', 'Not a time of day: $slot');
+    }
+  }
+  if (s.slots.toSet().length != s.slots.length) {
+    add('6.4', 'A time of day is listed twice');
+  }
+
+  if (version.tracks.isEmpty) add('5.3', 'A version needs at least one track');
+  final ids = version.tracks.map((t) => t.id).toList();
+  if (ids.toSet().length != ids.length) add('5.3', 'Track ids must be unique');
+
+  for (final t in version.tracks) {
+    final target = t.target;
+    if (target != null && target.value < 0) {
+      add('5.4', 'A target cannot be negative');
+    }
+    final m = t.minimumTarget;
+    if (m != null) {
+      if (target == null || target.comparator != Comparator.atLeast) {
+        add('MV6', 'Only at-least tracks can have a minimum');
+      } else if (m.value >= target.value) {
+        add('MV1', 'The minimum must be smaller than the full target');
+      }
+    }
+    // S9: per-slot evaluation needs a target that splits evenly.
+    if (version.policy.slotEvaluation == SlotEvaluation.perSlot &&
+        s.slots.isNotEmpty &&
+        target != null &&
+        target.value % s.slots.length != 0) {
+      add('S9', 'The target must divide evenly between the time slots');
+    }
+  }
+
+  final grace = version.policy.graceDays;
+  if (grace != null && grace < 0) add('P1', 'Grace cannot be negative');
+  if (version.policy.missTolerance < 1) {
+    add('K4', 'Miss tolerance must be at least 1');
+  }
   return issues;
 }
