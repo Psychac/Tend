@@ -221,8 +221,8 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
 
   final grace = version.policy.graceDays;
   if (grace != null && grace < 0) add('P1', 'Grace cannot be negative');
-  if (version.policy.missTolerance < 1) {
-    add('K4', 'Miss tolerance must be at least 1');
+  if (version.policy.missTolerance < 0) {
+    add('K4', 'Miss tolerance cannot be negative');
   }
   return issues;
 }

@@ -113,8 +113,8 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter. 74 tests on the earlier model, plus 233 on the v3 rebuild.
-- The v3 rebuild lives beside the old model in `lib/src/v3/`, exported as `package:tend_domain/v3.dart`. The app still uses the old model until stage G. Rebuild stages (each is one commit): **A** model and codecs (done), **B** validate and measure (done), **C** scheduling (done), **D** evaluation, **E** views and writes, **F** reminders and export, **G** switch the app over and delete the old model. Habit strength (7.5 to 7.6) is deferred; its policy fields are carried.
+- `packages/tend_domain`: pure Dart, no Flutter. 74 tests on the earlier model, plus 333 on the v3 rebuild.
+- The v3 rebuild lives beside the old model in `lib/src/v3/`, exported as `package:tend_domain/v3.dart`. The app still uses the old model until stage G. Rebuild stages (each is one commit): **A** model and codecs (done), **B** validate and measure (done), **C** scheduling (done), **D** evaluation (done), **E** views and writes, **F** reminders and export, **G** switch the app over and delete the old model. Habit strength (7.5 to 7.6) is deferred; its policy fields are carried.
 - `packages/tend_data`: the v0.1 local schema (step 1 below), declared once as a PowerSync `Schema`, with a plain-SQLite DDL generator so `dart test` runs it against real SQLite here. 45 tests. No repositories or PowerSync database yet.
 - `app/`: the Flutter app. 17 widget tests.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.

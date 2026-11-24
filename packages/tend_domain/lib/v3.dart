@@ -8,6 +8,7 @@ library;
 export 'src/local_date.dart';
 export 'src/v3/core.dart';
 export 'src/v3/entry.dart';
+export 'src/v3/evaluate.dart';
 export 'src/v3/item.dart';
 export 'src/v3/policy.dart';
 export 'src/v3/measure.dart';

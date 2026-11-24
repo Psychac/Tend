@@ -1053,7 +1053,7 @@ void main() {
       );
     });
 
-    test('P1 and K4 negative grace and tolerance below one are rejected', () {
+    test('P1 and K4 negative grace and tolerance below zero are rejected', () {
       expect(
         rules(
           ver(const Schedule(AsNeeded()), policy: const Policy(graceDays: -1)),
@@ -1064,7 +1064,7 @@ void main() {
         rules(
           ver(
             const Schedule(AsNeeded()),
-            policy: const Policy(missTolerance: 0),
+            policy: const Policy(missTolerance: -1),
           ),
         ),
         {'K4'},
