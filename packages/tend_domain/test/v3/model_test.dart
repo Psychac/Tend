@@ -508,7 +508,7 @@ void main() {
         slot: 'evening',
         forPeriod: d('2026-11-16'),
         level: EntryLevel.minimum,
-        visibility: Visibility.shared,
+        visibility: EntryVisibility.shared,
         occurredOn: d('2026-11-19'),
         occurredAt: t0,
         recordedAt: t0.add(const Duration(minutes: 1)),
@@ -553,9 +553,9 @@ void main() {
     });
 
     test('PV1 an entry is private unless marked shared', () {
-      expect(entry().visibility, Visibility.private);
+      expect(entry().visibility, EntryVisibility.private);
       final row = entry().toRow()..remove('visibility');
-      expect(Entry.fromRow(row).visibility, Visibility.private);
+      expect(Entry.fromRow(row).visibility, EntryVisibility.private);
     });
 
     test('E1 entries fold in (recordedAt, deviceId, id) order', () {

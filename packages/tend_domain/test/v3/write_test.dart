@@ -288,7 +288,7 @@ void main() {
       expect(e.deviceId, 'd1');
       expect(e.itemId, n.item.id);
       expect(e.forPeriod, isNull);
-      expect(e.visibility, Visibility.private);
+      expect(e.visibility, EntryVisibility.private);
     });
 
     test('a count item adds its step, one per tap', () {
@@ -499,7 +499,7 @@ void main() {
         mode: ItemMode.shared,
       ).require;
       final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      expect(e.visibility, Visibility.shared);
+      expect(e.visibility, EntryVisibility.shared);
     });
 
     test('PV1 a rating stays private even on a shared item', () {
@@ -524,7 +524,7 @@ void main() {
         amount: 4,
       ).require;
       expect(e.op, EntryOp.set);
-      expect(e.visibility, Visibility.private);
+      expect(e.visibility, EntryVisibility.private);
     });
 
     test('S9 the row slot is written on the entry', () {

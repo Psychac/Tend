@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'core.dart';
+
 /// User-level settings (domain spec 4.5 and 4.6). They affect the future only
 /// (T2); settings that change how a period is judged live in the item version
 /// (`Policy`).
@@ -8,6 +12,7 @@ class UserSettings {
     this.weekStart = DateTime.monday,
     this.futureTolerance = const Duration(minutes: 5),
     this.oneOffLeadDays = 7,
+    this.defaultReminderTime = '09:00',
   }) {
     if (dayStartHour < 0 || dayStartHour > 23) {
       throw ArgumentError.value(
@@ -21,6 +26,9 @@ class UserSettings {
     }
     if (futureTolerance.isNegative) {
       throw ArgumentError.value(futureTolerance, 'futureTolerance');
+    }
+    if (!RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(defaultReminderTime)) {
+      throw ArgumentError.value(defaultReminderTime, 'defaultReminderTime');
     }
     if (oneOffLeadDays < 0) {
       throw ArgumentError.value(oneOffLeadDays, 'oneOffLeadDays');
@@ -42,6 +50,10 @@ class UserSettings {
   /// A one-off shows this many days before it is due (DV1). Default 7.
   final int oneOffLeadDays;
 
+  /// Local "HH:mm" used when a reminder needs a time and the item has no slot
+  /// (10.1). Default 09:00.
+  final String defaultReminderTime;
+
   /// Keys as stored in the `settings` table (the names in spec 4.6).
   static const keys = [
     'homeTimezone',
@@ -49,6 +61,7 @@ class UserSettings {
     'weekStart',
     'futureToleranceMinutes',
     'oneOffLeadDays',
+    'defaultReminderTime',
   ];
 
   /// Builds settings from stored key and value pairs. Missing keys take their
@@ -63,6 +76,7 @@ class UserSettings {
           ? Duration(minutes: tolerance)
           : const Duration(minutes: 5),
       oneOffLeadDays: values['oneOffLeadDays'] as int? ?? 7,
+      defaultReminderTime: values['defaultReminderTime'] as String? ?? '09:00',
     );
   }
 
@@ -74,6 +88,7 @@ class UserSettings {
     'weekStart': weekStart,
     'futureToleranceMinutes': futureTolerance.inMinutes,
     'oneOffLeadDays': oneOffLeadDays,
+    'defaultReminderTime': defaultReminderTime,
   };
 
   UserSettings copyWith({
@@ -82,11 +97,70 @@ class UserSettings {
     int? weekStart,
     Duration? futureTolerance,
     int? oneOffLeadDays,
+    String? defaultReminderTime,
   }) => UserSettings(
     homeTimezone: homeTimezone ?? this.homeTimezone,
     dayStartHour: dayStartHour ?? this.dayStartHour,
     weekStart: weekStart ?? this.weekStart,
     futureTolerance: futureTolerance ?? this.futureTolerance,
     oneOffLeadDays: oneOffLeadDays ?? this.oneOffLeadDays,
+    defaultReminderTime: defaultReminderTime ?? this.defaultReminderTime,
   );
+}
+
+/// One stored setting: a user, a key and a JSON value (4.6). The row id is
+/// "userId:key" because every table has a single text id.
+class SettingRow {
+  const SettingRow({
+    required this.userId,
+    required this.key,
+    required this.value,
+    required this.updatedAt,
+  });
+
+  final String userId;
+  final String key;
+
+  /// A JSON-able value (string, number, bool).
+  final Object? value;
+  final DateTime updatedAt;
+
+  String get id => '$userId:$key';
+
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'user_id': userId,
+    'key': key,
+    'value': jsonEncode(value),
+    'updated_at': formatInstant(updatedAt),
+  };
+
+  factory SettingRow.fromRow(Map<String, Object?> row) => SettingRow(
+    userId: field<String>(row, 'user_id'),
+    key: field<String>(row, 'key'),
+    value: jsonDecode(field<String>(row, 'value')),
+    updatedAt: parseInstant(field<String>(row, 'updated_at')),
+  );
+
+  /// The rows for every setting of [settings].
+  static List<SettingRow> of(
+    String userId,
+    UserSettings settings,
+    DateTime updatedAt,
+  ) => [
+    for (final e in settings.toKeyValues().entries)
+      SettingRow(
+        userId: userId,
+        key: e.key,
+        value: e.value,
+        updatedAt: updatedAt,
+      ),
+  ];
+
+  /// Settings built from the rows of [userId]; others are ignored.
+  static UserSettings toSettings(String userId, Iterable<SettingRow> rows) =>
+      UserSettings.fromKeyValues({
+        for (final r in rows)
+          if (r.userId == userId) r.key: r.value,
+      });
 }

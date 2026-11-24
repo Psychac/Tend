@@ -1,0 +1,431 @@
+import '../local_date.dart';
+import 'core.dart';
+import 'crc32.dart';
+import 'entry.dart';
+import 'evaluate.dart';
+import 'item.dart';
+import 'measure.dart';
+import 'occurrences.dart';
+import 'reminder.dart';
+import 'settings.dart';
+import 'slots.dart';
+import 'time.dart';
+
+// The reminder planner (10.1, tech spec TX39 to TX43). Pure: it says which
+// notifications should exist; an adapter reconciles that with the OS. The OS
+// is never the source of truth (TX40).
+
+/// A notification the planner wants scheduled.
+class PlannedNotification {
+  const PlannedNotification({
+    required this.key,
+    required this.id,
+    required this.itemId,
+    required this.reminderId,
+    required this.occurrenceKey,
+    this.slot,
+    required this.scheduledFor,
+    required this.title,
+  });
+
+  /// Stable: the same reminder for the same occurrence and slot always has the
+  /// same key (TX39).
+  final String key;
+
+  /// A deterministic positive 31-bit id derived from [key], for the OS.
+  final int id;
+  final String itemId;
+  final String reminderId;
+
+  /// The occurrence this is for (`Occurrence.key`).
+  final LocalDate occurrenceKey;
+  final String? slot;
+
+  /// When it fires, as a UTC instant.
+  final DateTime scheduledFor;
+  final String title;
+
+  @override
+  String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
+}
+
+/// The key of a notification (TX39): item, occurrence, slot, reminder and,
+/// for a repeat, which repeat.
+String notificationKey(
+  String itemId,
+  LocalDate occurrenceKey, {
+  String? slot,
+  required String reminderId,
+  int repeat = 0,
+}) => '$itemId|${occurrenceKey.toIso()}|${slot ?? '-'}|$reminderId|$repeat';
+
+/// The OS id for a notification key.
+int notificationIdFor(String key) => crc32(key) & 0x7FFFFFFF;
+
+/// A notification the OS currently has scheduled, as remembered in the
+/// `scheduled_notifications` table (TX40).
+class ScheduledNotification {
+  const ScheduledNotification({
+    required this.key,
+    required this.id,
+    required this.reminderId,
+    required this.itemId,
+    required this.occurrenceKey,
+    required this.scheduledFor,
+  });
+
+  final String key;
+  final int id;
+  final String reminderId;
+  final String itemId;
+  final LocalDate occurrenceKey;
+  final DateTime scheduledFor;
+
+  /// The row for `scheduled_notifications`. The row id is the key.
+  Map<String, Object?> toRow() => {
+    'id': key,
+    'notification_key': key,
+    'notification_id': id,
+    'reminder_id': reminderId,
+    'item_id': itemId,
+    'occurrence_key': occurrenceKey.toIso(),
+    'scheduled_for': formatInstant(scheduledFor),
+  };
+
+  factory ScheduledNotification.fromRow(Map<String, Object?> row) =>
+      ScheduledNotification(
+        key: field<String>(row, 'notification_key'),
+        id: field<int>(row, 'notification_id'),
+        reminderId: field<String>(row, 'reminder_id'),
+        itemId: field<String>(row, 'item_id'),
+        occurrenceKey: LocalDate.parse(field<String>(row, 'occurrence_key')),
+        scheduledFor: parseInstant(field<String>(row, 'scheduled_for')),
+      );
+
+  static ScheduledNotification of(PlannedNotification p) =>
+      ScheduledNotification(
+        key: p.key,
+        id: p.id,
+        reminderId: p.reminderId,
+        itemId: p.itemId,
+        occurrenceKey: p.occurrenceKey,
+        scheduledFor: p.scheduledFor,
+      );
+}
+
+/// What to do to the OS to match the plan (TX40).
+class PlanDiff {
+  const PlanDiff({
+    required this.toSchedule,
+    required this.toCancel,
+    required this.unchanged,
+  });
+
+  /// New or changed (a time that moved): schedule these, replacing any with
+  /// the same id.
+  final List<PlannedNotification> toSchedule;
+
+  /// Scheduled but no longer wanted.
+  final List<ScheduledNotification> toCancel;
+
+  /// Already scheduled correctly.
+  final int unchanged;
+}
+
+/// Compares the plan with what the OS has, so only what changed is touched.
+PlanDiff diffPlan(
+  List<PlannedNotification> planned,
+  List<ScheduledNotification> scheduled,
+) {
+  final have = {for (final s in scheduled) s.key: s};
+  final want = {for (final p in planned) p.key};
+  final toSchedule = <PlannedNotification>[];
+  var unchanged = 0;
+  for (final p in planned) {
+    final s = have[p.key];
+    if (s != null && s.scheduledFor == p.scheduledFor) {
+      unchanged++;
+    } else {
+      toSchedule.add(p);
+    }
+  }
+  return PlanDiff(
+    toSchedule: toSchedule,
+    toCancel: [
+      for (final s in scheduled)
+        if (!want.contains(s.key)) s,
+    ],
+    unchanged: unchanged,
+  );
+}
+
+/// The local date of [instant] in [zone].
+LocalDate localDateInZone(DateTime instant, String zone, ZoneResolver zones) {
+  final utc = DateTime.fromMillisecondsSinceEpoch(
+    instant.millisecondsSinceEpoch,
+    isUtc: true,
+  );
+  final local = utc.add(zones.offsetAt(zone, utc));
+  return LocalDate(local.year, local.month, local.day);
+}
+
+/// The instant a local wall-clock time "HH:mm" on [date] is, in [zone]
+/// (TX38). A time that does not exist (the hour skipped when clocks go
+/// forward) lands on the instant the clock jumps over.
+DateTime localToInstant(
+  LocalDate date,
+  String time,
+  String zone,
+  ZoneResolver zones,
+) {
+  final h = int.parse(time.substring(0, 2));
+  final m = int.parse(time.substring(3));
+  final asUtc = DateTime.utc(date.year, date.month, date.day, h, m);
+  var guess = asUtc.subtract(zones.offsetAt(zone, asUtc));
+  // Refine once, in case the offset differs at the guessed instant (a DST edge).
+  guess = asUtc.subtract(zones.offsetAt(zone, guess));
+  return guess;
+}
+
+/// Default reminders for an item's slots: one `atSlot` rule per slot (6.4,
+/// 10.1). The app creates these when the person picks times of day.
+List<Reminder> slotReminders(
+  Item item,
+  ItemVersion version, {
+  required IdGenerator newId,
+  required DateTime now,
+}) => [
+  for (final slot in version.schedule.slots)
+    Reminder(id: newId(), itemId: item.id, rule: AtSlot(slot), updatedAt: now),
+];
+
+/// Plans the notifications to schedule (TX39 to TX43).
+///
+/// Per item and per reminder it plans only the **next** occurrence within
+/// [horizon] (TX41), with its repeats, then keeps the nearest [maxCount]
+/// overall. Re-run it after any change to definitions, entries, pauses,
+/// overrides or settings, after a reboot, and after a zone or time change
+/// (TX42).
+///
+/// - A reminder with `onlyIfUnmet` is suppressed when the occurrence is
+///   completed or skipped (RM2, TX43). A pause or archive silences it
+///   whatever the setting.
+/// - A `snooze` entry holds the reminder until its time (RM3).
+/// - An ignored or dismissed notification has no effect on results (RM4):
+///   nothing here reads delivery state.
+/// - `onTrigger` and `whenUntilDue` reminders belong to v2 and plan nothing.
+/// - Times are wall-clock in the item's zone, so they follow DST (TX38).
+/// - A multi-day period (a weekly quota, a chore) is reminded on its due day.
+///   Once overdue and still unmet, the reminder repeats each day at its time.
+List<PlannedNotification> planReminders({
+  required Iterable<Item> items,
+  required Iterable<Entry> entries,
+  required Iterable<Reminder> reminders,
+  Iterable<Pause> pauses = const [],
+  Iterable<OccurrenceOverride> overrides = const [],
+  UserSettings? settings,
+  required DateTime now,
+  Duration horizon = const Duration(days: 7),
+  int maxCount = 48,
+  required ZoneResolver zones,
+}) {
+  final s = settings ?? UserSettings();
+  final entriesByItem = <String, List<Entry>>{};
+  for (final e in entries) {
+    entriesByItem.putIfAbsent(e.itemId, () => []).add(e);
+  }
+  final remindersByItem = <String, List<Reminder>>{};
+  for (final r in reminders) {
+    remindersByItem.putIfAbsent(r.itemId, () => []).add(r);
+  }
+  final limit = now.add(horizon);
+  final out = <PlannedNotification>[];
+
+  for (final item in items) {
+    final mine = remindersByItem[item.id];
+    if (mine == null || item.versions.isEmpty || isArchived(item.events)) {
+      continue;
+    }
+    final itemEntries = entriesByItem[item.id] ?? const <Entry>[];
+    final today = occurredOnFor(now, item.timezone, zones, s);
+    final localToday = localDateInZone(now, item.timezone, zones);
+    final firstStart = item.versions
+        .map((v) => v.effectiveFrom)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final lastDay = localDateInZone(limit, item.timezone, zones).addDays(1);
+
+    final periods = evaluateItem(
+      item: item,
+      entries: itemEntries,
+      today: today,
+      from: firstStart,
+      to: lastDay,
+      settings: s,
+      pauses: pauses.toList(),
+      overrides: overrides.toList(),
+    );
+    final log = EntryLog(itemEntries);
+    final versionsById = {for (final v in item.versions) v.id: v};
+
+    for (final r in mine) {
+      final candidates = <_Candidate>[];
+      for (final p in periods) {
+        final o = p.occurrence;
+        final res = p.result;
+        final silenced =
+            res.state == PeriodState.skipped &&
+            (res.skipReason == SkipReason.pause ||
+                res.skipReason == SkipReason.archived);
+        if (silenced) continue;
+        if (r.onlyIfUnmet &&
+            (res.state == PeriodState.completed ||
+                res.state == PeriodState.skipped)) {
+          continue;
+        }
+        // Periods already closed without being met are history, not due.
+        if (res.state == PeriodState.failed ||
+            res.state == PeriodState.partial ||
+            res.state == PeriodState.unconfirmed) {
+          continue;
+        }
+        final v = versionsById[o.versionId]!;
+        final when = _timeFor(
+          r.rule,
+          o,
+          v,
+          s,
+          item.timezone,
+          zones,
+          now,
+          localToday,
+          limit,
+        );
+        if (when == null) continue;
+        var at = when.instant;
+        final snoozed = _snoozedUntil(log, o);
+        if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
+        if (!at.isAfter(now) || at.isAfter(limit)) continue;
+        candidates.add(_Candidate(o, when.slot, at));
+      }
+      if (candidates.isEmpty) continue;
+      candidates.sort((a, b) => a.at.compareTo(b.at));
+      final next = candidates.first;
+      final repeats = r.repeat;
+      final count = repeats == null ? 1 : 1 + repeats.times;
+      for (var k = 0; k < count; k++) {
+        final at = k == 0
+            ? next.at
+            : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
+        if (at.isAfter(limit)) break;
+        final key = notificationKey(
+          item.id,
+          next.occurrence.key,
+          slot: next.slot,
+          reminderId: r.id,
+          repeat: k,
+        );
+        out.add(
+          PlannedNotification(
+            key: key,
+            id: notificationIdFor(key),
+            itemId: item.id,
+            reminderId: r.id,
+            occurrenceKey: next.occurrence.key,
+            slot: next.slot,
+            scheduledFor: at,
+            title: item.name,
+          ),
+        );
+      }
+    }
+  }
+
+  out.sort((a, b) {
+    final c = a.scheduledFor.compareTo(b.scheduledFor);
+    return c != 0 ? c : a.key.compareTo(b.key);
+  });
+  return out.length > maxCount ? out.sublist(0, maxCount) : out;
+}
+
+class _Candidate {
+  _Candidate(this.occurrence, this.slot, this.at);
+  final Occurrence occurrence;
+  final String? slot;
+  final DateTime at;
+}
+
+class _When {
+  _When(this.instant, this.slot);
+  final DateTime instant;
+  final String? slot;
+}
+
+/// When [rule] fires for [o], or null if the rule does not apply (v2 kinds).
+_When? _timeFor(
+  ReminderRule rule,
+  Occurrence o,
+  ItemVersion v,
+  UserSettings s,
+  String zone,
+  ZoneResolver zones,
+  DateTime now,
+  LocalDate localToday,
+  DateTime limit,
+) {
+  // The day a multi-day period is reminded on: its due day.
+  var day = o.dueOn ?? o.periodStart;
+  final baseTime = o.slots.isNotEmpty
+      ? slotClock(o.slots.first)
+      : s.defaultReminderTime;
+
+  DateTime at(LocalDate d, String time) => localToInstant(d, time, zone, zones);
+
+  _When build(LocalDate d, String time, {String? slot}) {
+    var instant = at(d, time);
+    // Overdue and still unmet: the next time this reminder comes round.
+    if (!instant.isAfter(now) && d.isBefore(localToday)) {
+      var catchUp = localToday;
+      instant = at(catchUp, time);
+      if (!instant.isAfter(now)) {
+        catchUp = catchUp.addDays(1);
+        instant = at(catchUp, time);
+      }
+    }
+    return _When(instant, slot);
+  }
+
+  switch (rule) {
+    case AtTime():
+      return build(day, rule.time);
+    case AtSlot():
+      if (!o.slots.contains(rule.slot) && o.slots.isNotEmpty) return null;
+      return build(day, slotClock(rule.slot), slot: rule.slot);
+    case RelativeToDue():
+      final base = at(day, baseTime).add(Duration(minutes: rule.offsetMinutes));
+      if (!base.isAfter(now) && day.isBefore(localToday)) {
+        return build(day, baseTime);
+      }
+      return _When(base, null);
+    case DayBefore():
+      day = day.addDays(-1);
+      return build(day, rule.time);
+    case OnTrigger():
+    case WhenUntilDue():
+      return null;
+  }
+}
+
+/// The instant a snooze holds the reminder for [o] until, if any (RM3). A
+/// snooze entry's `occurredAt` is when the reminder comes back.
+DateTime? _snoozedUntil(EntryLog log, Occurrence o) {
+  DateTime? until;
+  for (final e in log.effective) {
+    if (e.op != EntryOp.snooze || e.occurredAt == null) continue;
+    final forThis = e.forPeriod != null
+        ? e.forPeriod == o.key
+        : o.contains(e.occurredOn);
+    if (!forThis) continue;
+    if (until == null || e.occurredAt!.isAfter(until)) until = e.occurredAt;
+  }
+  return until;
+}

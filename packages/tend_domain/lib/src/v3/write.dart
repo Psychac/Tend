@@ -17,10 +17,6 @@ import 'views.dart';
 // Repositories only persist what these return, and refuse anything that comes
 // back with issues (TX17).
 
-/// Makes a new unique id. The domain draws no randomness itself (TX5); the app
-/// passes a UUID v4 generator (TX15).
-typedef IdGenerator = String Function();
-
 /// Who is writing, on which device and when.
 class WriteContext {
   WriteContext({
@@ -79,11 +75,13 @@ String notificationDoneKey(
 /// caller supplies one to make a retry safe.
 String _keyOrNew(WriteContext ctx, String? key) => key ?? ctx.newId();
 
-Visibility _visibilityFor(Item item, Track? track) {
-  if (item.mode == ItemMode.justMe) return Visibility.private;
+EntryVisibility _visibilityFor(Item item, Track? track) {
+  if (item.mode == ItemMode.justMe) return EntryVisibility.private;
   // PV1: rating amounts are private unless explicitly shared.
-  if (track?.measurement.type == MeasureType.rating) return Visibility.private;
-  return Visibility.shared;
+  if (track?.measurement.type == MeasureType.rating) {
+    return EntryVisibility.private;
+  }
+  return EntryVisibility.shared;
 }
 
 Entry _buildEntry(
@@ -101,12 +99,16 @@ Entry _buildEntry(
   EntryLevel? level,
   String? voids,
   String? supersedes,
+  DateTime? at,
+  bool nameOccurrence = false,
 }) {
   final item = view.item;
   final occurredOn = onDate ?? ctx.todayFor(item.timezone);
   // FP2: logging against a period the date is outside of (early or late)
   // names that period.
-  final forPeriod = occurrence.contains(occurredOn) ? null : occurrence.key;
+  final forPeriod = !nameOccurrence && occurrence.contains(occurredOn)
+      ? null
+      : occurrence.key;
   final track = trackId == null
       ? mainTrack(view.version)
       : view.version.tracks.where((t) => t.id == trackId).firstOrNull;
@@ -123,7 +125,7 @@ Entry _buildEntry(
     level: level,
     visibility: _visibilityFor(item, track),
     occurredOn: occurredOn,
-    occurredAt: onDate == null ? ctx.now : null,
+    occurredAt: at ?? (onDate == null ? ctx.now : null),
     recordedAt: ctx.now,
     tz: ctx.deviceZone,
     source: source,
@@ -263,6 +265,31 @@ WriteResult<Entry> skipOccurrence(
     o,
     EntryOp.skip,
     idempotencyKey: idempotencyKey,
+  );
+  return _validated(ctx, view, entry, itemEntries);
+}
+
+/// Snooze (RM3): holds the reminder for [minutes]. The entry's `occurredAt`
+/// is when it comes back, and it names the occurrence so the planner can find
+/// it. It has no effect on evaluation.
+WriteResult<Entry> snoozeOccurrence(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  required int minutes,
+  Occurrence? occurrence,
+  String? idempotencyKey,
+}) {
+  final o = occurrence ?? view.current?.occurrence;
+  if (o == null) return const WriteResult.refused(_noOccurrence);
+  final entry = _buildEntry(
+    ctx,
+    view,
+    o,
+    EntryOp.snooze,
+    idempotencyKey: idempotencyKey,
+    at: ctx.now.add(Duration(minutes: minutes)),
+    nameOccurrence: true,
   );
   return _validated(ctx, view, entry, itemEntries);
 }

@@ -35,7 +35,7 @@ enum EntrySource { manual, increment, timer, calendar, import, integration }
 enum EntryLevel { full, minimum }
 
 /// Who may see an entry (PV1).
-enum Visibility { private, shared }
+enum EntryVisibility { private, shared }
 
 /// Everything the person did (5.1). Append-only: an entry is never edited;
 /// a correction is a `void` plus a new entry that supersedes it (E6).
@@ -53,7 +53,7 @@ class Entry {
     this.slot,
     this.forPeriod,
     this.level,
-    this.visibility = Visibility.private,
+    this.visibility = EntryVisibility.private,
     required this.occurredOn,
     this.occurredAt,
     required this.recordedAt,
@@ -88,7 +88,7 @@ class Entry {
 
   /// Null means full.
   final EntryLevel? level;
-  final Visibility visibility;
+  final EntryVisibility visibility;
 
   /// The tracking date, computed once at write time (T1).
   final LocalDate occurredOn;
@@ -171,7 +171,7 @@ class Entry {
           ? null
           : enumByName(EntryLevel.values, level, 'entry level'),
       visibility: enumByName(
-        Visibility.values,
+        EntryVisibility.values,
         row['visibility'] ?? 'private',
         'visibility',
       ),

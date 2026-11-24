@@ -23,6 +23,10 @@ abstract interface class ZoneResolver {
   Duration offsetAt(String zone, DateTime instant);
 }
 
+/// Makes a new unique id. The domain draws no randomness itself (TX5); the app
+/// passes a UUID v4 generator (TX15).
+typedef IdGenerator = String Function();
+
 /// An instant as text: ISO-8601 UTC with millisecond precision and a `Z`
 /// suffix, so text order equals time order (TX14).
 String formatInstant(DateTime instant) => DateTime.fromMillisecondsSinceEpoch(

@@ -118,6 +118,37 @@ void main() {
         updatedAt: t0,
       ).toRow(),
     ),
+    (
+      'categories',
+      const Category(
+        id: 'c1',
+        name: 'Home',
+        color: '#fff',
+        sortOrder: 2,
+        createdBy: 'u1',
+      ).toRow(),
+    ),
+    ('tags', const Tag(id: 't1', name: 'daily', createdBy: 'u1').toRow()),
+    (
+      'settings',
+      SettingRow(
+        userId: 'u1',
+        key: 'dayStartHour',
+        value: 4,
+        updatedAt: t0,
+      ).toRow(),
+    ),
+    (
+      'scheduled_notifications',
+      ScheduledNotification(
+        key: 'i1|2026-11-19|-|r1|0',
+        id: 123,
+        reminderId: 'r1',
+        itemId: 'i1',
+        occurrenceKey: day,
+        scheduledFor: t0,
+      ).toRow(),
+    ),
   ];
 
   group('row keys match the table columns', () {

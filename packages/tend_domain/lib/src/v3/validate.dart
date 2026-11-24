@@ -65,10 +65,11 @@ List<ValidationIssue> validateEntry(
     add('E4', 'Amount must be zero or more');
   }
 
-  // E7: no entries in the future, within the clock-error tolerance.
+  // E7: no entries in the future, within the clock-error tolerance. A snooze
+  // is the exception: its time is when the reminder comes back (RM3).
   final limit = now.add(settings.futureTolerance);
   final at = entry.occurredAt;
-  if (at != null && at.isAfter(limit)) {
+  if (at != null && at.isAfter(limit) && entry.op != EntryOp.snooze) {
     add('E7', 'The time is in the future');
   }
   if (entry.occurredOn.isAfter(today) && !(at != null && !at.isAfter(limit))) {
