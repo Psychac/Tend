@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'import_screen.dart';
 import 'scope.dart';
+import 'settings_screen.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
@@ -40,6 +42,26 @@ class YouScreen extends StatelessWidget {
             messenger.clearSnackBars();
             messenger.showSnackBar(const SnackBar(content: Text('Copied to the clipboard')));
           },
+        ),
+        const Hairline(indent: Space.margin + 22 + Space.x16),
+        ActionRow(
+          key: const ValueKey('import'),
+          icon: Icons.upload_outlined,
+          title: 'Import',
+          subtitle: 'Add things from an export; safe to do twice',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
+          ),
+        ),
+        const Hairline(indent: Space.margin + 22 + Space.x16),
+        ActionRow(
+          key: const ValueKey('settings'),
+          icon: Icons.tune,
+          title: 'Settings',
+          subtitle: 'Week start, day start, reminders',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+          ),
         ),
         const Hairline(indent: Space.margin + 22 + Space.x16),
         Padding(

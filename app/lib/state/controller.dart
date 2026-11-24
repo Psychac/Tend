@@ -394,6 +394,35 @@ class TendController extends ChangeNotifier {
     return r.require;
   }
 
+  /// Logs that the item was done on an earlier [date] ("I did it yesterday").
+  /// It counts for the period that date falls in, not for today's, so a daily
+  /// item's missed yesterday becomes done and today is untouched. Returns the
+  /// entry so the caller can offer undo, or null if nothing could be written
+  /// (a future date, or a date before the item started).
+  Future<Entry?> markDoneOn(
+    ItemView view,
+    LocalDate date, {
+    num? amount,
+  }) async {
+    final isAsNeeded = view.version.schedule.rule is AsNeeded;
+    Occurrence? occurrence;
+    for (final p in view.periods) {
+      if (p.occurrence.contains(date)) occurrence = p.occurrence;
+    }
+    if (occurrence == null && !isAsNeeded) return null;
+    final r = markDoneCore(
+      _ctx,
+      view,
+      itemEntries: _entriesOf(view.item),
+      occurrence: occurrence,
+      amount: amount,
+      onDate: date,
+    );
+    if (!r.ok) return null;
+    await _append(entries: [r.require]);
+    return r.require;
+  }
+
   WriteResult<Entry> _markDone(ItemView view, {String? slot, num? amount}) =>
       markDoneCore(
         _ctx,
@@ -423,9 +452,89 @@ class TendController extends ChangeNotifier {
     if (r.ok) await _append(entries: [r.require]);
   }
 
+  /// The pause that covers [item] today, or null. An open-ended one has no
+  /// end and can be resumed; one with an end date runs out by itself.
+  Pause? coveringPause(Item item) {
+    Pause? best;
+    for (final p in pauses) {
+      if ((p.itemId == null || p.itemId == item.id) && p.covers(today)) {
+        if (best == null || (best.to != null && p.to == null)) best = p;
+      }
+    }
+    return best;
+  }
+
+  /// Active items that are paused today.
+  List<Item> get pausedItems => [
+    for (final i in activeItems)
+      if (isPaused(i)) i,
+  ];
+
+  // ---- Settings ---------------------------------------------------------
+
+  /// Saves user settings. They affect the future only (T2): stored entry
+  /// dates are never re-bucketed.
+  Future<void> saveSettings(UserSettings next) {
+    final rows = SettingRow.of(userId, next, now);
+    return _commit(
+      TendBackup(
+        categories: _data.categories,
+        tags: _data.tags,
+        items: _data.items,
+        versions: _data.versions,
+        events: _data.events,
+        entries: _data.entries,
+        pauses: _data.pauses,
+        overrides: _data.overrides,
+        reminders: _data.reminders,
+        settings: [
+          for (final r in _data.settings)
+            if (r.userId != userId) r,
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  // ---- Import (XP3) -----------------------------------------------------
+
+  /// Adds the rows of an export that are not here yet. Importing the same file
+  /// twice adds nothing the second time. Throws a [FormatException] with a
+  /// message fit to show if the file cannot be used; nothing is changed then.
+  Future<ImportReport> importText(String text) async {
+    final Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      throw const FormatException('That is not a Tend export file.');
+    }
+    final result = importData(json, existing: _data);
+    final add = result.toAdd;
+    if (!add.isEmpty) {
+      await _commit(
+        TendBackup(
+          categories: [..._data.categories, ...add.categories],
+          tags: [..._data.tags, ...add.tags],
+          items: [..._data.items, ...add.items],
+          versions: [..._data.versions, ...add.versions],
+          events: [..._data.events, ...add.events],
+          entries: [..._data.entries, ...add.entries],
+          pauses: [..._data.pauses, ...add.pauses],
+          overrides: [..._data.overrides, ...add.overrides],
+          reminders: [..._data.reminders, ...add.reminders],
+          // Settings stay as they are: the person's own win over a file's.
+          settings: _data.settings,
+        ),
+      );
+    }
+    return result.report;
+  }
+
   // ---- Pauses -----------------------------------------------------------
 
-  Future<void> pause(Item item) => _commit(
+  /// Pauses an item from today, through [until] if given and open-ended
+  /// otherwise (L2).
+  Future<void> pause(Item item, {LocalDate? until}) => _commit(
     TendBackup(
       categories: _data.categories,
       tags: _data.tags,
@@ -435,7 +544,7 @@ class TendController extends ChangeNotifier {
       entries: _data.entries,
       pauses: [
         ..._data.pauses,
-        pauseItem(_ctx, item: item),
+        pauseItem(_ctx, item: item, until: until),
       ],
       overrides: _data.overrides,
       reminders: _data.reminders,
@@ -472,6 +581,16 @@ WriteResult<Entry> markDoneCore(
   WriteContext ctx,
   ItemView view, {
   required Iterable<Entry> itemEntries,
+  Occurrence? occurrence,
+  LocalDate? onDate,
   String? slot,
   num? amount,
-}) => markDone(ctx, view, itemEntries: itemEntries, slot: slot, amount: amount);
+}) => markDone(
+  ctx,
+  view,
+  itemEntries: itemEntries,
+  occurrence: occurrence,
+  onDate: onDate,
+  slot: slot,
+  amount: amount,
+);

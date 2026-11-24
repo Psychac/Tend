@@ -1,0 +1,449 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tend/main.dart';
+import 'package:tend/state/controller.dart';
+import 'package:tend/state/store.dart';
+import 'package:tend_domain/tend_domain.dart';
+
+/// Tuesday 17 Nov 2026, 09:00 UTC.
+final _t0 = DateTime.utc(2026, 11, 17, 9);
+
+LocalDate d(String iso) => LocalDate.parse(iso);
+
+Preset preset(String id) => presets.firstWhere((p) => p.id == id);
+
+Future<TendController> make({
+  DateTime Function()? clock,
+  TendStore? store,
+}) async {
+  final c = TendController(
+    store: store ?? MemoryStore(),
+    timezone: 'UTC',
+    clock: clock ?? () => _t0,
+  );
+  await c.load();
+  return c;
+}
+
+Future<TendController> pumpApp(
+  WidgetTester tester, {
+  DateTime Function()? clock,
+  MemoryStore? store,
+}) async {
+  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final c = await make(clock: clock, store: store);
+  await tester.pumpWidget(TendApp(controller: c));
+  await tester.pumpAndSettle();
+  return c;
+}
+
+Future<void> openYou(WidgetTester tester) async {
+  await tester.tap(find.text('You').last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openDetail(WidgetTester tester, Item item) async {
+  await tester.tap(find.text('Everything').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('every-${item.id}')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('logging for an earlier day', () {
+    test('a missed day becomes done and today is untouched', () async {
+      var now = _t0;
+      final c = await make(clock: () => now);
+      final item = await c.addFromPreset(preset('walk'));
+      now = DateTime.utc(2026, 11, 18, 9); // the next day
+      final view = c.viewFor(item);
+      expect(view.isDue, isTrue);
+      expect(view.streak.current, 0);
+
+      final e = await c.markDoneOn(view, d('2026-11-17'));
+      expect(e, isNotNull);
+      expect(e!.occurredOn, d('2026-11-17'));
+      expect(e.forPeriod, isNull); // it is inside its own day
+      final after = c.viewFor(item);
+      expect(after.isDue, isTrue); // today's is still to do
+      expect(after.periods.first.result.state, PeriodState.completed);
+      expect(after.streak.current, 1);
+    });
+
+    test('it can be undone', () async {
+      var now = _t0;
+      final c = await make(clock: () => now);
+      final item = await c.addFromPreset(preset('walk'));
+      now = DateTime.utc(2026, 11, 18, 9);
+      final e = (await c.markDoneOn(c.viewFor(item), d('2026-11-17')))!;
+      await c.undo(e);
+      expect(c.viewFor(item).periods.first.result.state, PeriodState.failed);
+    });
+
+    test('a counted item logs the amount for that day', () async {
+      var now = _t0;
+      final c = await make(clock: () => now);
+      final item = await c.addFromPreset(preset('water'));
+      now = DateTime.utc(2026, 11, 18, 9);
+      final e = (await c.markDoneOn(
+        c.viewFor(item),
+        d('2026-11-17'),
+        amount: 8,
+      ))!;
+      expect(e.amount, 8);
+      expect(c.viewFor(item).periods.first.result.state, PeriodState.completed);
+    });
+
+    test('an item with no schedule can be logged for an earlier day', () async {
+      final c = await make();
+      final item = (await c.addItem(
+        name: 'Headache',
+        schedule: const Schedule(AsNeeded()),
+      ))!;
+      final e = await c.markDoneOn(c.viewFor(item), d('2026-11-15'));
+      expect(e, isNotNull);
+      expect(statusLine(c.viewFor(item)), 'Last: 2 days ago');
+    });
+
+    test('a day before the item started is refused', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      expect(await c.markDoneOn(c.viewFor(item), d('2026-11-10')), isNull);
+      expect(c.entries, isEmpty);
+    });
+
+    test('a future day is refused', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      expect(await c.markDoneOn(c.viewFor(item), d('2026-11-20')), isNull);
+    });
+
+    test('a chore done late is recorded against its own period', () async {
+      var now = _t0;
+      final c = await make(clock: () => now);
+      final item = await c.addFromPreset(preset('plants')); // every 3 days
+      now = DateTime.utc(2026, 11, 30, 9);
+      final v = c.viewFor(item);
+      expect(v.isOverdue, isTrue);
+      final e = await c.markDoneOn(v, d('2026-11-25'));
+      expect(e, isNotNull);
+      // Done on the 25th: the next one is due 28 Nov, so still overdue today,
+      // but by fewer days than before.
+      expect(c.viewFor(item).overdueSince, d('2026-11-28'));
+    });
+  });
+
+  group('pausing with an end date', () {
+    test(
+      'an item is paused through the end date and then comes back',
+      () async {
+        var now = _t0;
+        final c = await make(clock: () => now);
+        final item = await c.addFromPreset(preset('walk'));
+        await c.pause(item, until: d('2026-11-19'));
+        expect(c.isPaused(item), isTrue);
+        expect(c.coveringPause(item)!.to, d('2026-11-19'));
+        expect(c.todayRows, isEmpty);
+        expect(c.pausedItems.single.id, item.id);
+
+        now = DateTime.utc(2026, 11, 20, 9);
+        expect(c.isPaused(item), isFalse);
+        expect(c.todayRows, hasLength(1));
+        expect(c.pausedItems, isEmpty);
+      },
+    );
+
+    test(
+      'an open pause can be resumed; one with an end cannot be changed',
+      () async {
+        final c = await make();
+        final a = await c.addFromPreset(preset('walk'));
+        final b = await c.addFromPreset(preset('read'));
+        await c.pause(a);
+        await c.pause(b, until: d('2026-11-30'));
+        expect(c.coveringPause(a)!.to, isNull);
+        await c.resume(a);
+        await c.resume(b);
+        final byItem = {for (final p in c.pauses) p.itemId: p};
+        expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
+        expect(byItem[b.id]!.to, d('2026-11-30')); // untouched (L4)
+      },
+    );
+  });
+
+  group('settings', () {
+    test('they persist and replace the old values', () async {
+      final store = MemoryStore();
+      final c = await make(store: store);
+      await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
+      await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
+      final again = await make(store: store);
+      expect(again.settings.weekStart, DateTime.sunday);
+      expect(again.settings.dayStartHour, 4);
+      // One row per setting, not one per save.
+      final keys = (await store.load()).settings.map((s) => s.key).toList();
+      expect(keys.toSet().length, keys.length);
+    });
+
+    test('a later day start moves today back in the small hours', () async {
+      final c = await make(clock: () => DateTime.utc(2026, 11, 17, 2));
+      expect(c.today, d('2026-11-17'));
+      await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
+      expect(c.today, d('2026-11-16'));
+    });
+
+    test('changing them never re-sorts a day already recorded (T2)', () async {
+      final c = await make(clock: () => DateTime.utc(2026, 11, 17, 2));
+      final item = await c.addFromPreset(preset('walk'));
+      final e = (await c.markDone(c.viewFor(item)))!;
+      expect(e.occurredOn, d('2026-11-17'));
+      await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
+      expect(c.entries.single.occurredOn, d('2026-11-17'));
+    });
+
+    test('the default reminder time is stored', () async {
+      final c = await make();
+      await c.saveSettings(c.settings.copyWith(defaultReminderTime: '07:45'));
+      expect(c.settings.defaultReminderTime, '07:45');
+    });
+  });
+
+  group('import', () {
+    Future<String> sourceExport() async {
+      final src = await make();
+      final item = await src.addFromPreset(preset('water'));
+      await src.markDone(src.viewFor(item));
+      return src.exportJson();
+    }
+
+    test('adds what is not here, once', () async {
+      final text = await sourceExport();
+      final c = await make();
+      final first = await c.importText(text);
+      expect(first.added['items'], 1);
+      expect(first.added['entries'], 1);
+      expect(c.items.single.name, 'Drink water');
+      expect(c.entries, hasLength(1));
+
+      final second = await c.importText(text);
+      expect(second.totalAdded, 0);
+      expect(c.items, hasLength(1));
+      expect(c.entries, hasLength(1));
+    });
+
+    test('importing keeps what is already here', () async {
+      final text = await sourceExport();
+      final c = await make();
+      await c.addFromPreset(preset('walk'));
+      await c.importText(text);
+      expect(c.items.map((i) => i.name), containsAll(['Walk', 'Drink water']));
+    });
+
+    test('the person\'s own settings win over a file\'s', () async {
+      final src = await make();
+      await src.saveSettings(src.settings.copyWith(dayStartHour: 5));
+      final text = src.exportJson();
+      final c = await make();
+      await c.saveSettings(c.settings.copyWith(dayStartHour: 3));
+      await c.importText(text);
+      expect(c.settings.dayStartHour, 3);
+    });
+
+    test('a damaged file is refused and nothing changes', () async {
+      final text = await sourceExport();
+      final c = await make();
+      await c.addFromPreset(preset('walk'));
+      final damaged = text.replaceFirst('Drink water', 'Drink wxter');
+      await expectLater(c.importText(damaged), throwsFormatException);
+      expect(c.items.single.name, 'Walk');
+    });
+
+    test('text that is not JSON, or not Tend, is refused', () async {
+      final c = await make();
+      await expectLater(c.importText('hello'), throwsFormatException);
+      await expectLater(c.importText('{"app":"other"}'), throwsFormatException);
+      await expectLater(c.importText(''), throwsFormatException);
+    });
+
+    test('an empty export imports as nothing', () async {
+      final empty = (await make()).exportJson();
+      final c = await make();
+      final r = await c.importText(empty);
+      expect(r.totalAdded, 0);
+      expect(jsonDecode(empty), isA<Map>());
+    });
+
+    test('imported data survives a reload', () async {
+      final text = await sourceExport();
+      final store = MemoryStore();
+      final c = await make(store: store);
+      await c.importText(text);
+      final again = await make(store: store);
+      expect(again.items.single.name, 'Drink water');
+    });
+  });
+
+  group('screens', () {
+    testWidgets('Settings: week start and day start are saved', (tester) async {
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('The week starts on'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('week-7')));
+      await tester.pumpAndSettle();
+      expect(c.settings.weekStart, DateTime.sunday);
+
+      await tester.tap(find.byKey(const ValueKey('daystart-4')));
+      await tester.pumpAndSettle();
+      expect(c.settings.dayStartHour, 4);
+
+      await tester.tap(find.byKey(const ValueKey('lead-3')));
+      await tester.pumpAndSettle();
+      expect(c.settings.oneOffLeadDays, 3);
+    });
+
+    testWidgets('Import: paste an export and see what was added', (
+      tester,
+    ) async {
+      final src = await make();
+      final item = await src.addFromPreset(preset('gym'));
+      await src.markDone(src.viewFor(item));
+      final text = src.exportJson();
+
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('import')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('import-field')), text);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import-go')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Added 1 thing and 1 entry'), findsOneWidget);
+      expect(c.items.single.name, 'Go to the gym');
+
+      // Again: nothing new.
+      await tester.tap(find.byKey(const ValueKey('import-go')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing new'), findsOneWidget);
+    });
+
+    testWidgets('Import: a bad paste says so and changes nothing', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('import')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('import-field')),
+        'not json',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import-go')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('not a Tend export'), findsOneWidget);
+      expect(c.items, isEmpty);
+    });
+
+    testWidgets('detail: log it for another day', (tester) async {
+      var now = _t0;
+      final c = await pumpApp(tester, clock: () => now);
+      final item = await c.addFromPreset(preset('walk'));
+      now = DateTime.utc(2026, 11, 18, 9);
+      c.refresh();
+      await tester.pumpAndSettle();
+
+      await openDetail(tester, item);
+      await tester.ensureVisible(find.byKey(const ValueKey('log-earlier')));
+      await tester.tap(find.byKey(const ValueKey('log-earlier')));
+      await tester.pumpAndSettle();
+      // The picker opens on yesterday; accept it.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(c.entries.single.occurredOn, d('2026-11-17'));
+      expect(find.textContaining('Logged Walk for yesterday'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(c.entries.last.op, EntryOp.void_);
+    });
+
+    testWidgets('Today menu: edit opens the edit screen, earlier is offered', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await c.addFromPreset(preset('walk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('action-earlier')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('action-edit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsWidgets);
+      expect(find.byKey(const ValueKey('name-field')), findsOneWidget);
+    });
+
+    testWidgets('pause until a day: shown on Today and on the item', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      final item = await c.addFromPreset(preset('walk'));
+      await c.addFromPreset(preset('read'));
+      await tester.pumpAndSettle();
+
+      await openDetail(tester, item);
+      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.byKey(const ValueKey('pause-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pause-until')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK')); // a week from today
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Paused until'), findsWidgets);
+      // It can't be ended early, so there is no Resume.
+      expect(find.text('Resume'), findsNothing);
+      expect(c.coveringPause(item)!.to, d('2026-11-24'));
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Today').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('paused-line')), findsOneWidget);
+      expect(find.textContaining('1 paused: Walk'), findsOneWidget);
+    });
+
+    testWidgets('pause until I resume: resume brings it back', (tester) async {
+      final c = await pumpApp(tester);
+      final item = await c.addFromPreset(preset('walk'));
+      await tester.pumpAndSettle();
+      await openDetail(tester, item);
+      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.byKey(const ValueKey('pause-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pause-open')));
+      await tester.pumpAndSettle();
+      expect(c.isPaused(item), isTrue);
+      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.text('Resume'));
+      await tester.pumpAndSettle();
+      expect(c.isPaused(item), isFalse);
+    });
+
+    testWidgets('everything paused: Today says so instead of all done', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      final item = await c.addFromPreset(preset('walk'));
+      await c.pause(item);
+      await tester.pumpAndSettle();
+      expect(find.text('All done for today'), findsOneWidget);
+      expect(find.textContaining('1 paused: Walk'), findsOneWidget);
+    });
+  });
+}

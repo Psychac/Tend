@@ -29,7 +29,9 @@ class ItemDetailScreen extends StatelessWidget {
     final slots = v.version.schedule.slots;
     final t = context.type;
     final dates = nextDates(v, count: 5);
-    final paused = c.isPaused(item);
+    final cover = c.coveringPause(item);
+    final paused = cover != null;
+    final canResume = cover != null && cover.to == null;
 
     return Scaffold(
       appBar: AppBar(
@@ -66,7 +68,14 @@ class ItemDetailScreen extends StatelessWidget {
             style: t.callout,
           ),
           const SizedBox(height: Space.x4),
-          Text(paused ? 'Paused' : statusLine(v), style: t.subhead),
+          Text(
+            paused
+                ? (cover.to == null
+                      ? 'Paused'
+                      : 'Paused until ${formatDate(cover.to!, c.today)}')
+                : statusLine(v),
+            style: t.subhead,
+          ),
           if (v.info.trackStreak) ...[
             const SizedBox(height: Space.x32),
             Row(
@@ -112,27 +121,31 @@ class ItemDetailScreen extends StatelessWidget {
             ],
           ],
           const SizedBox(height: Space.x40),
+          TendButton(
+            key: const ValueKey('log-earlier'),
+            label: 'I did it on another day',
+            tone: TendButtonTone.secondary,
+            onPressed: () => logEarlier(context, v),
+          ),
+          const SizedBox(height: Space.x12),
           Row(
             children: [
-              Expanded(
-                child: TendButton(
-                  label: paused ? 'Resume' : 'Pause',
-                  tone: TendButtonTone.quiet,
-                  onPressed: () {
-                    if (paused) {
-                      c.resume(item);
-                    } else {
-                      c.pause(item);
-                      showUndo(
-                        context,
-                        'Paused ${item.name}',
-                        () => c.resume(item),
-                      );
-                    }
-                  },
+              if (!paused || canResume)
+                Expanded(
+                  child: TendButton(
+                    key: const ValueKey('pause-button'),
+                    label: canResume ? 'Resume' : 'Pause',
+                    tone: TendButtonTone.quiet,
+                    onPressed: () {
+                      if (canResume) {
+                        c.resume(item);
+                      } else {
+                        pauseFlow(context, item);
+                      }
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.x12),
+              if (!paused || canResume) const SizedBox(width: Space.x12),
               Expanded(
                 child: TendButton(
                   label: 'Archive',

@@ -1,0 +1,126 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'scope.dart';
+import 'tokens.dart';
+import 'widgets.dart';
+
+/// Import a Tend export by pasting it (XP3). Safe to repeat: rows already here
+/// are skipped. A file that is damaged, from a newer app or not a Tend export
+/// is refused with a plain message and nothing changes.
+class ImportScreen extends StatefulWidget {
+  const ImportScreen({super.key});
+
+  @override
+  State<ImportScreen> createState() => _ImportScreenState();
+}
+
+class _ImportScreenState extends State<ImportScreen> {
+  final _text = TextEditingController();
+  String? _message;
+  bool _error = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) setState(() => _text.text = data!.text!);
+  }
+
+  Future<void> _import() async {
+    final c = TendScope.of(context);
+    setState(() => _busy = true);
+    try {
+      final r = await c.importText(_text.text);
+      final added = r.added['items'] ?? 0;
+      final entries = r.added['entries'] ?? 0;
+      setState(() {
+        _error = false;
+        _message = r.totalAdded == 0
+            ? 'Nothing new: everything in this file is already here.'
+            : 'Added $added ${added == 1 ? 'thing' : 'things'} and '
+                  '$entries ${entries == 1 ? 'entry' : 'entries'}. '
+                  '${r.totalSkipped} already here.';
+      });
+    } on FormatException catch (e) {
+      setState(() {
+        _error = true;
+        _message = e.message;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    return Scaffold(
+      appBar: AppBar(title: Text('Import', style: t.headline)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x16,
+          Space.margin,
+          Space.x48,
+        ),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          Text(
+            'Paste something you exported from Tend. Anything already here '
+            'is skipped, so it is safe to do twice.',
+            style: t.subhead,
+          ),
+          const SizedBox(height: Space.x16),
+          TextField(
+            key: const ValueKey('import-field'),
+            controller: _text,
+            minLines: 6,
+            maxLines: 12,
+            decoration: const InputDecoration(hintText: 'Paste here'),
+            onChanged: (_) => setState(() => _message = null),
+          ),
+          const SizedBox(height: Space.x12),
+          Row(
+            children: [
+              Expanded(
+                child: TendButton(
+                  key: const ValueKey('import-paste'),
+                  label: 'Paste from clipboard',
+                  tone: TendButtonTone.quiet,
+                  onPressed: _paste,
+                ),
+              ),
+              const SizedBox(width: Space.x12),
+              Expanded(
+                child: TendButton(
+                  key: const ValueKey('import-go'),
+                  label: 'Import',
+                  onPressed: _busy || _text.text.trim().isEmpty
+                      ? null
+                      : _import,
+                ),
+              ),
+            ],
+          ),
+          if (_message != null) ...[
+            const SizedBox(height: Space.x16),
+            Text(
+              _message!,
+              key: const ValueKey('import-result'),
+              style: t.subhead.copyWith(
+                color: _error ? colors.ink : colors.inkSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

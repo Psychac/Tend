@@ -65,6 +65,10 @@ class TodayScreen extends StatelessWidget {
     }
     final active = c.activeItems;
     if (active.isEmpty) return const _FirstRun();
+    final paused = c.pausedItems;
+    final pausedLine = paused.isEmpty
+        ? null
+        : '${paused.length} paused: ${paused.map((i) => i.name).join(', ')}';
 
     final entries = c.todayRows;
     final eyebrow = _dateLine(c.today);
@@ -73,11 +77,13 @@ class TodayScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ScreenHeader(eyebrow: eyebrow, title: 'Today'),
-          const Expanded(
+          Expanded(
             child: EmptyState(
               icon: Icons.eco_outlined,
               title: 'All done for today',
-              body: 'Nothing else needs you. Enjoy the rest of your day.',
+              body: pausedLine == null
+                  ? 'Nothing else needs you. Enjoy the rest of your day.'
+                  : 'Nothing else needs you. $pausedLine.',
             ),
           ),
         ],
@@ -116,6 +122,17 @@ class TodayScreen extends StatelessWidget {
           countUnit: left == 1 ? 'thing left' : 'things left',
         ),
         ...children,
+        if (pausedLine != null)
+          Padding(
+            key: const ValueKey('paused-line'),
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x32,
+              Space.margin,
+              0,
+            ),
+            child: Text(pausedLine, style: context.type.subhead),
+          ),
       ],
     );
   }
@@ -287,9 +304,21 @@ Future<void> _showActions(BuildContext context, TodayRow row) async {
               onTap: () => Navigator.pop(ctx, 'skip'),
             ),
             ActionRow(
+              key: const ValueKey('action-earlier'),
+              icon: Icons.history,
+              title: 'I did it on another day',
+              onTap: () => Navigator.pop(ctx, 'earlier'),
+            ),
+            ActionRow(
               icon: Icons.pause_outlined,
               title: 'Pause',
               onTap: () => Navigator.pop(ctx, 'pause'),
+            ),
+            ActionRow(
+              key: const ValueKey('action-edit'),
+              icon: Icons.edit_outlined,
+              title: 'Edit',
+              onTap: () => Navigator.pop(ctx, 'edit'),
             ),
             ActionRow(
               icon: Icons.open_in_new,
@@ -302,15 +331,20 @@ Future<void> _showActions(BuildContext context, TodayRow row) async {
     ),
   );
   if (action == null || !context.mounted) return;
-  final c = TendScope.of(context);
   switch (action) {
     case 'skip':
       await skipWithUndo(context, view);
+    case 'earlier':
+      await logEarlier(context, view);
+    case 'edit':
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AddItemScreen(existing: item),
+          fullscreenDialog: true,
+        ),
+      );
     case 'pause':
-      await c.pause(item);
-      if (context.mounted) {
-        showUndo(context, 'Paused ${item.name}', () => c.resume(item));
-      }
+      await pauseFlow(context, item);
     case 'open':
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -325,69 +359,11 @@ Future<void> _showActions(BuildContext context, TodayRow row) async {
 Future<void> _enterAmount(BuildContext context, TodayRow row) async {
   final c = TendScope.of(context);
   final unit = unitOf(row.view);
-  final amount = await showModalBottomSheet<num>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => _AmountSheet(unit: unit),
-  );
+  final amount = await askAmount(context, unit);
   if (amount == null || amount <= 0) return;
   final entry = await c.markDone(row.view, slot: row.slot, amount: amount);
   if (entry == null || !context.mounted) return;
   showUndo(context, 'Added $amount $unit', () => c.undo(entry));
-}
-
-class _AmountSheet extends StatefulWidget {
-  const _AmountSheet({required this.unit});
-  final String unit;
-
-  @override
-  State<_AmountSheet> createState() => _AmountSheetState();
-}
-
-class _AmountSheetState extends State<_AmountSheet> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          Space.margin,
-          Space.x4,
-          Space.margin,
-          Space.x16 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('How many ${widget.unit}?', style: context.type.title2),
-            const SizedBox(height: Space.x16),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              style: context.type.title3,
-              onSubmitted: (v) => Navigator.pop(context, num.tryParse(v)),
-            ),
-            const SizedBox(height: Space.x16),
-            TendButton(
-              label: 'Add',
-              onPressed: () =>
-                  Navigator.pop(context, num.tryParse(_controller.text)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// Empty first run: teach with presets, not a blank list.
