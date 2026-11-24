@@ -7,6 +7,7 @@ import 'counting.dart';
 import 'custom_schedule_sheet.dart';
 import 'scope.dart';
 import 'tokens.dart';
+import 'typed_schedule.dart';
 import 'widgets.dart';
 
 /// Add (or edit) an item: What? When? Save. Everything else is under
@@ -355,6 +356,17 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   },
                 ),
               ],
+            ),
+            const SizedBox(height: Space.x8),
+            TextField(
+              key: const ValueKey('typed-schedule'),
+              decoration: const InputDecoration(
+                hintText: 'Or type it: every 3 days, 3 times a week',
+              ),
+              onChanged: (text) {
+                final parsed = parseTypedSchedule(text, c.today);
+                if (parsed != null) setState(() => _when = parsed);
+              },
             ),
             const SizedBox(height: Space.x16),
             _Preview(when: when, schedule: _schedule(when), tracks: _tracks(when)),

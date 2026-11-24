@@ -115,7 +115,7 @@ The order is indicative; trial results decide it.
 
 - `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 538 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
 - `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, set-once pause ends, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 118 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 73 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `app/`: the Flutter app, on the v3 domain. 75 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
 **Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
@@ -154,6 +154,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - Item detail: schedule sentence, status line, next 5 dates, 4-week grid for items with a streak, best streak, Edit, Pause or Resume, Archive with undo.
 - Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, a visible Time of day row, Save. More options holds count target and unit, and grace days. Editing appends a version only when what the item expects changed.
 - Custom schedule sheet: Every N units (fixed dates or from when last done), On days, N times a week or month, Just log.
+- Add screen: a typed schedule field ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily") that is read into the schedule and echoed back as the preview sentence; anything else is ignored and the quick picks stay.
 - Today row menu: Enter an amount (counts), Skip, I did it on another day, Pause, Edit, Open. A quiet line at the bottom of Today names what is paused, and an "All done" screen mentions it too.
 - I did it on another day: from the item page or the Today row menu. Pick a day in the last 60; it counts for the period that day falls in (so a missed daily becomes done and today is untouched), asks how many for counted items, and offers Undo.
 - Pause: until I resume, or until a day. A pause with an end date runs out by itself and cannot be ended early (spec L4: an end is set once).
@@ -179,8 +180,7 @@ How the spec was filled where it was silent (change any of these in one place):
 **Can be done here (not started)**
 
 - Export as a saved file, and picking a file to import. Both need a file plugin that has to be tried on a real device; today export copies to the clipboard and import is a paste.
-- Settings still to add: notifications (needs Android), default grace.
-- Typed schedules echoed back as the sentence (a Should).
+- Settings still to add: notifications (needs Android). Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
 - The Custom editor is stepper and chip controls, not the "tappable sentence". Decide whether to change it.
 - Recent 4-week grid is shown only for items with a streak and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
