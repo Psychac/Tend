@@ -1,0 +1,52 @@
+import 'package:tend_domain/tend_domain.dart';
+
+/// The track an item counts on, if it is counted rather than just checked:
+/// a count, amount or duration with a target.
+Track? countedTrack(ItemView view) {
+  final t = mainTrack(view.version);
+  if (t == null) return null;
+  return switch (t.measurement.type) {
+    MeasureType.count ||
+    MeasureType.quantity ||
+    MeasureType.duration => t,
+    _ => null,
+  };
+}
+
+/// Whether one tap on this item's row adds to a count ("Add one") rather than
+/// ticking it done. A row for one slot of an item due several times a day is
+/// always a tick: it finishes that slot.
+bool countsEachTap(ItemView view, {String? slot}) =>
+    slot == null && countedTrack(view) != null;
+
+/// The word for what is counted: "glasses", or "times" when none was set.
+String unitOf(ItemView view) =>
+    countedTrack(view)?.measurement.unit ?? 'times';
+
+/// The track for "N times a week": a count with a target of [times], one tap
+/// adds one (spec S2).
+Track quotaTrack(int times) => Track(
+  id: 'main',
+  measurement: const Measurement(MeasureType.count, step: 1),
+  target: Target(Comparator.atLeast, times),
+  inputMethod: InputMethod.increment,
+);
+
+/// The track for "count a number each time": an amount with a unit and a
+/// target, one tap adds one.
+Track amountTrack(num target, String unit) => Track(
+  id: 'main',
+  measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
+  target: Target(Comparator.atLeast, target),
+  inputMethod: InputMethod.increment,
+);
+
+/// The track for an item due several times a day that is only checked: it is
+/// done once per slot, so it counts to the number of slots (spec section 16,
+/// "meds twice daily").
+Track perSlotTrack(int slots) => Track(
+  id: 'main',
+  measurement: const Measurement(MeasureType.count, step: 1),
+  target: Target(Comparator.atLeast, slots),
+  inputMethod: InputMethod.increment,
+);

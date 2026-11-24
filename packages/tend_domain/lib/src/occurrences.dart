@@ -1,4 +1,4 @@
-import '../local_date.dart';
+import 'local_date.dart';
 import 'entry.dart';
 import 'item.dart';
 import 'schedule.dart';

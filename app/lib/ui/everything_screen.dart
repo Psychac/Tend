@@ -23,7 +23,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
     final t = context.type;
     final q = _query.trim().toLowerCase();
     final all = c.everything;
-    final states = all.where((s) => q.isEmpty || s.item.name.toLowerCase().contains(q)).toList();
+    final states = all.where((v) => q.isEmpty || v.item.name.toLowerCase().contains(q)).toList();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 120),
@@ -74,7 +74,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
           ),
         for (var i = 0; i < states.length; i++) ...[
           if (i > 0) const Hairline(),
-          _EverythingRow(state: states[i]),
+          _EverythingRow(view: states[i]),
         ],
       ],
     );
@@ -82,16 +82,16 @@ class _EverythingScreenState extends State<EverythingScreen> {
 }
 
 class _EverythingRow extends StatelessWidget {
-  const _EverythingRow({required this.state});
-  final ItemState state;
+  const _EverythingRow({required this.view});
+  final ItemView view;
 
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final t = context.type;
-    final item = state.item;
-    final sentence = scheduleSentence(item.schedule);
-    final line = c.isPaused(item) ? 'Paused · $sentence' : '$sentence · ${statusLine(state)}';
+    final item = view.item;
+    final sentence = versionSentence(view.version);
+    final line = c.isPaused(item) ? 'Paused · $sentence' : '$sentence · ${statusLine(view)}';
     return Pressable(
       key: ValueKey('every-${item.id}'),
       pressedScale: 1,

@@ -1,0 +1,365 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tend/state/controller.dart';
+import 'package:tend/state/store.dart';
+import 'package:tend/state/zones.dart';
+import 'package:tend_domain/tend_domain.dart';
+
+/// Tuesday 17 Nov 2026, 09:00 UTC.
+final _t0 = DateTime.utc(2026, 11, 17, 9);
+
+Future<TendController> make({
+  DateTime Function()? clock,
+  TendStore? store,
+  String timezone = 'UTC',
+}) async {
+  final c = TendController(
+    store: store ?? MemoryStore(),
+    timezone: timezone,
+    clock: clock ?? () => _t0,
+  );
+  await c.load();
+  return c;
+}
+
+Preset preset(String id) => presets.firstWhere((p) => p.id == id);
+
+void main() {
+  group('time zones (TX35)', () {
+    test('old zone names resolve and unknown ones fall back to UTC', () {
+      expect(canonicalZone('Asia/Calcutta'), 'Asia/Kolkata');
+      expect(canonicalZone('Mars/Olympus'), 'UTC');
+      expect(canonicalZone('Europe/London'), 'Europe/London');
+    });
+
+    test('the resolver gives real offsets, including daylight saving', () {
+      const z = DeviceZones();
+      expect(
+        z.offsetAt('Asia/Kolkata', _t0),
+        const Duration(hours: 5, minutes: 30),
+      );
+      expect(
+        z.offsetAt('Europe/London', DateTime.utc(2026, 7, 1)),
+        const Duration(hours: 1),
+      );
+      expect(
+        z.offsetAt('Europe/London', DateTime.utc(2026, 12, 1)),
+        Duration.zero,
+      );
+    });
+
+    test('today follows the device zone', () async {
+      final late = DateTime.utc(2026, 11, 17, 20);
+      final c = await make(clock: () => late, timezone: 'Asia/Kolkata');
+      expect(c.today, LocalDate(2026, 11, 18));
+    });
+  });
+
+  group('items', () {
+    test('a preset adds an item, its version and slot reminders', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      expect(c.items.single.id, item.id);
+      expect(c.items.single.versions, hasLength(1));
+      expect(c.activeItems, hasLength(1));
+    });
+
+    test('a quota item counts to its target', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('gym'));
+      var v = c.viewFor(item);
+      expect(statusLine(v), '0 of 3 this week');
+      await c.markDone(v);
+      v = c.viewFor(item);
+      expect(statusLine(v), '1 of 3 this week');
+      await c.markDone(v);
+      await c.markDone(c.viewFor(item));
+      expect(c.viewFor(item).isDue, isFalse); // met: nothing left this week
+    });
+
+    test('a "just log" item is logged without ever being due', () async {
+      final c = await make();
+      final item = (await c.addItem(
+        name: 'Headache',
+        schedule: const Schedule(AsNeeded()),
+      ))!;
+      expect(c.todayRows, isEmpty);
+      final e = await c.markDone(c.viewFor(item));
+      expect(e, isNotNull);
+      expect(statusLine(c.viewFor(item)), 'Last: today');
+    });
+
+    test('a refused definition adds nothing', () async {
+      final c = await make();
+      final item = await c.addItem(
+        name: 'Bad',
+        schedule: const Schedule(Weekdays({})),
+      );
+      expect(item, isNull);
+      expect(c.items, isEmpty);
+    });
+
+    test('archive hides an item everywhere and undo brings it back', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      expect(c.todayRows, hasLength(1));
+      await c.archive(item);
+      expect(c.activeItems, isEmpty);
+      expect(c.todayRows, isEmpty);
+      expect(c.everything, isEmpty);
+      expect(c.entries, isEmpty); // nothing was deleted
+      await c.unarchive(item);
+      expect(c.activeItems, hasLength(1));
+      expect(c.todayRows, hasLength(1));
+    });
+
+    test('pause takes an item off Today and resume puts it back', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      await c.pause(item);
+      expect(c.isPaused(item), isTrue);
+      expect(c.todayRows, isEmpty);
+      await c.resume(item);
+      expect(c.isPaused(item), isFalse);
+      expect(c.todayRows, hasLength(1));
+    });
+
+    test('doneDays lists the days with a completion', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      await c.markDone(c.viewFor(item));
+      expect(c.doneDays(item), {LocalDate(2026, 11, 17)});
+    });
+  });
+
+  group('editing (V1 to V3)', () {
+    test('renaming changes no version', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      final v = c.items.single.versions.single;
+      await c.updateItem(
+        item,
+        name: 'Long walk',
+        schedule: v.schedule,
+        tracks: v.tracks,
+        policy: v.policy,
+      );
+      expect(c.items.single.name, 'Long walk');
+      expect(c.items.single.versions, hasLength(1));
+    });
+
+    test(
+      'changing the schedule appends a version and keeps the old one',
+      () async {
+        final c = await make();
+        final item = await c.addFromPreset(preset('walk'));
+        final first = c.items.single.versions.single;
+        final ok = await c.updateItem(
+          item,
+          name: 'Walk',
+          schedule: const Schedule(Weekdays({1, 3})),
+        );
+        expect(ok, isTrue);
+        final versions = c.items.single.versions;
+        expect(versions, hasLength(2));
+        expect(versions.first.toRow(), first.toRow()); // never changed
+        expect(versions.last.schedule.rule, const Weekdays({1, 3}));
+      },
+    );
+
+    test('an edit that is refused changes nothing', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      final ok = await c.updateItem(
+        item,
+        name: 'Walk',
+        schedule: const Schedule(Weekdays({})),
+      );
+      expect(ok, isFalse);
+      expect(c.items.single.versions, hasLength(1));
+    });
+
+    test(
+      'a weekly edit starts next week and leaves this week as it was',
+      () async {
+        final c = await make();
+        final item = await c.addFromPreset(preset('gym'));
+        await c.updateItem(
+          item,
+          name: 'Go to the gym',
+          schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+          tracks: [
+            Track(
+              id: 'main',
+              measurement: const Measurement(MeasureType.count, step: 1),
+              target: const Target(Comparator.atLeast, 5),
+              inputMethod: InputMethod.increment,
+            ),
+          ],
+        );
+        final v = c.items.single.versions;
+        expect(v.last.effectiveFrom, LocalDate(2026, 11, 23)); // next Monday
+        // This week is still judged by the old target of 3.
+        expect(statusLine(c.viewFor(c.items.single)), '0 of 3 this week');
+      },
+    );
+
+    test(
+      'adding slots makes slot reminders, and editing replaces them',
+      () async {
+        final c = await make();
+        final item = (await c.addItem(
+          name: 'Meds',
+          schedule: Schedule(
+            const Weekdays({1, 2, 3, 4, 5, 6, 7}),
+            slots: const ['morning', 'evening'],
+          ),
+        ))!;
+        // The reminders are in the saved data (exported), one per slot.
+        final json = jsonDecode(c.exportJson()) as Map<String, dynamic>;
+        expect((json['data'] as Map)['reminders'] as List, hasLength(2));
+
+        await c.updateItem(
+          item,
+          name: 'Meds',
+          schedule: Schedule(
+            const Weekdays({1, 2, 3, 4, 5, 6, 7}),
+            slots: const ['08:00'],
+          ),
+        );
+        final after = jsonDecode(c.exportJson()) as Map<String, dynamic>;
+        expect((after['data'] as Map)['reminders'] as List, hasLength(1));
+      },
+    );
+  });
+
+  group('undo (E5)', () {
+    test('undo retracts the entry and the item is due again', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      final e = (await c.markDone(c.viewFor(item)))!;
+      expect(c.viewFor(item).isDue, isFalse);
+      await c.undo(e);
+      expect(c.viewFor(item).isDue, isTrue);
+      expect(c.entries, hasLength(2)); // the void is an entry
+      expect(c.entries.last.op, EntryOp.void_);
+    });
+
+    test('completing an overdue chore then undoing restores it', () async {
+      final c = await make(clock: () => DateTime.utc(2026, 11, 17, 9));
+      final item = await c.addFromPreset(preset('bedsheets'));
+      // Two weeks later it is due, then overdue.
+      final later = await make(
+        store: MemoryStore(
+          TendBackup.of(
+            items: c.items,
+            entries: c.entries,
+            reminders: const [],
+          ),
+        ),
+        clock: () => DateTime.utc(2026, 12, 20, 9),
+      );
+      final v = later.viewFor(later.items.single);
+      expect(v.isOverdue, isTrue);
+      final e = (await later.markDone(v))!;
+      expect(later.viewFor(later.items.single).isOverdue, isFalse);
+      await later.undo(e);
+      expect(later.viewFor(later.items.single).isOverdue, isTrue);
+      expect(item.id, later.items.single.id);
+    });
+  });
+
+  group('storage and export', () {
+    test('what one session saves the next loads', () async {
+      final store = MemoryStore();
+      final c = await make(store: store);
+      final item = await c.addFromPreset(preset('water'));
+      await c.markDone(c.viewFor(item));
+      final again = await make(store: store);
+      expect(again.items.single.name, 'Drink water');
+      expect(again.entries, hasLength(1));
+    });
+
+    test('PrefsStore saves as an export and loads it back', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = PrefsStore();
+      final c = await make(store: store);
+      final item = await c.addFromPreset(preset('gym'));
+      await c.markDone(c.viewFor(item));
+
+      final again = await make(store: PrefsStore());
+      expect(again.items.single.name, 'Go to the gym');
+      expect(again.entries, hasLength(1));
+      expect(statusLine(again.viewFor(again.items.single)), '1 of 3 this week');
+    });
+
+    test('a damaged save is refused rather than half read', () async {
+      SharedPreferences.setMockInitialValues({});
+      final c = await make(store: PrefsStore());
+      await c.addFromPreset(preset('walk'));
+      final prefs = await SharedPreferences.getInstance();
+      final text = prefs.getString('tend.data.v2')!;
+      await prefs.setString('tend.data.v2', text.replaceFirst('Walk', 'Wxlk'));
+      expect(() => PrefsStore().load(), throwsFormatException);
+    });
+
+    test('export is valid JSON that imports back to the same data', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('water'));
+      await c.markDone(c.viewFor(item));
+      final result = importData(jsonDecode(c.exportJson()));
+      expect(result.toAdd.items.single.name, 'Drink water');
+      expect(result.toAdd.entries, hasLength(1));
+    });
+
+    test('export with no items is valid', () async {
+      final c = await make();
+      final result = importData(jsonDecode(c.exportJson()));
+      expect(result.report.totalAdded, 0);
+    });
+
+    test('a failed save keeps the change on screen until retried', () async {
+      final store = _Flaky();
+      final c = await make(store: store);
+      await c.addFromPreset(preset('walk'));
+      expect(c.saveFailed, isTrue);
+      expect(c.items, hasLength(1));
+      store.fail = false;
+      await c.retrySave();
+      expect(c.saveFailed, isFalse);
+      expect((await store.load()).items, hasLength(1));
+    });
+  });
+
+  group('preview', () {
+    test('the next dates of a draft schedule', () async {
+      final c = await make();
+      final dates = c.previewDates(
+        Schedule(Every(1, EveryUnit.week, LocalDate(2026, 11, 17))),
+        count: 3,
+      );
+      expect(dates, [
+        LocalDate(2026, 11, 17),
+        LocalDate(2026, 11, 24),
+        LocalDate(2026, 12, 1),
+      ]);
+    });
+
+    test('an invalid draft previews nothing', () async {
+      final c = await make();
+      expect(c.previewDates(const Schedule(Weekdays({}))), isEmpty);
+    });
+  });
+}
+
+class _Flaky extends MemoryStore {
+  bool fail = true;
+
+  @override
+  Future<void> save(TendBackup data) async {
+    if (fail) throw StateError('disk full');
+    return super.save(data);
+  }
+}

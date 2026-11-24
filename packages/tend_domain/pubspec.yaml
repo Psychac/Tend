@@ -1,13 +1,10 @@
 name: tend_domain
-description: Pure-Dart domain for Tend (schedules, windows, outcomes and streaks).
+description: Pure-Dart domain for Tend (items, versions, entries, schedules, evaluation, views, reminders, export).
 version: 0.1.0
 publish_to: none
 
 environment:
   sdk: ^3.14.0
-
-dependencies:
-  timezone: ^0.10.0
 
 dev_dependencies:
   lints: ^6.0.0

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 final base = DateTime.utc(2026, 11, 19, 8, 0);

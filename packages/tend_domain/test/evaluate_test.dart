@@ -1,4 +1,4 @@
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 final t0 = DateTime.utc(2026, 11, 1);
@@ -497,6 +497,43 @@ void main() {
         ]),
         isFalse,
       );
+    });
+
+    test('L1 restoring on the day it was archived leaves no archived day', () {
+      ItemEvent ev(String id, ItemEventKind k, int sec) => ItemEvent(
+        id: id,
+        itemId: 'i1',
+        kind: k,
+        onDate: d('2026-11-10'),
+        recordedAt: t0.add(Duration(seconds: sec)),
+        userId: 'u',
+      );
+      final spans = archivedSpans([
+        ev('a', ItemEventKind.archive, 1),
+        ev('b', ItemEventKind.restore, 2),
+      ]);
+      expect(spans, isEmpty);
+    });
+
+    test('L1 archive and restore in the same instant: the later one wins', () {
+      ItemEvent ev(String id, ItemEventKind k) => ItemEvent(
+        id: id,
+        itemId: 'i1',
+        kind: k,
+        onDate: d('2026-11-01'),
+        recordedAt: t0,
+        userId: 'u',
+      );
+      // Ids sort the other way round on purpose: order given decides.
+      final archive = ev('z', ItemEventKind.archive);
+      final restore = ev('a', ItemEventKind.restore);
+      expect(isArchived([archive, restore]), isFalse);
+      expect(isArchived([restore, archive]), isTrue);
+      expect(
+        archivedSpans([archive, restore]),
+        isEmpty,
+      ); // same day: no archived day
+      expect(archivedSpans([restore, archive]).single.to, isNull);
     });
 
     test('L5 goal status events do not affect archive state', () {

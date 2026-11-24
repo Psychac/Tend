@@ -1,4 +1,4 @@
-import '../local_date.dart';
+import 'local_date.dart';
 import 'core.dart';
 
 /// What an entry does (5.2).

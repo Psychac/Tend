@@ -12,7 +12,7 @@ class YouScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final t = context.type;
-    final active = c.items.where((i) => i.archivedAt == null).length;
+    final active = c.activeItems.length;
     return ListView(
       padding: const EdgeInsets.only(bottom: 120),
       children: [

@@ -1,11 +1,27 @@
-/// Pure-Dart domain for Tend. No Flutter imports.
+/// Pure-Dart domain for Tend, to domain spec v3. No Flutter, no clock, no
+/// time zone database and no I/O: time arrives as a `Clock` and a
+/// `ZoneResolver`, so the same inputs give the same results on any device.
 library;
 
-export 'src/derive.dart';
-export 'src/due.dart';
-export 'src/export.dart';
 export 'src/local_date.dart';
-export 'src/model.dart';
+export 'src/core.dart';
+export 'src/entry.dart';
+export 'src/export.dart';
+export 'src/evaluate.dart';
+export 'src/item.dart';
+export 'src/policy.dart';
+export 'src/measure.dart';
+export 'src/occurrences.dart';
+export 'src/organization.dart';
+export 'src/planning.dart';
 export 'src/presets.dart';
+export 'src/reminder.dart';
+export 'src/schedule.dart';
 export 'src/sentence.dart';
+export 'src/settings.dart';
 export 'src/slots.dart';
+export 'src/time.dart';
+export 'src/track.dart';
+export 'src/validate.dart';
+export 'src/views.dart';
+export 'src/write.dart';

@@ -15,7 +15,7 @@ class ItemDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final item = c.itemById(itemId);
-    if (item == null || item.archivedAt != null) {
+    if (item == null || isArchived(item.events)) {
       return Scaffold(
         appBar: AppBar(),
         body: const EmptyState(
@@ -25,9 +25,10 @@ class ItemDetailScreen extends StatelessWidget {
         ),
       );
     }
-    final s = c.stateFor(item);
+    final v = c.viewFor(item);
+    final slots = v.version.schedule.slots;
     final t = context.type;
-    final dates = nextDates(item, facts: c.facts, today: c.today, count: 5);
+    final dates = nextDates(v, count: 5);
     final paused = c.isPaused(item);
 
     return Scaffold(
@@ -59,23 +60,21 @@ class ItemDetailScreen extends StatelessWidget {
           const SizedBox(height: Space.x8),
           Text(
             [
-              scheduleSentence(item.schedule),
-              if (item.activeSlots.isNotEmpty)
-                slotsSentence(item.activeSlots).toLowerCase(),
+              versionSentence(v.version),
+              if (slots.isNotEmpty) slotsSentence(slots).toLowerCase(),
             ].join(', '),
             style: t.callout,
           ),
           const SizedBox(height: Space.x4),
-          Text(paused ? 'Paused' : statusLine(s), style: t.subhead),
-          if (item.schedule is IntervalSchedule ||
-              item.schedule is PerPeriodSchedule) ...[
+          Text(paused ? 'Paused' : statusLine(v), style: t.subhead),
+          if (v.info.trackStreak) ...[
             const SizedBox(height: Space.x32),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 RollingText(
-                  '${s.streak.best}',
+                  '${v.streak.best}',
                   style: t.numeral.copyWith(fontSize: 40, height: 1),
                 ),
                 const SizedBox(width: Space.x8),
@@ -83,7 +82,7 @@ class ItemDetailScreen extends StatelessWidget {
               ],
             ),
           ],
-          if (isFrequent(item.schedule)) ...[
+          if (v.info.trackStreak) ...[
             const SectionLabel('Last 4 weeks'),
             const SizedBox(height: Space.x12),
             Padding(

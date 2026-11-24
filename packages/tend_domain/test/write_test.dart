@@ -1,4 +1,4 @@
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 LocalDate d(String iso) => LocalDate.parse(iso);
@@ -544,6 +544,59 @@ void main() {
         slot: 'evening',
       ).require;
       expect(e.slot, 'evening');
+    });
+  });
+
+  group('items with no schedule (HB3)', () {
+    test('markDone logs an as-needed item as happening today', () {
+      final c = ctx();
+      final n = make(c, const Schedule(AsNeeded()));
+      final v = viewOf(n, c);
+      expect(v.isDue, isFalse);
+      final e = markDone(c, v, itemEntries: const []).require;
+      expect(e.op, EntryOp.complete);
+      expect(e.occurredOn, d('2026-11-16'));
+      expect(e.forPeriod, isNull);
+      expect(statusLine(viewOf(n, c, entries: [e])), 'Last: today');
+    });
+
+    test('a count-style as-needed item logs its step', () {
+      final c = ctx();
+      final n = make(c, const Schedule(AsNeeded()), tracks: [countTrack(1)]);
+      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      expect(e.op, EntryOp.add);
+      expect(e.amount, 1);
+    });
+
+    test('logging again the same day is allowed and each tap is an entry', () {
+      final c = ctx();
+      final n = make(c, const Schedule(AsNeeded()));
+      final a = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final b = markDone(
+        c,
+        viewOf(n, c, entries: [a]),
+        itemEntries: [a],
+      ).require;
+      expect(a.id, isNot(b.id));
+    });
+
+    test('a scheduled item with nothing due is still refused', () {
+      final c = ctx();
+      final n = make(c, const Schedule(Weekdays({2})));
+      expect(markDone(c, viewOf(n, c), itemEntries: const []).ok, isFalse);
+    });
+  });
+
+  group('period length (P1, U3)', () {
+    test('approxPeriodDays', () {
+      expect(approxPeriodDays(Every(1, EveryUnit.day, d('2026-11-01'))), 1);
+      expect(approxPeriodDays(Every(2, EveryUnit.week, d('2026-11-01'))), 14);
+      expect(approxPeriodDays(Every(1, EveryUnit.month, d('2026-11-01'))), 30);
+      expect(approxPeriodDays(const AfterCompletion(3, EveryUnit.day)), 3);
+      expect(approxPeriodDays(const PeriodQuota(QuotaPeriod.week)), 7);
+      expect(approxPeriodDays(const PeriodQuota(QuotaPeriod.month)), 30);
+      expect(approxPeriodDays(const Weekdays({1})), 1);
+      expect(approxPeriodDays(const AsNeeded()), 1);
     });
   });
 

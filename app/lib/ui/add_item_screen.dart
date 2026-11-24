@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../state/controller.dart';
+import 'counting.dart';
 import 'custom_schedule_sheet.dart';
 import 'scope.dart';
 import 'tokens.dart';
@@ -24,25 +25,50 @@ class _AddItemScreenState extends State<AddItemScreen> {
   final _unit = TextEditingController(text: 'times');
   final _grace = TextEditingController();
   Preset? _preset;
-  Schedule? _schedule;
+  PresetDefinition? _presetDef;
+  When? _when;
   bool _count = false;
   List<String> _slots = const [];
 
+  /// The policy the item had when editing (or the preset's), so switches this
+  /// screen does not show are kept.
+  Policy _basePolicy = const Policy();
+  bool _loaded = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
     final e = widget.existing;
     if (e != null) {
+      final c = TendScope.of(context);
+      final v = currentVersion(e, c.today);
       _name.text = e.name;
-      _schedule = e.schedule;
-      _slots = e.slots;
-      _grace.text = e.graceDays.toString();
-      final m = e.measure;
-      if (m is CountMeasure) {
-        _count = true;
-        _target.text = '${m.target}'.replaceAll(RegExp(r'\.0$'), '');
-        _unit.text = m.unit;
-      }
+      _slots = v.schedule.slots;
+      _basePolicy = v.policy;
+      _grace.text = v.policy.graceDays?.toString() ?? '';
+      _loadDefinition(v.schedule.rule, v.tracks);
+    }
+  }
+
+  /// Fills the screen from an existing definition (an edit, or a preset).
+  void _loadDefinition(ScheduleRule rule, List<Track> tracks) {
+    final track = tracks.isEmpty ? null : tracks.first;
+    final target = track?.target?.value;
+    if (rule is PeriodQuota && target != null) {
+      _when = When(rule, times: target.round());
+      return;
+    }
+    _when = When(rule);
+    final isAmount =
+        track != null &&
+        target != null &&
+        track.measurement.type == MeasureType.quantity;
+    if (isAmount) {
+      _count = true;
+      _target.text = '$target'.replaceAll(RegExp(r'\.0$'), '');
+      _unit.text = track.measurement.unit ?? 'times';
     }
   }
 
@@ -56,58 +82,43 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   /// Exactly three suggestions: the preset's own first, then common ones.
-  List<Schedule> _quickPicks(TendController c) {
+  List<When> _quickPicks(TendController c) {
     final today = c.today;
-    final candidates = <Schedule>[
-      ?_preset?.schedule(today),
-      const WeekdaysSchedule({0, 1, 2, 3, 4, 5, 6}),
-      IntervalSchedule(
-        every: 1,
-        unit: IntervalUnit.week,
-        countFrom: CountFrom.fixed,
-        start: today,
-      ),
-      const PerPeriodSchedule(times: 3, period: Period.week),
-      IntervalSchedule(
-        every: 1,
-        unit: IntervalUnit.month,
-        countFrom: CountFrom.fixed,
-        start: today,
-      ),
+    final presetRule = _presetDef?.schedule.rule;
+    final presetTarget = _presetDef?.tracks.first.target?.value;
+    final candidates = <When>[
+      if (presetRule != null)
+        When(
+          presetRule,
+          times: presetRule is PeriodQuota ? presetTarget?.round() : null,
+        ),
+      const When(Weekdays({1, 2, 3, 4, 5, 6, 7})),
+      When(Every(1, EveryUnit.week, today)),
+      const When(PeriodQuota(QuotaPeriod.week), times: 3),
+      When(Every(1, EveryUnit.month, today)),
     ];
     final seen = <String>{};
     return [
-      for (final s in candidates)
-        if (seen.add(scheduleSentence(s))) s,
+      for (final w in candidates)
+        if (seen.add(w.sentence)) w,
     ].take(3).toList();
-  }
-
-  Measure get _measure {
-    final target = num.tryParse(_target.text);
-    if (_count && target != null && target > 0) {
-      return CountMeasure(
-        target: target,
-        unit: _unit.text.trim().isEmpty ? 'times' : _unit.text.trim(),
-      );
-    }
-    return const CheckMeasure();
   }
 
   /// The chosen times of day, cut to one when the schedule cannot repeat in a
   /// day (only daily and weekday schedules can).
-  List<String> _slotsFor(Schedule s) =>
-      allowsManySlots(s) ? _slots : _slots.take(1).toList();
+  List<String> _slotsFor(ScheduleRule rule) =>
+      allowsManySlots(rule) ? _slots : _slots.take(1).toList();
 
-  void _toggleSlot(Schedule s, String slot) {
+  void _toggleSlot(ScheduleRule rule, String slot) {
     HapticFeedback.selectionClick();
     setState(() {
-      final current = _slotsFor(s);
+      final current = _slotsFor(rule);
       if (current.contains(slot)) {
         _slots = [
           for (final x in current)
             if (x != slot) x,
         ];
-      } else if (allowsManySlots(s)) {
+      } else if (allowsManySlots(rule)) {
         _slots = normalizeSlots([...current, slot]);
       } else {
         _slots = [slot];
@@ -115,7 +126,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     });
   }
 
-  Future<void> _addSpecificTime(Schedule s) async {
+  Future<void> _addSpecificTime(ScheduleRule rule) async {
     final picked = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 9, minute: 0),
@@ -124,13 +135,77 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final hh = picked.hour.toString().padLeft(2, '0');
     final mm = picked.minute.toString().padLeft(2, '0');
     final slot = '$hh:$mm';
-    if (!_slotsFor(s).contains(slot)) _toggleSlot(s, slot);
+    if (!_slotsFor(rule).contains(slot)) _toggleSlot(rule, slot);
   }
 
-  Widget _timeOfDay(BuildContext context, Schedule schedule) {
+  /// The schedule this screen describes: the picked rule and times of day.
+  Schedule _schedule(When w) => Schedule(w.rule, slots: _slotsFor(w.rule));
+
+  /// What is measured. "N times a week" counts to N; a counted number counts
+  /// to its target; an item due several times a day that is only checked
+  /// counts to the number of slots, one tap per slot.
+  List<Track> _tracks(When w) {
+    final slots = _slotsFor(w.rule);
+    if (w.isQuota && w.times != null) return [quotaTrack(w.times!)];
+    final target = num.tryParse(_target.text);
+    if (_count && target != null && target > 0) {
+      final unit = _unit.text.trim().isEmpty ? 'times' : _unit.text.trim();
+      return [amountTrack(target, unit)];
+    }
+    if (slots.length > 1) return [perSlotTrack(slots.length)];
+    return [Track.check()];
+  }
+
+  /// The policy: the base one with this screen's grace days, and per-slot
+  /// evaluation when each slot is its own tap and the target splits evenly
+  /// (spec S9).
+  Policy _policy(When w) {
+    final json = {..._basePolicy.toJson()};
+    final grace = int.tryParse(_grace.text);
+    if (grace == null) {
+      json.remove('graceDays');
+    } else {
+      json['graceDays'] = grace;
+    }
+    final slots = _slotsFor(w.rule);
+    final target = _tracks(w).first.target?.value;
+    final perSlot =
+        slots.length > 1 &&
+        !w.isQuota &&
+        target != null &&
+        target % slots.length == 0;
+    json['slotEvaluation'] = perSlot ? 'perSlot' : 'total';
+    return Policy.fromJson(json);
+  }
+
+  Future<void> _save(TendController c, When w) async {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    final e = widget.existing;
+    if (e == null) {
+      await c.addItem(
+        name: name,
+        schedule: _schedule(w),
+        tracks: _tracks(w),
+        policy: _policy(w),
+        presetId: _preset?.id,
+      );
+    } else {
+      await c.updateItem(
+        e,
+        name: name,
+        schedule: _schedule(w),
+        tracks: _tracks(w),
+        policy: _policy(w),
+      );
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Widget _timeOfDay(BuildContext context, ScheduleRule rule) {
     final t = context.type;
-    final slots = _slotsFor(schedule);
-    final many = allowsManySlots(schedule);
+    final slots = _slotsFor(rule);
+    final many = allowsManySlots(rule);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -154,7 +229,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 key: ValueKey('slot-$part'),
                 label: slotLabel(part),
                 selected: slots.contains(part),
-                onTap: () => _toggleSlot(schedule, part),
+                onTap: () => _toggleSlot(rule, part),
               ),
             for (final time in slots.where(isTimeSlot))
               TendChip(
@@ -162,13 +237,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 label: slotLabel(time),
                 selected: true,
                 icon: Icons.schedule,
-                onTap: () => _toggleSlot(schedule, time),
+                onTap: () => _toggleSlot(rule, time),
               ),
             TendChip(
               key: const ValueKey('slot-specific'),
               icon: Icons.add,
               label: 'Specific time',
-              onTap: () => _addSpecificTime(schedule),
+              onTap: () => _addSpecificTime(rule),
             ),
           ],
         ),
@@ -183,54 +258,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
     );
   }
 
-  Item _draft(TendController c, Schedule s) => Item(
-    id: 'draft',
-    name: _name.text,
-    schedule: s,
-    measure: _measure,
-    slots: _slotsFor(s),
-    timezone: c.timezone,
-    createdBy: c.userId,
-    createdAt: c.now,
-  );
-
-  Future<void> _save(TendController c, Schedule schedule) async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    final grace = int.tryParse(_grace.text);
-    final e = widget.existing;
-    if (e == null) {
-      await c.addItem(
-        c.newItem(
-          name: name,
-          schedule: schedule,
-          measure: _measure,
-          slots: _slotsFor(schedule),
-          graceDays: grace,
-          presetId: _preset?.id,
-        ),
-      );
-    } else {
-      await c.updateItem(
-        Item(
-          id: e.id,
-          name: name,
-          schedule: schedule,
-          measure: _measure,
-          slots: normalizeSlots(_slotsFor(schedule)),
-          graceDays: grace,
-          timezone: e.timezone,
-          mode: e.mode,
-          createdBy: e.createdBy,
-          createdAt: e.createdAt,
-          archivedAt: e.archivedAt,
-          presetId: e.presetId,
-        ),
-      );
-    }
-    if (mounted) Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
@@ -238,7 +265,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final colors = context.colors;
     final hasName = _name.text.trim().isNotEmpty;
     final picks = _quickPicks(c);
-    final schedule = _schedule ?? picks.first;
+    final when = _when ?? picks.first;
     final showPresets = widget.existing == null && _preset == null;
     final presetMatches = filterPresets(_name.text).take(8).toList();
 
@@ -285,18 +312,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     key: ValueKey('add-preset-${p.id}'),
                     label: p.name,
                     onTap: () => setState(() {
+                      final def = p.definition(c.today);
                       _preset = p;
+                      _presetDef = def;
+                      _basePolicy = def.policy;
                       _name.text = p.name;
-                      _schedule = p.schedule(c.today);
-                      final m = p.measure;
-                      _count = m is CountMeasure;
-                      if (m is CountMeasure) {
-                        _target.text = '${m.target}'.replaceAll(
-                          RegExp(r'\.0$'),
-                          '',
-                        );
-                        _unit.text = m.unit;
-                      }
+                      _count = false;
+                      _loadDefinition(def.schedule.rule, def.tracks);
                     }),
                   ),
               ],
@@ -310,13 +332,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
               spacing: Space.x8,
               runSpacing: Space.x4,
               children: [
-                for (final s in picks)
+                for (final w in picks)
                   TendChip(
-                    label: scheduleSentence(s),
-                    selected: scheduleSentence(s) == scheduleSentence(schedule),
+                    label: w.sentence,
+                    selected: w.sentence == when.sentence,
                     onTap: () {
                       HapticFeedback.selectionClick();
-                      setState(() => _schedule = s);
+                      setState(() => _when = w);
                     },
                   ),
                 TendChip(
@@ -326,18 +348,18 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   onTap: () async {
                     final picked = await showCustomSchedule(
                       context,
-                      initial: schedule,
+                      initial: when,
                       today: c.today,
                     );
-                    if (picked != null) setState(() => _schedule = picked);
+                    if (picked != null) setState(() => _when = picked);
                   },
                 ),
               ],
             ),
             const SizedBox(height: Space.x16),
-            _Preview(item: _draft(c, schedule), schedule: schedule),
+            _Preview(when: when, schedule: _schedule(when), tracks: _tracks(when)),
             const SizedBox(height: Space.x24),
-            _timeOfDay(context, schedule),
+            _timeOfDay(context, when.rule),
             const SizedBox(height: Space.x16),
             ExpansionTile(
               key: const ValueKey('more-options'),
@@ -352,6 +374,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 style: t.callout.copyWith(color: colors.inkSecondary),
               ),
               children: [
+                if (!when.isQuota)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Space.x8),
                   child: Row(
@@ -372,7 +395,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     ],
                   ),
                 ),
-                if (_count) ...[
+                if (_count && !when.isQuota) ...[
                   const SizedBox(height: Space.x8),
                   Row(
                     children: [
@@ -405,7 +428,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: 'Extra days before it counts as missed',
-                    hintText: '${defaultGraceDays(schedule)}',
+                    hintText: '${defaultGraceDays(approxPeriodDays(when.rule))}',
                   ),
                 ),
                 const SizedBox(height: Space.x8),
@@ -420,7 +443,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           child: TendButton(
             key: const ValueKey('save'),
             label: 'Save',
-            onPressed: hasName ? () => _save(c, schedule) : null,
+            onPressed: hasName ? () => _save(c, when) : null,
           ),
         ),
       ),
@@ -430,23 +453,29 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
 /// The live "next dates" preview under the schedule picker.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.item, required this.schedule});
-  final Item item;
+  const _Preview({
+    required this.when,
+    required this.schedule,
+    required this.tracks,
+  });
+  final When when;
   final Schedule schedule;
+  final List<Track> tracks;
 
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final dates = nextDates(item, facts: const [], today: c.today, count: 4);
+    final dates = when.isQuota
+        ? const <LocalDate>[]
+        : c.previewDates(schedule, tracks: tracks, count: 4);
     final t = context.type;
-    final sentence = scheduleSentence(schedule);
     final next = dates.isEmpty
         ? ''
         : '  ·  ${dates.map((d) => formatDate(d, c.today)).join(', ')}';
     return AnimatedSwitcher(
       duration: Fade.standard,
       child: Text(
-        '$sentence$next',
+        '${when.sentence}$next',
         key: const ValueKey('preview'),
         style: t.subhead,
       ),

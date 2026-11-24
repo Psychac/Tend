@@ -1,4 +1,4 @@
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 final t0 = DateTime.utc(2026, 11, 1);
@@ -194,11 +194,11 @@ void main() {
       expect(s(const PeriodQuota(QuotaPeriod.week)), 'Any days in the week');
       expect(
         s(const AfterCompletion(2, EveryUnit.week)),
-        '2 weeks after I last did it',
+        'Every 2 weeks, from when I last did it',
       );
       expect(
         s(const AfterCompletion(1, EveryUnit.month)),
-        'Month after I last did it',
+        'Every month, from when I last did it',
       );
       expect(s(const OneTime()), 'Just once');
       expect(s(const AsNeeded()), 'No schedule');

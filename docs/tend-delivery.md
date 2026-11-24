@@ -113,58 +113,56 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter. 74 tests on the earlier model, plus 531 on the v3 rebuild.
-- The v3 rebuild lives beside the old model in `lib/src/v3/`, exported as `package:tend_domain/v3.dart`. The app still uses the old model until stage G. Rebuild stages (each is one commit): **A** model and codecs (done), **B** validate and measure (done), **C** scheduling (done), **D** evaluation (done), **E** views and writes (done), **F** reminders and export (done), **G** switch the app over and delete the old model. Habit strength (7.5 to 7.6) is deferred; its policy fields are carried.
-- `packages/tend_data`: the v0.1 local schema (step 1 below), declared once as a PowerSync `Schema`, with a plain-SQLite DDL generator so `dart test` runs it against real SQLite here. 73 tests. No repositories or PowerSync database yet.
-- `app/`: the Flutter app. 17 widget tests.
+- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 538 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
+- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, with a plain-SQLite DDL generator so `dart test` runs it against real SQLite here. 73 tests, including a check that every domain row matches its table. No repositories or PowerSync database yet.
+- `app/`: the Flutter app, on the v3 domain. 45 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
-**Verification so far:** `dart test`, `flutter test`, `flutter analyze` and `flutter build web` all pass. The app has been run in Chrome by the owner (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`). It has not been run on an Android device.
+**Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The app has been run in Chrome by the owner (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`), but not since the domain rebuild. It has not been run on an Android device.
 
-### Important: the built domain predates the new spec
+### The domain rebuild
 
-The code below implements the **earlier v1 model** (windows, `windowKey`, one schedule per item, no versions). The new domain spec (v3) replaces that model. Work order:
+The earlier model (windows, `windowKey`, one schedule per item, no versions) was replaced in seven stages, each its own commit: **A** model and codecs, **B** validate and measure, **C** scheduling, **D** evaluation, **E** views and writes, **F** reminders and export, **G** the app switched over and the old model deleted. Habit strength (spec 7.5 to 7.6) and the minimum version (MV) are deferred; their fields are carried so the model needs no change later.
 
-1. ~~Build the v1 subset of the database schema defined in [tend-tech-spec.md](tend-tech-spec.md) section 4.~~ **Done** in `packages/tend_data` (14 tables; v2, v0.2 and extension tables left out). Not enforced there, by design (TX17): foreign keys, unique `idempotency_key`, append-only and set-once rules. The repositories must enforce them.
-2. Rebuild `tend_domain` to the spec and port tests by rule ID; keep the existing tests where the rule is unchanged.
-3. Adapt `TendController` and the screens.
+How the spec was filled where it was silent (change any of these in one place):
 
-Everything listed as **Done** is therefore _behaviourally useful reference_, not final.
+- A weekly or monthly quota counts the period an item is created in (its first version starts at that period's start).
+- A multi-day period (a weekly quota, a chore) is reminded on its due day; an overdue unmet item is reminded again each day at its time; a week still open in its grace day gets a last-chance reminder.
+- A `fail` entry on a task or chore is treated as dropping it (skipped), since they are never failed (TK2, CH1).
+- Completing an overdue task writes `forPeriod`, so it counts (FP2).
+- An item due several times a day that is only checked counts to the number of slots, one tap per slot, judged per slot (spec section 16, S9).
+- Reminder `repeat` is `{everyMinutes, times}` and `snooze` is `{minutes}`; a snooze is a `snooze` entry whose time is when the reminder returns.
+- A `defaultReminderTime` setting (09:00) is used when a reminder needs a time and the item has no slot.
 
 ### Done
 
-**Domain (`tend_domain`, earlier model)**
+**Domain (`tend_domain`)**
 
-- Item, Schedule (interval, weekdays, per-period, none), Measure (check, count), Fact, Pause.
-- Windows for every schedule kind using the item's time zone for day boundaries. Old zone names such as `Asia/Calcutta` resolve; unknown zones fall back to UTC.
-- Outcomes: done, skipped, paused, missed, open. Grace days, open-ended pauses, count targets, per-period distinct days.
-- Undo is a new fact and only cancels the undoer's own fact. Facts are never edited.
-- Never-miss-twice streaks (current and best); streaks only for frequent items.
-- Today list: Overdue, Morning, Afternoon, Evening, Anytime; one entry per item, or per open slot for items due several times a day.
-- Time of day: items have `slots`; daily and weekday items can have several, each its own window; streaks count days.
-- Everything list sorted by next due, no-schedule items last.
-- Plain-words schedule sentences, relative dates, one status line per item type, next-dates preview.
-- All 20 presets (one file), with filtering.
-- JSON export and import: versioned, valid with zero items, round-trips.
-- Determinism test: fact order does not change results.
+- One `Item` with append-only versions (schedule, tracks, policy), entries with ops (add, set, complete, skip, fail, snooze, cancel, void, and the v2 ones), pauses, occurrence overrides, lifecycle events, reminders, categories, tags and user settings.
+- All calendar schedule kinds (every, weekdays, month days, nth weekday, year dates, specific dates, quota, after completion, one-off, as needed); usage, triggered and any-of are modelled but generate nothing until v2.
+- Versioning: a period is judged under the version in effect on its first day; edits start next period by default; closed periods are never re-judged.
+- Evaluation: build habits, avoid limits and counters, several tracks, per-slot evaluation, grace, skip, fail, pause and archive; tasks and chores go overdue with severity and never fail; never-miss-twice streaks with a tolerance setting.
+- Views: Today (groups, per-slot rows, collapsed overdue, one-off lead time), Everything, item view, status lines, plain-words schedule sentences, 20 presets as data.
+- Writes as pure functions returning the rows to append: done, set, skip, fail, snooze, undo, correct, archive, pause, resume, create and edit.
+- Reminder planner (next occurrence per reminder in a rolling horizon, stable keys and ids, suppression, DST-safe times, diff against the OS) and export and import (sorted keys, integrity block, idempotent import with a report, shareable export without private data).
 
 **App (`app/`)**
 
 - Today, Everything and You tabs, with "+" on the first two.
 - Today: groups, one-tap done, undo toast (about 5 seconds, no confirm dialogs), count items add one per tap, long-press amount entry, row menu with Skip, Pause and Open, "All done for today" state, first-run preset chips.
 - Everything: list by next due, search.
-- Item detail: schedule sentence, status line, next 5 dates, 4-week grid for frequent items, best streak, Edit, Pause or Resume, Archive with undo.
-- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, a visible Time of day row, Save. More options holds count target and unit, and grace days.
+- Item detail: schedule sentence, status line, next 5 dates, 4-week grid for items with a streak, best streak, Edit, Pause or Resume, Archive with undo.
+- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, a visible Time of day row, Save. More options holds count target and unit, and grace days. Editing appends a version only when what the item expects changed.
 - Custom schedule sheet: Every N units (fixed dates or from when last done), On days, N times a week or month, Just log.
 - You: item count, export (copies JSON to the clipboard), About.
-- Data persists between sessions (shared preferences, behind a `TendStore` interface). Screens refresh when the date changes or the app resumes.
-- Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`.
+- Data persists between sessions. Screens refresh when the date changes or the app resumes. A damaged save is refused on load (integrity check) rather than half read.
+- Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
 
 **Docs and repo**
 
 - Old web-app docs live in `docs/archive/web-pwa/`, marked superseded.
 - The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), plus `reference/` and `archive/`.
-- `.prettierignore` skips the Flutter and Dart folders.
+- `.prettierignore` and ESLint skip the Flutter and Dart folders.
 
 ### Pending for v0.1
 
@@ -177,17 +175,18 @@ Everything listed as **Done** is therefore _behaviourally useful reference_, not
 
 **Can be done here (not started)**
 
-- Rebuild the domain to the v3 spec (see above). This takes priority over the items below, which may change with it.
+- Repositories in `tend_data` that enforce what the schema cannot (foreign keys, unique idempotency key, append-only and set-once rules), then the PowerSync store behind `TendStore`.
+- A manual "I did it yesterday" action in the UI (the write supports it through `onDate`).
+- Settings in You: notifications, default grace, week start, day start and default reminder time (the domain already reads them).
 - Haptic and a small tick animation on done.
 - Edit in the Today row menu.
-- Settings in You: notifications, default grace, week start, day start.
 - Export as a saved file, and an Import screen.
-- Corrections such as "I did it yesterday" (the domain supports it; no UI). With the new model this becomes `forPeriod` and `occurredOn`.
 - Typed schedules echoed back as the sentence (a Should).
 - The Custom editor is stepper and chip controls, not the "tappable sentence". Decide whether to change it.
 - Recent 4-week grid is shown only for frequent items and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
-- Show a pause on Today, and a way to pause with an end date (pauses are open-ended today).
+- Show a pause on Today, and a way to pause with an end date (the domain supports an end date; the UI pauses open-ended).
+- The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
 
 **Process**
 
@@ -197,7 +196,7 @@ Everything listed as **Done** is therefore _behaviourally useful reference_, not
 ### Assumptions made that the owner has not confirmed
 
 - A window that is already met counts as done even while it is still open (for example 3 of 3 weekly sessions on day 4).
-- "From when I last did it" items get a nominal window end of one interval after the due date, so a long-undone item eventually becomes missed and the cadence continues.
+- "From when I last did it" items never become missed: they stay overdue, with the days late growing, until done (domain spec CH1). This replaces the earlier model's assumption.
 - A fixed-date item stays due, and shows under "Needs attention", from its due date until the day before the next one, unless done.
 - "Today" uses the device time zone; each item keeps its own zone for its day boundaries.
 - Presets and default grace days are as in UX spec 3.4 and domain spec P1.
@@ -208,6 +207,6 @@ Not started. See section 2. It cannot begin until reminders and real storage are
 
 ### Suggested order from here
 
-1. Here: derive the schema, rebuild the domain to the spec, adapt screens, then haptic and tick, settings, file export and import, corrections UI.
+1. Here: run the app in Chrome and check it against real use, then the repositories in `tend_data`, haptic and tick, settings, file export and import, and the "I did it yesterday" action.
 2. Home PC: install the Android toolchain, run the stack spike, then build reminders and PowerSync storage.
 3. First install on the friend's phone; start the 2-week trial.

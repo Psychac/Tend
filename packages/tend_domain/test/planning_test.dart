@@ -1,5 +1,5 @@
-import 'package:tend_domain/src/v3/crc32.dart';
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/src/crc32.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 LocalDate d(String iso) => LocalDate.parse(iso);

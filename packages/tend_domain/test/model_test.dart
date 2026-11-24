@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:tend_domain/v3.dart';
+import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 final t0 = DateTime.utc(2026, 11, 19, 8, 30, 0, 123);

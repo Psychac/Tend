@@ -1,4 +1,4 @@
-import '../local_date.dart';
+import 'local_date.dart';
 import 'entry.dart';
 import 'item.dart';
 import 'measure.dart';
@@ -39,15 +39,22 @@ class ProfileInfo {
   final bool hasPeriods;
 }
 
-/// Approximate length in days of a calendar period, for the habit cut-off.
-int _periodDays(ScheduleRule rule) => switch (rule) {
-  Every r => switch (r.unit) {
-    EveryUnit.day => r.n,
-    EveryUnit.week => r.n * 7,
-    EveryUnit.month => r.n * 28,
-    EveryUnit.year => r.n * 365,
-  },
+/// Approximate length in days of the period a schedule produces: a day for
+/// calendar kinds, the step for `Every` and `AfterCompletion` (a month is 30
+/// days, a year 365), and a week or month for a quota. Used for the habit
+/// cut-off (U3) and to suggest a grace default (P1).
+int approxPeriodDays(ScheduleRule rule) => switch (rule) {
+  Every r => _stepDays(r.n, r.unit),
+  AfterCompletion r => _stepDays(r.n, r.unit),
+  PeriodQuota r => r.period == QuotaPeriod.week ? 7 : 30,
   _ => 1,
+};
+
+int _stepDays(int n, EveryUnit u) => switch (u) {
+  EveryUnit.day => n,
+  EveryUnit.week => n * 7,
+  EveryUnit.month => n * 30,
+  EveryUnit.year => n * 365,
 };
 
 /// Derives the profile and switches of [version] on [item] (4.3).
@@ -68,7 +75,7 @@ ProfileInfo profileOf(Item item, ItemVersion version) {
       AfterCompletion() || Usage() || Triggered() || AnyOf() => Profile.chore,
       PeriodQuota() || AsNeeded() => Profile.habit,
       _ =>
-        _periodDays(rule) <= policy.habitMaxPeriodDays
+        approxPeriodDays(rule) <= policy.habitMaxPeriodDays
             ? Profile.habit
             : Profile.recurringTask,
     };
@@ -480,24 +487,29 @@ int? daysSinceLast(
 /// The spans an item was archived for, from its events (L1): from the day an
 /// `archive` event applies until the day before the next `restore`.
 List<DateSpan> archivedSpans(Iterable<ItemEvent> events) {
-  final ordered =
+  // Events recorded in the same instant keep the order they were given in
+  // (the order they were appended), so list position breaks ties.
+  final indexed =
       [
         for (final e in events)
           if (e.kind == ItemEventKind.archive ||
               e.kind == ItemEventKind.restore)
             e,
-      ]..sort((a, b) {
-        final c = a.recordedAt.compareTo(b.recordedAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
+      ].asMap().entries.toList()..sort((a, b) {
+        final c = a.value.recordedAt.compareTo(b.value.recordedAt);
+        return c != 0 ? c : a.key.compareTo(b.key);
       });
   final spans = <DateSpan>[];
   LocalDate? openFrom;
-  for (final e in ordered) {
+  for (final entry in indexed) {
+    final e = entry.value;
     if (e.kind == ItemEventKind.archive) {
       openFrom ??= e.onDate;
     } else if (openFrom != null) {
+      // Archived through the day before the restore. Restoring on the day it
+      // was archived leaves no archived day at all.
       final to = e.onDate.addDays(-1);
-      spans.add(DateSpan(openFrom, to.isBefore(openFrom) ? openFrom : to));
+      if (!to.isBefore(openFrom)) spans.add(DateSpan(openFrom, to));
       openFrom = null;
     }
   }
@@ -506,16 +518,15 @@ List<DateSpan> archivedSpans(Iterable<ItemEvent> events) {
 }
 
 /// Whether the item is archived now: its latest archive or restore event is
-/// an archive (4.4).
+/// an archive (4.4). Of two events in the same instant, the one later in
+/// [events] (appended later) wins.
 bool isArchived(Iterable<ItemEvent> events) {
   ItemEvent? latest;
   for (final e in events) {
     if (e.kind != ItemEventKind.archive && e.kind != ItemEventKind.restore) {
       continue;
     }
-    if (latest == null ||
-        e.recordedAt.isAfter(latest.recordedAt) ||
-        (e.recordedAt == latest.recordedAt && e.id.compareTo(latest.id) > 0)) {
+    if (latest == null || !e.recordedAt.isBefore(latest.recordedAt)) {
       latest = e;
     }
   }

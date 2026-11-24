@@ -1,39 +1,22 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# tend_domain
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+The Tend domain, as code: pure Dart with no Flutter, no system clock, no time
+zone database and no I/O. Time arrives as a `Clock` and a `ZoneResolver`, so the
+same inputs give the same results on any device.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/tools/pub/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+It implements [docs/tend-domain-spec.md](../../docs/tend-domain-spec.md). Every
+test name carries the rule ID it checks.
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+| Area | What it holds |
+| ---- | ------------- |
+| Model | `Item`, `ItemVersion`, `Schedule`, `Track`, `Target`, `Policy`, `Entry`, `Pause`, `OccurrenceOverride`, `Reminder`, `UserSettings` and their row codecs |
+| Validate | `validateEntry`, `validateVersion` |
+| Measure | `EntryLog` (voids, idempotency, as-of), day and period progress |
+| Schedule | `occurrences`, versions in effect, grace |
+| Evaluate | `profileOf`, `evaluatePeriod`, `evaluateItem`, `streakOf` |
+| Views | `buildToday`, `buildEverything`, `buildItemView`, `statusLine`, sentences, presets |
+| Write | `markDone`, `skipOccurrence`, `undoEntry`, `correctEntry`, `createItem`, `editVersion`, archive and pause |
+| Planning | `planReminders`, `diffPlan` |
+| Export | `exportData`, `importData` |
 
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+Use `package:tend_domain/tend_domain.dart`. Run the tests with `dart test`.

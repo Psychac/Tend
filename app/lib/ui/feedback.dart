@@ -18,24 +18,26 @@ void showUndo(BuildContext context, String message, Future<void> Function() undo
 }
 
 /// One tap done. Count items add one. Shows the undo toast.
-Future<void> doneWithUndo(BuildContext context, ItemState s) async {
+Future<void> doneWithUndo(
+  BuildContext context,
+  ItemView view, {
+  String? slot,
+}) async {
   final c = TendScope.of(context);
-  final fact = s.item.schedule is NoSchedule ? await c.logNow(s.item) : await c.markDone(s);
-  if (fact == null || !context.mounted) return;
-  showUndo(context, _doneMessage(c, s), () => c.undo(fact));
+  final entry = await c.markDone(view, slot: slot);
+  if (entry == null || !context.mounted) return;
+  showUndo(context, _doneMessage(c, view), () => c.undo(entry));
 }
 
-String _doneMessage(TendController c, ItemState s) {
-  final after = c.stateFor(s.item);
-  if (after.isDue) return '${s.item.name}: ${_progress(after)}';
-  return 'Done: ${s.item.name}';
+String _doneMessage(TendController c, ItemView view) {
+  final after = c.viewFor(view.item);
+  if (after.isDue) return '${view.item.name}: ${statusLine(after)}';
+  return 'Done: ${view.item.name}';
 }
 
-String _progress(ItemState s) => statusLine(s);
-
-Future<void> skipWithUndo(BuildContext context, ItemState s) async {
+Future<void> skipWithUndo(BuildContext context, ItemView view) async {
   final c = TendScope.of(context);
-  final fact = await c.skip(s);
-  if (fact == null || !context.mounted) return;
-  showUndo(context, 'Skipped ${s.item.name}', () => c.undo(fact));
+  final entry = await c.skip(view);
+  if (entry == null || !context.mounted) return;
+  showUndo(context, 'Skipped ${view.item.name}', () => c.undo(entry));
 }

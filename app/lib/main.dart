@@ -1,9 +1,9 @@
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend_domain/tend_domain.dart';
 
 import 'state/controller.dart';
 import 'state/store.dart';
+import 'state/zones.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';

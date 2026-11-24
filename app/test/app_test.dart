@@ -52,14 +52,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All done for today'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
-    expect(c.facts, hasLength(1));
+    expect(c.entries, hasLength(1));
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('All done for today'), findsNothing);
     expect(find.text('Walk'), findsOneWidget);
-    // History is append-only: the undo is a new fact, nothing is removed.
-    expect(c.facts, hasLength(2));
+    // History is append-only: the undo is a new entry, nothing is removed.
+    expect(c.entries, hasLength(2));
   });
 
   testWidgets('a count item adds one per tap', (tester) async {
@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.text('Skip this time'));
     await tester.pumpAndSettle();
     expect(find.text('All done for today'), findsOneWidget);
-    expect(c.facts.single.kind.name, 'skipped');
+    expect(c.entries.single.op, EntryOp.skip);
   });
 
   testWidgets('add from scratch: name, schedule pick, save', (tester) async {
@@ -130,7 +130,7 @@ void main() {
     expect(find.byKey(const ValueKey('preview')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
-    expect(c.items.single.schedule.runtimeType.toString(), 'IntervalSchedule');
+    expect(c.items.single.versions.single.schedule.rule, isA<Every>());
   });
 
   testWidgets('Everything lists items and searches', (tester) async {
@@ -192,7 +192,7 @@ void main() {
     final id = c.items.firstWhere((i) => i.name == 'Walk').id;
     await tester.drag(find.byKey(ValueKey('today-$id')), const Offset(500, 0));
     await tester.pumpAndSettle();
-    expect(c.facts.single.kind.name, 'done');
+    expect(c.entries.single.op, EntryOp.complete);
     expect(find.text('Undo'), findsOneWidget);
 
     final other = c.items.firstWhere((i) => i.name == 'Vacuum').id;
@@ -201,7 +201,7 @@ void main() {
       const Offset(-500, 0),
     );
     await tester.pumpAndSettle();
-    expect(c.facts.last.kind.name, 'skipped');
+    expect(c.entries.last.op, EntryOp.skip);
   });
 
   testWidgets('a skeleton shows only if loading takes a moment', (
@@ -291,7 +291,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
-    expect(c.items.single.slots, ['morning', 'evening']);
+    expect(c.items.single.versions.single.schedule.slots, [
+      'morning',
+      'evening',
+    ]);
 
     // One row per slot, in the right groups.
     expect(find.text('Take meds'), findsNWidgets(2));
@@ -301,9 +304,9 @@ void main() {
     // Done on the first row finishes only the morning.
     await tester.tap(find.byTooltip('Done').first);
     await tester.pumpAndSettle();
-    expect(c.facts.single.slot, 'morning');
+    expect(c.entries.single.slot, 'morning');
     expect(find.text('Take meds'), findsOneWidget);
-    expect(c.todayEntries.single.slot, 'evening');
+    expect(c.todayRows.single.slot, 'evening');
   });
 
   testWidgets('a weekly item keeps one time of day', (tester) async {
@@ -322,7 +325,61 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
-    expect(c.items.single.slots, ['evening']);
+    expect(c.items.single.versions.single.schedule.slots, ['evening']);
+  });
+
+  testWidgets('an item opens to its detail, with streak and coming dates', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('every-${c.items.single.id}')));
+    await tester.pumpAndSettle();
+    expect(find.text('Walk'), findsOneWidget);
+    expect(find.text('best streak'), findsOneWidget);
+    expect(find.text('LAST 4 WEEKS'), findsOneWidget);
+    expect(find.text('COMING UP'), findsOneWidget);
+  });
+
+  testWidgets('editing an item keeps its history and saves the new name', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    final item = await c.addFromPreset(
+      presets.firstWhere((p) => p.id == 'gym'),
+    );
+    await c.markDone(c.viewFor(item));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('every-${item.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    // The screen is filled from the item.
+    expect(find.text('Go to the gym'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Lift');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    expect(c.items.single.name, 'Lift');
+    expect(c.items.single.versions, hasLength(1)); // nothing about it changed
+    expect(c.entries, hasLength(1)); // history untouched
+  });
+
+  testWidgets('a "3 times a week" item shows its count and adds one per tap', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('preset-gym')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 3 this week'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add one'));
+    await tester.pumpAndSettle();
+    expect(find.text('Go to the gym: 1 of 3 this week'), findsOneWidget);
   });
 }
 
@@ -331,7 +388,7 @@ class _FlakyStore extends MemoryStore {
   bool fail = true;
 
   @override
-  Future<void> save(TendData data) async {
+  Future<void> save(TendBackup data) async {
     if (fail) throw StateError('disk full');
     return super.save(data);
   }

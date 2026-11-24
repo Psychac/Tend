@@ -2,17 +2,35 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
+
+/// What the person picks under "When": a rule, and for "N times a week" the N,
+/// which lives in the item's target rather than its schedule (spec S2).
+class When {
+  const When(this.rule, {this.times});
+  final ScheduleRule rule;
+  final int? times;
+
+  /// Plain words for the pick: "Every week on Tuesday", "3 times a week".
+  String get sentence {
+    final r = rule;
+    if (r is PeriodQuota && times != null) return quotaSentence(r.period, times!);
+    return scheduleSentence(Schedule(r));
+  }
+
+  bool get isQuota => rule is PeriodQuota;
+}
 
 enum _Mode { repeat, days, times, log }
 
 /// The advanced schedule editor. Opened from "Custom".
-Future<Schedule?> showCustomSchedule(
+Future<When?> showCustomSchedule(
   BuildContext context, {
-  required Schedule initial,
+  required When initial,
   required LocalDate today,
-}) => showModalBottomSheet<Schedule>(
+}) => showModalBottomSheet<When>(
   context: context,
   isScrollControlled: true,
   builder: (_) => _Sheet(initial: initial, today: today),
@@ -20,7 +38,7 @@ Future<Schedule?> showCustomSchedule(
 
 class _Sheet extends StatefulWidget {
   const _Sheet({required this.initial, required this.today});
-  final Schedule initial;
+  final When initial;
   final LocalDate today;
 
   @override
@@ -30,43 +48,52 @@ class _Sheet extends StatefulWidget {
 class _SheetState extends State<_Sheet> {
   _Mode _mode = _Mode.repeat;
   int _every = 1;
-  IntervalUnit _unit = IntervalUnit.week;
-  CountFrom _from = CountFrom.fixed;
-  Set<int> _days = {1};
+  EveryUnit _unit = EveryUnit.week;
+  bool _fromLastDone = false;
+  Set<int> _days = {DateTime.monday};
   int _times = 3;
-  Period _period = Period.week;
+  QuotaPeriod _period = QuotaPeriod.week;
 
   @override
   void initState() {
     super.initState();
-    switch (widget.initial) {
-      case IntervalSchedule s:
+    final w = widget.initial;
+    switch (w.rule) {
+      case Every r:
         _mode = _Mode.repeat;
-        _every = s.every;
-        _unit = s.unit;
-        _from = s.countFrom;
-      case WeekdaysSchedule s:
+        _every = r.n;
+        _unit = r.unit;
+      case AfterCompletion r:
+        _mode = _Mode.repeat;
+        _every = r.n;
+        _unit = r.unit;
+        _fromLastDone = true;
+      case Weekdays r:
         _mode = _Mode.days;
-        _days = {...s.days};
-      case PerPeriodSchedule s:
+        _days = {...r.days};
+      case PeriodQuota r:
         _mode = _Mode.times;
-        _times = s.times;
-        _period = s.period;
-      case NoSchedule():
+        _times = w.times ?? 3;
+        _period = r.period;
+      case AsNeeded():
         _mode = _Mode.log;
+      default:
+        // Kinds the editor does not offer yet keep their own sentence; the
+        // person can start from a repeat.
+        _mode = _Mode.repeat;
     }
   }
 
-  Schedule get _schedule => switch (_mode) {
-    _Mode.repeat => IntervalSchedule(
-      every: _every,
-      unit: _unit,
-      countFrom: _from,
-      start: widget.today,
+  When get _when => switch (_mode) {
+    _Mode.repeat =>
+      _fromLastDone
+          ? When(AfterCompletion(_every, _unit))
+          : When(Every(_every, _unit, widget.today)),
+    _Mode.days => When(
+      Weekdays(_days.isEmpty ? {widget.today.isoWeekday} : _days),
     ),
-    _Mode.days => WeekdaysSchedule(_days.isEmpty ? {widget.today.weekday0} : _days),
-    _Mode.times => PerPeriodSchedule(times: _times, period: _period),
-    _Mode.log => const NoSchedule(),
+    _Mode.times => When(PeriodQuota(_period), times: _times),
+    _Mode.log => const When(AsNeeded()),
   };
 
   Widget _stepper(int value, void Function(int) set, {int min = 1, int max = 99}) {
@@ -121,16 +148,11 @@ class _SheetState extends State<_Sheet> {
   @override
   Widget build(BuildContext context) {
     final t = context.type;
-    final schedule = _schedule;
-    final draft = Item(
-      id: 'draft',
-      name: '',
-      schedule: schedule,
-      timezone: 'UTC',
-      createdBy: '',
-      createdAt: DateTime.utc(widget.today.year, widget.today.month, widget.today.day, 12),
-    );
-    final dates = nextDates(draft, facts: const [], today: widget.today, count: 5);
+    final c = TendScope.of(context);
+    final when = _when;
+    final dates = when.isQuota
+        ? const <LocalDate>[]
+        : c.previewDates(Schedule(when.rule), count: 5);
 
     return SafeArea(
       child: Padding(
@@ -166,18 +188,18 @@ class _SheetState extends State<_Sheet> {
                   ],
                 ),
                 const SizedBox(height: Space.x16),
-                _chips<IntervalUnit>(
-                  values: IntervalUnit.values,
+                _chips<EveryUnit>(
+                  values: EveryUnit.values,
                   selected: _unit,
                   label: (u) => '${u.name}${_every == 1 ? '' : 's'}',
                   onSelect: (u) => _unit = u,
                 ),
                 const SizedBox(height: Space.x16),
-                _chips<CountFrom>(
-                  values: CountFrom.values,
-                  selected: _from,
-                  label: (f) => f == CountFrom.fixed ? 'On fixed dates' : 'From when I last did it',
-                  onSelect: (f) => _from = f,
+                _chips<bool>(
+                  values: const [false, true],
+                  selected: _fromLastDone,
+                  label: (f) => f ? 'From when I last did it' : 'On fixed dates',
+                  onSelect: (f) => _fromLastDone = f,
                 ),
               ],
               if (_mode == _Mode.days)
@@ -185,9 +207,9 @@ class _SheetState extends State<_Sheet> {
                   spacing: Space.x8,
                   runSpacing: Space.x4,
                   children: [
-                    for (final d in const [1, 2, 3, 4, 5, 6, 0])
+                    for (final d in const [1, 2, 3, 4, 5, 6, 7])
                       TendChip(
-                        label: const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d],
+                        label: const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d - 1],
                         selected: _days.contains(d),
                         onTap: () {
                           HapticFeedback.selectionClick();
@@ -205,8 +227,8 @@ class _SheetState extends State<_Sheet> {
                   ],
                 ),
                 const SizedBox(height: Space.x16),
-                _chips<Period>(
-                  values: Period.values,
+                _chips<QuotaPeriod>(
+                  values: QuotaPeriod.values,
                   selected: _period,
                   label: (p) => p.name,
                   onSelect: (p) => _period = p,
@@ -215,7 +237,7 @@ class _SheetState extends State<_Sheet> {
               if (_mode == _Mode.log)
                 Text('Log it whenever it happens. It is never due and never missed.', style: t.subhead),
               const SizedBox(height: Space.x24),
-              Text(scheduleSentence(schedule), style: t.title3),
+              Text(when.sentence, style: t.title3),
               if (dates.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: Space.x4),
@@ -228,7 +250,7 @@ class _SheetState extends State<_Sheet> {
               TendButton(
                 key: const ValueKey('use-schedule'),
                 label: 'Use this',
-                onPressed: () => Navigator.pop(context, schedule),
+                onPressed: () => Navigator.pop(context, when),
               ),
             ],
           ),

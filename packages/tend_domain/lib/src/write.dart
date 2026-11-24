@@ -1,4 +1,4 @@
-import '../local_date.dart';
+import 'local_date.dart';
 import 'core.dart';
 import 'entry.dart';
 import 'item.dart';
@@ -154,11 +154,25 @@ WriteResult<Entry> _validated(
   return issues.isEmpty ? WriteResult.ok(entry) : WriteResult.refused(issues);
 }
 
+/// An as-needed item is never due, so logging it has no occurrence to act on:
+/// the entry is for today (HB3).
+Occurrence? _logOccurrence(WriteContext ctx, ItemView view) {
+  if (view.version.schedule.rule is! AsNeeded) return null;
+  final today = ctx.todayFor(view.item.timezone);
+  return Occurrence(
+    itemId: view.item.id,
+    versionId: view.version.id,
+    periodStart: today,
+    periodEnd: today,
+  );
+}
+
 const _noOccurrence = [
   ValidationIssue('DV1', 'Nothing is due for this item right now'),
 ];
 
-/// Marks an item done: one tap on Today (UX 3.1).
+/// Marks an item done: one tap on Today (UX 3.1). For an item with no
+/// schedule it logs that it happened today.
 ///
 /// A check item records `complete`. A count, amount or duration item records
 /// `add` of [amount], or of the track's step (1 by default), so each tap adds
@@ -179,7 +193,7 @@ WriteResult<Entry> markDone(
   String? idempotencyKey,
   String? note,
 }) {
-  final o = occurrence ?? view.current?.occurrence;
+  final o = occurrence ?? view.current?.occurrence ?? _logOccurrence(ctx, view);
   if (o == null) return const WriteResult.refused(_noOccurrence);
   final track = mainTrack(view.version) ?? view.version.tracks.first;
   final type = track.measurement.type;

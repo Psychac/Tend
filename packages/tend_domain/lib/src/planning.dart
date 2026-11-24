@@ -1,4 +1,4 @@
-import '../local_date.dart';
+import 'local_date.dart';
 import 'core.dart';
 import 'crc32.dart';
 import 'entry.dart';

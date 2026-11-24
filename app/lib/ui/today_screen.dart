@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'add_item_screen.dart';
+import 'counting.dart';
 import 'feedback.dart';
 import 'item_detail_screen.dart';
 import 'scope.dart';
@@ -62,10 +63,10 @@ class TodayScreen extends StatelessWidget {
         ],
       );
     }
-    final active = c.items.where((i) => i.archivedAt == null).toList();
+    final active = c.activeItems;
     if (active.isEmpty) return const _FirstRun();
 
-    final entries = c.todayEntries;
+    final entries = c.todayRows;
     final eyebrow = _dateLine(c.today);
     if (entries.isEmpty) {
       return Column(
@@ -98,8 +99,8 @@ class TodayScreen extends StatelessWidget {
       }
       children.add(
         _TodayRow(
-          key: ValueKey('row-${e.state.item.id}-${e.slot ?? ''}'),
-          state: e.state,
+          key: ValueKey('row-${e.view.item.id}-${e.slot ?? ''}'),
+          row: e,
           showHairline: !first,
         ),
       );
@@ -121,21 +122,23 @@ class TodayScreen extends StatelessWidget {
 }
 
 class _TodayRow extends StatelessWidget {
-  const _TodayRow({super.key, required this.state, required this.showHairline});
-  final ItemState state;
+  const _TodayRow({super.key, required this.row, required this.showHairline});
+  final TodayRow row;
   final bool showHairline;
+
+  ItemView get view => row.view;
 
   void _open(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ItemDetailScreen(itemId: state.item.id),
+      builder: (_) => ItemDetailScreen(itemId: view.item.id),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     final t = context.type;
-    final item = state.item;
-    final isCount = item.measure is CountMeasure;
+    final item = view.item;
+    final isCount = countsEachTap(view, slot: row.slot);
     final colors = context.colors;
     Widget swipeBackground(
       Alignment align,
@@ -151,9 +154,7 @@ class _TodayRow extends StatelessWidget {
     // Swipe right to finish, left to skip. The row never leaves on its own: the
     // action changes the data, and the list reacts. Release springs back first.
     return Dismissible(
-      key: ValueKey(
-        'today-${item.id}${state.current?.window.slot == null ? '' : '-${state.current!.window.slot}'}',
-      ),
+      key: ValueKey('today-${item.id}${row.slot == null ? '' : '-${row.slot}'}'),
       dismissThresholds: const {DismissDirection.horizontal: 0.35},
       background: swipeBackground(
         Alignment.centerLeft,
@@ -172,18 +173,18 @@ class _TodayRow extends StatelessWidget {
       },
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
-          await doneWithUndo(context, state);
+          await doneWithUndo(context, view, slot: row.slot);
         } else {
-          await skipWithUndo(context, state);
+          await skipWithUndo(context, view);
         }
         return false;
       },
       child: Semantics(
         customSemanticsActions: {
           CustomSemanticsAction(label: isCount ? 'Add one' : 'Mark done'): () =>
-              doneWithUndo(context, state),
+              doneWithUndo(context, view, slot: row.slot),
           const CustomSemanticsAction(label: 'Skip this time'): () =>
-              skipWithUndo(context, state),
+              skipWithUndo(context, view),
         },
         child: _rowBody(context, t, item, isCount),
       ),
@@ -197,7 +198,7 @@ class _TodayRow extends StatelessWidget {
           const Hairline(indent: Space.margin + Space.hit + Space.x8),
         Pressable(
           onTap: () => _open(context),
-          onLongPress: () => _showActions(context, state),
+          onLongPress: () => _showActions(context, row),
           pressedScale: 1,
           dim: 0.5,
           minSize: 64,
@@ -213,7 +214,7 @@ class _TodayRow extends StatelessWidget {
                 CheckButton(
                   label: isCount ? 'Add one' : 'Done',
                   count: isCount,
-                  onDone: () => doneWithUndo(context, state),
+                  onDone: () => doneWithUndo(context, view, slot: row.slot),
                 ),
                 const SizedBox(width: Space.x8),
                 Expanded(
@@ -228,7 +229,7 @@ class _TodayRow extends StatelessWidget {
                       ),
                       const SizedBox(height: Space.x2),
                       Text(
-                        statusLine(state),
+                        statusLine(view, slot: row.slot),
                         style: t.subhead,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -240,7 +241,7 @@ class _TodayRow extends StatelessWidget {
                   icon: Icons.more_horiz,
                   label: 'More',
                   color: context.colors.inkTertiary,
-                  onTap: () => _showActions(context, state),
+                  onTap: () => _showActions(context, row),
                 ),
               ],
             ),
@@ -252,9 +253,10 @@ class _TodayRow extends StatelessWidget {
 }
 
 /// The long-press and "more" menu: skip, pause, open, amount for counts.
-Future<void> _showActions(BuildContext context, ItemState s) async {
-  final item = s.item;
-  final isCount = item.measure is CountMeasure;
+Future<void> _showActions(BuildContext context, TodayRow row) async {
+  final view = row.view;
+  final item = view.item;
+  final isCount = countsEachTap(view, slot: row.slot);
   final action = await showModalBottomSheet<String>(
     context: context,
     builder: (ctx) => SafeArea(
@@ -303,7 +305,7 @@ Future<void> _showActions(BuildContext context, ItemState s) async {
   final c = TendScope.of(context);
   switch (action) {
     case 'skip':
-      await skipWithUndo(context, s);
+      await skipWithUndo(context, view);
     case 'pause':
       await c.pause(item);
       if (context.mounted) {
@@ -316,22 +318,22 @@ Future<void> _showActions(BuildContext context, ItemState s) async {
         ),
       );
     case 'amount':
-      await _enterAmount(context, s);
+      await _enterAmount(context, row);
   }
 }
 
-Future<void> _enterAmount(BuildContext context, ItemState s) async {
+Future<void> _enterAmount(BuildContext context, TodayRow row) async {
   final c = TendScope.of(context);
-  final unit = (s.item.measure as CountMeasure).unit;
+  final unit = unitOf(row.view);
   final amount = await showModalBottomSheet<num>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _AmountSheet(unit: unit),
   );
   if (amount == null || amount <= 0) return;
-  final fact = await c.markDone(s, amount: amount);
-  if (fact == null || !context.mounted) return;
-  showUndo(context, 'Added $amount $unit', () => c.undo(fact));
+  final entry = await c.markDone(row.view, slot: row.slot, amount: amount);
+  if (entry == null || !context.mounted) return;
+  showUndo(context, 'Added $amount $unit', () => c.undo(entry));
 }
 
 class _AmountSheet extends StatefulWidget {

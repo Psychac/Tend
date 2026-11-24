@@ -6,6 +6,15 @@ import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
 import 'store.dart';
+import 'zones.dart';
+
+class _FnClock implements Clock {
+  const _FnClock(this._now);
+  final DateTime Function() _now;
+
+  @override
+  DateTime now() => _now();
+}
 
 /// Holds all of Tend's data and every action on it. Screens only read from
 /// here and call these methods; all the rules live in `tend_domain`.
@@ -15,26 +24,40 @@ class TendController extends ChangeNotifier {
     required this.timezone,
     DateTime Function()? clock,
     this.userId = 'local',
+    this.zones = const DeviceZones(),
   }) : _clock = clock ?? DateTime.now;
 
   final TendStore store;
 
-  /// IANA zone of this device, stamped on new items and facts.
+  /// IANA zone of this device, stamped on new items and entries.
   final String timezone;
   final String userId;
+  final ZoneResolver zones;
   final DateTime Function() _clock;
   static const _uuid = Uuid();
 
-  TendData _data = const TendData();
+  TendBackup _data = const TendBackup();
+  List<Item> _items = const [];
+  UserSettings _settings = UserSettings();
   Timer? _ticker;
   LocalDate? _lastToday;
 
-  List<Item> get items => _data.items;
-  List<Fact> get facts => _data.facts;
+  /// Every item with its versions and events.
+  List<Item> get items => _items;
+
+  /// Items that are not archived (L1).
+  List<Item> get activeItems => [
+    for (final i in _items)
+      if (!isArchived(i.events)) i,
+  ];
+  List<Entry> get entries => _data.entries;
   List<Pause> get pauses => _data.pauses;
+  UserSettings get settings => _settings;
 
   DateTime get now => _clock().toUtc();
-  LocalDate get today => localDateOf(now, timezone);
+
+  /// Today's tracking date on this device (T1).
+  LocalDate get today => occurredOnFor(now, timezone, zones, _settings);
 
   /// False until the first read from storage finishes.
   bool loaded = false;
@@ -43,16 +66,32 @@ class TendController extends ChangeNotifier {
   /// screen; [retrySave] writes it again.
   bool saveFailed = false;
 
+  WriteContext get _ctx => WriteContext(
+    userId: userId,
+    deviceId: 'this-device',
+    deviceZone: timezone,
+    clock: _FnClock(_clock),
+    zones: zones,
+    newId: () => _uuid.v4(),
+    settings: _settings,
+  );
+
   Future<void> load() async {
-    _data = await store.load();
+    _setData(await store.load());
     _lastToday = today;
     loaded = true;
     notifyListeners();
   }
 
+  void _setData(TendBackup data) {
+    _data = data;
+    _items = data.assembledItems;
+    _settings = SettingRow.toSettings(userId, data.settings);
+  }
+
   Future<void> retrySave() => _write(_data);
 
-  Future<void> _write(TendData data) async {
+  Future<void> _write(TendBackup data) async {
     try {
       await store.save(data);
       if (saveFailed) {
@@ -85,22 +124,69 @@ class TendController extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> _commit(TendData next) async {
-    _data = next;
+  Future<void> _commit(TendBackup next) async {
+    _setData(next);
     notifyListeners();
     await _write(next);
   }
 
+  /// Appends rows to the data and saves.
+  Future<void> _append({
+    List<Item> items = const [],
+    List<ItemVersion> versions = const [],
+    List<ItemEvent> events = const [],
+    List<Entry> entries = const [],
+    List<Reminder> reminders = const [],
+  }) => _commit(
+    TendBackup(
+      categories: _data.categories,
+      tags: _data.tags,
+      items: [..._data.items, ...items],
+      versions: [..._data.versions, ...versions],
+      events: [..._data.events, ...events],
+      entries: [..._data.entries, ...entries],
+      pauses: _data.pauses,
+      overrides: _data.overrides,
+      reminders: [..._data.reminders, ...reminders],
+      settings: _data.settings,
+    ),
+  );
+
   // ---- Reading ----------------------------------------------------------
 
-  List<TodayEntry> get todayEntries =>
-      buildToday(items, facts: facts, pauses: pauses, today: today);
+  /// Everything due now, grouped for Today (DV1).
+  List<TodayRow> get todayRows => buildToday(
+    items,
+    entries: entries,
+    today: today,
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+  );
 
-  List<ItemState> get everything =>
-      buildEverything(items, facts: facts, pauses: pauses, today: today);
+  /// Active items by next due, for Everything.
+  List<ItemView> get everything => buildEverything(
+    items,
+    entries: entries,
+    today: today,
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+  );
 
-  ItemState stateFor(Item item) =>
-      stateOf(item, facts: facts, pauses: pauses, today: today);
+  ItemView viewFor(Item item) => buildItemView(
+    item,
+    entries: _entriesOf(item),
+    today: today,
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+  );
+
+  List<Entry> _entriesOf(Item item) => [
+    for (final e in entries)
+      if (e.itemId == item.id) e,
+  ];
 
   Item? itemById(String id) {
     for (final i in items) {
@@ -110,199 +196,282 @@ class TendController extends ChangeNotifier {
   }
 
   bool isPaused(Item item) => pauses.any(
-    (p) =>
-        p.itemId == item.id &&
-        !p.from.isAfter(today) &&
-        (p.to == null || !p.to!.isBefore(today)),
+    (p) => (p.itemId == null || p.itemId == item.id) && p.covers(today),
   );
 
-  /// The local days in the last [days] days on which [item] was done.
+  /// The days in the last [days] days on which [item] was done or had
+  /// progress.
   Set<LocalDate> doneDays(Item item, {int days = 28}) {
     final from = today.addDays(-(days - 1));
     return {
-      for (final f in effectiveFacts(facts.where((f) => f.itemId == item.id)))
-        if (f.kind == FactKind.done)
-          if (!localDateOf(f.at, item.timezone).isBefore(from))
-            localDateOf(f.at, item.timezone),
+      for (final e in EntryLog(_entriesOf(item)).effective)
+        if ((e.op == EntryOp.complete && e.subItemId == null) ||
+            ((e.op == EntryOp.add || e.op == EntryOp.set) &&
+                (e.amount ?? 0) > 0))
+          if (!e.occurredOn.isBefore(from)) e.occurredOn,
     };
   }
 
+  /// The next dates [schedule] would be due, for the live preview while
+  /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
+  List<LocalDate> previewDates(
+    Schedule schedule, {
+    List<Track>? tracks,
+    int count = 4,
+  }) {
+    final r = createItem(
+      _ctx,
+      name: 'preview',
+      schedule: schedule,
+      tracks: tracks,
+    );
+    if (!r.ok) return const [];
+    final n = r.require;
+    final draft = _withVersions(n.item, [n.version]);
+    return nextDates(
+      buildItemView(
+        draft,
+        entries: const [],
+        today: today,
+        settings: _settings,
+      ),
+      count: count,
+    );
+  }
+
+  /// All data as export JSON (XP1).
   String exportJson() =>
       const JsonEncoder.withIndent('  ')
           .convert(exportData(_data, exportedAt: now));
 
   // ---- Items ------------------------------------------------------------
 
-  String newId() => _uuid.v4();
-
-  Item newItem({
-    required String name,
-    required Schedule schedule,
-    Measure measure = const CheckMeasure(),
-    List<String> slots = const [],
-    int? graceDays,
-    String? presetId,
-  }) => Item(
-    id: newId(),
-    name: name,
-    schedule: schedule,
-    measure: measure,
-    slots: normalizeSlots(slots),
-    graceDays: graceDays,
-    timezone: timezone,
-    createdBy: userId,
-    createdAt: now,
-    presetId: presetId,
-  );
-
-  Future<Item> addFromPreset(Preset preset) async {
-    final item = itemFromPreset(
-      preset,
-      id: newId(),
-      timezone: timezone,
-      createdBy: userId,
-      now: now,
-      today: today,
-    );
-    await _commit(
-      TendData(items: [...items, item], pauses: pauses, facts: facts),
-    );
-    return item;
-  }
-
-  Future<void> addItem(Item item) =>
-      _commit(TendData(items: [...items, item], pauses: pauses, facts: facts));
-
-  Future<void> updateItem(Item item) => _commit(
-    TendData(
-      items: [for (final i in items) i.id == item.id ? item : i],
-      pauses: pauses,
-      facts: facts,
-    ),
-  );
-
-  Future<void> archive(Item item) => updateItem(_withArchived(item, now));
-
-  Future<void> unarchive(Item item) => updateItem(_withArchived(item, null));
-
-  Item _withArchived(Item i, DateTime? at) => Item(
+  static Item _withVersions(Item i, List<ItemVersion> versions) => Item(
     id: i.id,
+    structure: i.structure,
     name: i.name,
-    schedule: i.schedule,
-    measure: i.measure,
-    slots: i.slots,
-    graceDays: i.graceDays,
+    notes: i.notes,
+    categoryId: i.categoryId,
+    tags: i.tags,
     timezone: i.timezone,
     mode: i.mode,
     createdBy: i.createdBy,
     createdAt: i.createdAt,
-    archivedAt: at,
     presetId: i.presetId,
+    versions: versions,
   );
 
-  // ---- Facts: done, skip, undo ------------------------------------------
+  /// Adds a ready-made item (11.2) in one tap.
+  Future<Item> addFromPreset(Preset preset) async {
+    final n = createFromPreset(_ctx, preset).require;
+    await _saveNew(n);
+    return itemById(n.item.id)!;
+  }
 
-  Fact _fact(
-    Item item,
-    LocalDate key,
-    FactKind kind, {
-    String? slot,
-    num? amount,
-    String? undoes,
-  }) => Fact(
-    id: newId(),
-    itemId: item.id,
-    windowKey: key,
-    slot: slot,
-    userId: userId,
-    kind: kind,
-    amount: amount,
-    at: now,
-    tz: timezone,
-    undoes: undoes,
-  );
-
-  Future<void> _addFact(Fact f) =>
-      _commit(TendData(items: items, pauses: pauses, facts: [...facts, f]));
-
-  /// Marks the item done for its current window. A count item adds [amount]
-  /// (1 by default). Returns the new fact so the caller can offer undo.
-  Future<Fact?> markDone(ItemState s, {num? amount}) async {
-    final c = s.current;
-    if (c == null) return null;
-    final isCount = s.item.measure is CountMeasure;
-    final f = _fact(
-      s.item,
-      c.window.key,
-      FactKind.done,
-      slot: c.window.slot,
-      amount: isCount ? (amount ?? 1) : null,
+  /// Creates an item from the add screen. Returns null if the definition was
+  /// refused (the screen already prevents the usual causes).
+  Future<Item?> addItem({
+    required String name,
+    required Schedule schedule,
+    List<Track>? tracks,
+    Policy policy = const Policy(),
+    String? presetId,
+  }) async {
+    final r = createItem(
+      _ctx,
+      name: name,
+      schedule: schedule,
+      tracks: tracks,
+      policy: policy,
+      presetId: presetId,
     );
-    await _addFact(f);
-    return f;
+    if (!r.ok) return null;
+    await _saveNew(r.require);
+    return itemById(r.require.item.id);
   }
 
-  /// Logs a no-schedule item as happening today.
-  Future<Fact> logNow(Item item) async {
-    final f = _fact(item, today, FactKind.done);
-    await _addFact(f);
-    return f;
-  }
-
-  Future<Fact?> skip(ItemState s) async {
-    final c = s.current;
-    if (c == null) return null;
-    final f = _fact(
-      s.item,
-      c.window.key,
-      FactKind.skipped,
-      slot: c.window.slot,
-    );
-    await _addFact(f);
-    return f;
-  }
-
-  Future<void> undo(Fact fact) => _addFact(
-    _fact(
-      itemById(fact.itemId)!,
-      fact.windowKey,
-      FactKind.undo,
-      slot: fact.slot,
-      undoes: fact.id,
+  Future<void> _saveNew(NewItem n) => _append(
+    items: [n.item],
+    versions: [n.version],
+    reminders: slotReminders(
+      n.item,
+      n.version,
+      newId: () => _uuid.v4(),
+      now: now,
     ),
   );
+
+  /// Applies an edit from the edit screen. Presentational changes (the name)
+  /// replace the item's row; a change to what it expects appends a new
+  /// version, starting next period (V1, V3), so closed periods are never
+  /// re-judged. Returns false if the new definition was refused.
+  Future<bool> updateItem(
+    Item given, {
+    required String name,
+    required Schedule schedule,
+    List<Track>? tracks,
+    Policy? policy,
+  }) async {
+    final item = itemById(given.id) ?? given;
+    final current = currentVersion(item, today);
+    final changed =
+        jsonEncode(schedule.toJson()) !=
+            jsonEncode(current.schedule.toJson()) ||
+        (tracks != null &&
+            jsonEncode([for (final t in tracks) t.toJson()]) !=
+                jsonEncode([for (final t in current.tracks) t.toJson()])) ||
+        (policy != null &&
+            jsonEncode(policy.toJson()) != jsonEncode(current.policy.toJson()));
+
+    ItemVersion? version;
+    if (changed) {
+      final r = editVersion(
+        _ctx,
+        item,
+        schedule: schedule,
+        tracks: tracks,
+        policy: policy,
+      );
+      if (!r.ok) return false;
+      version = r.require;
+    }
+
+    final renamed = Item(
+      id: item.id,
+      structure: item.structure,
+      name: name.trim().isEmpty ? item.name : name.trim(),
+      notes: item.notes,
+      categoryId: item.categoryId,
+      tags: item.tags,
+      timezone: item.timezone,
+      mode: item.mode,
+      createdBy: item.createdBy,
+      createdAt: item.createdAt,
+      presetId: item.presetId,
+    );
+    final newReminders = version == null
+        ? const <Reminder>[]
+        : slotReminders(renamed, version, newId: () => _uuid.v4(), now: now);
+
+    await _commit(
+      TendBackup(
+        categories: _data.categories,
+        tags: _data.tags,
+        items: [for (final i in _data.items) i.id == item.id ? renamed : i],
+        versions: [..._data.versions, ?version],
+        events: _data.events,
+        entries: _data.entries,
+        pauses: _data.pauses,
+        overrides: _data.overrides,
+        reminders: version == null
+            ? _data.reminders
+            : [
+                for (final r in _data.reminders)
+                  if (!(r.itemId == item.id && r.rule is AtSlot)) r,
+                ...newReminders,
+              ],
+        settings: _data.settings,
+      ),
+    );
+    return true;
+  }
+
+  Future<void> archive(Item item) => _append(events: [archiveItem(_ctx, item)]);
+
+  Future<void> unarchive(Item item) =>
+      _append(events: [restoreItem(_ctx, item)]);
+
+  // ---- Entries: done, skip, undo ----------------------------------------
+
+  /// Marks the item done for its current occurrence: one tap. A count item
+  /// adds [amount], or 1. For an item with no schedule it logs it as
+  /// happening today. Returns the new entry so the caller can offer undo, or
+  /// null if nothing could be written.
+  Future<Entry?> markDone(ItemView view, {String? slot, num? amount}) async {
+    final r = _markDone(view, slot: slot, amount: amount);
+    if (!r.ok) return null;
+    await _append(entries: [r.require]);
+    return r.require;
+  }
+
+  WriteResult<Entry> _markDone(ItemView view, {String? slot, num? amount}) =>
+      markDoneCore(
+        _ctx,
+        view,
+        itemEntries: _entriesOf(view.item),
+        slot: slot,
+        amount: amount,
+      );
+
+  Future<Entry?> skip(ItemView view) async {
+    final r = skipOccurrence(_ctx, view, itemEntries: _entriesOf(view.item));
+    if (!r.ok) return null;
+    await _append(entries: [r.require]);
+    return r.require;
+  }
+
+  /// Undo: retracts [entry] with a `void` entry. Nothing is deleted (E5).
+  Future<void> undo(Entry entry) async {
+    final item = itemById(entry.itemId);
+    if (item == null) return;
+    final r = undoEntry(
+      _ctx,
+      viewFor(item),
+      itemEntries: _entriesOf(item),
+      entryId: entry.id,
+    );
+    if (r.ok) await _append(entries: [r.require]);
+  }
 
   // ---- Pauses -----------------------------------------------------------
 
   Future<void> pause(Item item) => _commit(
-    TendData(
-      items: items,
+    TendBackup(
+      categories: _data.categories,
+      tags: _data.tags,
+      items: _data.items,
+      versions: _data.versions,
+      events: _data.events,
+      entries: _data.entries,
       pauses: [
-        ...pauses,
-        Pause(id: newId(), itemId: item.id, from: today),
+        ..._data.pauses,
+        pauseItem(_ctx, item: item),
       ],
-      facts: facts,
+      overrides: _data.overrides,
+      reminders: _data.reminders,
+      settings: _data.settings,
     ),
   );
 
-  Future<void> resume(Item item) {
-    final next = <Pause>[];
-    for (final p in pauses) {
-      final open = p.itemId == item.id && p.to == null;
-      if (!open) {
-        next.add(p);
-      } else if (p.from.isBefore(today)) {
-        next.add(
-          Pause(
-            id: p.id,
-            itemId: p.itemId,
-            from: p.from,
-            to: today.addDays(-1),
-          ),
-        );
-      }
-      // A pause that started today and ends today never covered a day.
-    }
-    return _commit(TendData(items: items, pauses: next, facts: facts));
-  }
+  /// Ends an open pause: the item is paused through yesterday. One that
+  /// started today never covered a day (L4: closing is set-once).
+  Future<void> resume(Item item) => _commit(
+    TendBackup(
+      categories: _data.categories,
+      tags: _data.tags,
+      items: _data.items,
+      versions: _data.versions,
+      events: _data.events,
+      entries: _data.entries,
+      pauses: [
+        for (final p in _data.pauses)
+          p.itemId == item.id && p.to == null
+              ? resumePause(p, today.addDays(-1))
+              : p,
+      ],
+      overrides: _data.overrides,
+      reminders: _data.reminders,
+      settings: _data.settings,
+    ),
+  );
 }
+
+/// The domain's `markDone` write. The controller has a method of the same
+/// name, so it calls the domain function through this.
+WriteResult<Entry> markDoneCore(
+  WriteContext ctx,
+  ItemView view, {
+  required Iterable<Entry> itemEntries,
+  String? slot,
+  num? amount,
+}) => markDone(ctx, view, itemEntries: itemEntries, slot: slot, amount: amount);
