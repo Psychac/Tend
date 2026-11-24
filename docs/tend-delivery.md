@@ -114,7 +114,7 @@ The order is indicative; trial results decide it.
 **Where things are**
 
 - `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 538 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
-- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, with a plain-SQLite DDL generator so `dart test` runs it against real SQLite here. 73 tests, including a check that every domain row matches its table. No repositories or PowerSync database yet.
+- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, set-once pause ends, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 118 tests. The PowerSync implementation of that interface is not written (needs the phone).
 - `app/`: the Flutter app, on the v3 domain. 45 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
@@ -170,12 +170,11 @@ How the spec was filled where it was silent (change any of these in one place):
 
 - Stack spike (tech spec section 8): domain runs on a phone; PowerSync works local-only; a reminder fires with the app killed and its Done button records an entry; a home-screen widget shows Today (Should).
 - Reminders: local notifications with a Done action and a tap-to-open target; permission when the first reminder is set; reschedule after changes; one notification per open slot. Slots are saved; nothing fires yet.
-- Real storage: replace `PrefsStore` with the PowerSync SQLite implementation behind `TendStore`.
+- Real storage: implement `TendDatabase` over PowerSync, and replace `PrefsStore` with a `TendStore` that wraps `TendDataStore` (rules and purge are already written and tested). Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone.
 - Build and install the APK, plus the one-page install guide.
 
 **Can be done here (not started)**
 
-- Repositories in `tend_data` that enforce what the schema cannot (foreign keys, unique idempotency key, append-only and set-once rules), then the PowerSync store behind `TendStore`.
 - A manual "I did it yesterday" action in the UI (the write supports it through `onDate`).
 - Settings in You: notifications, default grace, week start, day start and default reminder time (the domain already reads them).
 - Haptic and a small tick animation on done.
@@ -207,6 +206,6 @@ Not started. See section 2. It cannot begin until reminders and real storage are
 
 ### Suggested order from here
 
-1. Here: run the app in Chrome and check it against real use, then the repositories in `tend_data`, haptic and tick, settings, file export and import, and the "I did it yesterday" action.
+1. Here: haptic and tick, settings, file export and import, and the "I did it yesterday" action.
 2. Home PC: install the Android toolchain, run the stack spike, then build reminders and PowerSync storage.
 3. First install on the friend's phone; start the 2-week trial.
