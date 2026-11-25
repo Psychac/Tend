@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/main.dart';
 import 'package:tend/state/controller.dart';
+import 'package:tend/state/files.dart';
 import 'package:tend/state/store.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -27,16 +28,39 @@ Future<TendController> make({
   return c;
 }
 
+/// Stands in for the file plugin: records saves and hands back [toPick].
+class FakeFiles implements TendFiles {
+  final saved = <String, String>{};
+  String? toPick;
+  bool cancel = false;
+  Object? failWith;
+
+  @override
+  Future<bool> saveText(String fileName, String text) async {
+    if (failWith != null) throw failWith!;
+    if (cancel) return false;
+    saved[fileName] = text;
+    return true;
+  }
+
+  @override
+  Future<String?> pickText() async {
+    if (failWith != null) throw failWith!;
+    return cancel ? null : toPick;
+  }
+}
+
 Future<TendController> pumpApp(
   WidgetTester tester, {
   DateTime Function()? clock,
   MemoryStore? store,
+  TendFiles? files,
 }) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final c = await make(clock: clock, store: store);
-  await tester.pumpWidget(TendApp(controller: c));
+  await tester.pumpWidget(TendApp(controller: c, files: files ?? FakeFiles()));
   await tester.pumpAndSettle();
   return c;
 }
@@ -331,6 +355,77 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('import-go')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Nothing new'), findsOneWidget);
+    });
+
+    testWidgets('Export saves a dated file that imports back', (tester) async {
+      final files = FakeFiles();
+      final c = await pumpApp(tester, files: files);
+      await c.addFromPreset(preset('gym'));
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('export')));
+      await tester.pumpAndSettle();
+      expect(files.saved.keys.single, 'tend-export-2026-11-17.json');
+      expect(find.text('Saved tend-export-2026-11-17.json'), findsOneWidget);
+
+      final other = await make();
+      final r = await other.importText(files.saved.values.single);
+      expect(r.added['items'], 1);
+    });
+
+    testWidgets('Export: cancelling says nothing; a failure says so', (
+      tester,
+    ) async {
+      final files = FakeFiles()..cancel = true;
+      await pumpApp(tester, files: files);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('export')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+
+      files
+        ..cancel = false
+        ..failWith = Exception('no');
+      await tester.tap(find.byKey(const ValueKey('export')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Couldn’t save the file'), findsOneWidget);
+    });
+
+    testWidgets('Import: choose a file and see what was added', (
+      tester,
+    ) async {
+      final src = await make();
+      await src.addFromPreset(preset('gym'));
+      final files = FakeFiles()..toPick = src.exportJson();
+
+      final c = await pumpApp(tester, files: files);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('import')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import-file')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Added 1 thing'), findsOneWidget);
+      expect(c.items.single.name, 'Go to the gym');
+    });
+
+    testWidgets('Import: an unreadable or wrong file changes nothing', (
+      tester,
+    ) async {
+      final files = FakeFiles()..failWith = const FormatException('bad utf8');
+      final c = await pumpApp(tester, files: files);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('import')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import-file')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('could not be read'), findsOneWidget);
+
+      files
+        ..failWith = null
+        ..toPick = '{"hello": 1}';
+      await tester.tap(find.byKey(const ValueKey('import-file')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('import-result')), findsOneWidget);
+      expect(c.items, isEmpty);
     });
 
     testWidgets('Import: a bad paste says so and changes nothing', (

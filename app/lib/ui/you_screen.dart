@@ -35,7 +35,28 @@ class YouScreen extends StatelessWidget {
           key: const ValueKey('export'),
           icon: Icons.download_outlined,
           title: 'Export everything',
-          subtitle: 'Copies all your items and history as JSON',
+          subtitle: 'Saves all your items and history as a file',
+          onTap: () async {
+            final files = TendScope.filesOf(context);
+            final messenger = ScaffoldMessenger.of(context);
+            final name = 'tend-export-${c.today.toIso()}.json';
+            String? message;
+            try {
+              if (await files.saveText(name, c.exportJson())) message = 'Saved $name';
+            } catch (_) {
+              message = 'Couldn’t save the file. Try copying it instead.';
+            }
+            if (message == null) return;
+            messenger.clearSnackBars();
+            messenger.showSnackBar(SnackBar(content: Text(message)));
+          },
+        ),
+        const Hairline(indent: Space.margin + 22 + Space.x16),
+        ActionRow(
+          key: const ValueKey('export-copy'),
+          icon: Icons.copy_outlined,
+          title: 'Copy export',
+          subtitle: 'Puts the same data on the clipboard',
           onTap: () async {
             final messenger = ScaffoldMessenger.of(context);
             await Clipboard.setData(ClipboardData(text: c.exportJson()));
@@ -48,7 +69,7 @@ class YouScreen extends StatelessWidget {
           key: const ValueKey('import'),
           icon: Icons.upload_outlined,
           title: 'Import',
-          subtitle: 'Add things from an export; safe to do twice',
+          subtitle: 'Add things from an export file; safe to do twice',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
           ),

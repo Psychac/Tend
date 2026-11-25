@@ -2,6 +2,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'state/controller.dart';
+import 'state/files.dart';
 import 'state/store.dart';
 import 'state/zones.dart';
 import 'ui/scope.dart';
@@ -29,8 +30,9 @@ Future<String> _deviceTimezone() async {
 }
 
 class TendApp extends StatefulWidget {
-  const TendApp({super.key, required this.controller});
+  const TendApp({super.key, required this.controller, this.files = const PickerFiles()});
   final TendController controller;
+  final TendFiles files;
 
   @override
   State<TendApp> createState() => _TendAppState();
@@ -64,6 +66,7 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return TendScope(
       controller: widget.controller,
+      files: widget.files,
       child: MaterialApp(
         title: 'Tend',
         theme: tendTheme(Brightness.light, reduceMotion: _reduceMotion),

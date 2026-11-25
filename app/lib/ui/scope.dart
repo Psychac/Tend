@@ -1,15 +1,31 @@
 import 'package:flutter/widgets.dart';
 
 import '../state/controller.dart';
+import '../state/files.dart';
 
 /// Gives every screen the controller and rebuilds them when it changes.
 class TendScope extends InheritedNotifier<TendController> {
-  const TendScope({super.key, required TendController controller, required super.child})
-    : super(notifier: controller);
+  const TendScope({
+    super.key,
+    required TendController controller,
+    this.files = const PickerFiles(),
+    required super.child,
+  }) : super(notifier: controller);
 
-  static TendController of(BuildContext context) {
+  /// Saving and opening export files.
+  final TendFiles files;
+
+  static TendController of(BuildContext context) => _scope(context).notifier!;
+
+  static TendFiles filesOf(BuildContext context) => _scope(context).files;
+
+  static TendScope _scope(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<TendScope>();
     assert(scope != null, 'No TendScope above this widget');
-    return scope!.notifier!;
+    return scope!;
   }
+
+  @override
+  bool updateShouldNotify(TendScope oldWidget) =>
+      super.updateShouldNotify(oldWidget) || files != oldWidget.files;
 }

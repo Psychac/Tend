@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 19 Nov 2026, branch `feat/tend-v1-mobile`.
+As of 25 Nov 2026, branch `feat/tend-v1-mobile`.
 
 ---
 
@@ -115,7 +115,7 @@ The order is indicative; trial results decide it.
 
 - `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 538 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
 - `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, set-once pause ends, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 118 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 75 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `app/`: the Flutter app, on the v3 domain. 79 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
 **Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
@@ -158,7 +158,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - Today row menu: Enter an amount (counts), Skip, I did it on another day, Pause, Edit, Open. A quiet line at the bottom of Today names what is paused, and an "All done" screen mentions it too.
 - I did it on another day: from the item page or the Today row menu. Pick a day in the last 60; it counts for the period that day falls in (so a missed daily becomes done and today is untouched), asks how many for counted items, and offers Undo.
 - Pause: until I resume, or until a day. A pause with an end date runs out by itself and cannot be ended early (spec L4: an end is set once).
-- You: item count, export (copies JSON to the clipboard), Import (paste an export; reports added and already here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
+- You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
 - Data persists between sessions. Screens refresh when the date changes or the app resumes. A damaged save is refused on load (integrity check) rather than half read.
 - Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
 
@@ -176,17 +176,17 @@ How the spec was filled where it was silent (change any of these in one place):
 - Reminders: local notifications with a Done action and a tap-to-open target; permission when the first reminder is set; reschedule after changes; one notification per open slot. Slots are saved; nothing fires yet.
 - Real storage: implement `TendDatabase` over PowerSync, and replace `PrefsStore` with a `TendStore` that wraps `TendDataStore` (rules and purge are already written and tested). Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone.
 - Build and install the APK, plus the one-page install guide.
+- Check export and import files on the phone. They use `file_picker`, which works in the web build; the Android save dialog and picker have not been tried.
 
 **Can be done here (not started)**
 
-- Export as a saved file, and picking a file to import. Both need a file plugin that has to be tried on a real device; today export copies to the clipboard and import is a paste.
 - Settings still to add: notifications (needs Android). Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
 - The Custom editor is stepper and chip controls, not the "tappable sentence". Decide whether to change it.
 - Recent 4-week grid is shown only for items with a streak and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
 - Ending a dated pause early: spec L4 makes its end set-once, so the app offers no way. Decide whether early resume matters; if it does, the spec needs a way to cancel a pause.
 - The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
-- Open the Settings, Import, log-for-another-day and pause screens in Chrome and look at them (tested, not seen).
+- Open the Settings, Import (file and paste), file export, log-for-another-day and pause screens in Chrome and look at them (tested, not seen).
 
 **Process**
 
@@ -210,6 +210,6 @@ Not started. See section 2. It cannot begin until reminders and real storage are
 
 ### Suggested order from here
 
-1. Here: look at the new screens in Chrome, then decide the open items above (dated pause, Custom editor, file export and import).
+1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (dated pause, Custom editor).
 2. Home PC: install the Android toolchain, run the stack spike, then build reminders (the planner is done; this is the notifications adapter, the Done action and boot handling) and the PowerSync `TendDatabase`.
 3. First install on the friend's phone; start the 2-week trial.
