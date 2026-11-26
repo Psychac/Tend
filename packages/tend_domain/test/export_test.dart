@@ -256,6 +256,70 @@ void main() {
       );
     });
 
+    group('whole numbers read the same on the phone and the web (XP3)', () {
+      // JavaScript decodes `1.0` as 1 and writes it back as `1`.
+      Object? asJavaScriptReadsIt(Object? v) {
+        if (v is Map) {
+          return <String, Object?>{for (final e in v.entries) e.key as String: asJavaScriptReadsIt(e.value)};
+        }
+        if (v is List) return [for (final e in v) asJavaScriptReadsIt(e)];
+        if (v is double && v == v.truncateToDouble()) return v.toInt();
+        return v;
+      }
+
+      TendBackup withWholeAmount() {
+        final b = sample();
+        return TendBackup(
+          categories: b.categories,
+          tags: b.tags,
+          items: b.items,
+          versions: b.versions,
+          events: b.events,
+          entries: [
+            for (final e in b.entries)
+              e.amount == null ? e : Entry.fromRow({...e.toRow(), 'amount': 2.0}),
+          ],
+          pauses: b.pauses,
+          overrides: b.overrides,
+          reminders: b.reminders,
+          settings: b.settings,
+        );
+      }
+
+      test('a whole amount is written without a decimal point', () {
+        final text = jsonEncode(exported(b: withWholeAmount()));
+        expect(text, contains('"amount":2'));
+        expect(text, isNot(contains('"amount":2.0')));
+      });
+
+      test('a file read the way JavaScript reads it passes its check', () {
+        final file = asJavaScriptReadsIt(viaText(exported(b: withWholeAmount())));
+        final r = importData(file);
+        expect(r.toAdd.entries.where((e) => e.amount == 2), isNotEmpty);
+      });
+
+      test('an older file whose check was made over 1.0 still imports', () {
+        final j = viaText(exported(b: withWholeAmount())) as Map<String, Object?>;
+        final data = j['data'] as Map<String, Object?>;
+        for (final e in (data['entries'] as List).cast<Map<String, Object?>>()) {
+          if (e['amount'] != null) e['amount'] = (e['amount'] as num).toDouble();
+        }
+        // The old check: keys sorted, numbers left as they were.
+        Object? sorted(Object? v) {
+          if (v is Map) {
+            final keys = v.keys.cast<String>().toList()..sort();
+            return {for (final k in keys) k: sorted(v[k])};
+          }
+          if (v is List) return [for (final e in v) sorted(e)];
+          return v;
+        }
+
+        final oldCrc = crc32(jsonEncode(sorted(data))).toRadixString(16).padLeft(8, '0');
+        (j['integrity'] as Map<String, Object?>)['crc32'] = oldCrc;
+        expect(importData(j).toAdd.entries, hasLength(3));
+      });
+    });
+
     test('items come back with their versions, events and tags', () {
       final r = importData(viaText(exported()));
       final items = {for (final i in r.toAdd.assembledItems) i.id: i};

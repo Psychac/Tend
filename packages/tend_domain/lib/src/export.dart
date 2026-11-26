@@ -130,14 +130,35 @@ Item _bare(Item i) => Item(
 
 /// Recursively sorts map keys, so two exports of the same data are identical
 /// and diff cleanly (TX51).
+///
+/// Whole-number doubles become ints. The Dart VM writes `1.0` where
+/// JavaScript writes `1`, so without this a file written on the phone would
+/// fail its integrity check in the web build, and the reverse (XP3).
 Object? _canonical(Object? v) {
   if (v is Map) {
     final keys = v.keys.cast<String>().toList()..sort();
     return {for (final k in keys) k: _canonical(v[k])};
   }
   if (v is List) return [for (final e in v) _canonical(e)];
+  if (v is double && v == v.truncateToDouble() && v.abs() <= _maxSafeInt) {
+    return v.toInt();
+  }
   return v;
 }
+
+/// Sorted keys without number normalisation: how files were canonicalised
+/// before whole doubles became ints. Only for checking older files.
+Object? _sortedKeysOnly(Object? v) {
+  if (v is Map) {
+    final keys = v.keys.cast<String>().toList()..sort();
+    return {for (final k in keys) k: _sortedKeysOnly(v[k])};
+  }
+  if (v is List) return [for (final e in v) _sortedKeysOnly(e)];
+  return v;
+}
+
+/// The largest integer a JavaScript number holds exactly (2^53 − 1).
+const _maxSafeInt = 9007199254740991.0;
 
 Map<String, Object?> _versionOut(ItemVersion v) {
   final row = v.toRow();
@@ -330,7 +351,11 @@ ImportResult importData(
     throw const FormatException('The file is incomplete.');
   }
   final canonical = _canonical(data) as Map<String, Object?>;
-  if (_hex(crc32(jsonEncode(canonical))) != integrity['crc32']) {
+  final crc = integrity['crc32'];
+  // Files and saves written before whole numbers were normalised carry a
+  // CRC over `1.0`; the Dart VM still reproduces those bytes, so accept it.
+  if (_hex(crc32(jsonEncode(canonical))) != crc &&
+      _hex(crc32(jsonEncode(_sortedKeysOnly(data)))) != crc) {
     throw const FormatException(
       'The file looks truncated or damaged, so nothing was imported.',
     );
