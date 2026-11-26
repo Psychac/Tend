@@ -320,6 +320,37 @@ void main() {
       expect(result.report.totalAdded, 0);
     });
 
+    test('F1 nothing can be written before storage is read', () async {
+      final store = MemoryStore();
+      final first = await make(store: store);
+      await first.addFromPreset(preset('walk'));
+      await first.addFromPreset(preset('water'));
+
+      final c = TendController(store: store, timezone: 'UTC', clock: () => _t0);
+      expect(c.canWrite, isFalse);
+      expect(() => c.addFromPreset(preset('read')), throwsStateError);
+      await c.load();
+      expect(c.items, hasLength(2));
+      expect((await store.load()).items, hasLength(2));
+    });
+
+    test('F1 a damaged save blocks writes and is never overwritten', () async {
+      final store = _Damaged();
+      final c = await make(store: store);
+      expect(c.loaded, isTrue);
+      expect(c.loadFailed, isTrue);
+      expect(c.canWrite, isFalse);
+      expect(() => c.addFromPreset(preset('walk')), throwsStateError);
+      await c.retrySave();
+      expect(store.saves, 0);
+
+      store.damaged = false;
+      await c.load();
+      expect(c.loadFailed, isFalse);
+      await c.addFromPreset(preset('walk'));
+      expect(store.saves, 1);
+    });
+
     test('a failed save keeps the change on screen until retried', () async {
       final store = _Flaky();
       final c = await make(store: store);
@@ -363,3 +394,20 @@ class _Flaky extends MemoryStore {
     return super.save(data);
   }
 }
+class _Damaged extends MemoryStore {
+  bool damaged = true;
+  int saves = 0;
+
+  @override
+  Future<TendBackup> load() async {
+    if (damaged) throw const FormatException('integrity check failed');
+    return super.load();
+  }
+
+  @override
+  Future<void> save(TendBackup data) async {
+    saves++;
+    return super.save(data);
+  }
+}
+

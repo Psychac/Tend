@@ -63,6 +63,23 @@ class TodayScreen extends StatelessWidget {
         ],
       );
     }
+    if (c.loadFailed) {
+      // Not first run: the data is there but could not be read, and the
+      // preset chips must not offer a write that would replace it.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ScreenHeader(eyebrow: _dateLine(c.today), title: 'Today'),
+          const Expanded(
+            child: EmptyState(
+              icon: Icons.error_outline,
+              title: 'Couldn’t read your things',
+              body: 'Your saved data is still there and hasn’t been changed. Try again from the message above.',
+            ),
+          ),
+        ],
+      );
+    }
     final active = c.activeItems;
     if (active.isEmpty) return const _FirstRun();
     final paused = c.pausedItems;

@@ -31,60 +31,60 @@ class YouScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Space.x24),
-        ActionRow(
-          key: const ValueKey('export'),
-          icon: Icons.download_outlined,
-          title: 'Export everything',
-          subtitle: 'Saves all your items and history as a file',
-          onTap: () async {
-            final files = TendScope.filesOf(context);
-            final messenger = ScaffoldMessenger.of(context);
-            final name = 'tend-export-${c.today.toIso()}.json';
-            String? message;
-            try {
-              if (await files.saveText(name, c.exportJson())) message = 'Saved $name';
-            } catch (_) {
-              message = 'Couldn’t save the file. Try copying it instead.';
-            }
-            if (message == null) return;
-            messenger.clearSnackBars();
-            messenger.showSnackBar(SnackBar(content: Text(message)));
-          },
-        ),
-        const Hairline(indent: Space.margin + 22 + Space.x16),
-        ActionRow(
-          key: const ValueKey('export-copy'),
-          icon: Icons.copy_outlined,
-          title: 'Copy export',
-          subtitle: 'Puts the same data on the clipboard',
-          onTap: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            await Clipboard.setData(ClipboardData(text: c.exportJson()));
-            messenger.clearSnackBars();
-            messenger.showSnackBar(const SnackBar(content: Text('Copied to the clipboard')));
-          },
-        ),
-        const Hairline(indent: Space.margin + 22 + Space.x16),
-        ActionRow(
-          key: const ValueKey('import'),
-          icon: Icons.upload_outlined,
-          title: 'Import',
-          subtitle: 'Add things from an export file; safe to do twice',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
+        // Until storage is read there is nothing true to export, and import
+        // or settings would save over what is stored.
+        if (c.canWrite) ...[
+          ActionRow(
+            key: const ValueKey('export'),
+            icon: Icons.download_outlined,
+            title: 'Export everything',
+            subtitle: 'Saves all your items and history as a file',
+            onTap: () async {
+              final files = TendScope.filesOf(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final name = 'tend-export-${c.today.toIso()}.json';
+              String? message;
+              try {
+                if (await files.saveText(name, c.exportJson())) message = 'Saved $name';
+              } catch (_) {
+                message = 'Couldn’t save the file. Try copying it instead.';
+              }
+              if (message == null) return;
+              messenger.clearSnackBars();
+              messenger.showSnackBar(SnackBar(content: Text(message)));
+            },
           ),
-        ),
-        const Hairline(indent: Space.margin + 22 + Space.x16),
-        ActionRow(
-          key: const ValueKey('settings'),
-          icon: Icons.tune,
-          title: 'Settings',
-          subtitle: 'Week start, day start, reminders',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+          const Hairline(indent: Space.margin + 22 + Space.x16),
+          ActionRow(
+            key: const ValueKey('export-copy'),
+            icon: Icons.copy_outlined,
+            title: 'Copy export',
+            subtitle: 'Puts the same data on the clipboard',
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await Clipboard.setData(ClipboardData(text: c.exportJson()));
+              messenger.clearSnackBars();
+              messenger.showSnackBar(const SnackBar(content: Text('Copied to the clipboard')));
+            },
           ),
-        ),
-        const Hairline(indent: Space.margin + 22 + Space.x16),
+          const Hairline(indent: Space.margin + 22 + Space.x16),
+          ActionRow(
+            key: const ValueKey('import'),
+            icon: Icons.upload_outlined,
+            title: 'Import',
+            subtitle: 'Add things from an export file; safe to do twice',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportScreen())),
+          ),
+          const Hairline(indent: Space.margin + 22 + Space.x16),
+          ActionRow(
+            key: const ValueKey('settings'),
+            icon: Icons.tune,
+            title: 'Settings',
+            subtitle: 'Week start, day start, reminders',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+          ),
+          const Hairline(indent: Space.margin + 22 + Space.x16),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
           child: Row(

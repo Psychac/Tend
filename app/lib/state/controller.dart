@@ -62,6 +62,15 @@ class TendController extends ChangeNotifier {
   /// False until the first read from storage finishes.
   bool loaded = false;
 
+  /// True when the last read from storage failed (for example a damaged
+  /// save). What is stored is left untouched, and nothing can be written
+  /// until [load] succeeds.
+  bool loadFailed = false;
+
+  /// Writes are allowed only after storage was read successfully. A save
+  /// replaces everything stored, so writing earlier would lose it.
+  bool get canWrite => loaded && !loadFailed;
+
   /// True when the last write to storage failed. The change is still on
   /// screen; [retrySave] writes it again.
   bool saveFailed = false;
@@ -76,8 +85,15 @@ class TendController extends ChangeNotifier {
     settings: _settings,
   );
 
+  /// Reads storage. A failed read sets [loadFailed] and blocks writes;
+  /// calling it again retries.
   Future<void> load() async {
-    _setData(await store.load());
+    try {
+      _setData(await store.load());
+      loadFailed = false;
+    } catch (_) {
+      loadFailed = true;
+    }
     _lastToday = today;
     loaded = true;
     notifyListeners();
@@ -89,7 +105,9 @@ class TendController extends ChangeNotifier {
     _settings = SettingRow.toSettings(userId, data.settings);
   }
 
-  Future<void> retrySave() => _write(_data);
+  Future<void> retrySave() async {
+    if (canWrite) await _write(_data);
+  }
 
   Future<void> _write(TendBackup data) async {
     try {
@@ -125,6 +143,9 @@ class TendController extends ChangeNotifier {
   }
 
   Future<void> _commit(TendBackup next) async {
+    if (!canWrite) {
+      throw StateError('Storage was not read yet, or reading it failed; nothing was written.');
+    }
     _setData(next);
     notifyListeners();
     await _write(next);

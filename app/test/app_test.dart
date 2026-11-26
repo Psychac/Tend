@@ -240,6 +240,20 @@ void main() {
     expect(find.text('Couldn’t save your last change.'), findsNothing);
   });
 
+  testWidgets('F1 a damaged save says so and offers no way to write over it', (tester) async {
+    final store = _DamagedStore();
+    final c = await pumpApp(tester, store: store);
+    expect(c.loadFailed, isTrue);
+    expect(find.text('Couldn’t read your saved data. Nothing has been changed.'), findsOneWidget);
+    expect(find.text('Couldn’t read your things'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add')), findsNothing);
+    store.damaged = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(c.loadFailed, isFalse);
+    expect(find.byKey(const ValueKey('add')), findsOneWidget);
+  });
+
   testWidgets('tapping the active tab scrolls back to the top', (tester) async {
     final c = await pumpApp(tester);
     tester.view.physicalSize = const Size(400, 700);
@@ -384,6 +398,16 @@ void main() {
 }
 
 /// A store whose writes can be made to fail.
+class _DamagedStore extends MemoryStore {
+  bool damaged = true;
+
+  @override
+  Future<TendBackup> load() async {
+    if (damaged) throw const FormatException('integrity check failed');
+    return super.load();
+  }
+}
+
 class _FlakyStore extends MemoryStore {
   bool fail = true;
 

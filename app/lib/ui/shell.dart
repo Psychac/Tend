@@ -59,6 +59,12 @@ class _ShellState extends State<Shell> {
         bottom: false,
         child: Column(
           children: [
+            if (controller.loadFailed)
+              StatusBanner(
+                message: 'Couldn’t read your saved data. Nothing has been changed.',
+                actionLabel: 'Try again',
+                onAction: controller.load,
+              ),
             if (controller.saveFailed)
               StatusBanner(
                 message: 'Couldn’t save your last change.',
@@ -81,7 +87,8 @@ class _ShellState extends State<Shell> {
           ],
         ),
       ),
-      floatingActionButton: _index == 2 ? null : const _AddButton(),
+      // No adding until storage is read: a save replaces what is stored.
+      floatingActionButton: _index == 2 || !controller.canWrite ? null : const _AddButton(),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           color: c.paper,
