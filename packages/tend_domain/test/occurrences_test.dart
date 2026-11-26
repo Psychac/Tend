@@ -372,6 +372,39 @@ void main() {
       expect(starts(os), ['2026-11-01', '2026-11-17', '2026-12-04']);
     });
 
+    test('S6 CH1 doing it again before it is due restarts from then', () {
+      final os = occ(
+        [ver(const Schedule(rule), from: '2026-11-01')],
+        '2026-11-01',
+        '2027-01-31',
+        completions: [d('2026-11-03'), d('2026-11-12')],
+      );
+      // Done 3 Nov (due 17 Nov), then early on 12 Nov: next due 26 Nov.
+      expect(starts(os), ['2026-11-01', '2026-11-26']);
+      expect(os.first.periodEnd, d('2026-11-25'));
+    });
+
+    test('S6 CH1 the air filter: done 1 Mar and again 20 May is due 18 Aug', () {
+      final os = occ(
+        [ver(const Schedule(AfterCompletion(90, EveryUnit.day)), from: '2026-01-01')],
+        '2026-01-01',
+        '2026-12-31',
+        completions: [d('2026-03-01'), d('2026-05-20')],
+      );
+      expect(starts(os), ['2026-01-01', '2026-08-18']);
+    });
+
+    test('S6 several early completions chain to the latest', () {
+      final os = occ(
+        [ver(const Schedule(AfterCompletion(7, EveryUnit.day)), from: '2026-11-01')],
+        '2026-11-01',
+        '2026-12-31',
+        completions: [d('2026-11-01'), d('2026-11-06'), d('2026-11-10'), d('2026-11-20')],
+      );
+      // 1 → 8; 6 → 13; 10 → 17; 20 is late for 17 and closes it → 27.
+      expect(starts(os), ['2026-11-01', '2026-11-17', '2026-11-27']);
+    });
+
     test('S6 doing it late pushes the whole cadence later', () {
       final os = occ(
         [ver(const Schedule(rule), from: '2026-11-01')],

@@ -470,7 +470,16 @@ List<Occurrence> _afterCompletion(
       out.add(build(due, null, due)); // open-ended until done
       break;
     }
-    final next = _step(c, r.n, r.unit, 1);
+    // CH1: the next due counts from the last time it was done. Doing it
+    // again before that day restarts the interval from then (S6).
+    var last = c;
+    var next = _step(last, r.n, r.unit, 1);
+    for (final d in done) {
+      if (d.isAfter(last) && d.isBefore(next)) {
+        last = d;
+        next = _step(last, r.n, r.unit, 1);
+      }
+    }
     out.add(build(due, next.addDays(-1), due));
     due = next;
   }
