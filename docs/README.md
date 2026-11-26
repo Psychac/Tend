@@ -9,6 +9,7 @@ Tend is a phone-first Flutter app that remembers everything recurring in your li
 | [tend-tech-spec.md](tend-tech-spec.md)     | How is it built? Stack, repo, storage, sync, notifications, backend, testing                                                                           |
 | [tend-ux-spec.md](tend-ux-spec.md)         | What do screens look and feel like? Navigation, screens, copy, plain words                                                                             |
 | [tend-delivery.md](tend-delivery.md)       | What ships when, and where are we? Stages, gates, not-in-v1, risks, status. Update it when something moves                                             |
+| [tend-fix-list.md](tend-fix-list.md)       | What is broken or missing in what is built? Bugs and gaps from the 26 Nov review, with fixes and status                                                |
 | [reference/](reference/)                   | Inputs that rarely change: the [competitor research](reference/habit-apps-research.md) and the general [design standard](reference/design-standard.md) |
 | [archive/](archive/README.md)              | Superseded documents. Reference only                                                                                                                   |
 

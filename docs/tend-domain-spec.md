@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.2, 26 November 2026 (3.2 lets a pause end early: L4, XP3). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.3, 26 November 2026 (3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -139,6 +139,7 @@ ItemVersion {
 - **[V1]** Editing a definition appends a version. Old versions are never changed.
 - **[V2]** **A period is judged under the version in effect on the period's first day.** A new version applies to periods that start on or after its `effectiveFrom`. A period already open finishes under the version it started with.
 - **[V3]** The default `effectiveFrom` is the start of the next period ("from next week" for a weekly habit, "from today" for a daily one). The person may choose the start of the **current** open period, which re-evaluates that period only. Closed periods are never re-judged by an edit.
+- **[V3a]** When the new schedule has longer, calendar-fixed periods (a week or month quota, or `Every` with an anchor) and its period around the default start began earlier, the new version starts at the end of that period instead, and the old schedule runs until then. Example: daily edited to "3 times a week" on Wednesday 25 Nov keeps the daily expectation through Sunday 29 Nov; the weekly quota starts Monday 30 Nov. No day is left without an expectation.
 - **[V4]** Entries store the unit they were recorded in. A unit change mid-history is a new track; amounts are never silently converted.
 
 Presentational data (name, notes, category, tags, reminders) is not versioned. Changing it never changes a past result.
@@ -153,8 +154,8 @@ Presentational data (name, notes, category, tags, reminders) is not versioned. C
 | `OneTime`                                                                                     | task                                        | overdue only (`onMiss: overdue`)       | no                    | manual                                 |
 | `AfterCompletion`, `Usage` or `Triggered`                                                     | chore                                       | overdue only                           | no                    | manual                                 |
 | `AnyOf`                                                                                       | follows its members (state-based, so chore) | overdue only                           | no                    | manual                                 |
-| Calendar schedule with a period of at most `habitMaxPeriodDays` (default 7), or `PeriodQuota` | habit                                       | `failed` or `partial` (`onMiss: fail`) | yes (`trackStreak`)   | automatic if a slot or estimate exists |
-| Calendar schedule with a longer period                                                        | recurring task                              | overdue only                           | no                    | manual                                 |
+| Calendar schedule recurring at least every `habitMaxPeriodDays` (default 7), or `PeriodQuota` | habit                                       | `failed` or `partial` (`onMiss: fail`) | yes (`trackStreak`)   | automatic if a slot or estimate exists |
+| Calendar schedule recurring less often                                                        | recurring task                              | overdue only                           | no                    | manual                                 |
 | `AsNeeded`                                                                                    | habit without periods (HB3)                 | never                                  | none; days since last | none                                   |
 | Any `avoid*` policy                                                                           | habit                                       | per 7.3                                | per K7                | none                                   |
 
@@ -174,6 +175,7 @@ active ──archive──> archived ──restore──> active
 
 - **[L1]** **Archive and restore are events**, not a flag, so the archived intervals are known. Archiving hides the item, stops reminders and stops new entries; all history stays. Periods that closed while archived are `skipped(reason: archived)`, not misses.
 - **[L2]** A **pause** is a range `{from, to?}` on one item or on all items (vacation). An open-ended pause has no `to`. A period whose **last day** falls in a pause and that is not otherwise met is `skipped(reason: pause)`. Entries made during a pause are accepted and count.
+- **[L2a]** A period with no fixed last day (a chore not yet done), and a one-off past its due day, is judged by today instead: a pause hides it only while the pause lasts, and once the pause ends it is due or overdue again. A thing that is never failed (TK2, CH1) is never lost to a pause.
 - **[L3]** **Purge** is separate from archive, needs explicit confirmation, and is the only way history is destroyed. On a shared item only its creator may purge; other members leave instead (12.2).
 - **[L4]** A pause's end **only moves earlier**. Resuming sets the end to the day before resuming, whether the pause was open-ended or dated (paused until 10 Dec, resumed on 2 Dec: the end becomes 1 Dec). An end is never moved later or removed; to pause for longer, add a new pause. When two devices end the same pause on different days, the **earliest end wins**, so any sync order gives the same result. Ending a pause that has not started yet makes its end fall before its start, so it covers no days; the row stays, showing it was planned and called off.
 - **[L5]** Goals have status events too: `achieved`, `abandoned`, `paused`, `resumed` (PG5). Events are append-only and carry a date and the user who recorded them.
@@ -188,6 +190,7 @@ active ──archive──> archived ──restore──> active
 
 - **[T1]** `occurredOn` (the tracking date) of an instant is `date(localTime(instant, item.timezone) − dayStartHour)`. It is computed **once, at write time**, and stored on the entry.
 - **[T2]** Changing `dayStartHour`, `weekStart` or a zone affects only future entries and future period boundaries. Stored `occurredOn` values are never re-bucketed.
+- **[T2a]** A change of `weekStart` is stored with the date it takes effect. The week in progress keeps its start and is stretched until the day before the first week on the new start (8 to 13 days, same target); past weeks never move. Example: Monday to Sunday on Wednesday 25 Nov: the week of Monday 23 Nov runs to Saturday 5 Dec, then weeks start on Sunday 6 Dec. Changing again before it takes effect replaces the pending change.
 - **[T3]** A period closes at the next day start after its last day, plus grace (P1).
 - **[T4]** Durations are measured in instants, so daylight saving never changes a duration.
 - **[T5]** **Each item has its own timezone**, fixed at creation and defaulting to `homeTimezone`. Periods, `occurredOn` and "today" for that item are computed in it, so every member of a shared item sees the same period boundaries. Each entry still records the zone of the device it was written on (`tz`) for display. Changing an item's zone is a new version that applies to future periods only (T2).

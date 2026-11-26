@@ -1,0 +1,209 @@
+# Tend v0.1 fix list
+
+Bugs and gaps found by reviewing the built v0.1 code against the domain spec, tech spec and UX spec on 26 Nov 2026. Each item says what is wrong, where, how to see it, what the spec expects and how to fix it. Work them roughly in order; tick the status column when an item is fixed **and** has a test named after its rule.
+
+- Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md). Status: [tend-delivery.md](tend-delivery.md).
+- "Confirmed" means a throwaway test reproduced it. "Read" means found by reading the code only.
+- The spec is the authority. Where code and spec disagree, the code changes. Where two docs disagree, section 6 asks the owner.
+
+At review time all existing tests passed (546 domain, 119 data, 81 app) and the analyzer was clean, so none of these are covered by current tests.
+
+---
+
+## 1. Data loss and wrong results (fix first)
+
+| ID  | Item                                                          | Status |
+| --- | ------------------------------------------------------------- | ------ |
+| F1  | Adding before storage has loaded overwrites saved data        | Fixed  |
+| F2  | Doing a chore early does not move its due date                | Fixed  |
+| F3  | A chore due inside a pause vanishes for good (one-off: D3)    | Fixed  |
+| F4  | Cancelling or failing a chore makes it vanish for good        | Fixed  |
+| F5  | Changing week start re-judges closed weeks                    | Fixed  |
+| F6  | Correcting an undone entry brings it back                     | Fixed  |
+| F7  | An Android export would be refused by the web app as damaged  | Fixed  |
+| F8  | Entries in the same millisecond swap order after a round trip | Fixed  |
+
+### F1. Adding before storage has loaded overwrites saved data
+
+- **Where:** [app/lib/main.dart](../app/lib/main.dart) (`runApp` before `controller.load()`), [app/lib/state/controller.dart](../app/lib/state/controller.dart) (`load`, `_commit`), [app/lib/ui/shell.dart](../app/lib/ui/shell.dart) ("+" shown while `loaded == false`).
+- **Scenario:** storage holds 2 items. Tap "+" and save a preset before the load finishes. Afterwards storage and screen hold 1 item; the 2 are gone. Confirmed.
+- **Worse case:** a damaged save makes `PrefsStore.load` throw. Nothing catches it, `loaded` stays false, Today shows a skeleton forever, and the first add overwrites the damaged save with no message.
+- **Expected:** no write can happen before a successful load. A failed load shows a clear error and never overwrites what is stored (delivery: "a damaged save is refused on load rather than half read").
+- **Fix:** the controller refuses writes until loaded (throw or no-op), "+" hidden or disabled until loaded, `load` catches errors into a `loadFailed` state the shell shows, and writes stay blocked after a failed load.
+- **Done:** the controller refuses writes until storage is read (`canWrite`), a failed read sets `loadFailed` and never overwrites; the shell shows a banner with Try again, Today shows a message instead of first-run chips, and "+", Export, Import and Settings are hidden until the read succeeds. Tests: `F1 …` in app `controller_test.dart` and `app_test.dart`.
+
+### F2. Doing a chore early does not move its due date
+
+- **Rule:** S6, CH1 (`dueOn = lastDoneOn + interval`), CH5; worked example "Change air filter".
+- **Where:** `_afterCompletion` in [occurrences.dart](../packages/tend_domain/lib/src/occurrences.dart). For each period it takes the first completion **on or after** the due date, so a completion before the due date never restarts the interval.
+- **Scenario:** every 90 days, done 1 Mar and again 20 May. Shows due 30 May; expected due 18 Aug. Every 7 days, done 1 Nov and 6 Nov: on 9 Nov it shows overdue since 8 Nov; expected due 13 Nov. Confirmed (two reviewers).
+- **Fix:** the chain uses the latest completion inside the current period (on or after that period's start), not the first one on or after its due date. A completion closes the period and the next period's due is that completion + interval.
+- **Done:** `_afterCompletion` follows later completions inside the period to the latest one. Tests: `S6 CH1 …` in `occurrences_test.dart`.
+
+### F3. A chore or one-off due inside a pause vanishes for good
+
+- **Rule:** L2, CH1.
+- **Where:** [evaluate.dart](../packages/tend_domain/lib/src/evaluate.dart) pause check uses `lastDay = end ?? start`. An open-ended chore period has no end, so its due date stands in, and a pause covering that day skips the whole period.
+- **Scenario:** every 7 days, done 1 Nov (due 8 Nov), paused 6 to 9 Nov. On 15 Nov: period `skipped(pause)`, no current period, no next due, nothing on Today. Same for a one-off due inside a pause. Confirmed.
+- **Expected:** once the pause ends, the chore is due again (from the day after the pause), not lost.
+- **Fix:** an open-ended period is only skipped by a pause that is still covering today; when the pause ended, the period stays open and is due from the day after the pause ends.
+- **Done (chores):** an open-ended period has no last day, so today stands in while it is open: a pause hides it only while the pause lasts. A one-off whose fixed due date falls in a pause is still `skipped` by L2's wording; see D3. Tests: `a chore due inside a pause` in `evaluate_test.dart`.
+
+### F4. Cancelling or failing a chore makes it vanish for good
+
+- **Rule:** CH1, CH4, 5.2 (cancel); delivery decision "a fail on a task or chore is treated as dropping it (skipped)".
+- **Where:** `_chainDates` in [evaluate.dart](../packages/tend_domain/lib/src/evaluate.dart) restarts the interval only on `complete` and `skip`.
+- **Scenario:** every 7 days, then a `cancel` (or `fail`) on 8 Nov. On 30 Nov: period skipped, no current, no next due. Confirmed.
+- **Fix:** `cancel` and `fail` restart the chain the same way `skip` does.
+- **Done:** cancel and fail anchor the chain like skip. Tests: `CH4 a cancel/fail restarts …` in `evaluate_test.dart`.
+
+### F5. Changing week start re-judges closed weeks
+
+- **Rule:** T2 (settings changes affect only future period boundaries), V3 (closed periods are never re-judged). Settings screen copy: "changes apply from now on".
+- **Where:** [evaluate.dart](../packages/tend_domain/lib/src/evaluate.dart) and [views.dart](../packages/tend_domain/lib/src/views.dart) pass the **current** `weekStart` to `occurrences()` for the whole history. Same likely for `dayStartHour`.
+- **Scenario:** weekly quota of 3, created Mon 2 Nov, done Mon 2, Wed 4, Sun 8 Nov. Week start Monday: week of 2 Nov completed. Switch to Sunday: that week disappears and the next becomes partial; best streak changes. Confirmed (two reviewers).
+- **Fix:** read the setting as it was in effect on each period's first day. Settings rows already carry when they were set; build a "week start at date" lookup (and day start) and use it per period. A change takes effect from the next full period.
+
+- **Done (decided: stretch the current week):** spec rule T2a. `WeekGrid` holds dated week-start changes (stored as the `weekStartChanges` setting); quota periods use it, so closed weeks never move and the week in progress runs on to the first week on the new start. `dayStartHour` needs nothing more: entries keep the date they were given (T1). Tests: `week_grid_test.dart`, and `T2a …` in app `controller_test.dart`.
+
+### F6. Correcting an undone entry brings it back
+
+- **Rule:** E5, E6.
+- **Where:** `correctEntry` in [write.dart](../packages/tend_domain/lib/src/write.dart).
+- **Scenario:** add 3, undo, correct to 5: the item now counts add 5. Confirmed.
+- **Fix:** refuse a correction of an entry that is voided (no entry in effect), with a named issue.
+- **Done:** `correctEntry` refuses an entry not in effect. Validation also refuses a second undo of the same entry (part of G3). Tests in `write_test.dart`.
+
+### F7. An Android export would be refused by the web app as damaged
+
+- **Rule:** TX51, XP3.
+- **Where:** [export.dart](../packages/tend_domain/lib/src/export.dart) checks the integrity code against the file decoded and **re-encoded**; amounts are doubles, written as `1.0` on the Dart VM, which JavaScript decodes and re-encodes as `1`.
+- **Scenario:** a file exported on Android with any whole-number amount, imported in the web build: "The file looks truncated or damaged". Simulated on the VM.
+- **Fix:** write whole-number doubles as integers in the canonical encoding (so both platforms produce the same bytes), and check the integrity code against a canonical form that normalises numbers the same way on both.
+- **Done:** the canonical form writes whole doubles as ints (up to 2^53); import also accepts the older CRC over `1.0`, so existing saves and files still load. Tests: `whole numbers read the same on the phone and the web` in `export_test.dart`.
+
+### F8. Entries in the same millisecond swap order after a round trip
+
+- **Rule:** TX14 (timestamps stored to milliseconds), XP3 (export, import, export is identical).
+- **Where:** `Entry.compareForFold` in [entry.dart](../packages/tend_domain/lib/src/entry.dart) sorts on microseconds; storage keeps milliseconds.
+- **Scenario:** `set 5` (+100 µs) then `add 1` (+900 µs) in one millisecond, ids ordered the other way: after export and import, progress goes from 6 to 5. Confirmed.
+- **Fix:** truncate `recordedAt` (and other stored instants) to milliseconds when rows are built, so memory and storage agree.
+- **Done:** fold order compares `recordedAt` to the millisecond, and `WriteContext.now` is taken to the millisecond. Test: `E1 TX14 the fold order survives a round trip` in `model_test.dart`.
+
+---
+
+## 2. Reminder planner (fix before building notifications)
+
+| ID  | Item                                                           | Status |
+| --- | -------------------------------------------------------------- | ------ |
+| F9  | With `onlyIfUnmet: false` a done period is carried to today    | Open   |
+| F10 | "Day before" reminder fires on the due day and every day after | Open   |
+| F11 | Planner plans per reminder, not per item                       | Open   |
+
+### F9. With `onlyIfUnmet: false` a done period is carried to today
+
+- **Rule:** RM1, TX39 (stable key).
+- **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart), the past-period filter and the catch-up step.
+- **Scenario:** daily at 09:00, done 15 Nov, planned at 16 Nov 07:00: key `i1|2026-11-15|…`, expected `…|2026-11-16|…`. A Done from that notification would record against yesterday, and the key changes daily so the OS notification is cancelled and rescheduled. Confirmed.
+- **Fix:** only open (unmet, not past) periods are candidates for catch-up; a closed or completed past period is never carried forward.
+
+### F10. "Day before" reminder fires on the due day and every day after
+
+- **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart), relative-to-due offset handling.
+- **Scenario:** one-off due 16 Nov, "day before at 20:00", planned 16 Nov 07:00: planned for 16 Nov 20:00, and again each day after. Its key uses the item's start date, not the due date. Confirmed.
+- **Fix:** a relative reminder whose fire time is already past is dropped (not caught up); the occurrence key uses the due date.
+
+### F11. Planner plans per reminder, not per item
+
+- **Rule:** TX41 ("next occurrence per item").
+- **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart).
+- **Scenario:** an item with several reminders can produce more notifications than TX41 allows. Read.
+- **Fix:** check TX41's exact wording and limits; plan the next occurrence per item, then that occurrence's reminders.
+
+---
+
+## 3. Smaller logic bugs
+
+| ID  | Item                                                                  | Status |
+| --- | --------------------------------------------------------------------- | ------ |
+| F12 | Item page next dates ignore week start, completions and moves         | Open   |
+| F13 | A moved occurrence is lost if its original date is outside the range  | Open   |
+| F14 | Today hides a week still open in its grace day                        | Open   |
+| F15 | A week that closes while archived is judged failed, not skipped       | Open   |
+| F16 | Daily changed to N times a week mid-week leaves a gap                 | Fixed  |
+| F17 | Custom → Use this with no change resets the anchor and adds a version | Open   |
+| F18 | "I did it on another day" shows a wrong refusal message               | Open   |
+| F19 | Gym preset counts taps, not days                                      | Open   |
+| F20 | Everything: paused next date inside the pause; overdue sort order     | Open   |
+
+- **F12** ([views.dart](../packages/tend_domain/lib/src/views.dart) `nextDates`). Rules: DV2. It calls `occurrences()` without week start, completions or overrides, unlike `_nextDue`. Weekly quota with Sunday start lists Sundays; a chore's list is empty while its next due is shown. Confirmed. **Fix:** share one code path with `_nextDue`.
+- **F13** ([occurrences.dart](../packages/tend_domain/lib/src/occurrences.dart) override application). Rules: 6.5, S7. Wed 25 Nov moved to Thu 26 Nov, query 26..26 returns nothing. Confirmed. **Fix:** generate from the earlier of the range start and the earliest original date of any override moved into the range.
+- **F14** ([views.dart](../packages/tend_domain/lib/src/views.dart) `current = open.last`). Rule: DV1 ("every open occurrence whose period has opened, one row each"). On a weekly quota's grace Monday only the new week shows, and a Done on the collapsed overdue row writes to the new week. Confirmed. **Fix:** a row per open period; a Done on a row writes for that row's period.
+- **F15** ([evaluate.dart](../packages/tend_domain/lib/src/evaluate.dart) archive check). Rule: L1 ("periods that closed while archived are skipped(archived)"). Weekly quota 2 to 8 Nov with 1 grace day, archived 9 Nov: week failed. Confirmed. **Fix:** compare the archive with the day the period closes after grace.
+- **F16** ([occurrences.dart](../packages/tend_domain/lib/src/occurrences.dart) `defaultEffectiveFrom`). Rule: V3; edge case "daily to weekly" in section 15. A daily item edited to a weekly quota on Wed 25 Nov: nothing expected 25 to 29 Nov, and entries then count for nothing. Confirmed. **Fix:** when the new version's period grid does not line up, the new version starts at the next period boundary of the new grid, and the old version runs until then. **Done (decided: the old schedule runs to the end of the new schedule's period):** spec rule V3a; `defaultEffectiveFrom(next:)` aligns week and month quotas and anchored `Every`. Tests: `V3 daily to …` in `write_test.dart`.
+- **F17** ([custom_schedule_sheet.dart](../app/lib/ui/custom_schedule_sheet.dart) `Every(_every, _unit, widget.today)`). Rules: V1, V3; delivery "Editing appends a version only when what the item expects changed". "Every 2 weeks from 17 Nov": Edit, Custom, Use this, Save on 26 Nov adds a version and moves next dates from 1 Dec to 10 Dec. Confirmed. **Fix:** keep the existing anchor when n and unit are unchanged.
+- **F18** ([feedback.dart](../app/lib/ui/feedback.dart), `markDoneOn` in the controller). An "every Monday" item: picking Tue 24 says "That day is before this started." Every refusal shows that text. Confirmed. **Fix:** return the reason from the controller and show the right message (for example "It wasn't due that day").
+- **F19** ([presets.dart](../packages/tend_domain/lib/src/presets.dart)). Worked example 16 uses distinct days; UX 3.4 lists the gym as a check. Two taps on Monday count 2 of 3. Read. **Fix:** match UX 3.4 and section 16 (check measure, quota counted on distinct days).
+- **F20** ([views.dart](../packages/tend_domain/lib/src/views.dart) `_nextDue` takes `pauses` but never uses them; sort uses the newest open period). Rule: DV2. Under an open-ended pause, Everything shows "next due 8 Nov", inside the pause. Confirmed. **Fix:** a paused item shows "Paused" (or the first due date after a dated pause) and overdue items sort by the oldest overdue period.
+
+---
+
+## 4. Gaps against the spec
+
+| ID  | Item                                                                     | Status |
+| --- | ------------------------------------------------------------------------ | ------ |
+| G1  | No way to create a one-off ("Just once")                                 | Open   |
+| G2  | Shareable export includes notes                                          | Open   |
+| G3  | Double tap writes two entries; double undo accepted                      | Part   |
+| G4  | Chore states ok, dueSoon, due and warnBefore missing; FP3 warning        | Open   |
+| G5  | Item Export, Everything filters and Done filter missing; "entries" shown | Open   |
+| G6  | Store skips entry validation; import skips version validation            | Open   |
+| G7  | A partial import can be refused whole                                    | Open   |
+
+- **G1** UX 3.3: "Just once" is a quick pick with an optional due date. Neither the quick picks nor the Custom sheet offer it, yet Settings offers "One-off things show up". **Fix:** add the quick pick and a date field; the domain side (one-off lead time) exists.
+- **G2** Rule PV1 (notes always private), TX53. `includePrivate: false` keeps entry `note` and item `notes`. Confirmed. **Fix:** strip both in the shareable export; add a test.
+- **G3** (domain half done: a second undo of the same entry is refused at write time. The store still accepts it on purpose, since two phones can each undo offline once sync exists.) Rules E8, TX32. The app never passes an idempotency key, so each tap makes a fresh one; `undoEntry` takes no key; validation accepts a second void of an entry that is already voided (confirmed). **Fix:** refuse voiding an already-void entry in the domain and in `TendDataStore`; derive a key per row tap (item, period, slot, tap time to the second) so a double tap is one entry; give undo a key.
+- **G4** Rule CH2: no `ok` / `dueSoon` / `due` chore status and no `warnBefore` anywhere; a test group is labelled CH2 but does not test them. Rule FP3: an entry whose period no longer exists is ignored but no warning is surfaced. **Fix:** add the status and the setting, show "due soon" in the status line, surface FP3 in the item view.
+- **G5** UX 3.2: item detail has Edit, Pause, Archive and **Export**; Everything has search **and simple filters**, with done one-offs under a **Done** filter. The Import report says "Added 2 things and 5 entries", but UX section 7 never shows "entry". **Fix:** add the item export, the filters, and plain words in the report ("5 times logged").
+- **G6** `TendDataStore._check` does not run `validateEntry`, so a future-dated entry (E7) or an out-of-range rating (RT1) saves. `importData` never calls `validateVersion` although its doc comment says it does. **Fix:** run both.
+- **G7** Import skips an entry whose idempotency key is already here (with a different id), then adds a void from the file that points at the skipped id, and the store refuses the whole import. Becomes likely once notification Done keys exist. Read. **Fix:** map the skipped id to the local one and retarget (or drop) voids that point at it.
+
+---
+
+## 5. Smaller issues
+
+| ID  | Item                                                                                   | Status |
+| --- | -------------------------------------------------------------------------------------- | ------ |
+| N1  | Import screen `setState` after `await` without a `mounted` check                       | Open   |
+| N2  | Amount entry accepts 1e300 and decimals for "times"; ignores unreadable text silently  | Open   |
+| N3  | Device time zone read only at launch; rows tap with the occurrence from the last build | Open   |
+| N4  | 4-week grid always starts Monday                                                       | Open   |
+| N5  | Archived item: "bring it back from the undo message", but no way back after the toast  | Open   |
+| N6  | Sentences show ISO dates and drop the day for "every year" / "every N months"          | Open   |
+| N7  | Typed "daily" stored as seven weekdays, not every 1 day (S2)                           | Open   |
+| N8  | Database migrations do not receive the transaction                                     | Open   |
+
+- **N1** [import_screen.dart](../app/lib/ui/import_screen.dart): add `if (!mounted) return;` after each await.
+- **N2** [feedback.dart](../app/lib/ui/feedback.dart), [today_screen.dart](../app/lib/ui/today_screen.dart): whole numbers only for "times", a sane upper bound, and a message for unreadable text.
+- **N3** [main.dart](../app/lib/main.dart), [controller.dart](../app/lib/state/controller.dart): re-read the zone on resume; resolve the row's period at tap time, not from the last build.
+- **N4** [item_detail_screen.dart](../app/lib/ui/item_detail_screen.dart): start the grid and labels from the week-start setting.
+- **N5** Either keep archived items reachable (an "Archived" filter in Everything with Restore), or change the copy.
+- **N6** [sentence.dart](../packages/tend_domain/lib/src/sentence.dart): "Just once, by Tue 1 Dec"; "Every year on 14 Mar"; "Every 2 months on the 31st".
+- **N7** [typed_schedule.dart](../app/lib/ui/typed_schedule.dart): map "daily" to `Every(1, day)`.
+- **N8** [migrations.dart](../packages/tend_data/lib/src/migrations.dart): pass the transaction handle to `DataMigration.run`.
+
+---
+
+## 6. For the owner to decide (docs disagree)
+
+| ID  | Question                                                                                                                                                                                                                                                                                                                                              | Status  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| D1  | "Monthly expense report": worked example 16 says it is a task (one collapsed overdue row, no streak), but rule U2 makes a month-days schedule a habit. The Decided: task. U2 now judges calendar kinds by how often they recur (`approxRecurrenceDays`); tests `U2 calendar days are judged by how often they recur`. Not reachable from the app yet. | Decided |
+| D3  | A one-off (or task) whose fixed due date falls inside a pause is `skipped(pause)` under L2, so it disappears. For a chore that was a bug (F3); for a one-off, should it instead stay due after the pause ends, as a task never fails (TK2)? Decided: due again after the pause. New rule L2a; tests `a one-off due inside a pause (L2a)`.             | Decided |
+| D2  | Pause ends: tech spec 4.3 says the end is set once and resuming twice does nothing; domain spec L4 lets an end move earlier again. The code follows L4 (domain spec wins on behaviour); the tech spec needs a matching edit. Done: tech spec 4.2, 4.3, TX29 and decision 9 now say `to_date` only moves earlier.                                      | Decided |
+
+---
+
+## 7. Rules with no test
+
+T4, V4, P3, CH3, CH6, DV2, HB1, AV2. Also untested: a week-start or day-start change (T2, covered by F5), a chore done early (S6, covered by F2), and moved occurrences with a narrow range (covered by F13). Add a test for each when touching that area.

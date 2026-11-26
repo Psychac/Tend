@@ -170,6 +170,8 @@ How the spec was filled where it was silent (change any of these in one place):
 
 ### Pending for v0.1
 
+**Fix list from the 26 Nov review:** [tend-fix-list.md](tend-fix-list.md) has 20 bugs, 7 gaps, 8 smaller issues and 2 doc conflicts, each with where, scenario and fix. Work it before the Android steps below; the planner items (F9 to F11) must be done before notifications are built.
+
 **Needs Android (do on the home PC)**
 
 - Stack spike (tech spec section 8): domain runs on a phone; PowerSync works local-only; a reminder fires with the app killed and its Done button records an entry; a home-screen widget shows Today (Should).

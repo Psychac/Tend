@@ -155,28 +155,28 @@ local DB watch query fires  <─────────────────
 
 `Stage` is when the table is first created. `Mutability`: **append** (insert only), **LWW** (last write wins), **set-once** (a field may go from null to a value once), **cache** (local-only, rebuildable).
 
-| Table                                 | Holds                                                  | Domain        | Mutability           | Stage     |
-| ------------------------------------- | ------------------------------------------------------ | ------------- | -------------------- | --------- |
-| `items`                               | Identity and presentational metadata                   | 4.1           | LWW (metadata only)  | v0.1      |
-| `item_versions`                       | Schedule, tracks, targets, policy, kind-specific data  | 4.2           | append               | v0.1      |
-| `entries`                             | Everything the person did                              | 5.1, 5.2      | append               | v0.1      |
-| `item_events`                         | Archive, restore, goal status changes                  | 4.4, PG5      | append               | v0.1      |
-| `pauses`                              | Pause ranges, per item or all items                    | L2            | set-once (`to_date`) | v0.1      |
-| `occurrence_overrides`                | Move one occurrence                                    | 6.5           | append               | v0.1      |
-| `settings`                            | User-level settings, key and value                     | 4.5, 4.6      | LWW per key          | v0.1      |
-| `categories`, `tags`, `item_tags`     | Organization                                           | 4.1           | LWW                  | v0.1      |
-| `reminders`                           | Reminder rules                                         | 10.1          | LWW                  | v0.1      |
-| `period_cache`                        | Cached period results                                  | AN1           | cache                | v0.1      |
-| `local_state`                         | Device id, schema version, sync cursor                 | n/a           | local-only           | v0.1      |
-| `scheduled_notifications`             | What the OS currently has scheduled (reconcile source) | 10.1          | local-only           | v0.1      |
-| `sub_items`                           | Checklist items, routine items, milestones             | 5.7, 8.4, 8.5 | LWW with soft-remove | v2        |
-| `meters`                              | Usage meters                                           | 6.2           | LWW                  | v2        |
-| `timer_sessions`                      | Timers and focus sessions                              | 9             | LWW (single writer)  | v2        |
-| `calendar_blocks`                     | Planned time blocks                                    | 10.2          | LWW                  | v2        |
-| `profiles`, `item_members`, `invites` | People and membership                                  | 12            | LWW                  | v0.2      |
-| `pairings`, `pairing_members`         | Together links                                         | 12.3          | LWW                  | v0.2      |
-| `metric_cache`                        | Analytics snapshots                                    | AN1           | cache                | v2        |
-| `ledger`, `rewards`, `achievements`   | Engagement                                             | 14            | append / LWW         | extension |
+| Table                                 | Holds                                                  | Domain        | Mutability              | Stage     |
+| ------------------------------------- | ------------------------------------------------------ | ------------- | ----------------------- | --------- |
+| `items`                               | Identity and presentational metadata                   | 4.1           | LWW (metadata only)     | v0.1      |
+| `item_versions`                       | Schedule, tracks, targets, policy, kind-specific data  | 4.2           | append                  | v0.1      |
+| `entries`                             | Everything the person did                              | 5.1, 5.2      | append                  | v0.1      |
+| `item_events`                         | Archive, restore, goal status changes                  | 4.4, PG5      | append                  | v0.1      |
+| `pauses`                              | Pause ranges, per item or all items                    | L2            | end-earlier (`to_date`) | v0.1      |
+| `occurrence_overrides`                | Move one occurrence                                    | 6.5           | append                  | v0.1      |
+| `settings`                            | User-level settings, key and value                     | 4.5, 4.6      | LWW per key             | v0.1      |
+| `categories`, `tags`, `item_tags`     | Organization                                           | 4.1           | LWW                     | v0.1      |
+| `reminders`                           | Reminder rules                                         | 10.1          | LWW                     | v0.1      |
+| `period_cache`                        | Cached period results                                  | AN1           | cache                   | v0.1      |
+| `local_state`                         | Device id, schema version, sync cursor                 | n/a           | local-only              | v0.1      |
+| `scheduled_notifications`             | What the OS currently has scheduled (reconcile source) | 10.1          | local-only              | v0.1      |
+| `sub_items`                           | Checklist items, routine items, milestones             | 5.7, 8.4, 8.5 | LWW with soft-remove    | v2        |
+| `meters`                              | Usage meters                                           | 6.2           | LWW                     | v2        |
+| `timer_sessions`                      | Timers and focus sessions                              | 9             | LWW (single writer)     | v2        |
+| `calendar_blocks`                     | Planned time blocks                                    | 10.2          | LWW                     | v2        |
+| `profiles`, `item_members`, `invites` | People and membership                                  | 12            | LWW                     | v0.2      |
+| `pairings`, `pairing_members`         | Together links                                         | 12.3          | LWW                     | v0.2      |
+| `metric_cache`                        | Analytics snapshots                                    | AN1           | cache                   | v2        |
+| `ledger`, `rewards`, `achievements`   | Engagement                                             | 14            | append / LWW            | extension |
 
 ### 4.3 Core table columns
 
@@ -242,7 +242,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 
 **`item_events`** (append-only): `id`, `item_id`, `kind` (`archive restore achieved abandoned paused resumed`), `on_date`, `recorded_at`, `user_id`. Archived intervals come from consecutive `archive` and `restore` events; periods closed during one are `skipped(archived)` (L1).
 
-**`pauses`**: `id`, `item_id` (null means all items), `from_date`, `to_date` (null while open), `created_at`, `created_by`. `to_date` is **set-once**: it may change from null to a date and never again; resuming twice is a no-op.
+**`pauses`**: `id`, `item_id` (null means all items), `from_date`, `to_date` (null while open), `created_at`, `created_by`. `to_date` may only move **earlier** (domain spec L4): from null to a date, or from a date to an earlier one; a later end is ignored, so ends from two devices settle on the earliest.
 
 **`occurrence_overrides`**: `id`, `item_id`, `original_period_start`, `action` (`move`), `new_date`, `created_at`, `created_by`.
 
@@ -295,7 +295,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 - [TX26] **Entry insert checks (RLS plus trigger):** `user_id = auth.uid()`; the user is a member of `item_id`; for a `void`, the voided entry has the same `user_id` and is not itself a `void` (SY3, E5); `idempotency_key` unique (duplicate insert is a no-op, not an error).
 - [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2).
 - [TX28] The server never computes outcomes. `received_at` is stored for diagnostics only and is not an input to any domain result (TX6).
-- [TX29] Pauses: a trigger enforces set-once `to_date`.
+- [TX29] Pauses: a trigger enforces that `to_date` only moves earlier (L4).
 
 **PowerSync sync rules (sketch; finalize in the sync spike).** Three buckets per user:
 
@@ -463,7 +463,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 | 6   | Instants as ISO UTC text, dates as `YYYY-MM-DD` (TX14)                                           | Decided; verify round trip                                                                              |
 | 7   | Integrity in code, not foreign keys (TX17)                                                       | Decided                                                                                                 |
 | 8   | Archive state derived from `item_events`                                                         | Decided                                                                                                 |
-| 9   | `pauses.to_date` is set-once                                                                     | Decided                                                                                                 |
+| 9   | `pauses.to_date` only moves earlier (L4)                                                         | Decided                                                                                                 |
 | 10  | Notifications: plan in the domain, reconcile in an adapter, rolling horizon of 48 (TX39 to TX41) | Assumed                                                                                                 |
 | 11  | Sign-in by email one-time code                                                                   | Assumed                                                                                                 |
 | 12  | Push via Firebase Cloud Messaging as a sync hint                                                 | Assumed                                                                                                 |
