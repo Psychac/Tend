@@ -270,7 +270,7 @@ LocalDate? _nextDue(
       to: today.addDays(horizon),
       overrides: overrides.toList(),
       completions: completions,
-      weekStart: s.weekStart,
+      weeks: s.weekGrid,
     );
     for (final o in os) {
       if (o.periodStart.isAfter(today)) return displayDate(o);

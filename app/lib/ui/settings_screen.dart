@@ -67,7 +67,8 @@ class SettingsScreen extends StatelessWidget {
         children: [
           section(
             'The week starts on',
-            'Used for “times a week” items.',
+            'Used for “times a week” items. This week runs on until the new start, '
+                'so past weeks stay as they were.',
             chips<int>(
               keyPrefix: 'week',
               values: const [

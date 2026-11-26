@@ -24,4 +24,5 @@ export 'src/time.dart';
 export 'src/track.dart';
 export 'src/validate.dart';
 export 'src/views.dart';
+export 'src/week_grid.dart';
 export 'src/write.dart';

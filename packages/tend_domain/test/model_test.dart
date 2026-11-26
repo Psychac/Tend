@@ -82,7 +82,11 @@ void main() {
     });
 
     test('ST every stored key is named in UserSettings.keys', () {
-      final all = UserSettings(homeTimezone: 'UTC').toKeyValues().keys.toSet();
+      final all = UserSettings(homeTimezone: 'UTC')
+          .withWeekStart(DateTime.sunday, d('2026-11-25'))
+          .toKeyValues()
+          .keys
+          .toSet();
       expect(all, UserSettings.keys.toSet());
     });
   });

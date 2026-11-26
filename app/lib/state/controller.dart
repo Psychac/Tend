@@ -496,6 +496,16 @@ class TendController extends ChangeNotifier {
   /// Saves user settings. They affect the future only (T2): stored entry
   /// dates are never re-bucketed.
   Future<void> saveSettings(UserSettings next) {
+    if (next.weekStart != _settings.weekStart) {
+      // Dated, so past weeks keep their start and this one stretches (T2).
+      next = _settings.withWeekStart(next.weekStart, today).copyWith(
+        homeTimezone: next.homeTimezone,
+        dayStartHour: next.dayStartHour,
+        futureTolerance: next.futureTolerance,
+        oneOffLeadDays: next.oneOffLeadDays,
+        defaultReminderTime: next.defaultReminderTime,
+      );
+    }
     final rows = SettingRow.of(userId, next, now);
     return _commit(
       TendBackup(

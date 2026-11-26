@@ -1,0 +1,121 @@
+import 'package:tend_domain/tend_domain.dart';
+import 'package:test/test.dart';
+
+LocalDate d(String iso) => LocalDate.parse(iso);
+final t0 = DateTime.utc(2026, 11, 1);
+
+void main() {
+  group('week grid (4.5, T2)', () {
+    test('a fixed grid gives seven-day weeks on its start', () {
+      final g = WeekGrid.fixed(DateTime.sunday);
+      expect(g.weekOf(d('2026-11-25')), (d('2026-11-22'), d('2026-11-28')));
+    });
+
+    test('T2 Monday to Sunday on Wed 25 Nov stretches this week to Sat 5 Dec', () {
+      final g = WeekGrid.fixed(DateTime.monday).change(DateTime.sunday, d('2026-11-25'));
+      expect(g.changes.single.from, d('2026-12-06'));
+      // Past weeks do not move.
+      expect(g.weekOf(d('2026-11-18')), (d('2026-11-16'), d('2026-11-22')));
+      // This week runs on, 13 days.
+      expect(g.weekOf(d('2026-11-25')), (d('2026-11-23'), d('2026-12-05')));
+      expect(g.weekOf(d('2026-12-02')), (d('2026-11-23'), d('2026-12-05')));
+      // Then weeks start on Sunday.
+      expect(g.weekOf(d('2026-12-06')), (d('2026-12-06'), d('2026-12-12')));
+      expect(g.weekStartOn(d('2026-11-30')), DateTime.monday);
+      expect(g.weekStartOn(d('2026-12-06')), DateTime.sunday);
+    });
+
+    test('T2 Monday to Tuesday stretches this week by one day', () {
+      final g = WeekGrid.fixed(DateTime.monday).change(DateTime.tuesday, d('2026-11-25'));
+      expect(g.weekOf(d('2026-11-30')), (d('2026-11-23'), d('2026-11-30')));
+      expect(g.weekOf(d('2026-12-01')), (d('2026-12-01'), d('2026-12-07')));
+    });
+
+    test('changing again before it takes effect replaces the pending change', () {
+      final once = WeekGrid.fixed(DateTime.monday).change(DateTime.sunday, d('2026-11-25'));
+      final back = once.change(DateTime.monday, d('2026-11-26'));
+      expect(back.changes, isEmpty);
+      expect(back.weekOf(d('2026-11-30')), (d('2026-11-30'), d('2026-12-06')));
+      final other = once.change(DateTime.saturday, d('2026-11-26'));
+      expect(other.changes.single.weekStart, DateTime.saturday);
+      expect(other.changes.single.from, d('2026-12-05'));
+    });
+
+    test('a second change after the first took effect keeps both', () {
+      final g = WeekGrid.fixed(DateTime.monday)
+          .change(DateTime.sunday, d('2026-11-25'))
+          .change(DateTime.monday, d('2026-12-09'));
+      expect(g.changes, hasLength(2));
+      expect(g.weekOf(d('2026-11-18')), (d('2026-11-16'), d('2026-11-22')));
+      expect(g.weekOf(d('2026-12-07')).$1, d('2026-12-06'));
+      expect(g.weekStartOn(d('2027-01-04')), DateTime.monday);
+    });
+
+    test('ST2 the change is stored with the settings and read back', () {
+      final s = UserSettings().withWeekStart(DateTime.sunday, d('2026-11-25'));
+      final back = SettingRow.toSettings('u', SettingRow.of('u', s, t0).map((r) => SettingRow.fromRow(r.toRow())));
+      expect(back.weekStart, DateTime.sunday);
+      expect(back.weekStartChanges, s.weekStartChanges);
+    });
+  });
+
+  group('T2 a week start change never re-judges a closed week', () {
+    final v = ItemVersion(
+      id: 'v1',
+      itemId: 'i1',
+      effectiveFrom: d('2026-11-02'),
+      tracks: [
+        Track(
+          id: 'c',
+          measurement: const Measurement(MeasureType.count),
+          target: Target(Comparator.atLeast, 3),
+        ),
+      ],
+      schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+      createdAt: t0,
+      createdBy: 'u',
+    );
+    final it = Item(
+      id: 'i1',
+      structure: Structure.simple,
+      name: 'Gym',
+      timezone: 'UTC',
+      createdBy: 'u',
+      createdAt: t0,
+      versions: [v],
+    );
+    var n = 0;
+    Entry done(String on) => Entry(
+      id: 'e${++n}',
+      userId: 'u',
+      deviceId: 'd',
+      itemId: 'i1',
+      op: EntryOp.add,
+      amount: 1,
+      occurredOn: d(on),
+      recordedAt: t0.add(Duration(seconds: n)),
+      tz: 'UTC',
+      idempotencyKey: 'k$n',
+    );
+    final entries = [done('2026-11-02'), done('2026-11-04'), done('2026-11-08')];
+
+    List<EvaluatedPeriod> judge(UserSettings s) => evaluateItem(
+      item: it,
+      entries: entries,
+      today: d('2026-11-25'),
+      from: d('2026-11-02'),
+      to: d('2026-11-25'),
+      settings: s,
+    );
+
+    test('the week of 2 Nov stays completed after switching to Sunday', () {
+      final before = judge(UserSettings());
+      final after = judge(UserSettings().withWeekStart(DateTime.sunday, d('2026-11-25')));
+      expect(before.first.occurrence.periodStart, d('2026-11-02'));
+      expect(before.first.result.state, PeriodState.completed);
+      expect([for (final p in after) p.occurrence.periodStart], [for (final p in before) p.occurrence.periodStart]);
+      expect([for (final p in after) p.result.state], [for (final p in before) p.result.state]);
+      expect(after.last.occurrence.periodEnd, d('2026-12-05'));
+    });
+  });
+}

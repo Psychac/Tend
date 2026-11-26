@@ -584,7 +584,7 @@ List<EvaluatedPeriod> evaluateItem({
     to: to,
     overrides: overrides,
     completions: _chainDates(log.effective),
-    weekStart: s.weekStart,
+    weeks: s.weekGrid,
   );
 
   List<EvaluatedPeriod> run(int overdueCount) => [

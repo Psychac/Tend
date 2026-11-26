@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'core.dart';
+import 'local_date.dart';
+import 'week_grid.dart';
 
 /// User-level settings (domain spec 4.5 and 4.6). They affect the future only
 /// (T2); settings that change how a period is judged live in the item version
@@ -13,6 +15,7 @@ class UserSettings {
     this.futureTolerance = const Duration(minutes: 5),
     this.oneOffLeadDays = 7,
     this.defaultReminderTime = '09:00',
+    this.weekStartChanges = const [],
   }) {
     if (dayStartHour < 0 || dayStartHour > 23) {
       throw ArgumentError.value(
@@ -54,6 +57,21 @@ class UserSettings {
   /// (10.1). Default 09:00.
   final String defaultReminderTime;
 
+  /// Every past or pending change of [weekStart], oldest first (T2). Empty
+  /// when the week start was never changed.
+  final List<WeekStartChange> weekStartChanges;
+
+  /// Where weeks fall over time: past weeks keep the start they had (T2).
+  WeekGrid get weekGrid => WeekGrid(weekStart, weekStartChanges);
+
+  /// These settings with the week start changed to [next] on [today]. The
+  /// current week keeps its start and runs on to the first week on the new
+  /// start; closed weeks never move (T2).
+  UserSettings withWeekStart(int next, LocalDate today) {
+    final grid = weekGrid.change(next, today);
+    return copyWith(weekStart: next, weekStartChanges: grid.changes);
+  }
+
   /// Keys as stored in the `settings` table (the names in spec 4.6).
   static const keys = [
     'homeTimezone',
@@ -62,6 +80,7 @@ class UserSettings {
     'futureToleranceMinutes',
     'oneOffLeadDays',
     'defaultReminderTime',
+    'weekStartChanges',
   ];
 
   /// Builds settings from stored key and value pairs. Missing keys take their
@@ -77,6 +96,10 @@ class UserSettings {
           : const Duration(minutes: 5),
       oneOffLeadDays: values['oneOffLeadDays'] as int? ?? 7,
       defaultReminderTime: values['defaultReminderTime'] as String? ?? '09:00',
+      weekStartChanges: [
+        for (final c in (values['weekStartChanges'] as List?) ?? const [])
+          WeekStartChange.fromJson((c as Map).cast<String, Object?>()),
+      ],
     );
   }
 
@@ -89,6 +112,8 @@ class UserSettings {
     'futureToleranceMinutes': futureTolerance.inMinutes,
     'oneOffLeadDays': oneOffLeadDays,
     'defaultReminderTime': defaultReminderTime,
+    if (weekStartChanges.isNotEmpty)
+      'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
   };
 
   UserSettings copyWith({
@@ -98,6 +123,7 @@ class UserSettings {
     Duration? futureTolerance,
     int? oneOffLeadDays,
     String? defaultReminderTime,
+    List<WeekStartChange>? weekStartChanges,
   }) => UserSettings(
     homeTimezone: homeTimezone ?? this.homeTimezone,
     dayStartHour: dayStartHour ?? this.dayStartHour,
@@ -105,6 +131,7 @@ class UserSettings {
     futureTolerance: futureTolerance ?? this.futureTolerance,
     oneOffLeadDays: oneOffLeadDays ?? this.oneOffLeadDays,
     defaultReminderTime: defaultReminderTime ?? this.defaultReminderTime,
+    weekStartChanges: weekStartChanges ?? this.weekStartChanges,
   );
 }
 

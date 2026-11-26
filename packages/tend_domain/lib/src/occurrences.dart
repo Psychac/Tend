@@ -3,6 +3,7 @@ import 'entry.dart';
 import 'item.dart';
 import 'schedule.dart';
 import 'track.dart';
+import 'week_grid.dart';
 
 /// One expected instance of an item (6.3). Derived, never stored.
 class Occurrence {
@@ -131,7 +132,8 @@ List<LocalDate> completionDatesOf(Iterable<Entry> entries) => ({
 /// a new version starts finishes under the version it started with (V2).
 ///
 /// [completions] are the effective completion dates, for `AfterCompletion`
-/// (S6); [weekStart] is the first ISO weekday of a week period (4.5).
+/// (S6); [weekStart] is the first ISO weekday of a week period (4.5), and
+/// [weeks], when given, says where weeks fell over time instead (T2).
 List<Occurrence> occurrences({
   required String itemId,
   required List<ItemVersion> versions,
@@ -140,7 +142,9 @@ List<Occurrence> occurrences({
   List<OccurrenceOverride> overrides = const [],
   List<LocalDate> completions = const [],
   int weekStart = DateTime.monday,
+  WeekGrid? weeks,
 }) {
+  final grid = weeks ?? WeekGrid.fixed(weekStart);
   final ordered = [...versions]
     ..sort((a, b) {
       final c = a.effectiveFrom.compareTo(b.effectiveFrom);
@@ -171,7 +175,7 @@ List<Occurrence> occurrences({
     final until = i + 1 < spans.length
         ? spans[i + 1].effectiveFrom.addDays(-1)
         : null;
-    for (var o in _generate(v, from, to, completions, weekStart)) {
+    for (var o in _generate(v, from, to, completions, grid)) {
       if (o.periodStart.isBefore(v.effectiveFrom)) continue;
       if (until != null && o.periodStart.isAfter(until)) continue;
       final override = latestOverride[o.periodStart];
@@ -229,14 +233,16 @@ LocalDate defaultEffectiveFrom(
   ItemVersion current,
   LocalDate today, {
   int weekStart = DateTime.monday,
+  WeekGrid? weeks,
   List<LocalDate> completions = const [],
 }) {
+  final grid = weeks ?? WeekGrid.fixed(weekStart);
   final here = _generate(
     current,
     today,
     today,
     completions,
-    weekStart,
+    grid,
   ).where((o) => o.contains(today)).toList();
   if (here.isEmpty) return today;
   final o = here.first;
@@ -254,7 +260,7 @@ List<Occurrence> _generate(
   LocalDate from,
   LocalDate to,
   List<LocalDate> completions,
-  int weekStart,
+  WeekGrid weeks,
 ) {
   final s = v.schedule;
   final lower = _max(s.startOn ?? v.effectiveFrom, v.effectiveFrom);
@@ -319,7 +325,7 @@ List<Occurrence> _generate(
           if (!d.isBefore(scanFrom) && !d.isAfter(to)) day(d),
       ];
     case PeriodQuota r:
-      result = _quota(r, v, from, to, weekStart, lower, build);
+      result = _quota(r, v, from, to, weeks, lower, build);
     case AfterCompletion r:
       result = _afterCompletion(r, lower, to, completions, build);
     case OneTime r:
@@ -432,17 +438,18 @@ List<Occurrence> _quota(
   ItemVersion v,
   LocalDate from,
   LocalDate to,
-  int weekStart,
+  WeekGrid weeks,
   LocalDate lower,
   _Build build,
 ) {
   final out = <Occurrence>[];
   var start = r.period == QuotaPeriod.week
-      ? weekStartOf(_max(lower, from), weekStart)
+      ? weeks.weekOf(_max(lower, from)).$1
       : _max(lower, from).firstOfMonth;
   while (!start.isAfter(to)) {
+    // A week stretched by a change of week start keeps its target (T2).
     final end = r.period == QuotaPeriod.week
-        ? start.addDays(6)
+        ? weeks.weekOf(start).$2
         : start.lastOfMonth;
     out.add(build(start, end, end, daily: false)); // S3: due at period end
     start = end.addDays(1);

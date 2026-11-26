@@ -320,6 +320,19 @@ void main() {
       expect(result.report.totalAdded, 0);
     });
 
+    test('T2a changing the week start keeps past weeks and is saved with its date', () async {
+      final store = MemoryStore();
+      final c = await make(store: store); // Tue 17 Nov
+      await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday, dayStartHour: 4));
+      expect(c.settings.weekStart, DateTime.sunday);
+      expect(c.settings.dayStartHour, 4);
+      expect(c.settings.weekStartChanges.single.from, LocalDate(2026, 11, 29));
+      expect(c.settings.weekGrid.weekOf(LocalDate(2026, 11, 20)), (LocalDate(2026, 11, 16), LocalDate(2026, 11, 28)));
+
+      final again = await make(store: store);
+      expect(again.settings.weekStartChanges, c.settings.weekStartChanges);
+    });
+
     test('F1 nothing can be written before storage is read', () async {
       final store = MemoryStore();
       final first = await make(store: store);
@@ -385,15 +398,6 @@ void main() {
   });
 }
 
-class _Flaky extends MemoryStore {
-  bool fail = true;
-
-  @override
-  Future<void> save(TendBackup data) async {
-    if (fail) throw StateError('disk full');
-    return super.save(data);
-  }
-}
 class _Damaged extends MemoryStore {
   bool damaged = true;
   int saves = 0;
@@ -411,3 +415,12 @@ class _Damaged extends MemoryStore {
   }
 }
 
+class _Flaky extends MemoryStore {
+  bool fail = true;
+
+  @override
+  Future<void> save(TendBackup data) async {
+    if (fail) throw StateError('disk full');
+    return super.save(data);
+  }
+}

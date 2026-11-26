@@ -10,6 +10,7 @@ import 'schedule.dart';
 import 'settings.dart';
 import 'time.dart';
 import 'track.dart';
+import 'week_grid.dart';
 import 'validate.dart';
 import 'views.dart';
 
@@ -471,11 +472,12 @@ LocalDate firstEffectiveFrom(
   Schedule schedule,
   LocalDate today, {
   int weekStart = DateTime.monday,
+  WeekGrid? weeks,
 }) {
   final rule = schedule.rule;
   if (rule is PeriodQuota) {
     return rule.period == QuotaPeriod.week
-        ? weekStartOf(today, weekStart)
+        ? (weeks ?? WeekGrid.fixed(weekStart)).weekOf(today).$1
         : today.firstOfMonth;
   }
   return today;
@@ -514,7 +516,7 @@ WriteResult<NewItem> createItem(
     effectiveFrom: firstEffectiveFrom(
       schedule,
       today,
-      weekStart: ctx.settings.weekStart,
+      weeks: ctx.settings.weekGrid,
     ),
     tracks: tracks ?? [Track.check()],
     schedule: schedule,
@@ -590,7 +592,7 @@ WriteResult<ItemVersion> editVersion(
         defaultEffectiveFrom(
           current,
           today,
-          weekStart: ctx.settings.weekStart,
+          weeks: ctx.settings.weekGrid,
           completions: completions,
         ),
     tracks: tracks ?? current.tracks,

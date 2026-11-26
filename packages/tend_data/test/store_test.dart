@@ -627,7 +627,7 @@ void main() {
       expect(loaded.dayStartHour, 4);
       expect(
         await count(db, 'settings'),
-        UserSettings.keys.length - 1,
+        UserSettings(dayStartHour: 4).toKeyValues().length,
       ); // no home zone key
     });
 
