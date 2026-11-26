@@ -449,7 +449,7 @@ Pause pauseItem(
   createdBy: ctx.userId,
 );
 
-/// Ends a pause on [on]. Closing one already closed changes nothing (L4).
+/// Ends a pause on [on], open-ended or dated. The end only moves earlier (L4).
 Pause resumePause(Pause pause, LocalDate on) => pause.close(on);
 
 // ---------------------------------------------------------------------------

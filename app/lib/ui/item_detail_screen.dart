@@ -31,7 +31,7 @@ class ItemDetailScreen extends StatelessWidget {
     final dates = nextDates(v, count: 5);
     final cover = c.coveringPause(item);
     final paused = cover != null;
-    final canResume = cover != null && cover.to == null;
+    final canResume = cover != null && cover.itemId == item.id;
 
     return Scaffold(
       appBar: AppBar(

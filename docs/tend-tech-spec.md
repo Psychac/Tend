@@ -484,7 +484,7 @@ Deriving the schema exposed seven places where the domain spec was silent or nee
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | F1  | Goal status changes are item events, not entries                                                                                                         | L5, PG5     |
 | F2  | Archive and restore are events, not a flag                                                                                                               | L1          |
-| F3  | A pause's end is set-once                                                                                                                                | L4          |
+| F3  | A pause's end only moves earlier; the earliest wins (domain spec v3.2)                                                                                   | L4          |
 | F4  | The sign-in `user_id` rewrite is one of only two mutations of entries (the other is purge)                                                               | E11         |
 | F5  | Only a shared item's creator may purge; members leave                                                                                                    | L3          |
 | F6  | Entries on shared items are shared by default; notes and rating amounts always stay private; members see who, when, operation, period and numeric amount | PV1, PV2    |

@@ -211,7 +211,7 @@ class ItemEvent {
 }
 
 /// A pause covers [from] to [to] inclusive; a null [to] is open-ended (L2).
-/// A null [itemId] pauses every item (vacation). [to] is set once (L4).
+/// A null [itemId] pauses every item (vacation). [to] only moves earlier (L4).
 class Pause {
   const Pause({
     required this.id,
@@ -233,9 +233,11 @@ class Pause {
   bool covers(LocalDate date) =>
       !date.isBefore(from) && (to == null || !to!.isBefore(date));
 
-  /// Closes an open pause on [end]. Closing an already closed pause changes
-  /// nothing, so two devices resuming the same pause agree (L4).
-  Pause close(LocalDate end) => to != null
+  /// Ends the pause on [end] (inclusive). The end only moves earlier: an end
+  /// later than the current one changes nothing, so the earliest end wins
+  /// whatever order two devices' ends arrive in (L4). An end before [from]
+  /// leaves a pause that covers no days.
+  Pause close(LocalDate end) => to != null && !end.isBefore(to!)
       ? this
       : Pause(
           id: id,

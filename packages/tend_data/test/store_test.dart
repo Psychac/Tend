@@ -460,14 +460,26 @@ void main() {
       expect((await s.load()).pauses.single.to, d('2026-12-05'));
     });
 
-    test('a closed pause cannot be changed again', () async {
+    test('an end can move earlier', () async {
+      final (_, s) = await open();
+      final b = with_(base(), pauses: [pause(to: d('2026-12-10'))]);
+      await s.save(b);
+      await s.save(with_(b, pauses: [pause(to: d('2026-12-03'))]));
+      expect((await s.load()).pauses.single.to, d('2026-12-03'));
+    });
+
+    test('an end cannot move later or be removed', () async {
       final (_, s) = await open();
       final b = with_(base(), pauses: [pause(to: d('2026-12-05'))]);
       await s.save(b);
-      final e = await refused(
+      final later = await refused(
         () => s.save(with_(b, pauses: [pause(to: d('2026-12-09'))])),
       );
-      expect(e.rule, 'L4');
+      expect(later.rule, 'L4');
+      final reopened = await refused(
+        () => s.save(with_(b, pauses: [pause()])),
+      );
+      expect(reopened.rule, 'L4');
     });
 
     test('a pause cannot be removed or have its start changed', () async {

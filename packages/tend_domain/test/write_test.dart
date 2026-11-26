@@ -801,10 +801,18 @@ void main() {
       expect(pauseItem(ctx()).itemId, isNull);
     });
 
-    test('L4 resuming twice keeps the first end', () {
+    test('L4 resuming twice keeps the earliest end', () {
       final p = pauseItem(ctx());
       final once = resumePause(p, d('2026-11-20'));
       expect(resumePause(once, d('2026-11-25')).to, d('2026-11-20'));
+      expect(resumePause(once, d('2026-11-18')).to, d('2026-11-18'));
+    });
+
+    test('L4 a dated pause resumed early ends then', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final p = pauseItem(c, item: n.item, until: d('2026-12-10'));
+      expect(resumePause(p, d('2026-12-01')).to, d('2026-12-01'));
     });
   });
 

@@ -108,7 +108,7 @@ final Schema tendSchema = Schema([
     ],
   ),
 
-  // to_date is set-once (L4). A null item_id means all items.
+  // to_date only moves earlier (L4). A null item_id means all items.
   Table(
     'pauses',
     [

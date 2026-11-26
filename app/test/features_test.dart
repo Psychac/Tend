@@ -182,19 +182,26 @@ void main() {
     );
 
     test(
-      'an open pause can be resumed; one with an end cannot be changed',
+      'L4 open and dated pauses both resume, through yesterday',
       () async {
-        final c = await make();
+        var now = _t0.subtract(const Duration(days: 3));
+        final c = await make(clock: () => now);
         final a = await c.addFromPreset(preset('walk'));
         final b = await c.addFromPreset(preset('read'));
         await c.pause(a);
         await c.pause(b, until: d('2026-11-30'));
         expect(c.coveringPause(a)!.to, isNull);
+        now = _t0;
         await c.resume(a);
         await c.resume(b);
         final byItem = {for (final p in c.pauses) p.itemId: p};
         expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
-        expect(byItem[b.id]!.to, d('2026-11-30')); // untouched (L4)
+        expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
+        expect(c.pausedItems, isEmpty);
+        // Resuming again does not move an end later.
+        now = _t0.add(const Duration(days: 2));
+        await c.resume(b);
+        expect(c.pauses.firstWhere((p) => p.itemId == b.id).to, d('2026-11-16'));
       },
     );
   });
@@ -501,8 +508,7 @@ void main() {
       await tester.tap(find.text('OK')); // a week from today
       await tester.pumpAndSettle();
       expect(find.textContaining('Paused until'), findsWidgets);
-      // It can't be ended early, so there is no Resume.
-      expect(find.text('Resume'), findsNothing);
+      expect(find.text('Resume'), findsOneWidget); // can end early (L4)
       expect(c.coveringPause(item)!.to, d('2026-11-24'));
 
       await tester.pageBack();
@@ -511,6 +517,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('paused-line')), findsOneWidget);
       expect(find.textContaining('1 paused: Walk'), findsOneWidget);
+    });
+
+    testWidgets('pause until a day: Resume ends it early', (tester) async {
+      final c = await pumpApp(tester);
+      final item = await c.addFromPreset(preset('walk'));
+      await c.pause(item, until: d('2026-11-24'));
+      await tester.pumpAndSettle();
+      await openDetail(tester, item);
+      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.text('Resume'));
+      await tester.pumpAndSettle();
+      expect(c.isPaused(item), isFalse);
+      // Started today and ended today: it covers no days at all.
+      expect(c.pauses.single.covers(d('2026-11-17')), isFalse);
     });
 
     testWidgets('pause until I resume: resume brings it back', (tester) async {

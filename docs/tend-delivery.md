@@ -113,9 +113,9 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 538 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
-- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, set-once pause ends, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 118 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 79 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 541 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
+- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 119 tests. The PowerSync implementation of that interface is not written (needs the phone).
+- `app/`: the Flutter app, on the v3 domain. 80 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
 **Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
@@ -157,7 +157,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - Add screen: a typed schedule field ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily") that is read into the schedule and echoed back as the preview sentence; anything else is ignored and the quick picks stay.
 - Today row menu: Enter an amount (counts), Skip, I did it on another day, Pause, Edit, Open. A quiet line at the bottom of Today names what is paused, and an "All done" screen mentions it too.
 - I did it on another day: from the item page or the Today row menu. Pick a day in the last 60; it counts for the period that day falls in (so a missed daily becomes done and today is untouched), asks how many for counted items, and offers Undo.
-- Pause: until I resume, or until a day. A pause with an end date runs out by itself and cannot be ended early (spec L4: an end is set once).
+- Pause: until I resume, or until a day. Resume ends either kind early; the item is paused through yesterday (spec L4: an end only moves earlier). Both offer Undo.
 - You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
 - Data persists between sessions. Screens refresh when the date changes or the app resumes. A damaged save is refused on load (integrity check) rather than half read.
 - Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
@@ -184,7 +184,6 @@ How the spec was filled where it was silent (change any of these in one place):
 - The Custom editor is stepper and chip controls, not the "tappable sentence". Decide whether to change it.
 - Recent 4-week grid is shown only for items with a streak and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
-- Ending a dated pause early: spec L4 makes its end set-once, so the app offers no way. Decide whether early resume matters; if it does, the spec needs a way to cancel a pause.
 - The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
 - Open the Settings, Import (file and paste), file export, log-for-another-day and pause screens in Chrome and look at them (tested, not seen).
 
@@ -201,7 +200,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - "Today" uses the device time zone; each item keeps its own zone for its day boundaries.
 - Presets and default grace days are as in UX spec 3.4 and domain spec P1.
 - "I did it on another day" allows the last 60 days and records the entry for the period that day falls in, not for the open one.
-- A dated pause cannot be ended early (L4). The undo toast is offered only for an open-ended pause.
+- Resuming on the day a pause started leaves it covering no days, so the item is expected again today.
 - Import never overwrites the person's own settings with a file's.
 
 ### Stage gate for v0.1
@@ -210,6 +209,6 @@ Not started. See section 2. It cannot begin until reminders and real storage are
 
 ### Suggested order from here
 
-1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (dated pause, Custom editor).
+1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (Custom editor).
 2. Home PC: install the Android toolchain, run the stack spike, then build reminders (the planner is done; this is the notifications adapter, the Done action and boot handling) and the PowerSync `TendDatabase`.
 3. First install on the friend's phone; start the 2-week trial.

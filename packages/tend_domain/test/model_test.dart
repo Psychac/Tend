@@ -429,21 +429,35 @@ void main() {
       expect(Pause.fromRow(pause().toRow()).itemId, isNull);
     });
 
-    test('L4 closing an open pause sets its end once', () {
+    test('L4 closing an open pause sets its end', () {
       final closed = pause().close(d('2026-12-05'));
       expect(closed.to, d('2026-12-05'));
     });
 
-    test('L4 closing an already closed pause is a no-op', () {
+    test('L4 an end is never moved later', () {
       final closed = pause().close(d('2026-12-05'));
       final again = closed.close(d('2026-12-20'));
       expect(again.to, d('2026-12-05'));
     });
 
-    test('L4 two devices closing the same pause agree on the first end', () {
-      final a = pause().close(d('2026-12-05'));
-      final b = a.close(d('2026-12-09'));
-      expect(b.to, a.to);
+    test('L4 a dated pause can be ended early', () {
+      final closed = pause().close(d('2026-12-10')).close(d('2026-12-01'));
+      expect(closed.to, d('2026-12-01'));
+    });
+
+    test('L4 two devices ending the same pause agree on the earliest end', () {
+      final open = pause();
+      final ab = open.close(d('2026-12-05')).close(d('2026-12-09'));
+      final ba = open.close(d('2026-12-09')).close(d('2026-12-05'));
+      expect(ab.to, d('2026-12-05'));
+      expect(ba.to, d('2026-12-05'));
+    });
+
+    test('L4 ending a pause before it starts leaves it covering no days', () {
+      final p = pause();
+      final off = p.close(p.from.addDays(-1));
+      expect(off.covers(p.from), isFalse);
+      expect(off.covers(p.from.addDays(-1)), isFalse);
     });
 
     test('6.5 a move override round trips with its new date', () {

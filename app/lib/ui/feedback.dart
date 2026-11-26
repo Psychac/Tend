@@ -152,8 +152,8 @@ Future<void> logEarlier(BuildContext context, ItemView view) async {
   );
 }
 
-/// Pause: until the person resumes, or until a day. A pause that has an end
-/// date cannot be ended early (spec L4: its end is set once).
+/// Pause: until the person resumes, or until a day. Either can be ended
+/// early with Resume (spec L4: an end only moves earlier).
 Future<void> pauseFlow(BuildContext context, Item item) async {
   final c = TendScope.of(context);
   final choice = await showModalBottomSheet<String>(
@@ -184,7 +184,7 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
               key: const ValueKey('pause-until'),
               icon: Icons.event_outlined,
               title: 'Until a day',
-              subtitle: 'Ends by itself; it can’t be ended early',
+              subtitle: 'Ends by itself, or resume sooner',
               onTap: () => Navigator.pop(ctx, 'until'),
             ),
           ],
@@ -212,12 +212,9 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   final until = _asLocalDate(picked);
   await c.pause(item, until: until);
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Paused ${item.name} until ${formatDate(until, today)}'),
-        duration: const Duration(seconds: 5),
-      ),
-    );
+  showUndo(
+    context,
+    'Paused ${item.name} until ${formatDate(until, today)}',
+    () => c.resume(item),
+  );
 }

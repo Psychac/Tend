@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.1, consolidated 20 November 2026. This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.2, 26 November 2026 (3.2 lets a pause end early: L4). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -175,7 +175,7 @@ active ──archive──> archived ──restore──> active
 - **[L1]** **Archive and restore are events**, not a flag, so the archived intervals are known. Archiving hides the item, stops reminders and stops new entries; all history stays. Periods that closed while archived are `skipped(reason: archived)`, not misses.
 - **[L2]** A **pause** is a range `{from, to?}` on one item or on all items (vacation). An open-ended pause has no `to`. A period whose **last day** falls in a pause and that is not otherwise met is `skipped(reason: pause)`. Entries made during a pause are accepted and count.
 - **[L3]** **Purge** is separate from archive, needs explicit confirmation, and is the only way history is destroyed. On a shared item only its creator may purge; other members leave instead (12.2).
-- **[L4]** A pause's end is **set-once**: an open pause may be closed once, and closing it again is a no-op, so two devices resuming the same pause agree.
+- **[L4]** A pause's end **only moves earlier**. Resuming sets the end to the day before resuming, whether the pause was open-ended or dated (paused until 10 Dec, resumed on 2 Dec: the end becomes 1 Dec). An end is never moved later or removed; to pause for longer, add a new pause. When two devices end the same pause on different days, the **earliest end wins**, so any sync order gives the same result. Ending a pause that has not started yet makes its end fall before its start, so it covers no days; the row stays, showing it was planned and called off.
 - **[L5]** Goals have status events too: `achieved`, `abandoned`, `paused`, `resumed` (PG5). Events are append-only and carry a date and the user who recorded them.
 
 ### 4.5 Time and calendar
@@ -881,7 +881,7 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 | Units change                                   | V4: new track, no silent conversion                                                                |
 | Pause covering the period end, but target met  | Met wins; a pause only excuses                                                                     |
 | Negative or huge `amount`                      | Rejected (E4) with a sane upper bound per measurement type                                         |
-| Pause resumed on two devices                   | L4: set-once, the first wins                                                                       |
+| Pause resumed on two devices                   | L4: the earliest end wins                                                                          |
 | Another member tries to void your entry        | Rejected (SY3)                                                                                     |
 | Local user creates an account                  | E11: `userId` rewritten once, nothing else changes                                                 |
 | Purge on a shared item by a non-creator        | Rejected; they leave instead (L3)                                                                  |
@@ -973,7 +973,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | #   | Decision                                                                                                                 | Rules    |
 | --- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 30  | Archive and goal status are events, not flags                                                                            | L1, L5   |
-| 31  | A pause's end is set-once                                                                                                | L4       |
+| 31  | A pause's end only moves earlier; the earliest wins                                                                      | L4       |
 | 32  | Purge and the one-time sign-in id rewrite are the only mutations of entries                                              | E11, L3  |
 | 33  | Only a shared item's creator may purge it                                                                                | L3       |
 | 34  | Entries on shared items are shared by default; notes and rating amounts always stay private; what members see is defined | PV1, PV2 |

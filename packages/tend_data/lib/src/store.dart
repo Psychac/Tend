@@ -47,7 +47,7 @@ class PurgeRecord {
 ///
 /// - **Append-only tables** (entries, versions, events, overrides): new rows
 ///   are inserted; an existing row may not change or disappear.
-/// - **Pauses** may only have an open end filled in, once (L4).
+/// - **Pauses** may only have their end set or moved earlier (L4).
 /// - **Last-write-wins tables** (items, reminders, categories, tags,
 ///   settings) are updated in place. An item's structure, zone, creator and
 ///   creation time are fixed for life (U1, T5), and an item is removed only by
@@ -454,7 +454,7 @@ class TendDataStore {
     );
   }
 
-  /// Pauses are inserted, and an open end may be filled in once (L4).
+  /// Pauses are inserted, and an end may be set or moved earlier (L4).
   Future<void> _applyPauses(
     SqlRunner tx,
     TendBackup cur,
@@ -483,8 +483,8 @@ class TendDataStore {
         _violate('L4', 'A pause can only have its end date set.');
       }
       if (a['to_date'] != b['to_date']) {
-        if (a['to_date'] != null) {
-          _violate('L4', 'A pause end date is set once and cannot change.');
+        if (p.to == null || (was.to != null && !p.to!.isBefore(was.to!))) {
+          _violate('L4', 'A pause end can only move earlier.');
         }
         await _update(tx, 'pauses', b);
       }

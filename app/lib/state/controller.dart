@@ -452,8 +452,8 @@ class TendController extends ChangeNotifier {
     if (r.ok) await _append(entries: [r.require]);
   }
 
-  /// The pause that covers [item] today, or null. An open-ended one has no
-  /// end and can be resumed; one with an end date runs out by itself.
+  /// The pause that covers [item] today, or null. An open-ended one wins,
+  /// since it says the most about when the item comes back.
   Pause? coveringPause(Item item) {
     Pause? best;
     for (final p in pauses) {
@@ -552,8 +552,9 @@ class TendController extends ChangeNotifier {
     ),
   );
 
-  /// Ends an open pause: the item is paused through yesterday. One that
-  /// started today never covered a day (L4: closing is set-once).
+  /// Ends the item's pauses that cover today, open-ended or dated: the item
+  /// is paused through yesterday. One that started today then covers no day
+  /// (L4: an end only moves earlier).
   Future<void> resume(Item item) => _commit(
     TendBackup(
       categories: _data.categories,
@@ -564,7 +565,7 @@ class TendController extends ChangeNotifier {
       entries: _data.entries,
       pauses: [
         for (final p in _data.pauses)
-          p.itemId == item.id && p.to == null
+          p.itemId == item.id && p.covers(today)
               ? resumePause(p, today.addDays(-1))
               : p,
       ],
