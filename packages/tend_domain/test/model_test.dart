@@ -590,6 +590,16 @@ void main() {
       expect(sorted.last, same(later));
     });
 
+    test('E1 TX14 the fold order survives a round trip: time counts to the millisecond', () {
+      // set 5 then add 1 within one millisecond, ids ordered the other way.
+      final set5 = entry(id: 'zz', recordedAt: t0.add(const Duration(microseconds: 100)));
+      final add1 = entry(id: 'aa', recordedAt: t0.add(const Duration(microseconds: 900)));
+      List<String> order(List<Entry> es) => [for (final e in [...es]..sort(Entry.compareForFold)) e.id];
+      final inMemory = order([set5, add1]);
+      final readBack = order([Entry.fromRow(set5.toRow()), Entry.fromRow(add1.toRow())]);
+      expect(inMemory, readBack);
+    });
+
     test('E8 the idempotency key is carried on every entry', () {
       expect(Entry.fromRow(entry().toRow()).idempotencyKey, 'key-e1');
     });

@@ -39,7 +39,9 @@ class WriteContext {
   final IdGenerator newId;
   final UserSettings settings;
 
-  DateTime get now => clock.now();
+  /// Now, to the millisecond: storage keeps instants to the millisecond
+  /// (TX14), so rows built in memory must order the same as rows read back.
+  DateTime get now => DateTime.fromMillisecondsSinceEpoch(clock.now().millisecondsSinceEpoch, isUtc: true);
 
   /// The tracking date of now for an item in [zone] (T1).
   LocalDate todayFor(String zone) => occurredOnFor(now, zone, zones, settings);
