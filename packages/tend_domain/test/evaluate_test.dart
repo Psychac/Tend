@@ -158,13 +158,23 @@ void main() {
           of(Schedule(Every(2, EveryUnit.week, d('2026-01-05')))),
           Profile.recurringTask,
         );
-        expect(of(const Schedule(MonthDays({1}))), Profile.habit);
         expect(
           of(Schedule(Every(1, EveryUnit.month, d('2026-01-05')))),
           Profile.recurringTask,
         );
       },
     );
+
+    test('U2 calendar days are judged by how often they recur', () {
+      // Worked example 16, "Monthly expense report".
+      expect(of(const Schedule(MonthDays({MonthDays.lastDay}))), Profile.recurringTask);
+      expect(of(const Schedule(MonthDays({1, 15}))), Profile.recurringTask);
+      expect(of(const Schedule(MonthDays({1, 6, 11, 16, 21, 26}))), Profile.habit);
+      expect(of(const Schedule(NthWeekday(-1, DateTime.friday))), Profile.recurringTask);
+      expect(of(const Schedule(YearDates([YearDate(3, 14)]))), Profile.recurringTask);
+      expect(of(const Schedule(Weekdays({1}))), Profile.habit);
+      expect(of(const Schedule(Weekdays({1, 3, 5}))), Profile.habit);
+    });
 
     test('U3 habitMaxPeriodDays moves the cut-off', () {
       final s = Schedule(Every(2, EveryUnit.week, d('2026-01-05')));

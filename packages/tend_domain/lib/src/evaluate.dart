@@ -50,6 +50,17 @@ int approxPeriodDays(ScheduleRule rule) => switch (rule) {
   _ => 1,
 };
 
+/// Roughly how many days apart the occurrences of [rule] fall. This, not
+/// the one-day period, decides habit or task for calendar kinds (U2): "the
+/// last day of each month" recurs monthly, so it is a recurring task.
+int approxRecurrenceDays(ScheduleRule rule) => switch (rule) {
+  Weekdays r => r.days.isEmpty ? 7 : 7 ~/ r.days.length,
+  MonthDays r => r.days.isEmpty ? 30 : 30 ~/ r.days.length,
+  NthWeekday() => 30,
+  YearDates r => r.dates.isEmpty ? 365 : 365 ~/ r.dates.length,
+  _ => approxPeriodDays(rule),
+};
+
 int _stepDays(int n, EveryUnit u) => switch (u) {
   EveryUnit.day => n,
   EveryUnit.week => n * 7,
@@ -75,7 +86,7 @@ ProfileInfo profileOf(Item item, ItemVersion version) {
       AfterCompletion() || Usage() || Triggered() || AnyOf() => Profile.chore,
       PeriodQuota() || AsNeeded() => Profile.habit,
       _ =>
-        approxPeriodDays(rule) <= policy.habitMaxPeriodDays
+        approxRecurrenceDays(rule) <= policy.habitMaxPeriodDays
             ? Profile.habit
             : Profile.recurringTask,
     };
@@ -612,9 +623,10 @@ List<EvaluatedPeriod> evaluateItem({
 
 LocalDate _farFuture() => LocalDate(9999, 12, 31);
 
-/// The dates that anchor an `AfterCompletion` chain: completions, and skips,
-/// since "not needed this time" restarts the interval from the skip date
-/// (CH4, S6).
+/// The dates that anchor an `AfterCompletion` chain: completions, and every
+/// way of dropping this time (skip, cancel, and fail, which a chore treats
+/// as dropping it), since "not needed this time" restarts the interval from
+/// that date (CH4, S6). Without that, a dropped chore would have no next due.
 List<LocalDate> _chainDates(Iterable<Entry> effective) => ({
   for (final e in effective)
     if ((e.op == EntryOp.complete && e.subItemId == null) ||
