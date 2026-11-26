@@ -837,6 +837,51 @@ void main() {
   });
 
   group('editing (V1 to V3)', () {
+    test('V3 daily to N times a week on a Wednesday: daily runs to the week end', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c));
+      final v = editVersion(
+        c,
+        n.item.copy(n.version),
+        schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+        tracks: [countTrack(3)],
+      ).require;
+      expect(v.effectiveFrom, d('2026-11-23'));
+      // No day is left without an expectation.
+      final os = occurrences(
+        itemId: n.item.id,
+        versions: [n.version, v],
+        from: d('2026-11-18'),
+        to: d('2026-11-29'),
+      );
+      expect(os.first.periodStart, d('2026-11-18'));
+      expect(os.last.periodStart, d('2026-11-23'));
+      expect(os.last.periodEnd, d('2026-11-29'));
+      expect(os, hasLength(6));
+    });
+
+    test('V3 daily to monthly quota mid-month starts next month', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c));
+      final v = editVersion(
+        c,
+        n.item.copy(n.version),
+        schedule: const Schedule(PeriodQuota(QuotaPeriod.month)),
+      ).require;
+      expect(v.effectiveFrom, d('2026-12-01'));
+    });
+
+    test('V3 daily to a one-off still starts today', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c));
+      final v = editVersion(
+        c,
+        n.item.copy(n.version),
+        schedule: Schedule(OneTime(d('2026-11-30'))),
+      ).require;
+      expect(v.effectiveFrom, d('2026-11-18'));
+    });
+
     test('V3 a daily item takes an edit from today', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));

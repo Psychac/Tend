@@ -235,6 +235,7 @@ LocalDate defaultEffectiveFrom(
   int weekStart = DateTime.monday,
   WeekGrid? weeks,
   List<LocalDate> completions = const [],
+  Schedule? next,
 }) {
   final grid = weeks ?? WeekGrid.fixed(weekStart);
   final here = _generate(
@@ -244,10 +245,34 @@ LocalDate defaultEffectiveFrom(
     completions,
     grid,
   ).where((o) => o.contains(today)).toList();
-  if (here.isEmpty) return today;
-  final o = here.first;
-  if (o.lengthDays == null || o.lengthDays == 1) return today;
-  return o.periodEnd!.addDays(1);
+  var from = today;
+  if (here.isNotEmpty) {
+    final o = here.first;
+    if (o.lengthDays != null && o.lengthDays != 1) from = o.periodEnd!.addDays(1);
+  }
+  // Only grids fixed by the calendar; a one-off or a chore has no grid.
+  final rule = next?.rule;
+  if (rule is! PeriodQuota && rule is! Every) return from;
+  // V3: the new schedule starts on a period boundary of its own. When its
+  // period around [from] began earlier (daily edited to "3 times a week" on
+  // a Wednesday), the old schedule runs on to the end of that period, so no
+  // day is left without an expectation.
+  final probe = ItemVersion(
+    id: '${current.id}~next',
+    itemId: current.itemId,
+    effectiveFrom: from.addDays(-400),
+    tracks: current.tracks,
+    schedule: next!,
+    policy: current.policy,
+    createdAt: current.createdAt,
+    createdBy: current.createdBy,
+  );
+  for (final o in _generate(probe, from, from, completions, grid)) {
+    if (!o.contains(from) || !o.periodStart.isBefore(from)) continue;
+    final end = o.periodEnd;
+    if (end != null) return end.addDays(1);
+  }
+  return from;
 }
 
 // ---------------------------------------------------------------------------

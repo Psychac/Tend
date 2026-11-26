@@ -594,6 +594,7 @@ WriteResult<ItemVersion> editVersion(
           today,
           weeks: ctx.settings.weekGrid,
           completions: completions,
+          next: schedule,
         ),
     tracks: tracks ?? current.tracks,
     schedule: schedule,
