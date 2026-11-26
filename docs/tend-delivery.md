@@ -113,9 +113,9 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 541 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
+- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 546 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
 - `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 119 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 80 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `app/`: the Flutter app, on the v3 domain. 81 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
 
 **Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
@@ -158,7 +158,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - Today row menu: Enter an amount (counts), Skip, I did it on another day, Pause, Edit, Open. A quiet line at the bottom of Today names what is paused, and an "All done" screen mentions it too.
 - I did it on another day: from the item page or the Today row menu. Pick a day in the last 60; it counts for the period that day falls in (so a missed daily becomes done and today is untouched), asks how many for counted items, and offers Undo.
 - Pause: until I resume, or until a day. Resume ends either kind early; the item is paused through yesterday (spec L4: an end only moves earlier). Both offer Undo.
-- You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
+- You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; takes an earlier pause end from the file, so a pause ended sooner elsewhere ends sooner here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
 - Data persists between sessions. Screens refresh when the date changes or the app resumes. A damaged save is refused on load (integrity check) rather than half read.
 - Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
 

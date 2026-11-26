@@ -261,21 +261,32 @@ String _hex(int n) => n.toRadixString(16).padLeft(8, '0');
 // ---------------------------------------------------------------------------
 // Reading
 
-/// How many rows an import added and skipped, per section (XP3).
+/// How many rows an import added and skipped, per section, and how many
+/// pauses here it ended earlier (XP3, L4).
 class ImportReport {
-  const ImportReport({required this.added, required this.skipped});
+  const ImportReport({
+    required this.added,
+    required this.skipped,
+    this.pausesEnded = 0,
+  });
   final Map<String, int> added;
   final Map<String, int> skipped;
+  final int pausesEnded;
 
   int get totalAdded => added.values.fold(0, (a, b) => a + b);
   int get totalSkipped => skipped.values.fold(0, (a, b) => a + b);
+
+  /// Whether the import changed anything at all.
+  bool get changedAnything => totalAdded > 0 || pausesEnded > 0;
 }
 
-/// What an import produced: the rows to add, and the report.
+/// What an import produced: the rows to add, the pauses here whose end moves
+/// earlier (each already merged), and the report.
 class ImportResult {
-  const ImportResult(this.toAdd, this.report);
+  const ImportResult(this.toAdd, this.report, {this.endedPauses = const []});
   final TendBackup toAdd;
   final ImportReport report;
+  final List<Pause> endedPauses;
 }
 
 /// Reads an export (a decoded JSON value). Throws a [FormatException] with a
@@ -283,7 +294,10 @@ class ImportResult {
 ///
 /// Import is idempotent (XP3): a row whose `id` already exists in [existing]
 /// is skipped, and so is an entry whose idempotency key does. Importing the
-/// same file twice adds nothing the second time.
+/// same file twice adds nothing the second time. The one exception is a
+/// pause: if the file has an earlier end for a pause already here, that end
+/// is taken, since the earliest end wins (L4). A file row for the same pause
+/// id on a different item or start is not the same pause and is ignored.
 ImportResult importData(
   Object? json, {
   TendBackup existing = const TendBackup(),
@@ -454,5 +468,20 @@ ImportResult importData(
       for (final s in existing.settings) s.id,
     }, (s) => s.id),
   );
-  return ImportResult(toAdd, ImportReport(added: added, skipped: skipped));
+  // Pauses already here take the file's end when it is earlier (L4).
+  final ended = <String, Pause>{};
+  final here = {for (final p in existing.pauses) p.id: p};
+  for (final p in file.pauses) {
+    final was = ended[p.id] ?? here[p.id];
+    if (was == null || p.to == null) continue;
+    if (was.itemId != p.itemId || was.from != p.from) continue;
+    final merged = was.close(p.to!);
+    if (merged.to != was.to) ended[p.id] = merged;
+  }
+
+  return ImportResult(
+    toAdd,
+    ImportReport(added: added, skipped: skipped, pausesEnded: ended.length),
+    endedPauses: ended.values.toList(),
+  );
 }

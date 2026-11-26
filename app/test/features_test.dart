@@ -308,6 +308,23 @@ void main() {
       expect(jsonDecode(empty), isA<Map>());
     });
 
+    test('L4 a pause ended sooner elsewhere ends sooner here on import', () async {
+      var now = _t0.subtract(const Duration(days: 3));
+      final a = await make(clock: () => now);
+      final item = await a.addFromPreset(preset('walk'));
+      await a.pause(item, until: d('2026-11-30'));
+      final b = await make(clock: () => now);
+      await b.importText(a.exportJson());
+
+      now = _t0;
+      await b.resume(b.items.single);
+      final r = await a.importText(b.exportJson());
+      expect(r.pausesEnded, 1);
+      expect(a.pauses.single.to, d('2026-11-16'));
+      expect(a.isPaused(item), isFalse);
+      expect((await a.importText(b.exportJson())).changedAnything, isFalse);
+    });
+
     test('imported data survives a reload', () async {
       final text = await sourceExport();
       final store = MemoryStore();

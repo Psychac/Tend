@@ -379,6 +379,61 @@ void main() {
       expect(r.report.skipped['entries'], 1);
     });
 
+    group('pause ends (L4)', () {
+      Pause p({LocalDate? to, String? itemId, LocalDate? from}) => Pause(
+        id: 'p1',
+        itemId: itemId,
+        from: from ?? d('2026-12-01'),
+        to: to,
+        createdAt: t0,
+        createdBy: 'u1',
+      );
+      ImportResult run(Pause here, Pause inFile) => importData(
+        viaText(exported(b: TendBackup.of(pauses: [inFile]))),
+        existing: TendBackup.of(pauses: [here]),
+      );
+
+      test('L4 a file with an earlier end ends a pause here sooner', () {
+        final r = run(p(to: d('2026-12-10')), p(to: d('2026-12-04')));
+        expect(r.endedPauses.single.to, d('2026-12-04'));
+        expect(r.report.pausesEnded, 1);
+        expect(r.report.changedAnything, isTrue);
+        expect(r.toAdd.pauses, isEmpty);
+      });
+
+      test('L4 a file end closes an open pause here', () {
+        final r = run(p(), p(to: d('2026-12-04')));
+        expect(r.endedPauses.single.to, d('2026-12-04'));
+      });
+
+      test('L4 a later or missing end in the file changes nothing', () {
+        expect(
+          run(p(to: d('2026-12-04')), p(to: d('2026-12-10'))).endedPauses,
+          isEmpty,
+        );
+        final open = run(p(to: d('2026-12-04')), p());
+        expect(open.endedPauses, isEmpty);
+        expect(open.report.changedAnything, isFalse);
+      });
+
+      test(
+        'L4 importing the earlier end twice changes nothing the second time',
+        () {
+          final first = run(p(to: d('2026-12-10')), p(to: d('2026-12-04')));
+          final again = run(first.endedPauses.single, p(to: d('2026-12-04')));
+          expect(again.endedPauses, isEmpty);
+        },
+      );
+
+      test('L4 a same-id pause on another start is not the same pause', () {
+        final r = run(
+          p(to: d('2026-12-10')),
+          p(from: d('2026-11-20'), to: d('2026-11-25')),
+        );
+        expect(r.endedPauses, isEmpty);
+      });
+    });
+
     test('TX52 the report counts added and skipped per section', () {
       final first = importData(viaText(exported()));
       final r = importData(viaText(exported()), existing: first.toAdd);

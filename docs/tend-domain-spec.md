@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.2, 26 November 2026 (3.2 lets a pause end early: L4). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.2, 26 November 2026 (3.2 lets a pause end early: L4, XP3). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -825,7 +825,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 
 - **[XP1]** Export is available at any time and contains **sources only**: items with all versions, events and settings, entries, overrides, pauses, meters, timer sessions, sub-items, presets used, and user settings. Derived values are never exported (X1).
 - **[XP2]** The file carries a `formatVersion`. It is valid with zero items.
-- **[XP3]** Import is idempotent: an entry already present (same `id` or `idempotencyKey`) is skipped.
+- **[XP3]** Import is idempotent: an entry already present (same `id` or `idempotencyKey`) is skipped. The one merge is a pause already present: if the file has an earlier end for it, that end is taken (L4: the earliest end wins); a later or missing end changes nothing.
 - **[XP4]** Files from the previous model are not supported; nothing from it has shipped. A converter may be offered later if it proves useful.
 
 ---

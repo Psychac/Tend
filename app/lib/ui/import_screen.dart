@@ -55,13 +55,19 @@ class _ImportScreenState extends State<ImportScreen> {
       final r = await c.importText(text);
       final added = r.added['items'] ?? 0;
       final entries = r.added['entries'] ?? 0;
+      final ended = r.pausesEnded == 0
+          ? ''
+          : ' Ended ${r.pausesEnded} '
+                '${r.pausesEnded == 1 ? 'pause' : 'pauses'} sooner.';
       setState(() {
         _error = false;
-        _message = r.totalAdded == 0
+        _message = !r.changedAnything
             ? 'Nothing new: everything in this file is already here.'
+            : r.totalAdded == 0
+            ? 'Nothing new to add.$ended'
             : 'Added $added ${added == 1 ? 'thing' : 'things'} and '
                   '$entries ${entries == 1 ? 'entry' : 'entries'}. '
-                  '${r.totalSkipped} already here.';
+                  '${r.totalSkipped} already here.$ended';
       });
     } on FormatException catch (e) {
       setState(() {

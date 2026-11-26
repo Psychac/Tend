@@ -498,7 +498,8 @@ class TendController extends ChangeNotifier {
 
   // ---- Import (XP3) -----------------------------------------------------
 
-  /// Adds the rows of an export that are not here yet. Importing the same file
+  /// Adds the rows of an export that are not here yet, and takes the file's
+  /// end for a pause here when it is earlier (L4). Importing the same file
   /// twice adds nothing the second time. Throws a [FormatException] with a
   /// message fit to show if the file cannot be used; nothing is changed then.
   Future<ImportReport> importText(String text) async {
@@ -510,7 +511,8 @@ class TendController extends ChangeNotifier {
     }
     final result = importData(json, existing: _data);
     final add = result.toAdd;
-    if (!add.isEmpty) {
+    final ended = {for (final p in result.endedPauses) p.id: p};
+    if (!add.isEmpty || ended.isNotEmpty) {
       await _commit(
         TendBackup(
           categories: [..._data.categories, ...add.categories],
@@ -519,7 +521,10 @@ class TendController extends ChangeNotifier {
           versions: [..._data.versions, ...add.versions],
           events: [..._data.events, ...add.events],
           entries: [..._data.entries, ...add.entries],
-          pauses: [..._data.pauses, ...add.pauses],
+          pauses: [
+            for (final p in _data.pauses) ended[p.id] ?? p,
+            ...add.pauses,
+          ],
           overrides: [..._data.overrides, ...add.overrides],
           reminders: [..._data.reminders, ...add.reminders],
           // Settings stay as they are: the person's own win over a file's.

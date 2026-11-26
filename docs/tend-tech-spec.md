@@ -382,7 +382,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 - [TX50] Export is JSON with a `formatVersion`, containing **sources only** (domain XP1): items with all versions, entries, events, pauses, overrides, sub-items, meters, sessions, reminders, categories, tags, settings and the preset ids used. Derived values and caches are never exported.
 - [TX51] It is valid with zero items, written with stable key order so exports diff cleanly, and has an integrity block (counts and a hash) so a truncated file is detected.
-- [TX52] Import is idempotent: rows whose `id` or `idempotency_key` already exist are skipped, and the report says how many were added and skipped (XP3). Unknown `formatVersion` is rejected with a clear message; older versions are converted only if a converter exists (XP4).
+- [TX52] Import is idempotent: rows whose `id` or `idempotency_key` already exist are skipped, except that a pause already present takes the file's end when it is earlier (L4); the report says how many were added and skipped, and how many pauses ended sooner (XP3). Unknown `formatVersion` is rejected with a clear message; older versions are converted only if a converter exists (XP4).
 - Export is also the manual backup, and it can be restored on a fresh install.
 
 ## 11. Security and privacy
