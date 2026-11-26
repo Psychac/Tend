@@ -1239,6 +1239,27 @@ void main() {
       });
     });
 
+    for (final op in [EntryOp.cancel, EntryOp.fail]) {
+      test('CH4 a ${op.name} restarts the interval like a skip', () {
+        final v = ver(
+          const Schedule(AfterCompletion(7, EveryUnit.day)),
+          from: '2026-11-01',
+        );
+        final out = run(
+          item([v]),
+          [en(EntryOp.complete, on: '2026-11-01'), en(op, on: '2026-11-08')],
+          today: '2026-11-30',
+          from: '2026-11-01',
+          to: '2026-11-30',
+        );
+        final starts = [for (final p in out) p.occurrence.periodStart];
+        expect(starts, [d('2026-11-01'), d('2026-11-08'), d('2026-11-15')]);
+        expect(out[1].result.state, PeriodState.skipped);
+        expect(out.last.result.state, PeriodState.open);
+        expect(out.last.result.overdue, isTrue);
+      });
+    }
+
     test('CH5 backfilling a completion recomputes later periods', () {
       final v = ver(
         const Schedule(AfterCompletion(2, EveryUnit.week)),

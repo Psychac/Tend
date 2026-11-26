@@ -618,7 +618,9 @@ LocalDate _farFuture() => LocalDate(9999, 12, 31);
 List<LocalDate> _chainDates(Iterable<Entry> effective) => ({
   for (final e in effective)
     if ((e.op == EntryOp.complete && e.subItemId == null) ||
-        e.op == EntryOp.skip)
+        e.op == EntryOp.skip ||
+        e.op == EntryOp.cancel ||
+        e.op == EntryOp.fail)
       e.occurredOn,
 }.toList()..sort());
 
