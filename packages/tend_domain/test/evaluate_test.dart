@@ -1168,6 +1168,77 @@ void main() {
       expect(out.last.occurrence.periodStart, d('2026-11-19'));
     });
 
+    group('a chore due inside a pause (L2, CH1)', () {
+      final v = ver(
+        const Schedule(AfterCompletion(7, EveryUnit.day)),
+        from: '2026-11-01',
+      );
+      final pause = Pause(
+        id: 'p',
+        from: d('2026-11-06'),
+        to: d('2026-11-09'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
+      List<EvaluatedPeriod> at(String today, {List<Pause>? pauses}) => run(
+        item([v]),
+        [en(EntryOp.complete, on: '2026-11-01')],
+        today: today,
+        from: '2026-11-01',
+        to: today,
+        pauses: pauses ?? [pause],
+      );
+
+      test('is hidden while the pause lasts', () {
+        final out = at('2026-11-08');
+        expect(out.last.occurrence.periodStart, d('2026-11-08'));
+        expect(out.last.result.state, PeriodState.skipped);
+        expect(out.last.result.skipReason, SkipReason.pause);
+      });
+
+      test('is due again once the pause ends', () {
+        final out = at('2026-11-15');
+        expect(out.last.occurrence.periodStart, d('2026-11-08'));
+        expect(out.last.result.state, PeriodState.open);
+        expect(out.last.result.overdue, isTrue);
+      });
+
+      test('an open-ended pause keeps it hidden', () {
+        final open = Pause(id: 'p', from: d('2026-11-06'), createdAt: t0, createdBy: 'u');
+        final out = at('2026-11-30', pauses: [open]);
+        expect(out.last.result.skipReason, SkipReason.pause);
+      });
+    });
+
+    group('a one-off due inside a pause (L2a)', () {
+      final v = ver(Schedule(OneTime(d('2026-11-08'))), from: '2026-11-01');
+      final pause = Pause(
+        id: 'p',
+        from: d('2026-11-06'),
+        to: d('2026-11-09'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
+      EvaluatedPeriod at(String today) => run(
+        item([v]),
+        const [],
+        today: today,
+        from: '2026-11-01',
+        to: today,
+        pauses: [pause],
+      ).single;
+
+      test('is hidden while the pause lasts', () {
+        expect(at('2026-11-09').result.skipReason, SkipReason.pause);
+      });
+
+      test('is overdue once the pause ends', () {
+        final p = at('2026-11-12');
+        expect(p.result.state, PeriodState.open);
+        expect(p.result.overdue, isTrue);
+      });
+    });
+
     test('CH5 backfilling a completion recomputes later periods', () {
       final v = ver(
         const Schedule(AfterCompletion(2, EveryUnit.week)),

@@ -325,7 +325,16 @@ PeriodResult evaluatePeriod({
   final lastOpen = occurrence.lastOpenDay(grace);
   final closed = lastOpen != null && today.isAfter(lastOpen);
   final upcoming = today.isBefore(start);
-  final lastDay = end ?? start;
+  // L2 judges a period by its last day. An open-ended period (a chore not
+  // yet done) has no last day; while open, today stands in, so a pause
+  // hides it only while the pause lasts and it is due again afterwards.
+  // A one-off past its due day works the same way (L2a): a pause over the
+  // due day hides it only until the pause ends; then it is overdue again.
+  final oneOffLate =
+      version.schedule.rule is OneTime && end != null && today.isAfter(end);
+  final lastDay = end == null
+      ? (upcoming ? start : today)
+      : (oneOffLate ? today : end);
 
   final limit = policy.behaviour == Behaviour.avoidLimit;
   final limitEval = limit ? first! : null;
