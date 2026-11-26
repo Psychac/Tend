@@ -88,6 +88,9 @@ List<ValidationIssue> validateEntry(
       add('E5', 'The entry to void does not exist');
     } else if (log.isVoid(target)) {
       add('E5', 'A void cannot itself be voided');
+    } else if (!log.effective.any((e) => e.id == target)) {
+      // A second undo of the same entry (a double tap) retracts nothing.
+      add('E5', 'The entry is already undone');
     }
   } else if (entry.voids != null) {
     add('E5', 'Only a void entry can name an entry to retract');

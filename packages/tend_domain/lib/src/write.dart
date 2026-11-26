@@ -370,6 +370,13 @@ WriteResult<List<Entry>> correctEntry(
       ValidationIssue('E6', 'The entry to correct does not exist'),
     ]);
   }
+  // E5, E6: only an entry still in effect can be corrected; correcting an
+  // undone one would bring it back.
+  if (!EntryLog(itemEntries).effective.any((e) => e.id == old.id)) {
+    return const WriteResult.refused([
+      ValidationIssue('E6', 'The entry to correct was undone'),
+    ]);
+  }
   final o = Occurrence(
     itemId: view.item.id,
     versionId: view.version.id,

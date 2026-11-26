@@ -751,6 +751,26 @@ void main() {
       );
     });
 
+    test('E5 a second undo of the same entry is refused (a double tap)', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final done = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final undo = undoEntry(c, viewOf(n, c, entries: [done]), itemEntries: [done], entryId: done.id).require;
+      final again = undoEntry(c, viewOf(n, c, entries: [done, undo]), itemEntries: [done, undo], entryId: done.id);
+      expect(again.ok, isFalse);
+      expect(again.issues.single.rule, 'E5');
+    });
+
+    test('E5 E6 correcting an undone entry is refused, not brought back', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
+      final a = markDone(c, viewOf(n, c), itemEntries: const [], amount: 3).require;
+      final undo = undoEntry(c, viewOf(n, c, entries: [a]), itemEntries: [a], entryId: a.id).require;
+      final r = correctEntry(c, viewOf(n, c, entries: [a, undo]), itemEntries: [a, undo], entryId: a.id, amount: 5);
+      expect(r.ok, isFalse);
+      expect(r.issues.single.rule, 'E6');
+    });
+
     test('E11 writes never alter an existing entry', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
