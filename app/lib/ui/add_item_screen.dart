@@ -99,7 +99,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           presetRule,
           times: presetRule is PeriodQuota ? presetTarget?.round() : null,
         ),
-      const When(Weekdays({1, 2, 3, 4, 5, 6, 7})),
+      When(Every(1, EveryUnit.day, today)), // S2: the daily form
       When(Every(1, EveryUnit.week, today)),
       const When(PeriodQuota(QuotaPeriod.week), times: 3),
       When(Every(1, EveryUnit.month, today)),

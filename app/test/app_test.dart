@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More')); // every 2
     await tester.pumpAndSettle();
-    expect(find.text('Every 2 weeks on Tuesday'), findsWidgets);
+    expect(find.text('Every 2 days'), findsWidgets); // from "Every day"
     await tester.tap(find.byKey(const ValueKey('use-schedule')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('preview')), findsOneWidget);

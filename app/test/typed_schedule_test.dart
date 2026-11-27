@@ -7,6 +7,7 @@ void main() {
 
   test('reads the simple phrases', () {
     expect(parseTypedSchedule('daily', today)!.sentence, 'Every day');
+    expect(parseTypedSchedule('daily', today)!.rule, Every(1, EveryUnit.day, today)); // S2
     expect(parseTypedSchedule('Every 3 days', today)!.rule, isA<Every>());
     expect((parseTypedSchedule('every 2 weeks', today)!.rule as Every).n, 2);
     final q = parseTypedSchedule('3 times a week', today)!;

@@ -10,7 +10,8 @@ When? parseTypedSchedule(String input, LocalDate today) {
   if (s.isEmpty) return null;
 
   if (s == 'daily' || s == 'every day' || s == 'each day') {
-    return const When(Weekdays({1, 2, 3, 4, 5, 6, 7}));
+    // S2: daily is Every(1, day), the same form the presets use.
+    return When(Every(1, EveryUnit.day, today));
   }
   if (s == 'weekly' || s == 'every week') {
     return When(Every(1, EveryUnit.week, today));
