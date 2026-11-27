@@ -262,7 +262,8 @@ void main() {
   });
 
   group('data migrations (TX21)', () {
-    Future<void> inTx(Future<void> Function() body) => body();
+    final runner = _NoSql();
+    Future<void> inTx(Future<void> Function(SqlRunner tx) body) => body(runner);
 
     test('none are registered at data version 1', () {
       expect(dataVersion, 1);
@@ -277,12 +278,12 @@ void main() {
         final reached = await migrate(
           current: 1,
           migrations: [
-            DataMigration(3, () async => ran.add(3)),
-            DataMigration(2, () async => ran.add(2)),
-            DataMigration(1, () async => ran.add(1)),
+            DataMigration(3, (_) async => ran.add(3)),
+            DataMigration(2, (_) async => ran.add(2)),
+            DataMigration(1, (_) async => ran.add(1)),
           ],
           transaction: inTx,
-          saveVersion: (v) async => saved.add(v),
+          saveVersion: (_, v) async => saved.add(v),
         );
         expect(ran, [2, 3]);
         expect(saved, [2, 3]);
@@ -293,9 +294,9 @@ void main() {
     test('does nothing when already current', () async {
       final reached = await migrate(
         current: 2,
-        migrations: [DataMigration(2, () async => fail('should not run'))],
+        migrations: [DataMigration(2, (_) async => fail('should not run'))],
         transaction: inTx,
-        saveVersion: (_) async => fail('should not save'),
+        saveVersion: (_, _) async => fail('should not save'),
       );
       expect(reached, 2);
     });
@@ -308,15 +309,15 @@ void main() {
           migrate(
             current: 1,
             migrations: [
-              DataMigration(2, () async {}),
-              DataMigration(3, () async => throw StateError('boom')),
+              DataMigration(2, (_) async {}),
+              DataMigration(3, (_) async => throw StateError('boom')),
               DataMigration(
                 4,
-                () async => fail('must not run after a failure'),
+                (_) async => fail('must not run after a failure'),
               ),
             ],
             transaction: inTx,
-            saveVersion: (v) async => saved.add(v),
+            saveVersion: (_, v) async => saved.add(v),
           ),
           throwsStateError,
         );
@@ -330,16 +331,37 @@ void main() {
         final log = <String>[];
         await migrate(
           current: 1,
-          migrations: [DataMigration(2, () async => log.add('run'))],
+          migrations: [DataMigration(2, (_) async => log.add('run'))],
           transaction: (body) async {
             log.add('begin');
-            await body();
+            await body(runner);
             log.add('commit');
           },
-          saveVersion: (_) async => log.add('save'),
+          saveVersion: (_, _) async => log.add('save'),
         );
         expect(log, ['begin', 'run', 'save', 'commit']);
       },
     );
+
+    test('N8 the migration and its version write get the transaction', () async {
+      final tx = _NoSql();
+      final seen = <SqlRunner>[];
+      await migrate(
+        current: 1,
+        migrations: [DataMigration(2, (r) async => seen.add(r))],
+        transaction: (body) => body(tx),
+        saveVersion: (r, _) async => seen.add(r),
+      );
+      expect(seen, [same(tx), same(tx)]);
+    });
   });
+}
+
+/// A runner that is only passed around, never queried.
+class _NoSql implements SqlRunner {
+  @override
+  Future<List<Map<String, Object?>>> getAll(String sql, [List<Object?> parameters = const []]) async => const [];
+
+  @override
+  Future<void> execute(String sql, [List<Object?> parameters = const []]) async {}
 }

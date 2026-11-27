@@ -90,8 +90,8 @@ class TendDataStore {
     current = await migrate(
       current: current,
       migrations: dataMigrations,
-      transaction: (body) => db.transaction((_) => body()),
-      saveVersion: (v) => setLocalState(_stateVersion, '$v'),
+      transaction: (body) => db.transaction(body),
+      saveVersion: (tx, v) => setLocalState(_stateVersion, '$v', on: tx),
     );
   }
 
@@ -105,17 +105,19 @@ class TendDataStore {
     return rows.isEmpty ? null : rows.single['value'] as String?;
   }
 
-  Future<void> setLocalState(String key, String value) async {
-    final rows = await db.getAll('SELECT id FROM local_state WHERE id = ?', [
+  /// Sets one local-state value, through [on] when inside a transaction.
+  Future<void> setLocalState(String key, String value, {SqlRunner? on}) async {
+    final r = on ?? db;
+    final rows = await r.getAll('SELECT id FROM local_state WHERE id = ?', [
       key,
     ]);
     if (rows.isEmpty) {
-      await db.execute(
+      await r.execute(
         'INSERT INTO local_state (id, key, value) VALUES (?, ?, ?)',
         [key, key, value],
       );
     } else {
-      await db.execute('UPDATE local_state SET value = ? WHERE id = ?', [
+      await r.execute('UPDATE local_state SET value = ? WHERE id = ?', [
         value,
         key,
       ]);
