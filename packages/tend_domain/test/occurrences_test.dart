@@ -675,6 +675,20 @@ void main() {
       expect(moved.key, d('2026-11-18'));
     });
 
+    test('6.5 S7 an occurrence moved in from before the range is found', () {
+      final weds = ver(const Schedule(Weekdays({3})));
+      final os = occ(
+        [weds],
+        '2026-11-26',
+        '2026-11-26',
+        overrides: [
+          override('2026-11-25', OverrideAction.move, newDate: '2026-11-26'),
+        ],
+      );
+      expect(starts(os), ['2026-11-26']);
+      expect(os.single.key, d('2026-11-25'));
+    });
+
     test('6.5 the latest override for an occurrence wins', () {
       final os = occ(
         [

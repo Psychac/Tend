@@ -169,13 +169,26 @@ List<Occurrence> occurrences({
     latestOverride[o.originalPeriodStart] = o;
   }
 
+  // An occurrence moved into the range from before it must still be
+  // generated, so start from the earliest such original date (6.5, S7).
+  var genFrom = from;
+  for (final o in latestOverride.values) {
+    final moved = o.newDate;
+    if (o.action == OverrideAction.move &&
+        moved != null &&
+        !moved.isBefore(from) &&
+        o.originalPeriodStart.isBefore(genFrom)) {
+      genFrom = o.originalPeriodStart;
+    }
+  }
+
   final out = <Occurrence>[];
   for (var i = 0; i < spans.length; i++) {
     final v = spans[i];
     final until = i + 1 < spans.length
         ? spans[i + 1].effectiveFrom.addDays(-1)
         : null;
-    for (var o in _generate(v, from, to, completions, grid)) {
+    for (var o in _generate(v, genFrom, to, completions, grid)) {
       if (o.periodStart.isBefore(v.effectiveFrom)) continue;
       if (until != null && o.periodStart.isAfter(until)) continue;
       final override = latestOverride[o.periodStart];
