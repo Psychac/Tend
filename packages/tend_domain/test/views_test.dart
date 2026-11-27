@@ -164,7 +164,10 @@ void main() {
         s(Every(2, EveryUnit.week, d('2026-11-22'))),
         'Every 2 weeks on Sunday',
       );
-      expect(s(Every(1, EveryUnit.month, d('2026-11-01'))), 'Every month');
+      expect(s(Every(1, EveryUnit.month, d('2026-11-01'))), 'Every month on the 1st');
+      expect(s(Every(2, EveryUnit.month, d('2026-01-31'))), 'Every 2 months on the 31st');
+      expect(s(Every(1, EveryUnit.year, d('2026-03-14'))), 'Every year on 14 Mar');
+      expect(s(Every(3, EveryUnit.day, d('2026-03-14'))), 'Every 3 days');
       expect(s(Every(3, EveryUnit.day, d('2026-11-01'))), 'Every 3 days');
     });
 

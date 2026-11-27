@@ -71,10 +71,14 @@ String scheduleSentence(Schedule schedule) {
       final base = rule.n == 1
           ? 'Every ${_unitWord(rule.unit, 1)}'
           : 'Every ${rule.n} ${_unitWord(rule.unit, rule.n)}';
-      if (rule.unit == EveryUnit.week) {
-        return '$base on ${_weekdayLong[rule.anchor.isoWeekday - 1]}';
-      }
-      return base;
+      final a = rule.anchor;
+      return switch (rule.unit) {
+        EveryUnit.week => '$base on ${_weekdayLong[a.isoWeekday - 1]}',
+        // N6: say which day, so "Every year" is not left without its date.
+        EveryUnit.month => '$base on the ${_ordinal(a.day)}',
+        EveryUnit.year => '$base on ${a.day} ${_months[a.month - 1]}',
+        EveryUnit.day => base,
+      };
     case Weekdays():
       if (rule.days.length == 7) return 'Every day';
       final days = rule.days.toList()..sort();
