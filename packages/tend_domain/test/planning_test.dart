@@ -593,6 +593,22 @@ void main() {
         d('2026-11-16'),
       ]);
     });
+
+    test('TX41 only the next occurrence per item: a passed slot waits for the top-up', () {
+      final it = item(daily(slots: const ['morning', 'evening']));
+      final out = plan(
+        [it],
+        [
+          reminder(it, const AtSlot('morning'), id: 'm'),
+          reminder(it, const AtSlot('evening'), id: 'e'),
+        ],
+        at: DateTime.utc(2026, 11, 16, 12),
+      );
+      // Noon: this morning has passed, so only this evening is planned, not
+      // tomorrow morning as well.
+      expect(out.map((p) => p.slot), ['evening']);
+      expect(out.single.occurrenceKey, d('2026-11-16'));
+    });
   });
 
   group('carrying a reminder forward (F9, F10)', () {

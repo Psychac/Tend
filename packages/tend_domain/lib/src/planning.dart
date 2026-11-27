@@ -201,9 +201,11 @@ List<Reminder> slotReminders(
 
 /// Plans the notifications to schedule (TX39 to TX43).
 ///
-/// Per item and per reminder it plans only the **next** occurrence within
-/// [horizon] (TX41), with its repeats, then keeps the nearest [maxCount]
-/// overall. Re-run it after any change to definitions, entries, pauses,
+/// Per item it plans only the **next** occurrence within [horizon] (TX41):
+/// the occurrence of the item's earliest upcoming reminder, with every
+/// reminder of the item for that occurrence and their repeats. Later
+/// occurrences are planned when the plan is topped up. Then it keeps the
+/// nearest [maxCount] overall. Re-run it after any change to definitions, entries, pauses,
 /// overrides or settings, after a reboot, and after a zone or time change
 /// (TX42).
 ///
@@ -270,8 +272,9 @@ List<PlannedNotification> planReminders({
     final log = EntryLog(itemEntries);
     final versionsById = {for (final v in item.versions) v.id: v};
 
+    final byReminder = <Reminder, List<_Candidate>>{};
     for (final r in mine) {
-      final candidates = <_Candidate>[];
+      final candidates = byReminder[r] = <_Candidate>[];
       for (final p in periods) {
         final o = p.occurrence;
         final res = p.result;
@@ -311,9 +314,26 @@ List<PlannedNotification> planReminders({
         if (!at.isAfter(now) || at.isAfter(limit)) continue;
         candidates.add(_Candidate(o, when.slot, at));
       }
-      if (candidates.isEmpty) continue;
-      candidates.sort((a, b) => a.at.compareTo(b.at));
-      final next = candidates.first;
+    }
+
+    // TX41: the next occurrence of the item is the one its earliest
+    // reminder is for; only that occurrence's reminders are planned.
+    _Candidate? first;
+    for (final cs in byReminder.values) {
+      for (final c in cs) {
+        if (first == null || c.at.isBefore(first.at)) first = c;
+      }
+    }
+    if (first == null) continue;
+    final nextKey = first.occurrence.key;
+
+    for (final r in mine) {
+      final forNext = [
+        for (final c in byReminder[r]!)
+          if (c.occurrence.key == nextKey) c,
+      ]..sort((a, b) => a.at.compareTo(b.at));
+      if (forNext.isEmpty) continue;
+      final next = forNext.first;
       final repeats = r.repeat;
       final count = repeats == null ? 1 : 1 + repeats.times;
       for (var k = 0; k < count; k++) {

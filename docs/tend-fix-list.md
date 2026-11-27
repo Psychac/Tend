@@ -98,7 +98,7 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 | --- | -------------------------------------------------------------- | ------ |
 | F9  | With `onlyIfUnmet: false` a done period is carried to today    | Fixed  |
 | F10 | "Day before" reminder fires on the due day and every day after | Fixed  |
-| F11 | Planner plans per reminder, not per item                       | Open   |
+| F11 | Planner plans per reminder, not per item                       | Fixed  |
 
 ### F9. With `onlyIfUnmet: false` a done period is carried to today
 
@@ -121,6 +121,7 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 - **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart).
 - **Scenario:** an item with several reminders can produce more notifications than TX41 allows. Read.
 - **Fix:** check TX41's exact wording and limits; plan the next occurrence per item, then that occurrence's reminders.
+- **Done:** the planner picks the item's next occurrence (the one its earliest reminder is for) and plans only that occurrence's reminders; later ones come with the top-up (TX41). Test: `TX41 only the next occurrence per item …` in `planning_test.dart`.
 
 ---
 
