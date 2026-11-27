@@ -385,7 +385,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-go')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Added 1 thing and 1 entry'), findsOneWidget);
+      expect(find.textContaining('Added 1 thing and 1 time done.'), findsOneWidget);
+      expect(find.textContaining('1 entry'), findsNothing); // UX 7: never "entry"
       expect(c.items.single.name, 'Go to the gym');
 
       // Again: nothing new.

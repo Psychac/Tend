@@ -206,6 +206,23 @@ class TendController extends ChangeNotifier {
     settings: _settings,
   );
 
+  /// Finished one-offs, for Everything's Done filter (UX 3.2).
+  List<ItemView> get everythingDone => buildEverything(
+    items,
+    entries: entries,
+    today: today,
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+    done: true,
+  );
+
+  /// Archived items, newest name order, for Everything's Archived filter.
+  List<ItemView> get archivedViews => [
+    for (final i in items)
+      if (isArchived(i.events)) viewFor(i),
+  ]..sort((a, b) => a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()));
+
   ItemView viewFor(Item item) => buildItemView(
     item,
     entries: _entriesOf(item),
@@ -286,6 +303,51 @@ class TendController extends ChangeNotifier {
   String exportJson() =>
       const JsonEncoder.withIndent('  ')
           .convert(exportData(_data, exportedAt: now));
+
+  /// One item's export (UX 3.2): the item with its versions, events,
+  /// history, pauses, moved dates, reminders, and its category and tags.
+  /// It imports like any export, adding only what is new.
+  String exportItemJson(Item item) {
+    final id = item.id;
+    final d = _data;
+    final row = d.items.firstWhere((i) => i.id == id);
+    final part = TendBackup(
+      categories: [
+        for (final k in d.categories)
+          if (k.id == row.categoryId) k,
+      ],
+      tags: [
+        for (final t in d.tags)
+          if (row.tags.contains(t.id)) t,
+      ],
+      items: [row],
+      versions: [
+        for (final v in d.versions)
+          if (v.itemId == id) v,
+      ],
+      events: [
+        for (final e in d.events)
+          if (e.itemId == id) e,
+      ],
+      entries: [
+        for (final e in d.entries)
+          if (e.itemId == id) e,
+      ],
+      pauses: [
+        for (final p in d.pauses)
+          if (p.itemId == id) p,
+      ],
+      overrides: [
+        for (final o in d.overrides)
+          if (o.itemId == id) o,
+      ],
+      reminders: [
+        for (final r in d.reminders)
+          if (r.itemId == id) r,
+      ],
+    );
+    return const JsonEncoder.withIndent('  ').convert(exportData(part, exportedAt: now));
+  }
 
   // ---- Items ------------------------------------------------------------
 

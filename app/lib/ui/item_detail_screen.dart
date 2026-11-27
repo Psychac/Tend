@@ -15,13 +15,30 @@ class ItemDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final item = c.itemById(itemId);
-    if (item == null || isArchived(item.events)) {
+    if (item == null) {
       return Scaffold(
         appBar: AppBar(),
         body: const EmptyState(
           icon: Icons.inventory_2_outlined,
+          title: 'Not found',
+          body: 'This one is no longer here.',
+        ),
+      );
+    }
+    if (isArchived(item.events)) {
+      // L1: archived, with its history kept; Restore brings it back (N5).
+      return Scaffold(
+        appBar: AppBar(),
+        body: EmptyState(
+          icon: Icons.inventory_2_outlined,
           title: 'Archived',
-          body: 'This one is out of your way. You can bring it back from the undo message.',
+          body: 'This one is out of your way, with its history kept.',
+          action: TendButton(
+            key: const ValueKey('restore'),
+            label: 'Restore',
+            expand: false,
+            onPressed: () => c.unarchive(item),
+          ),
         ),
       );
     }
@@ -36,6 +53,27 @@ class ItemDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          TendIconButton(
+            key: const ValueKey('export-item'),
+            icon: Icons.download_outlined,
+            label: 'Export',
+            color: context.colors.ink,
+            onTap: () async {
+              final files = TendScope.filesOf(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final slug = item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
+              final name = 'tend-${slug.isEmpty ? 'item' : slug}-${c.today.toIso()}.json';
+              String? message;
+              try {
+                if (await files.saveText(name, c.exportItemJson(item))) message = 'Saved $name';
+              } catch (_) {
+                message = 'Couldn’t save the file.';
+              }
+              if (message == null) return;
+              messenger.clearSnackBars();
+              messenger.showSnackBar(SnackBar(content: Text(message)));
+            },
+          ),
           TendIconButton(
             icon: Icons.edit_outlined,
             label: 'Edit',

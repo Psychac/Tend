@@ -13,8 +13,19 @@ class EverythingScreen extends StatefulWidget {
   State<EverythingScreen> createState() => _EverythingScreenState();
 }
 
+/// Everything's simple filters (UX 3.2).
+enum _Filter { all, due, done, archived }
+
+const _filterLabels = {
+  _Filter.all: 'All',
+  _Filter.due: 'Due now',
+  _Filter.done: 'Done',
+  _Filter.archived: 'Archived',
+};
+
 class _EverythingScreenState extends State<EverythingScreen> {
   String _query = '';
+  _Filter _filter = _Filter.all;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +34,16 @@ class _EverythingScreenState extends State<EverythingScreen> {
     final t = context.type;
     final q = _query.trim().toLowerCase();
     final all = c.everything;
-    final states = all.where((v) => q.isEmpty || v.item.name.toLowerCase().contains(q)).toList();
+    final shown = switch (_filter) {
+      _Filter.all => all,
+      _Filter.due => [
+        for (final v in all)
+          if (v.isDue) v,
+      ],
+      _Filter.done => c.everythingDone,
+      _Filter.archived => c.archivedViews,
+    };
+    final states = shown.where((v) => q.isEmpty || v.item.name.toLowerCase().contains(q)).toList();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 120),
@@ -50,12 +70,45 @@ class _EverythingScreenState extends State<EverythingScreen> {
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
-        if (all.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.margin, 0, Space.margin, Space.x8),
+          child: Wrap(
+            spacing: Space.x8,
+            runSpacing: Space.x4,
+            children: [
+              for (final f in _Filter.values)
+                TendChip(
+                  key: ValueKey('filter-${f.name}'),
+                  label: _filterLabels[f]!,
+                  selected: _filter == f,
+                  onTap: () => setState(() => _filter = f),
+                ),
+            ],
+          ),
+        ),
+        if (all.isEmpty && _filter == _Filter.all)
           const Padding(
             padding: EdgeInsets.only(top: Space.x64),
             child: _Quiet(
               title: 'Nothing here yet',
               body: 'Tap + to add something you do regularly.',
+            ),
+          )
+        else if (states.isEmpty && q.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.x48),
+            child: _Quiet(
+              title: switch (_filter) {
+                _Filter.due => 'Nothing due right now',
+                _Filter.done => 'Nothing finished yet',
+                _Filter.archived => 'Nothing archived',
+                _Filter.all => 'Nothing here yet',
+              },
+              body: switch (_filter) {
+                _Filter.done => 'One-off things you finish show up here.',
+                _Filter.archived => 'Things you archive show up here, and can be brought back.',
+                _ => 'Everything is up to date.',
+              },
             ),
           )
         else if (states.isEmpty)
@@ -91,7 +144,11 @@ class _EverythingRow extends StatelessWidget {
     final t = context.type;
     final item = view.item;
     final sentence = versionSentence(view.version);
-    final line = c.isPaused(item) ? 'Paused · $sentence' : '$sentence · ${statusLine(view)}';
+    final line = view.archived
+        ? 'Archived · $sentence'
+        : c.isPaused(item)
+        ? 'Paused · $sentence'
+        : '$sentence · ${statusLine(view)}';
     return Pressable(
       key: ValueKey('every-${item.id}'),
       pressedScale: 1,

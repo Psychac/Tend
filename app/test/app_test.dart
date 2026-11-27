@@ -171,6 +171,24 @@ void main() {
     expect(c.todayRows.map((r) => r.view.item.name), ['Call the plumber']);
   });
 
+  testWidgets('G5 N5 an archived item is found under Archived and restored', (tester) async {
+    final c = await pumpApp(tester);
+    final walk = await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    await c.archive(walk);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('every-${walk.id}')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('filter-archived')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('every-${walk.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('restore')));
+    await tester.pumpAndSettle();
+    expect(isArchived(c.itemById(walk.id)!.events), isFalse);
+    expect(find.byKey(const ValueKey('export-item')), findsOneWidget); // the item page again
+  });
+
   testWidgets('Everything lists items and searches', (tester) async {
     final c = await pumpApp(tester);
     await c.addFromPreset(presets.firstWhere((p) => p.id == 'vacuum'));

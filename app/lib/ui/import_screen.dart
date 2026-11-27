@@ -66,8 +66,9 @@ class _ImportScreenState extends State<ImportScreen> {
             : r.totalAdded == 0
             ? 'Nothing new to add.$ended'
             : 'Added $added ${added == 1 ? 'thing' : 'things'} and '
-                  '$entries ${entries == 1 ? 'entry' : 'entries'}. '
-                  '${r.totalSkipped} already here.$ended';
+                  '$entries ${entries == 1 ? 'time' : 'times'} done.'
+                  '${r.totalSkipped == 0 ? '' : ' The rest was already here.'}'
+                  '$ended';
       });
     } on FormatException catch (e) {
       setState(() {

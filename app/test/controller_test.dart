@@ -325,6 +325,36 @@ void main() {
       expect(result.report.totalAdded, 0);
     });
 
+    test('G5 one item exports alone and imports back', () async {
+      final c = await make();
+      final walk = await c.addFromPreset(preset('walk'));
+      await c.addFromPreset(preset('water'));
+      await c.markDone(c.viewFor(walk));
+      final r = importData(jsonDecode(c.exportItemJson(walk)));
+      expect(r.toAdd.items.map((i) => i.name), ['Walk']);
+      expect(r.toAdd.entries, hasLength(1));
+
+      // Into an empty app it adds just that item.
+      final other = await make();
+      final report = await other.importText(c.exportItemJson(walk));
+      expect(other.items.map((i) => i.name), ['Walk']);
+      expect(report.added['entries'], 1);
+    });
+
+    test('G5 N5 Done and Archived lists, and restoring an archived item', () async {
+      final c = await make();
+      final walk = await c.addFromPreset(preset('walk'));
+      final once = (await c.addItem(name: 'Passport', schedule: const Schedule(OneTime())))!;
+      await c.markDone(c.viewFor(once));
+      expect(c.everythingDone.map((v) => v.item.name), ['Passport']);
+      expect(c.everything.map((v) => v.item.name), ['Walk']);
+      await c.archive(walk);
+      expect(c.archivedViews.map((v) => v.item.name), ['Walk']);
+      await c.unarchive(c.itemById(walk.id)!);
+      expect(c.archivedViews, isEmpty);
+      expect(c.everything.map((v) => v.item.name), ['Walk']);
+    });
+
     test('E8 G3 a double tap on a row writes one entry; a later tap counts', () async {
       var at = _t0;
       final c = await make(clock: () => at);
