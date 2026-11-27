@@ -668,7 +668,62 @@ void main() {
         entries: [en(it, EntryOp.complete, on: '2026-11-02')],
       );
       // Next due 16 Nov (two weeks after 2 Nov): due today, not overdue.
-      expect(statusLine(v), 'Next: today · last done 2 Nov');
+      expect(statusLine(v), 'Due today · last done 2 Nov');
+      expect(v.choreStatus, ChoreStatus.due);
+    });
+
+    group('chore status (CH2)', () {
+      final it = item(const Schedule(AfterCompletion(90, EveryUnit.day)), from: '2026-01-01');
+      ItemView at(String today) => view(it, today, entries: [en(it, EntryOp.complete, on: '2026-03-01')]);
+
+      test('CH2 ok, then due soon from 7 days before, then due, then overdue', () {
+        // Done 1 Mar, due 30 May (the air filter).
+        expect(at('2026-05-22').choreStatus, ChoreStatus.ok);
+        expect(at('2026-05-23').choreStatus, ChoreStatus.dueSoon);
+        expect(statusLine(at('2026-05-23')), 'Due soon, Sat 30 May · last done 1 Mar');
+        expect(at('2026-05-30').choreStatus, ChoreStatus.due);
+        expect(at('2026-06-02').choreStatus, ChoreStatus.overdue);
+      });
+
+      test('CH2 warnBefore in the version moves the due soon day', () {
+        final v = ver(
+          const Schedule(AfterCompletion(90, EveryUnit.day)),
+          from: '2026-01-01',
+        );
+        final withWarn = Item(
+          id: v.itemId,
+          name: 'Filter',
+          timezone: 'UTC',
+          createdBy: 'u',
+          createdAt: t0,
+          versions: [
+            ItemVersion(
+              id: v.id,
+              itemId: v.itemId,
+              effectiveFrom: v.effectiveFrom,
+              tracks: v.tracks,
+              schedule: v.schedule,
+              extra: const {'warnBefore': 14},
+              createdAt: t0,
+              createdBy: 'u',
+            ),
+          ],
+        );
+        final done = [en(withWarn, EntryOp.complete, on: '2026-03-01')];
+        expect(view(withWarn, '2026-05-16', entries: done).choreStatus, ChoreStatus.dueSoon);
+        expect(view(withWarn, '2026-05-15', entries: done).choreStatus, ChoreStatus.ok);
+      });
+
+      test('a habit has no chore status', () {
+        expect(view(item(daily()), '2026-11-16').choreStatus, isNull);
+      });
+    });
+
+    test('FP3 a log for a day no longer on the schedule is counted, not judged', () {
+      final it = item(const Schedule(Weekdays({1})));
+      // 17 Nov is a Tuesday: no period starts there.
+      final v = view(it, '2026-11-18', entries: [en(it, EntryOp.complete, on: '2026-11-17', forPeriod: '2026-11-17')]);
+      expect(v.unmatchedLogs, 1);
     });
 
     test('a count item shows progress with its unit', () {

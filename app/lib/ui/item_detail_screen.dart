@@ -76,6 +76,17 @@ class ItemDetailScreen extends StatelessWidget {
                 : statusLine(v),
             style: t.subhead,
           ),
+          // FP3: kept and counted in history, but no longer on the schedule.
+          if (v.unmatchedLogs > 0) ...[
+            const SizedBox(height: Space.x8),
+            Text(
+              v.unmatchedLogs == 1
+                  ? '1 time you logged is for a day no longer on the schedule, so it doesn’t count.'
+                  : '${v.unmatchedLogs} times you logged are for days no longer on the schedule, so they don’t count.',
+              key: const ValueKey('unmatched-logs'),
+              style: t.footnote,
+            ),
+          ],
           if (v.info.trackStreak) ...[
             const SizedBox(height: Space.x32),
             Row(

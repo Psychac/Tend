@@ -31,6 +31,14 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
         .first;
 
+/// Where a chore stands today (CH2).
+enum ChoreStatus { ok, dueSoon, due, overdue }
+
+/// Days before a chore's due date that it counts as due soon, when the
+/// version does not set `warnBefore` in its extra (CH2). ASSUMED default,
+/// from the air-filter worked example (due 30 May, due soon from 23 May).
+const defaultWarnBeforeDays = 7;
+
 /// Everything the app shows about one item right now.
 class ItemView {
   const ItemView({
@@ -50,6 +58,8 @@ class ItemView {
     required this.today,
     required this.archived,
     required this.done,
+    this.choreStatus,
+    this.unmatchedLogs = 0,
   });
 
   final Item item;
@@ -88,6 +98,13 @@ class ItemView {
   /// A finished one-off (it moves to the Done filter).
   final bool done;
 
+  /// For a chore, where it stands today (CH2); null for other items.
+  final ChoreStatus? choreStatus;
+
+  /// Logs naming a day that is no longer on the schedule (FP3): kept, left
+  /// out of results, and shown as a quiet note on the item.
+  final int unmatchedLogs;
+
   /// This view acting on [period]: a Today row for one open period (DV1).
   /// Done, skip and the status line then apply to that period.
   ItemView withCurrent(
@@ -113,6 +130,8 @@ class ItemView {
     today: today,
     archived: archived,
     done: done,
+    choreStatus: choreStatus,
+    unmatchedLogs: unmatchedLogs,
   );
 
   bool get isDue => current != null;
@@ -182,6 +201,31 @@ ItemView buildItemView(
 
   final lastDone = _lastDone(log.effective);
   final isOneOff = version.schedule.rule is OneTime;
+  final nextDue = current != null
+      ? null
+      : _nextDue(item, log.effective, today, pauses, overrides, s);
+
+  // CH2: ok, then due soon (within warnBefore), then due, then overdue.
+  ChoreStatus? choreStatus;
+  if (info.profile == Profile.chore) {
+    final warn = switch (version.extra?['warnBefore']) {
+      final int n when n >= 0 => n,
+      _ => defaultWarnBeforeDays,
+    };
+    if (current != null) {
+      choreStatus = current.result.overdue ? ChoreStatus.overdue : ChoreStatus.due;
+    } else if (nextDue != null && today.daysUntil(nextDue) <= warn) {
+      choreStatus = ChoreStatus.dueSoon;
+    } else {
+      choreStatus = ChoreStatus.ok;
+    }
+  }
+
+  // FP3: a log naming a period that no longer exists.
+  final keys = {for (final p in periods) p.occurrence.key};
+  final unmatched = log.effective
+      .where((e) => e.forPeriod != null && !e.forPeriod!.isAfter(today) && !keys.contains(e.forPeriod))
+      .length;
 
   return ItemView(
     item: item,
@@ -193,9 +237,7 @@ ItemView buildItemView(
     overdueCount: overdue.length,
     overdueSince: since,
     severity: severity,
-    nextDue: current != null
-        ? null
-        : _nextDue(item, log.effective, today, pauses, overrides, s),
+    nextDue: nextDue,
     lastDone: lastDone,
     streak: streak,
     daysSince: daysSinceLast(log.effective, today),
@@ -203,6 +245,8 @@ ItemView buildItemView(
     archived: isArchived(item.events),
     done:
         isOneOff && periods.any((p) => p.result.state == PeriodState.completed),
+    choreStatus: choreStatus,
+    unmatchedLogs: unmatched,
   );
 }
 
@@ -768,6 +812,15 @@ String _statusLine(ItemView v) {
         '${_amountText(track, target.value)}'
         '${unit.isEmpty ? '' : ' $unit'} ${_periodWord(cur.occurrence)}';
     return text;
+  }
+
+  // CH2: a chore says when it is coming up, then when it was last done.
+  final last = v.lastDone == null
+      ? ''
+      : ' · last done ${formatDate(v.lastDone!, v.today)}';
+  if (v.choreStatus == ChoreStatus.due) return 'Due today$last';
+  if (v.choreStatus == ChoreStatus.dueSoon && v.nextDue != null) {
+    return 'Due soon, ${formatDate(v.nextDue!, v.today)}$last';
   }
 
   if (v.info.trackStreak) {
