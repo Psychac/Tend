@@ -21,7 +21,7 @@ class _FnClock implements Clock {
 class TendController extends ChangeNotifier {
   TendController({
     required this.store,
-    required this.timezone,
+    required this._timezone,
     DateTime Function()? clock,
     this.userId = 'local',
     this.zones = const DeviceZones(),
@@ -30,7 +30,17 @@ class TendController extends ChangeNotifier {
   final TendStore store;
 
   /// IANA zone of this device, stamped on new items and entries.
-  final String timezone;
+  String get timezone => _timezone;
+  String _timezone;
+
+  /// The device moved to [zone] (travel, or a changed setting): Today and new
+  /// items and entries follow it from now on (T2; stored dates never move).
+  void setTimezone(String zone) {
+    if (zone == _timezone) return;
+    _timezone = zone;
+    _lastToday = today;
+    notifyListeners();
+  }
   final String userId;
   final ZoneResolver zones;
   final DateTime Function() _clock;
@@ -493,6 +503,7 @@ class TendController extends ChangeNotifier {
   /// happening today. Returns the new entry so the caller can offer undo, or
   /// null if nothing could be written.
   Future<Entry?> markDone(ItemView view, {String? slot, num? amount}) async {
+    view = _fresh(view);
     // E8: a double tap is one tap. A second tap on the same row within
     // [doubleTapWindow] writes nothing; a deliberate second "+1" a moment
     // later still counts.
@@ -555,6 +566,24 @@ class TendController extends ChangeNotifier {
     return 'Couldn’t log that day.';
   }
 
+  /// [view] as of now (N3). A row keeps the view from its last build; if the
+  /// day has turned since (a tap just after the day starts, before the
+  /// once-a-minute check), the write goes to the period open now: the row's
+  /// own period when it is still open, otherwise the item's current one.
+  ItemView _fresh(ItemView view) {
+    if (view.today == today) return view;
+    final item = itemById(view.item.id);
+    if (item == null) return view;
+    final now = viewFor(item);
+    final key = view.current?.occurrence.key;
+    for (final p in now.periods) {
+      if (p.occurrence.key == key && p.result.state == PeriodState.open) {
+        return now.withCurrent(p);
+      }
+    }
+    return now;
+  }
+
   WriteResult<Entry> _markDone(ItemView view, {String? slot, num? amount}) =>
       markDoneCore(
         _ctx,
@@ -565,6 +594,7 @@ class TendController extends ChangeNotifier {
       );
 
   Future<Entry?> skip(ItemView view) async {
+    view = _fresh(view);
     final r = skipOccurrence(_ctx, view, itemEntries: _entriesOf(view.item));
     if (!r.ok) return null;
     await _append(entries: [r.require]);

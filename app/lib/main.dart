@@ -16,7 +16,7 @@ Future<void> main() async {
     timezone: await _deviceTimezone(),
   );
   // Paint first; Today shows a skeleton if reading storage takes a moment.
-  runApp(TendApp(controller: controller));
+  runApp(TendApp(controller: controller, readZone: _deviceTimezone));
   await controller.load();
   controller.startClock();
 }
@@ -30,9 +30,17 @@ Future<String> _deviceTimezone() async {
 }
 
 class TendApp extends StatefulWidget {
-  const TendApp({super.key, required this.controller, this.files = const PickerFiles()});
+  const TendApp({
+    super.key,
+    required this.controller,
+    this.files = const PickerFiles(),
+    this.readZone,
+  });
   final TendController controller;
   final TendFiles files;
+
+  /// Reads the device's zone again when the app comes back (N3).
+  final Future<String> Function()? readZone;
 
   @override
   State<TendApp> createState() => _TendAppState();
@@ -51,10 +59,18 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  // Coming back to the app after midnight shows the new day straight away.
+  // Coming back to the app after midnight shows the new day straight away,
+  // and after travelling, the new zone.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) widget.controller.refresh();
+    if (state != AppLifecycleState.resumed) return;
+    widget.controller.refresh();
+    final read = widget.readZone;
+    if (read != null) {
+      read().then((zone) {
+        if (mounted) widget.controller.setTimezone(zone);
+      });
+    }
   }
 
   @override

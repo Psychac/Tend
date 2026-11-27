@@ -355,6 +355,30 @@ void main() {
       expect(c.everything.map((v) => v.item.name), ['Walk']);
     });
 
+    test('N3 a new device zone moves Today', () async {
+      // 20:00 UTC on Tue 17 Nov is already Wed 18 Nov in Kolkata.
+      final c = await make(clock: () => DateTime.utc(2026, 11, 17, 20));
+      expect(c.today, LocalDate(2026, 11, 17));
+      var told = 0;
+      c.addListener(() => told++);
+      c.setTimezone('Asia/Kolkata');
+      expect(c.today, LocalDate(2026, 11, 18));
+      expect(told, 1);
+      c.setTimezone('Asia/Kolkata'); // no change, no rebuild
+      expect(told, 1);
+    });
+
+    test('N3 a tap with a view from yesterday goes to today', () async {
+      var at = DateTime.utc(2026, 11, 17, 23, 59, 30);
+      final c = await make(clock: () => at);
+      final item = await c.addFromPreset(preset('walk'));
+      final stale = c.viewFor(item); // built on the 17th
+      at = DateTime.utc(2026, 11, 18, 0, 0, 20); // the day turned
+      final e = (await c.markDone(stale))!;
+      expect(e.occurredOn, LocalDate(2026, 11, 18));
+      expect(e.forPeriod, isNull); // not logged late for the 17th
+    });
+
     test('E8 G3 a double tap on a row writes one entry; a later tap counts', () async {
       var at = _t0;
       final c = await make(clock: () => at);
