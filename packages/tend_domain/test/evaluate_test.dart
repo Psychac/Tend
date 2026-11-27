@@ -468,6 +468,31 @@ void main() {
       expect(r.skipReason, SkipReason.archived);
     });
 
+    test('L1 a week archived during its grace day is skipped, not failed', () {
+      final v = ver(weeklyQuota, tracks: [count(3)], from: '2026-11-02');
+      final r = judge(
+        v,
+        [add(1, on: '2026-11-03')],
+        on: '2026-11-02',
+        today: '2026-11-20',
+        archived: [DateSpan(d('2026-11-09'))],
+      );
+      expect(r.state, PeriodState.skipped);
+      expect(r.skipReason, SkipReason.archived);
+    });
+
+    test('L1 a week archived after it closed stays as judged', () {
+      final v = ver(weeklyQuota, tracks: [count(3)], from: '2026-11-02');
+      final r = judge(
+        v,
+        [add(1, on: '2026-11-03')],
+        on: '2026-11-02',
+        today: '2026-11-20',
+        archived: [DateSpan(d('2026-11-10'))],
+      );
+      expect(r.state, PeriodState.partial);
+    });
+
     test('L1 archived spans come from archive and restore events', () {
       ItemEvent ev(String id, ItemEventKind k, String on, int sec) => ItemEvent(
         id: id,

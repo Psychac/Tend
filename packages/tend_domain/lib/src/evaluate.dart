@@ -381,7 +381,11 @@ PeriodResult evaluatePeriod({
   if (pauses.any((p) => p.covers(lastDay))) {
     return result(PeriodState.skipped, reason: SkipReason.pause);
   }
-  if (archived.any((a) => a.covers(lastDay))) {
+  // L1: closed while archived. A period closes after its grace days, so an
+  // archive that starts during grace counts too.
+  if (archived.any(
+    (a) => a.covers(lastDay) || (lastOpen != null && a.covers(lastOpen)),
+  )) {
     return result(PeriodState.skipped, reason: SkipReason.archived);
   }
 
