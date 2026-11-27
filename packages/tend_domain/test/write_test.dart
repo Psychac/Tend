@@ -265,6 +265,19 @@ void main() {
       expect(versionSentence(g.version), '3 times a week');
     });
 
+    test('G2 the gym preset counts days, not taps', () {
+      final c = ctx();
+      final g = createFromPreset(c, presets.firstWhere((p) => p.id == 'gym')).require;
+      final item = g.item.copy(g.version);
+      final v0 = buildItemView(item, entries: const [], today: c.todayFor('UTC'));
+      final a = markDone(c, v0, itemEntries: const []).require;
+      final v1 = buildItemView(item, entries: [a], today: c.todayFor('UTC'));
+      final b = markDone(c, v1, itemEntries: [a]).require;
+      final v2 = buildItemView(item, entries: [a, b], today: c.todayFor('UTC'));
+      expect(v2.current!.result.progress, 1);
+      expect(statusLine(v2), '1 of 3 this week');
+    });
+
     test('11.2 the trash preset is Monday and Thursday, in ISO numbers', () {
       final t = createFromPreset(
         ctx(),

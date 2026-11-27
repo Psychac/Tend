@@ -384,6 +384,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.items.single.name, 'Lift');
     expect(c.items.single.versions, hasLength(1)); // nothing about it changed
+    // Counting days, not taps, survives the edit (G2).
+    expect(c.items.single.versions.single.tracks.single.target!.aggregation, Aggregation.distinctDays);
     expect(c.entries, hasLength(1)); // history untouched
   });
 
@@ -423,7 +425,7 @@ void main() {
   });
 }
 
-/// A store whose writes can be made to fail.
+/// A store whose saved data cannot be read.
 class _DamagedStore extends MemoryStore {
   bool damaged = true;
 
@@ -434,6 +436,7 @@ class _DamagedStore extends MemoryStore {
   }
 }
 
+/// A store whose writes can be made to fail.
 class _FlakyStore extends MemoryStore {
   bool fail = true;
 

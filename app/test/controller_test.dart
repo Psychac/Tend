@@ -66,15 +66,20 @@ void main() {
       expect(c.activeItems, hasLength(1));
     });
 
-    test('a quota item counts to its target', () async {
-      final c = await make();
+    test('a quota item counts to its target, one per day (G2)', () async {
+      var at = _t0; // Tuesday
+      final c = await make(clock: () => at);
       final item = await c.addFromPreset(preset('gym'));
       var v = c.viewFor(item);
       expect(statusLine(v), '0 of 3 this week');
       await c.markDone(v);
       v = c.viewFor(item);
       expect(statusLine(v), '1 of 3 this week');
-      await c.markDone(v);
+      await c.markDone(v); // the same day again does not count
+      expect(statusLine(c.viewFor(item)), '1 of 3 this week');
+      at = at.add(const Duration(days: 1));
+      await c.markDone(c.viewFor(item));
+      at = at.add(const Duration(days: 1));
       await c.markDone(c.viewFor(item));
       expect(c.viewFor(item).isDue, isFalse); // met: nothing left this week
     });

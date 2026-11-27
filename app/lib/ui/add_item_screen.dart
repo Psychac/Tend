@@ -34,6 +34,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
   /// The policy the item had when editing (or the preset's), so switches this
   /// screen does not show are kept.
   Policy _basePolicy = const Policy();
+
+  /// The track of the item or preset this screen was filled from. Kept when
+  /// the count is unchanged, so details the screen does not show (counting
+  /// days, not taps, for the gym preset) survive an edit.
+  Track? _baseQuotaTrack;
   bool _loaded = false;
 
   @override
@@ -57,6 +62,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   void _loadDefinition(ScheduleRule rule, List<Track> tracks) {
     final track = tracks.isEmpty ? null : tracks.first;
     final target = track?.target?.value;
+    _baseQuotaTrack = rule is PeriodQuota ? track : null;
     if (rule is PeriodQuota && target != null) {
       _when = When(rule, times: target.round());
       return;
@@ -147,7 +153,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
   /// counts to the number of slots, one tap per slot.
   List<Track> _tracks(When w) {
     final slots = _slotsFor(w.rule);
-    if (w.isQuota && w.times != null) return [quotaTrack(w.times!)];
+    if (w.isQuota && w.times != null) {
+      final base = _baseQuotaTrack;
+      if (base != null && base.target?.value == w.times) return [base];
+      return [quotaTrack(w.times!)];
+    }
     final target = num.tryParse(_target.text);
     if (_count && target != null && target > 0) {
       final unit = _unit.text.trim().isEmpty ? 'times' : _unit.text.trim();

@@ -109,10 +109,16 @@ final presets = <Preset>[
     (_) => const PresetDefinition(
       schedule: Schedule(PeriodQuota(QuotaPeriod.week)),
       tracks: [
+        // Three different days (G2, worked example 16): a second tap on the
+        // same day does not count again.
         Track(
           id: 'main',
           measurement: Measurement(MeasureType.count, step: 1),
-          target: Target(Comparator.atLeast, 3),
+          target: Target(
+            Comparator.atLeast,
+            3,
+            aggregation: Aggregation.distinctDays,
+          ),
           inputMethod: InputMethod.increment,
         ),
       ],
