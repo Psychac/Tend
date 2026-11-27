@@ -63,6 +63,8 @@ All items sorted by next due, with search. Tapping opens the item detail: the sc
 1. **What?** One text field plus a preset list below it (3.4). Typing filters presets.
 2. **When?** Pre-filled from the preset or name, with exactly **3 quick picks** plus "Custom".
    - Custom is a tappable sentence: Every **[2] [weeks]** on **[Sun]**, counting from **[fixed dates | when I last did it]**. Tapping a bold part changes only that part.
+   - Custom also offers **Each month**, on chosen dates (1 to 31 and "Last day"; a date a short month lacks falls on its last day) or on a weekday ("the **[last] [Fri]**", first to fourth or last), and **Each year**, on a month and day (29 February falls on the 28th in other years). These are the domain spec's `MonthDays`, `NthWeekday` and `YearDates`.
+   - Typing works for the same kinds: "last day of the month", "15th of each month", "first Monday", "every year on 4 March".
    - Show a live preview of the next 4 to 5 dates.
 3. **Time of day** (visible, not under More options): **Anytime** (default), **Morning**, **Afternoon**, **Evening**, and **+ Specific time**. On daily and weekday schedules more than one can be chosen ("Morning and evening", or 8:00 am and 8:30 pm).
 4. **Save.** Everything else goes under **More options**: count target and unit, grace days, **If you miss one** ("It counts as missed", which keeps a streak, or "It waits until you do it", which shows as overdue until done; it starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log"), minimum version (after v1), reminders, and any other setting from domain spec section 4.6.

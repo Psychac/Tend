@@ -529,6 +529,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Go to the gym: 1 of 3 this week'), findsOneWidget);
   });
+
+  group('Custom: each month and each year', () {
+    Future<void> openCustom(WidgetTester tester, String name) async {
+      await tester.tap(find.text('Add your own'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('name-field')), name);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('custom-schedule')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> useAndSave(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('use-schedule')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save')));
+      await tester.pumpAndSettle();
+    }
+
+    String sentenceOf(ScheduleRule r) => scheduleSentence(Schedule(r));
+
+    testWidgets('the last day of the month', (tester) async {
+      final c = await pumpApp(tester);
+      await openCustom(tester, 'Expense report');
+      await tester.tap(find.text('Each month'));
+      await tester.pumpAndSettle();
+      // Starts on today's date, the 17th.
+      expect(find.text(sentenceOf(const MonthDays({17}))), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('month-day-last')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('month-day-17')));
+      await tester.pumpAndSettle();
+      expect(find.text('On the last day of each month'), findsWidgets);
+      await useAndSave(tester);
+      final v = c.items.single.versions.single;
+      expect(v.schedule.rule, const MonthDays({MonthDays.lastDay}));
+      // D1: monthly waits until done, stored with the version (U6).
+      expect(v.policy.onMiss, OnMiss.overdue);
+    });
+
+    testWidgets('the only day left cannot be unpicked; late days get a note', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openCustom(tester, 'Rent');
+      await tester.tap(find.text('Each month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('month-day-17')));
+      await tester.pumpAndSettle();
+      expect(find.text(sentenceOf(const MonthDays({17}))), findsWidgets);
+      expect(find.text('In shorter months, it falls on the last day.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('month-day-31')));
+      await tester.pumpAndSettle();
+      expect(find.text('In shorter months, it falls on the last day.'), findsOneWidget);
+    });
+
+    testWidgets('the last Friday of the month', (tester) async {
+      final c = await pumpApp(tester);
+      await openCustom(tester, 'Team lunch');
+      await tester.tap(find.text('Each month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('On a weekday'));
+      await tester.pumpAndSettle();
+      // Today, Tuesday the 17th, is the third Tuesday.
+      expect(find.text(sentenceOf(const NthWeekday(3, 2))), findsWidgets);
+      await tester.tap(find.text('Last'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fri'));
+      await tester.pumpAndSettle();
+      await useAndSave(tester);
+      expect(c.items.single.versions.single.schedule.rule, const NthWeekday(-1, 5));
+    });
+
+    testWidgets('a date each year, 29 February included', (tester) async {
+      final c = await pumpApp(tester);
+      await openCustom(tester, 'Renew insurance');
+      await tester.tap(find.text('Each year'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Feb'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('year-day-30')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('year-day-29')));
+      await tester.pumpAndSettle();
+      expect(find.text('In other years, on 28 February.'), findsOneWidget);
+      final rule = YearDates([const YearDate(2, 29)]);
+      expect(find.text(sentenceOf(rule)), findsWidgets);
+      await useAndSave(tester);
+      expect(c.items.single.versions.single.schedule.rule, rule);
+    });
+
+    testWidgets('editing keeps every yearly date when the first is unchanged', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      final item = (await c.addItem(
+        name: 'Service the boiler',
+        schedule: Schedule(YearDates([const YearDate(3, 4), const YearDate(9, 10)])),
+      ))!;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Everything').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('every-${item.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('custom-schedule')));
+      await tester.pumpAndSettle();
+      expect(find.text('In other years, on 28 February.'), findsNothing);
+      await useAndSave(tester);
+      expect(c.items.single.versions, hasLength(1));
+    });
+  });
 }
 
 /// A store whose saved data cannot be read.

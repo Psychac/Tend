@@ -422,6 +422,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   key: const ValueKey('custom-schedule'),
                   icon: Icons.tune,
                   label: 'Custom',
+                  // A schedule that is not one of the picks came from here.
+                  selected: when.rule is! OneTime &&
+                      !picks.any((w) => w.sentence == when.sentence),
                   onTap: () async {
                     final picked = await showCustomSchedule(
                       context,
