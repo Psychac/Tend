@@ -54,6 +54,14 @@ class _SheetState extends State<_Sheet> {
   int _times = 3;
   QuotaPeriod _period = QuotaPeriod.week;
 
+  /// The item's own "every N" schedule, kept with its start date when N and
+  /// the unit are unchanged, so opening Custom and pressing Use this does not
+  /// move the dates or add a version (F17).
+  Every? get _keptEvery {
+    final r = widget.initial.rule;
+    return r is Every && r.n == _every && r.unit == _unit ? r : null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -88,7 +96,7 @@ class _SheetState extends State<_Sheet> {
     _Mode.repeat =>
       _fromLastDone
           ? When(AfterCompletion(_every, _unit))
-          : When(Every(_every, _unit, widget.today)),
+          : When(_keptEvery ?? Every(_every, _unit, widget.today)),
     _Mode.days => When(
       Weekdays(_days.isEmpty ? {widget.today.isoWeekday} : _days),
     ),

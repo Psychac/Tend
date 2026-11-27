@@ -387,6 +387,29 @@ void main() {
     expect(c.entries, hasLength(1)); // history untouched
   });
 
+  testWidgets('F17 Custom then Use this with no change keeps the dates', (tester) async {
+    final c = await pumpApp(tester);
+    final item = (await c.addItem(
+      name: 'Wash the car',
+      schedule: Schedule(Every(2, EveryUnit.week, LocalDate(2026, 11, 3))),
+    ))!;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('every-${item.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('custom-schedule')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('use-schedule')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    expect(c.items.single.versions, hasLength(1));
+    expect((c.items.single.versions.single.schedule.rule as Every).anchor, LocalDate(2026, 11, 3));
+  });
+
   testWidgets('a "3 times a week" item shows its count and adds one per tap', (
     tester,
   ) async {
