@@ -595,6 +595,43 @@ void main() {
     });
   });
 
+  group('carrying a reminder forward (F9, F10)', () {
+    test('RM1 TX39 a done day is not carried to today when onlyIfUnmet is off', () {
+      final it = item(daily());
+      final out = plan(
+        [it],
+        [reminder(it, const AtTime('09:00'), onlyIfUnmet: false)],
+        entries: [entry(it, EntryOp.complete, on: '2026-11-15')],
+      );
+      expect(out.single.occurrenceKey, d('2026-11-16'));
+      expect(iso(out.single), '2026-11-16T09:00:00.000Z');
+    });
+
+    test('an open overdue chore is still reminded again today', () {
+      final it = item(const Schedule(AfterCompletion(7, EveryUnit.day)));
+      final out = plan(
+        [it],
+        [reminder(it, const AtTime('09:00'))],
+        entries: [entry(it, EntryOp.complete, on: '2026-11-01')],
+      );
+      // Due 8 Nov, unmet: reminded today at its time, for the 8 Nov period.
+      expect(iso(out.single), '2026-11-16T09:00:00.000Z');
+      expect(out.single.occurrenceKey, d('2026-11-08'));
+    });
+
+    test('a day-before reminder whose day has passed plans nothing', () {
+      final it = item(Schedule(OneTime(d('2026-11-16'))));
+      final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
+      expect(out, isEmpty);
+    });
+
+    test('a day-before reminder still to come is planned', () {
+      final it = item(Schedule(OneTime(d('2026-11-18'))));
+      final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
+      expect(iso(out.single), '2026-11-17T20:00:00.000Z');
+    });
+  });
+
   group('keys and ids (TX39)', () {
     test('TX39 the key is stable for the same inputs', () {
       final it = item(daily());

@@ -217,6 +217,9 @@ List<Reminder> slotReminders(
 /// - Times are wall-clock in the item's zone, so they follow DST (TX38).
 /// - A multi-day period (a weekly quota, a chore) is reminded on its due day.
 ///   Once overdue and still unmet, the reminder repeats each day at its time.
+///   Only an open, unmet period is carried forward like that; a completed or
+///   skipped one (kept by `onlyIfUnmet: false`) is reminded only at its own
+///   time, and a `dayBefore` reminder whose day has passed is dropped.
 List<PlannedNotification> planReminders({
   required Iterable<Item> items,
   required Iterable<Entry> entries,
@@ -299,6 +302,7 @@ List<PlannedNotification> planReminders({
           now,
           localToday,
           limit,
+          catchUp: res.state == PeriodState.open,
         );
         if (when == null) continue;
         var at = when.instant;
@@ -370,8 +374,9 @@ _When? _timeFor(
   ZoneResolver zones,
   DateTime now,
   LocalDate localToday,
-  DateTime limit,
-) {
+  DateTime limit, {
+  required bool catchUp,
+}) {
   // The day a multi-day period is reminded on: its due day.
   var day = o.dueOn ?? o.periodStart;
   final baseTime = o.slots.isNotEmpty
@@ -383,7 +388,7 @@ _When? _timeFor(
   _When build(LocalDate d, String time, {String? slot}) {
     var instant = at(d, time);
     // Overdue and still unmet: the next time this reminder comes round.
-    if (!instant.isAfter(now) && d.isBefore(localToday)) {
+    if (catchUp && !instant.isAfter(now) && d.isBefore(localToday)) {
       var catchUp = localToday;
       instant = at(catchUp, time);
       if (!instant.isAfter(now)) {
@@ -402,13 +407,14 @@ _When? _timeFor(
       return build(day, slotClock(rule.slot), slot: rule.slot);
     case RelativeToDue():
       final base = at(day, baseTime).add(Duration(minutes: rule.offsetMinutes));
-      if (!base.isAfter(now) && day.isBefore(localToday)) {
+      if (catchUp && !base.isAfter(now) && day.isBefore(localToday)) {
         return build(day, baseTime);
       }
       return _When(base, null);
     case DayBefore():
-      day = day.addDays(-1);
-      return build(day, rule.time);
+      // A warning for the day before; once that day has passed it has
+      // nothing left to warn about, so it is never carried forward.
+      return _When(at(day.addDays(-1), rule.time), null);
     case OnTrigger():
     case WhenUntilDue():
       return null;

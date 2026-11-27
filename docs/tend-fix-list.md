@@ -96,8 +96,8 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 
 | ID  | Item                                                           | Status |
 | --- | -------------------------------------------------------------- | ------ |
-| F9  | With `onlyIfUnmet: false` a done period is carried to today    | Open   |
-| F10 | "Day before" reminder fires on the due day and every day after | Open   |
+| F9  | With `onlyIfUnmet: false` a done period is carried to today    | Fixed  |
+| F10 | "Day before" reminder fires on the due day and every day after | Fixed  |
 | F11 | Planner plans per reminder, not per item                       | Open   |
 
 ### F9. With `onlyIfUnmet: false` a done period is carried to today
@@ -106,12 +106,14 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 - **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart), the past-period filter and the catch-up step.
 - **Scenario:** daily at 09:00, done 15 Nov, planned at 16 Nov 07:00: key `i1|2026-11-15|…`, expected `…|2026-11-16|…`. A Done from that notification would record against yesterday, and the key changes daily so the OS notification is cancelled and rescheduled. Confirmed.
 - **Fix:** only open (unmet, not past) periods are candidates for catch-up; a closed or completed past period is never carried forward.
+- **Done:** only an open, unmet period is carried forward to today; a completed or skipped one kept by `onlyIfUnmet: false` is reminded only at its own time. Test: `RM1 TX39 a done day is not carried to today …` in `planning_test.dart`.
 
 ### F10. "Day before" reminder fires on the due day and every day after
 
 - **Where:** [planning.dart](../packages/tend_domain/lib/src/planning.dart), relative-to-due offset handling.
 - **Scenario:** one-off due 16 Nov, "day before at 20:00", planned 16 Nov 07:00: planned for 16 Nov 20:00, and again each day after. Its key uses the item's start date, not the due date. Confirmed.
 - **Fix:** a relative reminder whose fire time is already past is dropped (not caught up); the occurrence key uses the due date.
+- **Done:** a `dayBefore` reminder whose day has passed plans nothing. The occurrence key stays the period start (for a one-off, its start day): that is the occurrence's identity everywhere (`forPeriod`, 6.5), so it is kept on purpose. Tests: `a day-before reminder …` in `planning_test.dart`.
 
 ### F11. Planner plans per reminder, not per item
 
