@@ -226,7 +226,8 @@ class ItemDetailScreen extends StatelessWidget {
   }
 }
 
-/// Four weeks, Monday first, a squircle per day. Filled means done that day.
+/// Four weeks starting on the week-start setting (N4), a squircle per day.
+/// Filled means done that day.
 class _Grid extends StatelessWidget {
   const _Grid({required this.item});
   final Item item;
@@ -236,9 +237,13 @@ class _Grid extends StatelessWidget {
     final c = TendScope.of(context);
     final colors = context.colors;
     final today = c.today;
-    final start = today.mondayOfWeek.addDays(-21);
+    final weekStart = c.settings.weekStart;
+    final start = weekStartOf(today, weekStart).addDays(-21);
     final done = c.doneDays(item, days: 35);
-    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final labels = [
+      for (var i = 0; i < 7; i++) letters[(weekStart - 1 + i) % 7],
+    ];
     return Column(
       children: [
         Row(

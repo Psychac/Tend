@@ -189,6 +189,20 @@ void main() {
     expect(find.byKey(const ValueKey('export-item')), findsOneWidget); // the item page again
   });
 
+  testWidgets('N4 the 4-week grid starts on the week-start day', (tester) async {
+    final c = await pumpApp(tester);
+    final walk = await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('every-${walk.id}')));
+    await tester.pumpAndSettle();
+    // Tue 17 Nov: this week began Sun 15 Nov, so the grid starts Sun 25 Oct.
+    expect(find.byKey(const ValueKey('grid-2026-10-25')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-2026-10-24')), findsNothing);
+  });
+
   testWidgets('Everything lists items and searches', (tester) async {
     final c = await pumpApp(tester);
     await c.addFromPreset(presets.firstWhere((p) => p.id == 'vacuum'));
