@@ -616,6 +616,53 @@ void main() {
       }
     });
 
+    test('PV1 a shareable export carries no notes, on entries or items', () {
+      final data = exported(includePrivate: false)['data'] as Map;
+      final entries = (data['entries'] as List).cast<Map>();
+      final items = (data['items'] as List).cast<Map>();
+      expect(entries.map((e) => e['note']), everyElement(isNull));
+      expect(items.map((i) => i['notes']), everyElement(isNull));
+      // The owner's own backup keeps them.
+      final full = exported()['data'] as Map;
+      expect((full['entries'] as List).cast<Map>().first['note'], 'felt good');
+      expect((full['items'] as List).cast<Map>().first['notes'], 'note');
+    });
+
+    test('PV1 a shareable export leaves out the amounts of rating tracks', () {
+      final b = sample();
+      final mood = ItemVersion(
+        id: 'v-mood',
+        itemId: 'i1',
+        effectiveFrom: d('2026-11-20'),
+        tracks: const [Track(id: 'mood', measurement: Measurement(MeasureType.rating))],
+        schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
+        createdAt: t0,
+        createdBy: 'u1',
+      );
+      final rated = Entry.fromRow({
+        ...entry('e9', 'i1', vis: EntryVisibility.shared).toRow(),
+        'track_id': 'mood',
+        'op': 'set',
+        'amount': 4,
+      });
+      final withMood = TendBackup(
+        categories: b.categories,
+        tags: b.tags,
+        items: b.items,
+        versions: [...b.versions, mood],
+        events: b.events,
+        entries: [...b.entries, rated],
+        pauses: b.pauses,
+        overrides: b.overrides,
+        reminders: b.reminders,
+        settings: b.settings,
+      );
+      final data = exportData(withMood, exportedAt: exportedAt, includePrivate: false)['data'] as Map;
+      final byId = {for (final e in (data['entries'] as List).cast<Map>()) e['id']: e};
+      expect(byId['e9']!['amount'], isNull);
+      expect(byId['e1']!['amount'], 1.5); // a count stays
+    });
+
     test('TX53 a shareable export still passes its own integrity check', () {
       final r = importData(viaText(exported(includePrivate: false)));
       expect(r.toAdd.entries.length, 1);

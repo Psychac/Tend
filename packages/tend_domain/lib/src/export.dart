@@ -7,6 +7,7 @@ import 'item.dart';
 import 'organization.dart';
 import 'reminder.dart';
 import 'settings.dart';
+import 'track.dart';
 
 // Export and import (spec 13.2, tech spec section 10). Sources only: derived
 // values and caches are never exported (XP1). Rows use the same column names
@@ -234,13 +235,32 @@ Map<String, List<Map<String, Object?>>> _sections(
       if (includePrivate || e.visibility == EntryVisibility.shared) e,
   ]..sort(Entry.compareForFold);
 
+  // PV1: notes and the amounts of rating tracks are always private, so a
+  // file to share carries neither (TX53).
+  final ratingTracks = <String>{
+    for (final v in b.versions)
+      for (final t in v.tracks)
+        if (t.measurement.type == MeasureType.rating) '${v.itemId}|${t.id}',
+  };
+  Map<String, Object?> entryOut(Entry e) {
+    final row = e.toRow();
+    if (includePrivate) return row;
+    return {
+      ...row,
+      'note': null,
+      if (ratingTracks.contains('${e.itemId}|${e.trackId}')) 'amount': null,
+    };
+  }
+
   return {
     'categories': includePrivate
         ? sorted(b.categories.map((c) => c.toRow()))
         : [],
-    'entries': [for (final e in entries) e.toRow()],
+    'entries': [for (final e in entries) entryOut(e)],
     'events': sorted(b.events.map((e) => e.toRow())),
-    'items': sorted(b.items.map(_itemOut)),
+    'items': sorted(
+      b.items.map((i) => includePrivate ? _itemOut(i) : {..._itemOut(i), 'notes': null}),
+    ),
     'overrides': sorted(b.overrides.map((o) => o.toRow())),
     'pauses': sorted(b.pauses.map((p) => p.toRow())),
     'reminders': includePrivate ? sorted(b.reminders.map(_reminderOut)) : [],
@@ -255,8 +275,8 @@ Map<String, List<Map<String, Object?>>> _sections(
 /// truncated or damaged file is detected (TX51).
 ///
 /// With [includePrivate] false the result is fit to share: private entries
-/// are left out, and so are settings, reminders, categories and tags (TX53,
-/// PV1).
+/// are left out, and so are settings, reminders, categories and tags, notes
+/// on entries and items, and rating amounts (TX53, PV1).
 Map<String, Object?> exportData(
   TendBackup backup, {
   required DateTime exportedAt,
