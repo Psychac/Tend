@@ -50,16 +50,36 @@ Future<void> skipWithUndo(BuildContext context, ItemView view) async {
 }
 
 /// Asks how many, for a counted item. Returns null if dismissed.
-Future<num?> askAmount(BuildContext context, String unit) =>
+Future<num?> askAmount(BuildContext context, ItemView view) =>
     showModalBottomSheet<num>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => AmountSheet(unit: unit),
+      builder: (_) => AmountSheet(
+        unit: unitOf(view),
+        wholeOnly: countedTrack(view)?.measurement.type == MeasureType.count,
+      ),
     );
 
+/// The largest amount one entry may add (N2): far above any real count,
+/// low enough to catch a slip of the keyboard.
+const maxAmount = 100000;
+
+/// What is wrong with [text] as an amount, or null when it is fine.
+String? amountProblem(String text, {required bool wholeOnly}) {
+  final v = num.tryParse(text.trim().replaceAll(',', '.'));
+  if (v == null || v.isNaN || v.isInfinite) return 'Type a number, like 2';
+  if (v <= 0) return 'It needs to be more than 0';
+  if (wholeOnly && v != v.roundToDouble()) return 'Whole numbers only';
+  if (v > maxAmount) return 'That’s more than $maxAmount';
+  return null;
+}
+
 class AmountSheet extends StatefulWidget {
-  const AmountSheet({super.key, required this.unit});
+  const AmountSheet({super.key, required this.unit, this.wholeOnly = false});
   final String unit;
+
+  /// Counts take whole numbers ("times"); amounts like litres may be decimal.
+  final bool wholeOnly;
 
   @override
   State<AmountSheet> createState() => _AmountSheetState();
@@ -67,6 +87,17 @@ class AmountSheet extends StatefulWidget {
 
 class _AmountSheetState extends State<AmountSheet> {
   final _controller = TextEditingController();
+  String? _problem;
+
+  void _submit() {
+    final text = _controller.text;
+    final problem = amountProblem(text, wholeOnly: widget.wholeOnly);
+    if (problem != null) {
+      setState(() => _problem = problem);
+      return;
+    }
+    Navigator.pop(context, num.parse(text.trim().replaceAll(',', '.')));
+  }
 
   @override
   void dispose() {
@@ -96,13 +127,16 @@ class _AmountSheetState extends State<AmountSheet> {
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               style: context.type.title3,
-              onSubmitted: (v) => Navigator.pop(context, num.tryParse(v)),
+              decoration: InputDecoration(errorText: _problem),
+              onChanged: (_) {
+                if (_problem != null) setState(() => _problem = null);
+              },
+              onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: Space.x16),
             TendButton(
               label: 'Add',
-              onPressed: () =>
-                  Navigator.pop(context, num.tryParse(_controller.text)),
+              onPressed: _submit,
             ),
           ],
         ),
@@ -132,7 +166,7 @@ Future<void> logEarlier(BuildContext context, ItemView view) async {
 
   num? amount;
   if (countedTrack(view) != null) {
-    amount = await askAmount(context, unitOf(view));
+    amount = await askAmount(context, view);
     if (amount == null || amount <= 0 || !context.mounted) return;
   }
   final entry = await c.markDoneOn(view, date, amount: amount);

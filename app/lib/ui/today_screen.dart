@@ -376,7 +376,7 @@ Future<void> _showActions(BuildContext context, TodayRow row) async {
 Future<void> _enterAmount(BuildContext context, TodayRow row) async {
   final c = TendScope.of(context);
   final unit = unitOf(row.view);
-  final amount = await askAmount(context, unit);
+  final amount = await askAmount(context, row.view);
   if (amount == null || amount <= 0) return;
   final entry = await c.markDone(row.view, slot: row.slot, amount: amount);
   if (entry == null || !context.mounted) return;
