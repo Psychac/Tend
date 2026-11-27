@@ -201,6 +201,7 @@ void main() {
         'Every month, from when I last did it',
       );
       expect(s(const OneTime()), 'Just once');
+      expect(s(OneTime(d('2026-12-01'))), 'Just once, by Tue 1 Dec');
       expect(s(const AsNeeded()), 'No schedule');
       expect(s(SpecificDates([d('2026-12-01')])), 'On 1 date');
     });

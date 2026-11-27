@@ -352,6 +352,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       setState(() => _when = w);
                     },
                   ),
+                // UX 3.3: "Just once" is always offered, with an optional
+                // due date below.
+                TendChip(
+                  key: const ValueKey('just-once'),
+                  label: 'Just once',
+                  selected: when.rule is OneTime,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (when.rule is! OneTime) {
+                      setState(() => _when = const When(OneTime()));
+                    }
+                  },
+                ),
                 TendChip(
                   key: const ValueKey('custom-schedule'),
                   icon: Icons.tune,
@@ -367,6 +380,46 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 ),
               ],
             ),
+            if (when.rule case OneTime(:final dueOn)) ...[
+              const SizedBox(height: Space.x8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      dueOn == null ? 'No due date' : 'Due ${plainDate(dueOn)}',
+                      style: t.body,
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('pick-due'),
+                    onPressed: () async {
+                      final today = c.today;
+                      final start = dueOn ?? today.addDays(7);
+                      final picked = await showDatePicker(
+                        context: context,
+                        helpText: 'Due by',
+                        initialDate: DateTime(start.year, start.month, start.day),
+                        firstDate: DateTime(today.year, today.month, today.day),
+                        lastDate: DateTime(today.year + 5, today.month, today.day),
+                      );
+                      if (picked == null || !mounted) return;
+                      setState(
+                        () => _when = When(
+                          OneTime(LocalDate(picked.year, picked.month, picked.day)),
+                        ),
+                      );
+                    },
+                    child: Text(dueOn == null ? 'Add a date' : 'Change'),
+                  ),
+                  if (dueOn != null)
+                    TextButton(
+                      key: const ValueKey('clear-due'),
+                      onPressed: () => setState(() => _when = const When(OneTime())),
+                      child: const Text('No date'),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: Space.x8),
             TextField(
               key: const ValueKey('typed-schedule'),

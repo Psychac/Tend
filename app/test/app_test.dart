@@ -93,13 +93,14 @@ void main() {
       'Call mum',
     );
     await tester.pumpAndSettle();
-    // Exactly three suggestions plus Custom.
+    // Exactly three suggestions, plus Just once and Custom (UX 3.3).
     bool isSlotChip(Widget w) =>
         w is TendChip && w.key.toString().contains('slot-');
     expect(
       find.byWidgetPredicate((w) => w is TendChip && !isSlotChip(w)),
-      findsNWidgets(3 + 1),
+      findsNWidgets(3 + 2),
     );
+    expect(find.byKey(const ValueKey('just-once')), findsOneWidget);
     expect(find.byKey(const ValueKey('custom-schedule')), findsOneWidget);
     await tester.tap(find.text('Every week on Tuesday'));
     await tester.pumpAndSettle();
@@ -131,6 +132,43 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
     expect(c.items.single.versions.single.schedule.rule, isA<Every>());
+  });
+
+  testWidgets('G1 a one-off can be added, with or without a due date', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Renew passport');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('just-once')));
+    await tester.pumpAndSettle();
+    expect(find.text('No due date'), findsOneWidget);
+    // The picker opens a week out (Tue 24 Nov); accept it.
+    await tester.tap(find.byKey(const ValueKey('pick-due')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Due Tue 24 Nov'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    final rule = c.items.single.versions.single.schedule.rule;
+    expect(rule, isA<OneTime>());
+    expect((rule as OneTime).dueOn, LocalDate(2026, 11, 24));
+    expect(c.viewFor(c.items.single).info.profile, Profile.task);
+  });
+
+  testWidgets('G1 a one-off with no date is due from today', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Call the plumber');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('just-once')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    expect((c.items.single.versions.single.schedule.rule as OneTime).dueOn, isNull);
+    expect(c.todayRows.map((r) => r.view.item.name), ['Call the plumber']);
   });
 
   testWidgets('Everything lists items and searches', (tester) async {

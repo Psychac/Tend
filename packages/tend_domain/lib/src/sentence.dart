@@ -28,6 +28,11 @@ String formatDate(LocalDate date, LocalDate today) {
   return md;
 }
 
+/// A date in plain words with no relative part: "Tue 1 Dec". For sentences
+/// that must not change from day to day.
+String plainDate(LocalDate date) =>
+    '${_weekdayShort[date.isoWeekday - 1]} ${date.day} ${_months[date.month - 1]}';
+
 /// "3 days ago", "yesterday", "today".
 String daysAgo(LocalDate then, LocalDate today) {
   final n = then.daysUntil(today);
@@ -105,7 +110,9 @@ String scheduleSentence(Schedule schedule) {
           : 'Every ${rule.n} ${_unitWord(rule.unit, rule.n)}';
       return '$every, from when I last did it';
     case OneTime():
-      return rule.dueOn == null ? 'Just once' : 'Just once, due ${rule.dueOn}';
+      return rule.dueOn == null
+          ? 'Just once'
+          : 'Just once, by ${plainDate(rule.dueOn!)}';
     case AsNeeded():
       return 'No schedule';
     case Usage():
