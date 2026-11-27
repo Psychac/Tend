@@ -141,7 +141,7 @@ Future<void> logEarlier(BuildContext context, ItemView view) async {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        const SnackBar(content: Text('That day is before this started.')),
+        SnackBar(content: Text(c.whyNotLoggedOn(view, date))),
       );
     return;
   }

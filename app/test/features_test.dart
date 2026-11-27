@@ -138,6 +138,19 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       expect(await c.markDoneOn(c.viewFor(item), d('2026-11-10')), isNull);
       expect(c.entries, isEmpty);
+      expect(c.whyNotLoggedOn(c.viewFor(item), d('2026-11-10')), 'That day is before this started.');
+    });
+
+    test('F18 a day the item was not due says so', () async {
+      final c = await make();
+      final item = (await c.addItem(
+        name: 'Bins',
+        schedule: const Schedule(Weekdays({DateTime.monday})),
+      ))!;
+      // Created Tue 17 Nov, a day it is not due.
+      final v = c.viewFor(item);
+      expect(await c.markDoneOn(v, d('2026-11-17')), isNull);
+      expect(c.whyNotLoggedOn(v, d('2026-11-17')), 'It wasn’t due that day.');
     });
 
     test('a future day is refused', () async {

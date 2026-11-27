@@ -455,6 +455,19 @@ class TendController extends ChangeNotifier {
     return r.require;
   }
 
+  /// Why [markDoneOn] wrote nothing for [date], in words fit to show.
+  String whyNotLoggedOn(ItemView view, LocalDate date) {
+    if (date.isAfter(today)) return 'That day hasn’t come yet.';
+    final start = view.item.versions
+        .map((v) => v.effectiveFrom)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    if (date.isBefore(start)) return 'That day is before this started.';
+    if (!view.periods.any((p) => p.occurrence.contains(date))) {
+      return 'It wasn’t due that day.';
+    }
+    return 'Couldn’t log that day.';
+  }
+
   WriteResult<Entry> _markDone(ItemView view, {String? slot, num? amount}) =>
       markDoneCore(
         _ctx,
