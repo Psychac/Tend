@@ -8,6 +8,7 @@ import 'organization.dart';
 import 'reminder.dart';
 import 'settings.dart';
 import 'track.dart';
+import 'validate.dart';
 
 // Export and import (spec 13.2, tech spec section 10). Sources only: derived
 // values and caches are never exported (XP1). Rows use the same column names
@@ -333,6 +334,9 @@ class ImportResult {
 /// Reads an export (a decoded JSON value). Throws a [FormatException] with a
 /// message fit to show the person when the file cannot be used.
 ///
+/// Every version in the file is checked with `validateVersion`; one that
+/// is not valid refuses the whole file.
+///
 /// Import is idempotent (XP3): a row whose `id` already exists in [existing]
 /// is skipped, and so is an entry whose idempotency key does. Importing the
 /// same file twice adds nothing the second time. The one exception is a
@@ -446,6 +450,17 @@ ImportResult importData(
   owned('overrides', file.overrides.map((o) => o.itemId));
   owned('reminders', file.reminders.map((r) => r.itemId));
   owned('pauses', file.pauses.map((p) => p.itemId));
+
+  // Every definition must be valid (6, 4.6): a hand-edited or damaged file
+  // could otherwise bring in a schedule the app cannot evaluate.
+  for (var i = 0; i < file.versions.length; i++) {
+    final issues = validateVersion(file.versions[i]);
+    if (issues.isNotEmpty) {
+      throw FormatException(
+        'Row $i of "versions" is not a valid schedule: ${issues.first.message}.',
+      );
+    }
+  }
 
   final added = <String, int>{};
   final skipped = <String, int>{};

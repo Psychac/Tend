@@ -392,6 +392,57 @@ void main() {
       );
     });
 
+    test('E7 G6 an entry dated in the future is refused', () async {
+      final (_, s) = await open(); // now is 17 Nov
+      final later = Entry.fromRow({
+        ...entry('e1', 'i1').toRow(),
+        'occurred_on': '2026-11-20',
+        'occurred_at': null,
+      });
+      expect((await refused(() => s.save(base(entries: [later])))).rule, 'E7');
+    });
+
+    test('E7 G6 tomorrow in a zone ahead of UTC is not the future', () async {
+      // 11:00 UTC on 17 Nov is already 01:00 on 18 Nov in UTC+14.
+      final (_, s) = await open(clock: () => DateTime.utc(2026, 11, 17, 11));
+      final early = Entry.fromRow({
+        ...entry('e1', 'i1').toRow(),
+        'occurred_on': '2026-11-18',
+        'occurred_at': null,
+      });
+      await s.save(base(entries: [early]));
+      expect((await s.load()).entries, hasLength(1));
+    });
+
+    test('RT1 G6 a rating out of range is refused', () async {
+      final (_, s) = await open();
+      final v = ItemVersion(
+        id: 'v-i1',
+        itemId: 'i1',
+        effectiveFrom: d('2026-11-01'),
+        tracks: const [Track(id: 'mood', measurement: Measurement(MeasureType.rating))],
+        schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
+        createdAt: t0,
+        createdBy: 'u1',
+      );
+      final e = Entry.fromRow({
+        ...entry('e1', 'i1').toRow(),
+        'track_id': 'mood',
+        'op': 'set',
+        'amount': 9,
+      });
+      expect((await refused(() => s.save(base(versions: [v], entries: [e])))).rule, 'RT1');
+    });
+
+    test('G6 an entry already stored is not checked again', () async {
+      var at = t0;
+      final (_, s) = await open(clock: () => at);
+      await s.save(base());
+      at = t0.subtract(const Duration(days: 30)); // the clock moved back
+      await s.save(base()); // e1 is now "in the future" but already here
+      expect((await s.load()).entries, hasLength(1));
+    });
+
     test('E5 a void must name an existing entry', () async {
       final (_, s) = await open();
       final v = entry('v1', 'i1', op: EntryOp.void_, voids: 'ghost');

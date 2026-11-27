@@ -260,6 +260,48 @@ class TendDataStore {
       }
     }
 
+    // New entries must be valid (TX17, E4, E7, RT1, MV6, 5.3): the domain
+    // checks them against the version in effect on their day. Void targets
+    // and duplicate keys are checked above over the whole next state; two
+    // undos of one entry are allowed here, since two phones can each undo
+    // offline once sync exists. The store has no zone database, so "today"
+    // is the date in the zone furthest ahead (UTC+14): no real zone's date
+    // is refused as being in the future.
+    final now = _clock().toUtc();
+    final ahead = now.add(const Duration(hours: 14));
+    final latestToday = LocalDate(ahead.year, ahead.month, ahead.day);
+    final knownEntries = {for (final e in cur.entries) e.id};
+    final versionsByItem = <String, List<ItemVersion>>{};
+    for (final v in next.versions) {
+      versionsByItem.putIfAbsent(v.itemId, () => []).add(v);
+    }
+    final noLog = EntryLog(const []);
+    final defaults = UserSettings();
+    for (final e in next.entries) {
+      if (knownEntries.contains(e.id)) continue;
+      final versions = versionsByItem[e.itemId];
+      if (versions == null || versions.isEmpty) continue;
+      final version =
+          versionInEffect(versions, e.forPeriod ?? e.occurredOn) ??
+          (versions.toList()
+                ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
+              .first;
+      final issues = [
+        for (final i in validateEntry(
+          e,
+          version: version,
+          log: noLog,
+          now: now,
+          today: latestToday,
+          settings: defaults,
+        ))
+          if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
+      ];
+      if (issues.isNotEmpty) {
+        _violate(issues.first.rule, 'An entry is not valid: ${issues.first.message}.');
+      }
+    }
+
     // New definitions must be valid (TX17): the domain checks them.
     final knownVersions = {for (final v in cur.versions) v.id};
     for (final v in next.versions) {

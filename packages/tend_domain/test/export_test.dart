@@ -575,6 +575,20 @@ void main() {
       expect(fails(viaText(exported(b: b))).message, contains('unknown item'));
     });
 
+    test('G6 a version that is not valid refuses the file', () {
+      final bad = ItemVersion(
+        id: 'v-bad',
+        itemId: 'i1',
+        effectiveFrom: d('2026-11-01'),
+        tracks: [Track.check()],
+        schedule: const Schedule(Weekdays({})),
+        createdAt: t0,
+        createdBy: 'u1',
+      );
+      final b = TendBackup(items: sample().items.where((i) => i.id == 'i1').toList(), versions: [bad]);
+      expect(fails(viaText(exported(b: b))).message, contains('not a valid schedule'));
+    });
+
     test('a row that refers to an item already in the app is accepted', () {
       final b = TendBackup(entries: [entry('e1', 'i1')]);
       final r = importData(
