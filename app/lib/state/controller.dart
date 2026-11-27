@@ -165,13 +165,24 @@ class TendController extends ChangeNotifier {
       items: [..._data.items, ...items],
       versions: [..._data.versions, ...versions],
       events: [..._data.events, ...events],
-      entries: [..._data.entries, ...entries],
+      entries: [..._data.entries, ..._newEntries(entries)],
       pauses: _data.pauses,
       overrides: _data.overrides,
       reminders: [..._data.reminders, ...reminders],
       settings: _data.settings,
     ),
   );
+
+  /// [entries] without any whose idempotency key is already stored (E8,
+  /// TX32): writing the same thing twice, such as a retried notification
+  /// Done, adds it once.
+  List<Entry> _newEntries(List<Entry> entries) {
+    final seen = {for (final e in _data.entries) e.idempotencyKey};
+    return [
+      for (final e in entries)
+        if (seen.add(e.idempotencyKey)) e,
+    ];
+  }
 
   // ---- Reading ----------------------------------------------------------
 
@@ -420,11 +431,25 @@ class TendController extends ChangeNotifier {
   /// happening today. Returns the new entry so the caller can offer undo, or
   /// null if nothing could be written.
   Future<Entry?> markDone(ItemView view, {String? slot, num? amount}) async {
+    // E8: a double tap is one tap. A second tap on the same row within
+    // [doubleTapWindow] writes nothing; a deliberate second "+1" a moment
+    // later still counts.
+    final row = '${view.item.id}|${view.current?.occurrence.key.toIso()}|${slot ?? ''}';
+    final last = _lastTap[row];
+    final at = now;
+    if (amount == null && last != null && at.difference(last) < doubleTapWindow) {
+      return null;
+    }
+    _lastTap[row] = at;
     final r = _markDone(view, slot: slot, amount: amount);
     if (!r.ok) return null;
     await _append(entries: [r.require]);
     return r.require;
   }
+
+  /// Taps on one row closer together than this are one tap (E8).
+  static const doubleTapWindow = Duration(milliseconds: 400);
+  final _lastTap = <String, DateTime>{};
 
   /// Logs that the item was done on an earlier [date] ("I did it yesterday").
   /// It counts for the period that date falls in, not for today's, so a daily

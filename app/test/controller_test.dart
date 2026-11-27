@@ -325,6 +325,19 @@ void main() {
       expect(result.report.totalAdded, 0);
     });
 
+    test('E8 G3 a double tap on a row writes one entry; a later tap counts', () async {
+      var at = _t0;
+      final c = await make(clock: () => at);
+      final item = await c.addFromPreset(preset('water'));
+      await c.markDone(c.viewFor(item));
+      at = at.add(const Duration(milliseconds: 150));
+      expect(await c.markDone(c.viewFor(item)), isNull); // the same tap
+      expect(c.entries, hasLength(1));
+      at = at.add(const Duration(milliseconds: 600));
+      await c.markDone(c.viewFor(item)); // a second glass
+      expect(c.entries, hasLength(2));
+    });
+
     test('T2a changing the week start keeps past weeks and is saved with its date', () async {
       final store = MemoryStore();
       final c = await make(store: store); // Tue 17 Nov
