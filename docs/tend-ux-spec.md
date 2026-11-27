@@ -65,7 +65,7 @@ All items sorted by next due, with search. Tapping opens the item detail: the sc
    - Custom is a tappable sentence: Every **[2] [weeks]** on **[Sun]**, counting from **[fixed dates | when I last did it]**. Tapping a bold part changes only that part.
    - Show a live preview of the next 4 to 5 dates.
 3. **Time of day** (visible, not under More options): **Anytime** (default), **Morning**, **Afternoon**, **Evening**, and **+ Specific time**. On daily and weekday schedules more than one can be chosen ("Morning and evening", or 8:00 am and 8:30 pm).
-4. **Save.** Everything else goes under **More options**: count target and unit, grace days, behaviour switches, minimum version (after v1), reminders, and any other setting from domain spec section 4.6.
+4. **Save.** Everything else goes under **More options**: count target and unit, grace days, **If you miss one** ("It counts as missed", which keeps a streak, or "It waits until you do it", which shows as overdue until done; it starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log"), minimum version (after v1), reminders, and any other setting from domain spec section 4.6.
 
 "Just once" is a quick pick for a one-off, with an optional due date. For shared items, "Who's it for?" is not asked for solo items.
 

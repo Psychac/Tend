@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.3, 26 November 2026 (3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.4, 27 November 2026 (3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -146,7 +146,7 @@ Presentational data (name, notes, category, tags, reminders) is not versioned. C
 
 ### 4.3 Profiles
 
-- **[U1]** There is **one entity**. The person never picks "task", "chore" or "habit". Besides the normal path (`structure: simple`) there are two creation paths that the person describes rather than classifies: **Group steps** (`structure: routine`) and **Goal** (`structure: goal`).
+- **[U1]** There is **one entity**. The person never picks "task", "chore" or "habit": those labels are never shown. They do choose the behaviour, in plain words (U3, U6). Besides the normal path (`structure: simple`) there are two creation paths that the person describes rather than classifies: **Group steps** (`structure: routine`) and **Goal** (`structure: goal`).
 - **[U2]** For `structure: simple` the profile is derived from the current schedule. Three switches carry the behaviour; a profile is their default bundle.
 
 | Setup                                                                                         | Profile                                     | A miss is judged as                    | Streak and strength   | Calendar projection                    |
@@ -159,9 +159,10 @@ Presentational data (name, notes, category, tags, reminders) is not versioned. C
 | `AsNeeded`                                                                                    | habit without periods (HB3)                 | never                                  | none; days since last | none                                   |
 | Any `avoid*` policy                                                                           | habit                                       | per 7.3                                | per K7                | none                                   |
 
-- **[U3]** `onMiss` (`fail` or `overdue`), `trackStreak` (on or off) and `habitMaxPeriodDays` are settings. A preset may set them and the person can change them under More options. Example: "Change bedsheets weekly" is a habit by the default rule, and its preset sets `onMiss: overdue` so a missed week is overdue, not failed.
+- **[U3]** `onMiss` (`fail` or `overdue`), `trackStreak` (on or off) and `habitMaxPeriodDays` are settings. A preset may set them and the person can change them under More options. On screen the two switches are one choice, **"If you miss one"**: "It counts as missed" (`onMiss: fail`, streak on) or "It waits until you do it" (`onMiss: overdue`, no streak). The default (U2) is selected to start with. The choice is not offered for `OneTime`, `AfterCompletion` or `AsNeeded`, which always wait (TK2, CH1, HB3). Example: "Change bedsheets weekly" is a habit by the default rule, and its preset sets `onMiss: overdue` so a missed week is overdue, not failed.
 - **[U4]** `onMiss: overdue` uses the overdue and severity rules (S4, S4a, TK6) and never produces `failed`. `onMiss: fail` uses the period evaluation in 7.3.
 - **[U5]** The profile can change when a new version changes the schedule. History keeps the profile it was judged under (V2).
+- **[U6]** A version **stores** its `onMiss` and `trackStreak` when it is saved: the person's choice, or the default (U2) as it resolves at that moment. They are never worked out again later, so a change to the default rule or to `habitMaxPeriodDays` never re-judges a saved version. Data saved before this rule gets the default written in once, when it is loaded or imported. Example: "Pay rent, last day of the month" is saved as "waits until you do it"; if the habit cut-off later changes, its past months keep how they were judged. Changing the choice is an edit (V3): it applies from the next period.
 
 Section 8 describes the rules of each profile.
 
@@ -961,7 +962,7 @@ Decisions made while building this model, in the order they were settled. All ar
 
 | #   | Decision                                                                                                                            | Rules                     |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 23  | One item; its profile is derived, never chosen                                                                                      | U1 to U5                  |
+| 23  | One item; its profile label is never chosen, but its behaviour on a miss is, and is stored with the version                         | U1 to U6                  |
 | 24  | Dependencies, priority and calendar blocks exist but are off and hidden                                                             | SP1                       |
 | 25  | Engagement is an extension, not v1 or v2                                                                                            | SP4, 14                   |
 | 26  | Strength always falls on a miss; consequences are separate and opt-in                                                               | CQ1 to CQ3                |
