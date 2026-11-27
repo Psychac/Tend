@@ -177,23 +177,23 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 
 | ID  | Item                                                                                   | Status |
 | --- | -------------------------------------------------------------------------------------- | ------ |
-| N1  | Import screen `setState` after `await` without a `mounted` check                       | Open   |
-| N2  | Amount entry accepts 1e300 and decimals for "times"; ignores unreadable text silently  | Open   |
-| N3  | Device time zone read only at launch; rows tap with the occurrence from the last build | Open   |
-| N4  | 4-week grid always starts Monday                                                       | Open   |
+| N1  | Import screen `setState` after `await` without a `mounted` check                       | Fixed  |
+| N2  | Amount entry accepts 1e300 and decimals for "times"; ignores unreadable text silently  | Fixed  |
+| N3  | Device time zone read only at launch; rows tap with the occurrence from the last build | Fixed  |
+| N4  | 4-week grid always starts Monday                                                       | Fixed  |
 | N5  | Archived item: "bring it back from the undo message", but no way back after the toast  | Fixed  |
-| N6  | Sentences show ISO dates and drop the day for "every year" / "every N months"          | Open   |
-| N7  | Typed "daily" stored as seven weekdays, not every 1 day (S2)                           | Open   |
-| N8  | Database migrations do not receive the transaction                                     | Open   |
+| N6  | Sentences show ISO dates and drop the day for "every year" / "every N months"          | Fixed  |
+| N7  | Typed "daily" stored as seven weekdays, not every 1 day (S2)                           | Fixed  |
+| N8  | Database migrations do not receive the transaction                                     | Fixed  |
 
-- **N1** [import_screen.dart](../app/lib/ui/import_screen.dart): add `if (!mounted) return;` after each await.
-- **N2** [feedback.dart](../app/lib/ui/feedback.dart), [today_screen.dart](../app/lib/ui/today_screen.dart): whole numbers only for "times", a sane upper bound, and a message for unreadable text.
-- **N3** [main.dart](../app/lib/main.dart), [controller.dart](../app/lib/state/controller.dart): re-read the zone on resume; resolve the row's period at tap time, not from the last build.
-- **N4** [item_detail_screen.dart](../app/lib/ui/item_detail_screen.dart): start the grid and labels from the week-start setting.
+- **N1** [import_screen.dart](../app/lib/ui/import_screen.dart): add `if (!mounted) return;` after each await. **Done:** a `mounted` check after each await on the import screen.
+- **N2** [feedback.dart](../app/lib/ui/feedback.dart), [today_screen.dart](../app/lib/ui/today_screen.dart): whole numbers only for "times", a sane upper bound, and a message for unreadable text. **Done:** the amount sheet explains what is wrong: not a number, not more than 0, whole numbers only for counts, more than 100,000. A decimal comma is accepted. Tests: `amount_test.dart`.
+- **N3** [main.dart](../app/lib/main.dart), [controller.dart](../app/lib/state/controller.dart): re-read the zone on resume; resolve the row's period at tap time, not from the last build. **Done:** coming back to the app reads the device zone again (`setTimezone`); Done and skip re-read a view built before the day turned, keeping the row's period only if still open. Tests: `N3 …` in app `controller_test.dart`.
+- **N4** [item_detail_screen.dart](../app/lib/ui/item_detail_screen.dart): start the grid and labels from the week-start setting. **Done:** the grid starts on the week-start day, with labels in that order. Test: `N4 …` in `app_test.dart`.
 - **N5** Either keep archived items reachable (an "Archived" filter in Everything with Restore), or change the copy. **Done:** archived items appear under Everything's Archived filter and their page offers Restore (done with G5).
-- **N6** [sentence.dart](../packages/tend_domain/lib/src/sentence.dart): "Just once, by Tue 1 Dec"; "Every year on 14 Mar"; "Every 2 months on the 31st".
-- **N7** [typed_schedule.dart](../app/lib/ui/typed_schedule.dart): map "daily" to `Every(1, day)`.
-- **N8** [migrations.dart](../packages/tend_data/lib/src/migrations.dart): pass the transaction handle to `DataMigration.run`.
+- **N6** [sentence.dart](../packages/tend_domain/lib/src/sentence.dart): "Just once, by Tue 1 Dec"; "Every year on 14 Mar"; "Every 2 months on the 31st". **Done:** "Every year on 14 Mar", "Every 2 months on the 31st"; the one-off part came with G1. Tests in `views_test.dart`.
+- **N7** [typed_schedule.dart](../app/lib/ui/typed_schedule.dart): map "daily" to `Every(1, day)`. **Done:** typed "daily" and the "Every day" quick pick both store `Every(1, day)`, as the presets do. Opening Custom from "Every day" now starts on days.
+- **N8** [migrations.dart](../packages/tend_data/lib/src/migrations.dart): pass the transaction handle to `DataMigration.run`. **Done:** `DataMigration.run` and `saveVersion` receive the transaction's `SqlRunner`; the store records the version through it. Test: `N8 …` in `schema_test.dart`.
 
 ---
 
