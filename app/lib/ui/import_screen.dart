@@ -29,6 +29,7 @@ class _ImportScreenState extends State<ImportScreen> {
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
     if (data?.text != null) setState(() => _text.text = data!.text!);
   }
 
@@ -38,6 +39,7 @@ class _ImportScreenState extends State<ImportScreen> {
     try {
       text = await files.pickText();
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _error = true;
         _message = 'That file could not be read. Is it a Tend export?';
@@ -59,6 +61,7 @@ class _ImportScreenState extends State<ImportScreen> {
           ? ''
           : ' Ended ${r.pausesEnded} '
                 '${r.pausesEnded == 1 ? 'pause' : 'pauses'} sooner.';
+      if (!mounted) return;
       setState(() {
         _error = false;
         _message = !r.changedAnything
@@ -71,6 +74,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   '$ended';
       });
     } on FormatException catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = true;
         _message = e.message;
