@@ -331,6 +331,56 @@ class ImportResult {
   final List<Pause> endedPauses;
 }
 
+/// Points the undos and corrections in [kept] at the entries they mean here.
+///
+/// An entry in the file that was skipped because an entry with its
+/// idempotency key is already here (under another id, as when two devices
+/// wrote the same notification Done) is the same entry (E8). An undo or
+/// correction in the file that names it is retargeted to the one here, so
+/// the import is not refused for naming an entry that does not exist. An
+/// undo that would retract something already undone here is dropped.
+List<Entry> _retarget(
+  List<Entry> kept,
+  List<Entry> inFile,
+  List<Entry> here,
+) {
+  final keptIds = {for (final e in kept) e.id};
+  final hereIds = {for (final e in here) e.id};
+  final idByKey = <String, String>{
+    for (final e in here) e.idempotencyKey: e.id,
+  };
+  for (final e in kept) {
+    idByKey.putIfAbsent(e.idempotencyKey, () => e.id);
+  }
+  final alias = <String, String>{};
+  for (final e in inFile) {
+    if (keptIds.contains(e.id) || hereIds.contains(e.id)) continue;
+    final same = idByKey[e.idempotencyKey];
+    if (same != null && same != e.id) alias[e.id] = same;
+  }
+  if (alias.isEmpty) return kept;
+
+  final undone = {
+    for (final e in here)
+      if (e.op == EntryOp.void_ && e.voids != null) e.voids!,
+  };
+  final out = <Entry>[];
+  for (final e in kept) {
+    final voids = alias[e.voids] ?? e.voids;
+    final supersedes = alias[e.supersedes] ?? e.supersedes;
+    if (voids == e.voids && supersedes == e.supersedes) {
+      out.add(e);
+      if (e.op == EntryOp.void_ && voids != null) undone.add(voids);
+      continue;
+    }
+    if (e.op == EntryOp.void_ && voids != null && !undone.add(voids)) {
+      continue; // already undone here
+    }
+    out.add(Entry.fromRow({...e.toRow(), 'voids': voids, 'supersedes': supersedes}));
+  }
+  return out;
+}
+
 /// Reads an export (a decoded JSON value). Throws a [FormatException] with a
 /// message fit to show the person when the file cannot be used.
 ///
@@ -491,6 +541,20 @@ ImportResult importData(
     return out;
   }
 
+  final freshEntries = fresh(
+    'entries',
+    file.entries,
+    {for (final e in existing.entries) e.id},
+    (e) => e.id,
+    haveKeys: {for (final e in existing.entries) e.idempotencyKey},
+    keyOf: (e) => e.idempotencyKey,
+  );
+  final entries = _retarget(freshEntries, file.entries, existing.entries);
+  if (entries.length != freshEntries.length) {
+    added['entries'] = entries.length;
+    skipped['entries'] = file.entries.length - entries.length;
+  }
+
   final toAdd = TendBackup(
     categories: fresh('categories', file.categories, {
       for (final c in existing.categories) c.id,
@@ -507,14 +571,7 @@ ImportResult importData(
     events: fresh('events', file.events, {
       for (final e in existing.events) e.id,
     }, (e) => e.id),
-    entries: fresh(
-      'entries',
-      file.entries,
-      {for (final e in existing.entries) e.id},
-      (e) => e.id,
-      haveKeys: {for (final e in existing.entries) e.idempotencyKey},
-      keyOf: (e) => e.idempotencyKey,
-    ),
+    entries: entries,
     pauses: fresh('pauses', file.pauses, {
       for (final p in existing.pauses) p.id,
     }, (p) => p.id),

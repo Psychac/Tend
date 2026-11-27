@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
@@ -5,6 +7,9 @@ import 'package:test/test.dart';
 import 'sqlite_database.dart';
 
 LocalDate d(String iso) => LocalDate.parse(iso);
+
+/// An export as it reads back from its file.
+Object? jsonDecodeExport(Map<String, Object?> j) => jsonDecode(jsonEncode(j));
 final t0 = DateTime.utc(2026, 11, 17, 9);
 
 int _n = 0;
@@ -390,6 +395,27 @@ void main() {
         )).rule,
         'E4',
       );
+    });
+
+    test('G7 importing an undo of an entry here under another id saves', () async {
+      final (_, s) = await open();
+      await s.save(base(entries: [entry('a', 'i1', key: 'done-k')]));
+      final file = TendBackup(
+        items: [item('i1')],
+        versions: [version('i1')],
+        entries: [
+          entry('b', 'i1', key: 'done-k'),
+          entry('u', 'i1', op: EntryOp.void_, voids: 'b'),
+        ],
+      );
+      final here = await s.load();
+      final r = importData(
+        jsonDecodeExport(exportData(file, exportedAt: t0)),
+        existing: here,
+      );
+      await s.save(with_(here, entries: [...here.entries, ...r.toAdd.entries]));
+      final saved = await s.load();
+      expect(EntryLog(saved.entries).effective, isEmpty); // "a" is undone
     });
 
     test('E7 G6 an entry dated in the future is refused', () async {

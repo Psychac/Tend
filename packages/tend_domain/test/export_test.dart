@@ -575,6 +575,34 @@ void main() {
       expect(fails(viaText(exported(b: b))).message, contains('unknown item'));
     });
 
+    group('an undo for an entry that is here under another id (G7, E8)', () {
+      Entry undoOf(String id, String target) => Entry.fromRow({
+        ...entry(id, 'i1', vis: EntryVisibility.shared, op: EntryOp.void_).toRow(),
+        'voids': target,
+        'amount': null,
+      });
+      final here = TendBackup.of(items: [item('i1')], entries: [entry('a', 'i1', key: 'done-k')]);
+
+      test('is pointed at the entry here', () {
+        final file = TendBackup(entries: [entry('b', 'i1', key: 'done-k'), undoOf('u', 'b')]);
+        final r = importData(viaText(exported(b: file)), existing: here);
+        expect(r.toAdd.entries.map((e) => e.id), ['u']);
+        expect(r.toAdd.entries.single.voids, 'a');
+        expect(r.report.added['entries'], 1);
+      });
+
+      test('is dropped when that entry is already undone here', () {
+        final undone = TendBackup.of(
+          items: [item('i1')],
+          entries: [entry('a', 'i1', key: 'done-k'), undoOf('x', 'a')],
+        );
+        final file = TendBackup(entries: [entry('b', 'i1', key: 'done-k'), undoOf('u', 'b')]);
+        final r = importData(viaText(exported(b: file)), existing: undone);
+        expect(r.toAdd.entries, isEmpty);
+        expect(r.report.added['entries'], 0);
+      });
+    });
+
     test('G6 a version that is not valid refuses the file', () {
       final bad = ItemVersion(
         id: 'v-bad',
