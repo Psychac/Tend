@@ -28,7 +28,7 @@ class ItemDetailScreen extends StatelessWidget {
     final v = c.viewFor(item);
     final slots = v.version.schedule.slots;
     final t = context.type;
-    final dates = nextDates(v, count: 5);
+    final dates = c.nextDatesOf(v);
     final cover = c.coveringPause(item);
     final paused = cover != null;
     final canResume = cover != null && cover.itemId == item.id;

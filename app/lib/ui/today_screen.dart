@@ -122,7 +122,7 @@ class TodayScreen extends StatelessWidget {
       }
       children.add(
         _TodayRow(
-          key: ValueKey('row-${e.view.item.id}-${e.slot ?? ''}'),
+          key: ValueKey('row-${e.key}'),
           row: e,
           showHairline: !first,
         ),
@@ -188,7 +188,7 @@ class _TodayRow extends StatelessWidget {
     // Swipe right to finish, left to skip. The row never leaves on its own: the
     // action changes the data, and the list reacts. Release springs back first.
     return Dismissible(
-      key: ValueKey('today-${item.id}${row.slot == null ? '' : '-${row.slot}'}'),
+      key: ValueKey('today-${row.key}'),
       dismissThresholds: const {DismissDirection.horizontal: 0.35},
       background: swipeBackground(
         Alignment.centerLeft,

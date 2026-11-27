@@ -190,14 +190,17 @@ void main() {
     await c.addFromPreset(presets.firstWhere((p) => p.id == 'vacuum'));
     await tester.pumpAndSettle();
     final id = c.items.firstWhere((i) => i.name == 'Walk').id;
-    await tester.drag(find.byKey(ValueKey('today-$id')), const Offset(500, 0));
+    Finder rowOf(String itemId) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('today-$itemId|'),
+    );
+    await tester.drag(rowOf(id), const Offset(500, 0));
     await tester.pumpAndSettle();
     expect(c.entries.single.op, EntryOp.complete);
     expect(find.text('Undo'), findsOneWidget);
 
     final other = c.items.firstWhere((i) => i.name == 'Vacuum').id;
     await tester.drag(
-      find.byKey(ValueKey('today-$other')),
+      rowOf(other),
       const Offset(-500, 0),
     );
     await tester.pumpAndSettle();

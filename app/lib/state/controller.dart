@@ -204,6 +204,16 @@ class TendController extends ChangeNotifier {
     settings: _settings,
   );
 
+  /// The next dates [view]'s item is due, as evaluation sees them (DV2).
+  List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) => nextDates(
+    view,
+    count: count,
+    entries: _entriesOf(view.item),
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+  );
+
   List<Entry> _entriesOf(Item item) => [
     for (final e in entries)
       if (e.itemId == item.id) e,
@@ -257,6 +267,7 @@ class TendController extends ChangeNotifier {
         settings: _settings,
       ),
       count: count,
+      settings: _settings,
     );
   }
 

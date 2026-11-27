@@ -282,6 +282,49 @@ void main() {
       ]);
     });
 
+    test('DV2 F12 nextDates follows the week start setting', () {
+      final it = item(const Schedule(PeriodQuota(QuotaPeriod.week)), tracks: [count(3)], from: '2026-11-15');
+      final s = UserSettings(weekStart: DateTime.sunday);
+      final v = buildItemView(it, entries: const [], today: d('2026-11-26'), settings: s);
+      // Weeks run Sunday to Saturday and are due on Saturday.
+      expect(nextDates(v, count: 3, settings: s), [d('2026-11-28'), d('2026-12-05'), d('2026-12-12')]);
+    });
+
+    test('DV2 F12 a chore lists its next due and projects on from there', () {
+      final it = item(const Schedule(AfterCompletion(2, EveryUnit.week)), from: '2026-11-01');
+      final es = [en(it, EntryOp.complete, on: '2026-11-20')];
+      final v = view(it, '2026-11-26', entries: es);
+      expect(v.nextDue, d('2026-12-04'));
+      expect(nextDates(v, count: 3, entries: es), [d('2026-12-04'), d('2026-12-18'), d('2027-01-01')]);
+    });
+
+    test('DV2 F12 a moved occurrence shows on its new date', () {
+      final it = item(const Schedule(Weekdays({3})), from: '2026-11-01');
+      final move = OccurrenceOverride(
+        id: 'o',
+        itemId: it.id,
+        originalPeriodStart: d('2026-12-02'),
+        action: OverrideAction.move,
+        newDate: d('2026-12-03'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
+      final v = buildItemView(it, entries: const [], today: d('2026-11-26'), overrides: [move]);
+      expect(nextDates(v, count: 2, overrides: [move]), [d('2026-12-03'), d('2026-12-09')]);
+    });
+
+    test('DV2 F20 an open-ended pause shows no next date', () {
+      final it = item(const Schedule(Weekdays({1})));
+      final p = Pause(id: 'p', itemId: it.id, from: d('2026-11-01'), createdAt: t0, createdBy: 'u');
+      expect(view(it, '2026-11-17', pauses: [p]).nextDue, isNull);
+    });
+
+    test('DV2 F20 a dated pause skips the dates it covers', () {
+      final it = item(const Schedule(Weekdays({1})));
+      final p = Pause(id: 'p', itemId: it.id, from: d('2026-11-20'), to: d('2026-11-30'), createdAt: t0, createdBy: 'u');
+      expect(view(it, '2026-11-17', pauses: [p]).nextDue, d('2026-12-07'));
+    });
+
     test('L1 an archived item is flagged', () {
       final ev = ItemEvent(
         id: 'a',
@@ -442,6 +485,26 @@ void main() {
         entries: [en(it, EntryOp.add, amount: 1, slot: 'evening')],
       );
       expect(rows.map((r) => r.slot), ['morning']);
+    });
+
+    test('DV1 F14 a week still open in its grace day has its own row', () {
+      final it = item(const Schedule(PeriodQuota(QuotaPeriod.week)), tracks: [count(3)], from: '2026-11-09');
+      final es = [en(it, EntryOp.add, amount: 1, on: '2026-11-10'), en(it, EntryOp.add, amount: 1, on: '2026-11-12')];
+      // Monday 16 Nov: last week (2 of 3) is in its grace day; this week opened.
+      final rows = today([it], '2026-11-16', entries: es);
+      expect(rows, hasLength(2));
+      expect(rows.first.group, TodayGroup.overdue);
+      expect(rows.first.view.current!.occurrence.periodStart, d('2026-11-09'));
+      expect(rows.last.view.current!.occurrence.periodStart, d('2026-11-16'));
+      expect(rows.last.view.isOverdue, isFalse);
+      expect(rows.map((r) => r.key).toSet(), hasLength(2));
+    });
+
+    test('TK6 F14 Done on a collapsed overdue row goes to the oldest period', () {
+      final it = item(daily(), policy: const Policy(onMiss: OnMiss.overdue), from: '2026-11-10');
+      final row = today([it], '2026-11-16').single;
+      expect(row.view.current!.occurrence.periodStart, d('2026-11-10'));
+      expect(row.view.overdueCount, 6);
     });
 
     test('TK6 overdue occurrences of one item are one row with a count', () {

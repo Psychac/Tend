@@ -88,6 +88,33 @@ class ItemView {
   /// A finished one-off (it moves to the Done filter).
   final bool done;
 
+  /// This view acting on [period]: a Today row for one open period (DV1).
+  /// Done, skip and the status line then apply to that period.
+  ItemView withCurrent(
+    EvaluatedPeriod period, {
+    List<String> openSlots = const [],
+    int overdueCount = 0,
+    LocalDate? overdueSince,
+    Severity severity = Severity.none,
+  }) => ItemView(
+    item: item,
+    version: version,
+    info: info,
+    periods: periods,
+    current: period,
+    openSlots: openSlots,
+    overdueCount: overdueCount,
+    overdueSince: overdueSince,
+    severity: severity,
+    nextDue: nextDue,
+    lastDone: lastDone,
+    streak: streak,
+    daysSince: daysSince,
+    today: today,
+    archived: archived,
+    done: done,
+  );
+
   bool get isDue => current != null;
   bool get isOverdue => overdueCount > 0;
   PeriodResult? get result => current?.result;
@@ -142,16 +169,9 @@ ItemView buildItemView(
       .map((p) => p.occurrence.dueOn ?? p.occurrence.periodStart)
       .fold<LocalDate?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
 
-  var openSlots = const <String>[];
-  final track = mainTrack(version);
-  if (current != null && track != null && info.profile != Profile.task) {
-    openSlots = _openSlots(
-      current.occurrence,
-      version,
-      entriesForOccurrence(log, current.occurrence),
-      track,
-    );
-  }
+  final openSlots = current == null
+      ? const <String>[]
+      : _openSlotsOf(item, info, current, log);
 
   final streak = info.trackStreak
       ? streakOf([
@@ -197,6 +217,27 @@ LocalDate? _lastDone(Iterable<Entry> effective) {
     }
   }
   return last;
+}
+
+/// The open slots of [p] for an item due several times a day.
+List<String> _openSlotsOf(
+  Item item,
+  ProfileInfo info,
+  EvaluatedPeriod p,
+  EntryLog log,
+) {
+  final v = item.versions.firstWhere(
+    (x) => x.id == p.occurrence.versionId,
+    orElse: () => item.versions.first,
+  );
+  final track = mainTrack(v);
+  if (track == null || info.profile == Profile.task) return const [];
+  return _openSlots(
+    p.occurrence,
+    v,
+    entriesForOccurrence(log, p.occurrence),
+    track,
+  );
 }
 
 List<String> _openSlots(
@@ -261,54 +302,107 @@ LocalDate? _nextDue(
   Iterable<OccurrenceOverride> overrides,
   UserSettings s,
 ) {
-  final completions = _chain(effective);
-  for (final horizon in const [120, 800, 4000]) {
-    final os = occurrences(
-      itemId: item.id,
-      versions: item.versions,
-      from: today.addDays(1),
-      to: today.addDays(horizon),
-      overrides: overrides.toList(),
-      completions: completions,
-      weeks: s.weekGrid,
-    );
-    for (final o in os) {
-      if (o.periodStart.isAfter(today)) return displayDate(o);
-    }
-  }
-  return null;
+  final dates = _upcoming(
+    item,
+    effective,
+    today,
+    pauses,
+    overrides,
+    s,
+    count: 1,
+  );
+  return dates.isEmpty ? null : dates.first;
 }
 
-List<LocalDate> _chain(Iterable<Entry> effective) => ({
-  for (final e in effective)
-    if ((e.op == EntryOp.complete && e.subItemId == null) ||
-        e.op == EntryOp.skip)
-      e.occurredOn,
-}.toList()..sort());
+/// The next [count] dates after [today] something is due (DV2), from the
+/// same occurrences evaluation uses: the week start history, overrides and
+/// the chore chain (F12). A date inside a pause is left out, and an
+/// open-ended pause means nothing is due (F20). A chore is projected ahead
+/// as if each time is done on its due day.
+List<LocalDate> _upcoming(
+  Item item,
+  Iterable<Entry> effective,
+  LocalDate today,
+  Iterable<Pause> pauses,
+  Iterable<OccurrenceOverride> overrides,
+  UserSettings s, {
+  required int count,
+}) {
+  final mine = [
+    for (final p in pauses)
+      if (p.itemId == null || p.itemId == item.id) p,
+  ];
+  if (mine.any((p) => p.to == null && !p.from.isAfter(today))) return const [];
+  bool paused(LocalDate d) => mine.any((p) => p.covers(d));
+
+  final completions = chainDates(effective);
+  final firstStart = item.versions
+      .map((v) => v.effectiveFrom)
+      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final out = <LocalDate>[];
+  for (final horizon in const [120, 800, 4000]) {
+    final projected = [...completions];
+    final to = today.addDays(horizon);
+    // Each pass adds one projected completion for an open-ended chore period.
+    for (var pass = 0; pass <= count; pass++) {
+      final os = occurrences(
+        itemId: item.id,
+        versions: item.versions,
+        from: firstStart,
+        to: to,
+        overrides: overrides.toList(),
+        completions: projected,
+        weeks: s.weekGrid,
+      );
+      out
+        ..clear()
+        ..addAll([
+          for (final o in os)
+            if (o.periodStart.isAfter(today) && !paused(displayDate(o)))
+              displayDate(o),
+        ]);
+      final last = os.isEmpty ? null : os.last;
+      if (out.length >= count || last == null || last.periodEnd != null) break;
+      final due = last.dueOn ?? last.periodStart;
+      if (projected.contains(due)) break;
+      projected
+        ..add(due)
+        ..sort();
+    }
+    if (out.length >= count) break;
+  }
+  return out.take(count).toList();
+}
 
 /// The next [count] dates something is due: the current one first when open
 /// (UX 3.2).
-List<LocalDate> nextDates(ItemView view, {int count = 5}) {
-  final dates = <LocalDate>[];
-  if (view.current != null) dates.add(displayDate(view.current!.occurrence));
-  final from = view.today.addDays(1);
-  for (final horizon in const [120, 800, 4000]) {
-    final os = occurrences(
-      itemId: view.item.id,
-      versions: view.item.versions,
-      from: from,
-      to: view.today.addDays(horizon),
-    );
-    dates
-      ..clear()
-      ..addAll([
-        if (view.current != null) displayDate(view.current!.occurrence),
-        for (final o in os)
-          if (o.periodStart.isAfter(view.today)) displayDate(o),
-      ]);
-    if (dates.length >= count) break;
-  }
-  return dates.take(count).toList();
+List<LocalDate> nextDates(
+  ItemView view, {
+  int count = 5,
+  Iterable<Entry> entries = const [],
+  Iterable<Pause> pauses = const [],
+  Iterable<OccurrenceOverride> overrides = const [],
+  UserSettings? settings,
+}) {
+  final current = view.current;
+  final log = EntryLog([
+    for (final e in entries)
+      if (e.itemId == view.item.id) e,
+  ]);
+  final ahead = _upcoming(
+    view.item,
+    log.effective,
+    view.today,
+    pauses,
+    overrides,
+    settings ?? UserSettings(),
+    count: count,
+  );
+  return [
+    if (current != null) displayDate(current.occurrence),
+    for (final d in ahead)
+      if (current == null || d != displayDate(current.occurrence)) d,
+  ].take(count).toList();
 }
 
 // ---------------------------------------------------------------------------
@@ -336,6 +430,13 @@ class TodayRow {
   final Severity severity;
 
   bool get isOverdue => group == TodayGroup.overdue;
+
+  /// Unique among Today's rows: an item can have a row per open period and
+  /// per slot.
+  String get key {
+    final o = view.current?.occurrence.key.toIso() ?? '';
+    return '${view.item.id}|$o|${slot ?? ''}';
+  }
 }
 
 /// Whether a one-off has reached the day it should appear (DV1): from its
@@ -376,10 +477,29 @@ List<TodayRow> buildToday(
     );
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) continue;
 
-    if (v.isOverdue) {
+    // DV1: a row per open period. TK6: when a miss only goes overdue (a
+    // task, a chore, or onMiss: overdue), all of the item is one row, and
+    // its Done goes to the oldest overdue period. A habit's period still
+    // open in its grace days keeps its own row next to the current one.
+    final log = EntryLog(byItem[item.id] ?? const []);
+    final open = [
+      for (final p in v.periods)
+        if (p.result.state == PeriodState.open) p,
+    ];
+    final overdue = [
+      for (final p in open)
+        if (p.result.overdue) p,
+    ];
+    final collapse = v.info.onMiss == OnMiss.overdue;
+    if (overdue.isNotEmpty && collapse) {
       rows.add(
         TodayRow(
-          view: v,
+          view: v.withCurrent(
+            overdue.first,
+            overdueCount: v.overdueCount,
+            overdueSince: v.overdueSince,
+            severity: v.severity,
+          ),
           group: TodayGroup.overdue,
           overdueCount: v.overdueCount,
           overdueSince: v.overdueSince,
@@ -387,33 +507,76 @@ List<TodayRow> buildToday(
         ),
       );
       continue;
-    }
-    final slots = v.openSlots.isEmpty
-        ? [
-            if (v.current!.occurrence.slots.isNotEmpty)
-              v.current!.occurrence.slots.first,
-          ]
-        : v.openSlots;
-    if (slots.isEmpty) {
-      rows.add(
-        TodayRow(
-          view: v,
-          group: TodayGroup.anytime,
-          overdueCount: 0,
-          severity: Severity.none,
-        ),
-      );
     } else {
-      for (final slot in slots) {
+      for (final p in overdue) {
+        final since = p.occurrence.dueOn ?? p.occurrence.periodStart;
         rows.add(
           TodayRow(
-            view: v,
-            group: groupOfSlot(slot),
-            slot: v.openSlots.isEmpty ? null : slot,
+            view: v.withCurrent(
+              p,
+              openSlots: _openSlotsOf(item, v.info, p, log),
+              overdueCount: 1,
+              overdueSince: since,
+              severity: p.result.severity,
+            ),
+            group: TodayGroup.overdue,
+            overdueCount: 1,
+            overdueSince: since,
+            severity: p.result.severity,
+          ),
+        );
+      }
+    }
+
+    for (final p in open) {
+      if (p.result.overdue) continue;
+      final end = p.occurrence.periodEnd;
+      if (end != null && end.isBefore(today)) {
+        // Ended, but still open in its grace days: last chance to log it.
+        final since = p.occurrence.dueOn ?? end;
+        rows.add(
+          TodayRow(
+            view: v.withCurrent(
+              p,
+              openSlots: _openSlotsOf(item, v.info, p, log),
+              overdueCount: 1,
+              overdueSince: since,
+            ),
+            group: TodayGroup.overdue,
+            overdueCount: 1,
+            overdueSince: since,
+            severity: Severity.none,
+          ),
+        );
+        continue;
+      }
+      final pv = v.withCurrent(p, openSlots: _openSlotsOf(item, v.info, p, log));
+      final slots = pv.openSlots.isEmpty
+          ? [
+              if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first,
+            ]
+          : pv.openSlots;
+      if (slots.isEmpty) {
+        rows.add(
+          TodayRow(
+            view: pv,
+            group: TodayGroup.anytime,
             overdueCount: 0,
             severity: Severity.none,
           ),
         );
+      } else {
+        for (final slot in slots) {
+          rows.add(
+            TodayRow(
+              view: pv,
+              group: groupOfSlot(slot),
+              slot: pv.openSlots.isEmpty ? null : slot,
+              overdueCount: 0,
+              severity: Severity.none,
+            ),
+          );
+        }
       }
     }
   }
@@ -480,8 +643,12 @@ List<ItemView> buildEverything(
         ),
   ].where((v) => v.done == done).toList();
 
-  LocalDate? due(ItemView v) =>
-      v.current == null ? v.nextDue : displayDate(v.current!.occurrence);
+  // Overdue items sort by their oldest overdue date (F20).
+  LocalDate? due(ItemView v) => v.isOverdue
+      ? v.overdueSince
+      : v.current == null
+      ? v.nextDue
+      : displayDate(v.current!.occurrence);
   bool none(ItemView v) => v.version.schedule.rule is AsNeeded;
 
   views.sort((a, b) {

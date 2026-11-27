@@ -594,7 +594,7 @@ List<EvaluatedPeriod> evaluateItem({
     from: from,
     to: to,
     overrides: overrides,
-    completions: _chainDates(log.effective),
+    completions: chainDates(log.effective),
     weeks: s.weekGrid,
   );
 
@@ -627,7 +627,7 @@ LocalDate _farFuture() => LocalDate(9999, 12, 31);
 /// way of dropping this time (skip, cancel, and fail, which a chore treats
 /// as dropping it), since "not needed this time" restarts the interval from
 /// that date (CH4, S6). Without that, a dropped chore would have no next due.
-List<LocalDate> _chainDates(Iterable<Entry> effective) => ({
+List<LocalDate> chainDates(Iterable<Entry> effective) => ({
   for (final e in effective)
     if ((e.op == EntryOp.complete && e.subItemId == null) ||
         e.op == EntryOp.skip ||
