@@ -45,7 +45,7 @@ Item item(
         slots: const ['morning', '20:30'],
         excludedDates: [d('2026-12-25')],
       ),
-      policy: const Policy(graceDays: 1, onMiss: OnMiss.overdue),
+      policy: const Policy(graceDays: 1, onMiss: OnMiss.overdue, trackStreak: true),
       extra: const {'k': 'v'},
       createdAt: t0,
       createdBy: 'u1',
@@ -318,6 +318,23 @@ void main() {
         (j['integrity'] as Map<String, Object?>)['crc32'] = oldCrc;
         expect(importData(j).toAdd.entries, hasLength(3));
       });
+    });
+
+    test('U6 a version saved before behaviour was stored gets it on import', () {
+      final old = ItemVersion(
+        id: 'v-old',
+        itemId: 'i1',
+        effectiveFrom: d('2026-11-01'),
+        tracks: [Track.check()],
+        schedule: const Schedule(MonthDays({MonthDays.lastDay})),
+        createdAt: t0,
+        createdBy: 'u1',
+      );
+      final b = TendBackup(items: sample().items.where((i) => i.id == 'i1').toList(), versions: [old]);
+      final v = importData(viaText(exported(b: b))).toAdd.versions.single;
+      // The last day of each month recurs monthly: it waits until done (D1).
+      expect(v.policy.onMiss, OnMiss.overdue);
+      expect(v.policy.trackStreak, isFalse);
     });
 
     test('items come back with their versions, events and tags', () {

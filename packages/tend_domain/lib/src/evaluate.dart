@@ -69,14 +69,18 @@ int _stepDays(int n, EveryUnit u) => switch (u) {
 };
 
 /// Derives the profile and switches of [version] on [item] (4.3).
-ProfileInfo profileOf(Item item, ItemVersion version) {
+ProfileInfo profileOf(Item item, ItemVersion version) =>
+    profileFor(item.structure, version);
+
+/// [profileOf] for an item of [structure], before the item itself exists.
+ProfileInfo profileFor(Structure structure, ItemVersion version) {
   final policy = version.policy;
   final rule = version.schedule.rule;
 
   Profile profile;
-  if (item.structure == Structure.routine) {
+  if (structure == Structure.routine) {
     profile = Profile.routine;
-  } else if (item.structure == Structure.goal) {
+  } else if (structure == Structure.goal) {
     profile = Profile.goal;
   } else if (policy.behaviour != Behaviour.build) {
     profile = Profile.habit;
@@ -626,6 +630,31 @@ List<EvaluatedPeriod> evaluateItem({
 }
 
 LocalDate _farFuture() => LocalDate(9999, 12, 31);
+
+/// [version] with its behaviour written in (U6): `onMiss` and `trackStreak`
+/// set to what they resolve to now, so a later change to the default rule
+/// (U2, `habitMaxPeriodDays`) never re-judges its periods. A version that
+/// already has both set is returned as it is.
+ItemVersion frozenVersion(Structure structure, ItemVersion version) {
+  final p = version.policy;
+  if (p.onMiss != null && p.trackStreak != null) return version;
+  final info = profileFor(structure, version);
+  return ItemVersion(
+    id: version.id,
+    itemId: version.itemId,
+    effectiveFrom: version.effectiveFrom,
+    tracks: version.tracks,
+    schedule: version.schedule,
+    policy: Policy.fromJson({
+      ...p.toJson(),
+      'onMiss': info.onMiss.name,
+      'trackStreak': info.trackStreak,
+    }),
+    extra: version.extra,
+    createdAt: version.createdAt,
+    createdBy: version.createdBy,
+  );
+}
 
 /// The dates that anchor an `AfterCompletion` chain: completions, and every
 /// way of dropping this time (skip, cancel, and fail, which a chore treats

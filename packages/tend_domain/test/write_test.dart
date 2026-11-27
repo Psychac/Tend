@@ -849,6 +849,42 @@ void main() {
     });
   });
 
+  group('behaviour is stored with the version (U6)', () {
+    test('U6 a new item stores the default for its schedule', () {
+      final c = ctx();
+      final daily = make(c, dailySchedule(c)).version.policy;
+      expect(daily.onMiss, OnMiss.fail);
+      expect(daily.trackStreak, isTrue);
+      final monthly = make(c, const Schedule(MonthDays({MonthDays.lastDay}))).version.policy;
+      expect(monthly.onMiss, OnMiss.overdue);
+      expect(monthly.trackStreak, isFalse);
+    });
+
+    test('U6 a choice the person made is kept, not replaced by the default', () {
+      final c = ctx();
+      final v = make(
+        c,
+        const Schedule(MonthDays({MonthDays.lastDay})),
+        policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
+      ).version;
+      expect(v.policy.onMiss, OnMiss.fail);
+      expect(v.policy.trackStreak, isTrue);
+    });
+
+    test('U6 an edit stores the behaviour too', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final v = editVersion(
+        c,
+        n.item.copy(n.version),
+        schedule: const Schedule(MonthDays({1})),
+        policy: const Policy(),
+      ).require;
+      expect(v.policy.onMiss, OnMiss.overdue);
+      expect(v.policy.trackStreak, isFalse);
+    });
+  });
+
   group('editing (V1 to V3)', () {
     test('V3 daily to N times a week on a Wednesday: daily runs to the week end', () {
       final c = ctx(at: DateTime.utc(2026, 11, 18, 12));

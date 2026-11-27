@@ -1,6 +1,7 @@
 import 'local_date.dart';
 import 'core.dart';
 import 'entry.dart';
+import 'evaluate.dart';
 import 'item.dart';
 import 'measure.dart';
 import 'occurrences.dart';
@@ -510,6 +511,8 @@ WriteResult<NewItem> createItem(
   final zone = timezone ?? ctx.settings.homeTimezone ?? ctx.deviceZone;
   final today = ctx.todayFor(zone);
   final itemId = ctx.newId();
+  // U6: the behaviour is stored with the version, not worked out later.
+  ItemVersion frozen(ItemVersion v) => frozenVersion(structure, v);
   final version = ItemVersion(
     id: ctx.newId(),
     itemId: itemId,
@@ -528,7 +531,7 @@ WriteResult<NewItem> createItem(
   final issues = [
     if (name.trim().isEmpty)
       const ValidationIssue('4.1', 'An item needs a name'),
-    ...validateVersion(version),
+    ...validateVersion(frozen(version)),
   ];
   if (issues.isNotEmpty) return WriteResult.refused(issues);
   return WriteResult.ok(
@@ -545,7 +548,7 @@ WriteResult<NewItem> createItem(
         createdAt: ctx.now,
         presetId: presetId,
       ),
-      version,
+      frozen(version),
     ),
   );
 }
@@ -603,6 +606,8 @@ WriteResult<ItemVersion> editVersion(
     createdAt: ctx.now,
     createdBy: ctx.userId,
   );
-  final issues = validateVersion(version);
-  return issues.isEmpty ? WriteResult.ok(version) : WriteResult.refused(issues);
+  // U6: the behaviour is stored with the version, not worked out later.
+  final saved = frozenVersion(item.structure, version);
+  final issues = validateVersion(saved);
+  return issues.isEmpty ? WriteResult.ok(saved) : WriteResult.refused(issues);
 }

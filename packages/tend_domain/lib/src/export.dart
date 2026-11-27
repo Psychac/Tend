@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'core.dart';
 import 'crc32.dart';
 import 'entry.dart';
+import 'evaluate.dart';
 import 'item.dart';
 import 'organization.dart';
 import 'reminder.dart';
@@ -71,6 +72,41 @@ class TendBackup {
   );
 
   /// The items with their versions and events put back.
+  /// This data with every version's behaviour written in (U6): versions
+  /// saved before it was stored get what it resolves to now, once. Returns
+  /// this same object when nothing needed filling.
+  ///
+  /// [structures] names the structure of items not in [items] (an import's
+  /// versions for items already here).
+  TendBackup withFrozenBehaviour({Map<String, Structure> structures = const {}}) {
+    final structureOf = {
+      ...structures,
+      for (final i in items) i.id: i.structure,
+    };
+    var changed = false;
+    final next = [
+      for (final v in versions)
+        () {
+          final f = frozenVersion(structureOf[v.itemId] ?? Structure.simple, v);
+          if (!identical(f, v)) changed = true;
+          return f;
+        }(),
+    ];
+    if (!changed) return this;
+    return TendBackup(
+      categories: categories,
+      tags: tags,
+      items: items,
+      versions: next,
+      events: events,
+      entries: entries,
+      pauses: pauses,
+      overrides: overrides,
+      reminders: reminders,
+      settings: settings,
+    );
+  }
+
   List<Item> get assembledItems => [
     for (final i in items)
       Item(
@@ -597,7 +633,10 @@ ImportResult importData(
   }
 
   return ImportResult(
-    toAdd,
+    // U6: versions from older files get their behaviour written in.
+    toAdd.withFrozenBehaviour(
+      structures: {for (final i in existing.items) i.id: i.structure},
+    ),
     ImportReport(added: added, skipped: skipped, pausesEnded: ended.length),
     endedPauses: ended.values.toList(),
   );
