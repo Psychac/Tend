@@ -133,6 +133,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - An item due several times a day that is only checked counts to the number of slots, one tap per slot, judged per slot (spec section 16, S9).
 - Reminder `repeat` is `{everyMinutes, times}` and `snooze` is `{minutes}`; a snooze is a `snooze` entry whose time is when the reminder returns.
 - A `defaultReminderTime` setting (09:00) is used when a reminder needs a time and the item has no slot.
+- A chore is "due soon" from `warnBefore` days before it is due, read from the version's extra; the default is 7 days (from the air-filter worked example, spec section 16).
 
 ### Done
 

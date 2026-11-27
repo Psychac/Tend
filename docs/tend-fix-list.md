@@ -155,21 +155,21 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 
 | ID  | Item                                                                     | Status |
 | --- | ------------------------------------------------------------------------ | ------ |
-| G1  | No way to create a one-off ("Just once")                                 | Open   |
-| G2  | Shareable export includes notes                                          | Open   |
-| G3  | Double tap writes two entries; double undo accepted                      | Part   |
-| G4  | Chore states ok, dueSoon, due and warnBefore missing; FP3 warning        | Open   |
-| G5  | Item Export, Everything filters and Done filter missing; "entries" shown | Open   |
-| G6  | Store skips entry validation; import skips version validation            | Open   |
-| G7  | A partial import can be refused whole                                    | Open   |
+| G1  | No way to create a one-off ("Just once")                                 | Fixed  |
+| G2  | Shareable export includes notes                                          | Fixed  |
+| G3  | Double tap writes two entries; double undo accepted                      | Fixed  |
+| G4  | Chore states ok, dueSoon, due and warnBefore missing; FP3 warning        | Fixed  |
+| G5  | Item Export, Everything filters and Done filter missing; "entries" shown | Fixed  |
+| G6  | Store skips entry validation; import skips version validation            | Fixed  |
+| G7  | A partial import can be refused whole                                    | Fixed  |
 
-- **G1** UX 3.3: "Just once" is a quick pick with an optional due date. Neither the quick picks nor the Custom sheet offer it, yet Settings offers "One-off things show up". **Fix:** add the quick pick and a date field; the domain side (one-off lead time) exists.
-- **G2** Rule PV1 (notes always private), TX53. `includePrivate: false` keeps entry `note` and item `notes`. Confirmed. **Fix:** strip both in the shareable export; add a test.
-- **G3** (domain half done: a second undo of the same entry is refused at write time. The store still accepts it on purpose, since two phones can each undo offline once sync exists.) Rules E8, TX32. The app never passes an idempotency key, so each tap makes a fresh one; `undoEntry` takes no key; validation accepts a second void of an entry that is already voided (confirmed). **Fix:** refuse voiding an already-void entry in the domain and in `TendDataStore`; derive a key per row tap (item, period, slot, tap time to the second) so a double tap is one entry; give undo a key.
-- **G4** Rule CH2: no `ok` / `dueSoon` / `due` chore status and no `warnBefore` anywhere; a test group is labelled CH2 but does not test them. Rule FP3: an entry whose period no longer exists is ignored but no warning is surfaced. **Fix:** add the status and the setting, show "due soon" in the status line, surface FP3 in the item view.
-- **G5** UX 3.2: item detail has Edit, Pause, Archive and **Export**; Everything has search **and simple filters**, with done one-offs under a **Done** filter. The Import report says "Added 2 things and 5 entries", but UX section 7 never shows "entry". **Fix:** add the item export, the filters, and plain words in the report ("5 times logged").
-- **G6** `TendDataStore._check` does not run `validateEntry`, so a future-dated entry (E7) or an out-of-range rating (RT1) saves. `importData` never calls `validateVersion` although its doc comment says it does. **Fix:** run both.
-- **G7** Import skips an entry whose idempotency key is already here (with a different id), then adds a void from the file that points at the skipped id, and the store refuses the whole import. Becomes likely once notification Done keys exist. Read. **Fix:** map the skipped id to the local one and retarget (or drop) voids that point at it.
+- **G1** UX 3.3: "Just once" is a quick pick with an optional due date. Neither the quick picks nor the Custom sheet offer it, yet Settings offers "One-off things show up". **Fix:** add the quick pick and a date field; the domain side (one-off lead time) exists. **Done:** a "Just once" chip next to the three quick picks, with an optional due date (UX 3.3). The sentence reads "Just once, by Tue 1 Dec" (part of N6). Tests: `G1 …` in app `app_test.dart`.
+- **G2** Rule PV1 (notes always private), TX53. `includePrivate: false` keeps entry `note` and item `notes`. Confirmed. **Fix:** strip both in the shareable export; add a test. **Done:** the shareable export blanks entry notes, item notes and the amounts of rating tracks. Tests: `PV1 …` in `export_test.dart`.
+- **G3** (domain half done: a second undo of the same entry is refused at write time. The store still accepts it on purpose, since two phones can each undo offline once sync exists.) Rules E8, TX32. The app never passes an idempotency key, so each tap makes a fresh one; `undoEntry` takes no key; validation accepts a second void of an entry that is already voided (confirmed). **Fix:** refuse voiding an already-void entry in the domain and in `TendDataStore`; derive a key per row tap (item, period, slot, tap time to the second) so a double tap is one entry; give undo a key. **Done:** app half: a second tap on the same row within 400 ms writes nothing (a deliberate "+1" later still counts), and the controller drops any entry whose idempotency key is already stored. Test: `E8 G3 …` in app `controller_test.dart`.
+- **G4** Rule CH2: no `ok` / `dueSoon` / `due` chore status and no `warnBefore` anywhere; a test group is labelled CH2 but does not test them. Rule FP3: an entry whose period no longer exists is ignored but no warning is surfaced. **Fix:** add the status and the setting, show "due soon" in the status line, surface FP3 in the item view. **Done:** chores have `ChoreStatus` ok / dueSoon / due / overdue; `warnBefore` is read from the version's extra, default 7 days (ASSUMED, from the air-filter example). The status line says "Due soon, Sat 30 May" or "Due today". FP3: the item view counts logs for days no longer on the schedule and the item page says so. Tests: `chore status (CH2)` and `FP3 …` in `views_test.dart`.
+- **G5** UX 3.2: item detail has Edit, Pause, Archive and **Export**; Everything has search **and simple filters**, with done one-offs under a **Done** filter. The Import report says "Added 2 things and 5 entries", but UX section 7 never shows "entry". **Fix:** add the item export, the filters, and plain words in the report ("5 times logged"). **Done:** the item page has Export (that item alone, importable like any export); Everything has All, Due now, Done and Archived filters; the import report says "times done" and "The rest was already here". Tests: `G5 …` in app tests.
+- **G6** `TendDataStore._check` does not run `validateEntry`, so a future-dated entry (E7) or an out-of-range rating (RT1) saves. `importData` never calls `validateVersion` although its doc comment says it does. **Fix:** run both. **Done:** the store runs `validateEntry` on new entries against the version in effect on their day (E5 and E8 stay with its own whole-state checks; two undos of one entry stay allowed for offline sync). With no zone database, "today" is the date in UTC+14. Import refuses a file with a version that is not valid. Tests: `… G6 …` in `store_test.dart` and `export_test.dart`.
+- **G7** Import skips an entry whose idempotency key is already here (with a different id), then adds a void from the file that points at the skipped id, and the store refuses the whole import. Becomes likely once notification Done keys exist. Read. **Fix:** map the skipped id to the local one and retarget (or drop) voids that point at it. **Done:** an undo or correction in the file that names an entry skipped for its key is retargeted to the entry here; an undo of something already undone here is dropped. Tests: `an undo for an entry that is here under another id` in `export_test.dart`, `G7 …` in `store_test.dart`.
 
 ---
 
@@ -181,7 +181,7 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 | N2  | Amount entry accepts 1e300 and decimals for "times"; ignores unreadable text silently  | Open   |
 | N3  | Device time zone read only at launch; rows tap with the occurrence from the last build | Open   |
 | N4  | 4-week grid always starts Monday                                                       | Open   |
-| N5  | Archived item: "bring it back from the undo message", but no way back after the toast  | Open   |
+| N5  | Archived item: "bring it back from the undo message", but no way back after the toast  | Fixed  |
 | N6  | Sentences show ISO dates and drop the day for "every year" / "every N months"          | Open   |
 | N7  | Typed "daily" stored as seven weekdays, not every 1 day (S2)                           | Open   |
 | N8  | Database migrations do not receive the transaction                                     | Open   |
@@ -190,7 +190,7 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 - **N2** [feedback.dart](../app/lib/ui/feedback.dart), [today_screen.dart](../app/lib/ui/today_screen.dart): whole numbers only for "times", a sane upper bound, and a message for unreadable text.
 - **N3** [main.dart](../app/lib/main.dart), [controller.dart](../app/lib/state/controller.dart): re-read the zone on resume; resolve the row's period at tap time, not from the last build.
 - **N4** [item_detail_screen.dart](../app/lib/ui/item_detail_screen.dart): start the grid and labels from the week-start setting.
-- **N5** Either keep archived items reachable (an "Archived" filter in Everything with Restore), or change the copy.
+- **N5** Either keep archived items reachable (an "Archived" filter in Everything with Restore), or change the copy. **Done:** archived items appear under Everything's Archived filter and their page offers Restore (done with G5).
 - **N6** [sentence.dart](../packages/tend_domain/lib/src/sentence.dart): "Just once, by Tue 1 Dec"; "Every year on 14 Mar"; "Every 2 months on the 31st".
 - **N7** [typed_schedule.dart](../app/lib/ui/typed_schedule.dart): map "daily" to `Every(1, day)`.
 - **N8** [migrations.dart](../packages/tend_data/lib/src/migrations.dart): pass the transaction handle to `DataMigration.run`.
