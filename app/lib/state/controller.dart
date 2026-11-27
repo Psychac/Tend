@@ -98,8 +98,14 @@ class TendController extends ChangeNotifier {
   /// Reads storage. A failed read sets [loadFailed] and blocks writes;
   /// calling it again retries.
   Future<void> load() async {
+    TendBackup? filled;
     try {
-      _setData(await store.load());
+      final data = await store.load();
+      // U6: versions saved before behaviour was stored get it written in,
+      // once; saved below so it is not worked out again.
+      final next = data.withFrozenBehaviour();
+      if (!identical(next, data)) filled = next;
+      _setData(next);
       loadFailed = false;
     } catch (_) {
       loadFailed = true;
@@ -107,6 +113,7 @@ class TendController extends ChangeNotifier {
     _lastToday = today;
     loaded = true;
     notifyListeners();
+    if (filled != null) await _write(filled);
   }
 
   void _setData(TendBackup data) {
@@ -429,14 +436,30 @@ class TendController extends ChangeNotifier {
   }) async {
     final item = itemById(given.id) ?? given;
     final current = currentVersion(item, today);
+    // U6: compare the policy as it would be saved, behaviour written in.
+    final wouldSave = policy == null
+        ? null
+        : frozenVersion(
+            item.structure,
+            ItemVersion(
+              id: 'draft',
+              itemId: item.id,
+              effectiveFrom: today,
+              tracks: tracks ?? current.tracks,
+              schedule: schedule,
+              policy: policy,
+              createdAt: now,
+              createdBy: userId,
+            ),
+          ).policy;
     final changed =
         jsonEncode(schedule.toJson()) !=
             jsonEncode(current.schedule.toJson()) ||
         (tracks != null &&
             jsonEncode([for (final t in tracks) t.toJson()]) !=
                 jsonEncode([for (final t in current.tracks) t.toJson()])) ||
-        (policy != null &&
-            jsonEncode(policy.toJson()) != jsonEncode(current.policy.toJson()));
+        (wouldSave != null &&
+            jsonEncode(wouldSave.toJson()) != jsonEncode(current.policy.toJson()));
 
     ItemVersion? version;
     if (changed) {

@@ -355,6 +355,38 @@ void main() {
       expect(c.everything.map((v) => v.item.name), ['Walk']);
     });
 
+    test('U6 loading fills in the behaviour of older versions, once', () async {
+      final first = await make();
+      final item = await first.addFromPreset(preset('walk'));
+      // Strip the stored behaviour, as data saved before U6 looks.
+      final data = importData(jsonDecode(first.exportJson())).toAdd;
+      final bare = TendBackup(
+        items: data.items,
+        versions: [
+          for (final v in data.versions)
+            ItemVersion(
+              id: v.id,
+              itemId: v.itemId,
+              effectiveFrom: v.effectiveFrom,
+              tracks: v.tracks,
+              schedule: v.schedule,
+              createdAt: v.createdAt,
+              createdBy: v.createdBy,
+            ),
+        ],
+        reminders: data.reminders,
+      );
+      expect(bare.versions.single.policy.onMiss, isNull);
+      final store = _Counting(bare);
+      final c = await make(store: store);
+      final v = c.itemById(item.id)!.versions.single;
+      expect(v.policy.onMiss, OnMiss.fail); // a daily walk counts as missed
+      expect(v.policy.trackStreak, isTrue);
+      expect(store.saves, 1); // written back once
+      await make(store: store);
+      expect(store.saves, 1); // nothing left to fill
+    });
+
     test('N3 a new device zone moves Today', () async {
       // 20:00 UTC on Tue 17 Nov is already Wed 18 Nov in Kolkata.
       final c = await make(clock: () => DateTime.utc(2026, 11, 17, 20));
@@ -468,6 +500,17 @@ void main() {
       expect(c.previewDates(const Schedule(Weekdays({}))), isEmpty);
     });
   });
+}
+
+class _Counting extends MemoryStore {
+  _Counting(super.data);
+  int saves = 0;
+
+  @override
+  Future<void> save(TendBackup data) async {
+    saves++;
+    return super.save(data);
+  }
 }
 
 class _Damaged extends MemoryStore {

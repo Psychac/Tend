@@ -203,6 +203,42 @@ void main() {
     expect(find.byKey(const ValueKey('grid-2026-10-24')), findsNothing);
   });
 
+  testWidgets('D1 U6 "If you miss one" starts on the default and can be changed', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Pay rent');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('typed-schedule')), 'monthly');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+    // Monthly: by default it waits until done.
+    expect(find.text('No streak. It stays on Today as overdue until done.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('miss-fail')));
+    await tester.tap(find.byKey(const ValueKey('miss-fail')));
+    await tester.pumpAndSettle();
+    expect(find.text('Keeps a streak. A missed one counts against it.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    final p = c.items.single.versions.single.policy;
+    expect(p.onMiss, OnMiss.fail);
+    expect(p.trackStreak, isTrue);
+  });
+
+  testWidgets('D1 a schedule counted from the last time has no miss choice', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Call the plumber');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('just-once')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('miss-fail')), findsNothing);
+  });
+
   testWidgets('Everything lists items and searches', (tester) async {
     final c = await pumpApp(tester);
     await c.addFromPreset(presets.firstWhere((p) => p.id == 'vacuum'));

@@ -39,6 +39,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
   /// the count is unchanged, so details the screen does not show (counting
   /// days, not taps, for the gym preset) survive an edit.
   Track? _baseQuotaTrack;
+
+  /// "If you miss one" (U3, U6): what the person picked on this screen, or
+  /// what the item had when it was opened. Null means the default for the
+  /// schedule (D1: by how often it recurs).
+  OnMiss? _miss;
+
+  /// The schedule the loaded choice belongs to. If the person picks another
+  /// schedule without touching the choice, the new schedule's default
+  /// applies, since the old one was chosen for a different rhythm.
+  String? _missFor;
   bool _loaded = false;
 
   @override
@@ -55,6 +65,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _basePolicy = v.policy;
       _grace.text = v.policy.graceDays?.toString() ?? '';
       _loadDefinition(v.schedule.rule, v.tracks);
+      _miss = v.policy.onMiss;
+      _missFor = _when!.sentence;
     }
   }
 
@@ -170,8 +182,47 @@ class _AddItemScreenState extends State<AddItemScreen> {
   /// The policy: the base one with this screen's grace days, and per-slot
   /// evaluation when each slot is its own tap and the target splits evenly
   /// (spec S9).
+  /// Whether "If you miss one" applies: not for a one-off, a schedule counted
+  /// from when it was last done (it always waits, CH1), or no schedule.
+  bool _missApplies(When w) =>
+      w.rule is! OneTime && w.rule is! AfterCompletion && w.rule is! AsNeeded;
+
+  /// What a miss does when the person has not chosen: the default for this
+  /// schedule (U2, D1).
+  OnMiss _defaultMiss(When w) {
+    final json = {..._basePolicy.toJson()}
+      ..remove('onMiss')
+      ..remove('trackStreak');
+    final draft = ItemVersion(
+      id: 'draft',
+      itemId: 'draft',
+      effectiveFrom: TendScope.of(context).today,
+      tracks: _tracks(w),
+      schedule: _schedule(w),
+      policy: Policy.fromJson(json),
+      createdAt: DateTime.utc(2000),
+      createdBy: 'draft',
+    );
+    return profileFor(widget.existing?.structure ?? Structure.simple, draft).onMiss;
+  }
+
+  /// The choice shown and saved for [w].
+  OnMiss _missOf(When w) =>
+      (_missFor == null || _missFor == w.sentence ? _miss : null) ?? _defaultMiss(w);
+
   Policy _policy(When w) {
     final json = {..._basePolicy.toJson()};
+    // U6: the behaviour is saved with the version. One choice on screen sets
+    // both switches: missed with a streak, or waiting with none.
+    if (_missApplies(w)) {
+      final miss = _missOf(w);
+      json['onMiss'] = miss.name;
+      json['trackStreak'] = miss == OnMiss.fail;
+    } else {
+      json
+        ..remove('onMiss')
+        ..remove('trackStreak');
+    }
     final grace = int.tryParse(_grace.text);
     if (grace == null) {
       json.remove('graceDays');
@@ -330,6 +381,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       _name.text = p.name;
                       _count = false;
                       _loadDefinition(def.schedule.rule, def.tracks);
+                      _miss = def.policy.onMiss;
+                      _missFor = _miss == null ? null : _when!.sentence;
                     }),
                   ),
               ],
@@ -506,6 +559,48 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     hintText: '${defaultGraceDays(approxPeriodDays(when.rule))}',
                   ),
                 ),
+                if (_missApplies(when)) ...[
+                  const SizedBox(height: Space.x16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('If you miss one', style: t.body),
+                  ),
+                  const SizedBox(height: Space.x4),
+                  Wrap(
+                    spacing: Space.x8,
+                    runSpacing: Space.x4,
+                    children: [
+                      TendChip(
+                        key: const ValueKey('miss-fail'),
+                        label: 'It counts as missed',
+                        selected: _missOf(when) == OnMiss.fail,
+                        onTap: () => setState(() {
+                          _miss = OnMiss.fail;
+                          _missFor = when.sentence;
+                        }),
+                      ),
+                      TendChip(
+                        key: const ValueKey('miss-overdue'),
+                        label: 'It waits until you do it',
+                        selected: _missOf(when) == OnMiss.overdue,
+                        onTap: () => setState(() {
+                          _miss = OnMiss.overdue;
+                          _missFor = when.sentence;
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.x4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _missOf(when) == OnMiss.fail
+                          ? 'Keeps a streak. A missed one counts against it.'
+                          : 'No streak. It stays on Today as overdue until done.',
+                      style: t.subhead,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: Space.x8),
               ],
             ),
