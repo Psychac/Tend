@@ -206,6 +206,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
     return profileFor(widget.existing?.structure ?? Structure.simple, draft).onMiss;
   }
 
+  /// Whether the item waits until done, so "While paused" applies (L2b): a
+  /// one-off or a chore always waits; a calendar schedule only when "If you
+  /// miss one" is "It waits until you do it"; "Just log" never does.
+  bool _waits(When w) =>
+      w.rule is! AsNeeded &&
+      (!_missApplies(w) || _missOf(w) == OnMiss.overdue);
+
   /// The choice shown and saved for [w].
   OnMiss _missOf(When w) =>
       (_missFor == null || _missFor == w.sentence ? _miss : null) ?? _defaultMiss(w);
@@ -600,6 +607,49 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       _missOf(when) == OnMiss.fail
                           ? 'Keeps a streak. A missed one counts against it.'
                           : 'No streak. It stays on Today as overdue until done.',
+                      style: t.subhead,
+                    ),
+                  ),
+                ],
+                if (_waits(when)) ...[
+                  const SizedBox(height: Space.x16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('While paused', style: t.body),
+                  ),
+                  const SizedBox(height: Space.x4),
+                  Wrap(
+                    spacing: Space.x8,
+                    runSpacing: Space.x4,
+                    children: [
+                      for (final (value, key, label) in const [
+                        (PauseLateness.waits, 'paused-waits', 'Waits for me'),
+                        (
+                          PauseLateness.keepsDeadline,
+                          'paused-deadline',
+                          'Keeps its deadline',
+                        ),
+                      ])
+                        TendChip(
+                          key: ValueKey(key),
+                          label: label,
+                          selected: _basePolicy.pauseLateness == value,
+                          onTap: () => setState(() {
+                            _basePolicy = Policy.fromJson({
+                              ..._basePolicy.toJson(),
+                              'pauseLateness': value.name,
+                            });
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.x4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _basePolicy.pauseLateness == PauseLateness.waits
+                          ? 'Days you are paused do not count as late.'
+                          : 'Lateness counts from the real due date, pause or not.',
                       style: t.subhead,
                     ),
                   ),

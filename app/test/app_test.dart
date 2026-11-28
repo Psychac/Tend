@@ -226,6 +226,47 @@ void main() {
     expect(p.trackStreak, isTrue);
   });
 
+  testWidgets('L2b "While paused" shows only while it waits, and is saved', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Pay rent');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('typed-schedule')), 'monthly');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+    // Monthly waits by default, so the choice shows, on "Waits for me".
+    expect(find.text('Days you are paused do not count as late.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('miss-fail')));
+    await tester.tap(find.byKey(const ValueKey('miss-fail')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('paused-deadline')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('miss-overdue')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('paused-deadline')));
+    await tester.tap(find.byKey(const ValueKey('paused-deadline')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save')));
+    await tester.pumpAndSettle();
+    final p = c.items.single.versions.single.policy;
+    expect(p.onMiss, OnMiss.overdue);
+    expect(p.pauseLateness, PauseLateness.keepsDeadline);
+  });
+
+  testWidgets('L2b a one-off offers "While paused"', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Add your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Renew passport');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('just-once')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('paused-waits')), findsOneWidget);
+  });
+
   testWidgets('D1 a schedule counted from the last time has no miss choice', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
