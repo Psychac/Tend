@@ -365,7 +365,7 @@ The rules are domain spec 12.4, tested as in section 12.
 | Together copies                                        | No conflict possible: each person writes only to their own copy              |
 | Clock skew                                             | Order `(recorded_at, device_id, id)` (SY6, TX6)                              |
 | Period boundaries                                      | Item zone (SY5, T5)                                                          |
-| Pause end set twice                                    | Set-once; the first wins (TX29)                                              |
+| Pause end set twice                                    | L4: the end only moves earlier; the earliest wins (TX29)                     |
 
 ### 9.3 Accounts and the local-to-account move
 

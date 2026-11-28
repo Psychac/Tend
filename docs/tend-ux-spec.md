@@ -67,7 +67,7 @@ All items sorted by next due, with search. Tapping opens the item detail: the sc
    - Typing works for the same kinds: "last day of the month", "15th of each month", "first Monday", "every year on 4 March".
    - Show a live preview of the next 4 to 5 dates.
 3. **Time of day** (visible, not under More options): **Anytime** (default), **Morning**, **Afternoon**, **Evening**, and **+ Specific time**. On daily and weekday schedules more than one can be chosen ("Morning and evening", or 8:00 am and 8:30 pm).
-4. **Save.** Everything else goes under **More options**: count target and unit, grace days, **If you miss one** ("It counts as missed", which keeps a streak, or "It waits until you do it", which shows as overdue until done; it starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log"), minimum version (after v1), reminders, and any other setting from domain spec section 4.6.
+4. **Save.** Everything else goes under **More options**: count target and unit, grace days, **If you miss one** ("It counts as missed", which keeps a streak, or "It waits until you do it", which shows as overdue until done; it starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log"), **While paused** ("Waits for me", the default: days in a pause are not counted as late; or "Keeps its deadline": lateness counts from the real due date; shown only when the item waits until done, domain spec L2b), minimum version (after v1), reminders, and any other setting from domain spec section 4.6.
 
 "Just once" is a quick pick for a one-off, with an optional due date. For shared items, "Who's it for?" is not asked for solo items.
 
