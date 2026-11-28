@@ -19,6 +19,11 @@ enum OnMiss { fail, overdue }
 /// What overdue severity is measured in (S4a).
 enum SeverityBasis { daysLate, occurrences }
 
+/// Whether days in a pause count as days late (L2b): `waits` leaves them
+/// out, `keepsDeadline` counts from the real due date. Either way a pause
+/// hides the item while it lasts.
+enum PauseLateness { waits, keepsDeadline }
+
 /// Everything in an item version that changes how a period is judged
 /// (4.6). Changing any of it is a new version, never a rewrite (V1).
 ///
@@ -39,6 +44,7 @@ class Policy with JsonEquality {
     this.trackStreak,
     this.severityBasis = SeverityBasis.daysLate,
     this.severityThresholds = const [1, 3, 7, 14],
+    this.pauseLateness = PauseLateness.waits,
   });
 
   final Behaviour behaviour;
@@ -67,6 +73,9 @@ class Policy with JsonEquality {
 
   /// Four thresholds for mild, elevated, high and critical (S4a).
   final List<int> severityThresholds;
+
+  /// Whether paused days count as days late (L2b).
+  final PauseLateness pauseLateness;
 
   factory Policy.fromJson(Map<String, Object?> json) => Policy(
     behaviour: enumByName(
@@ -109,6 +118,11 @@ class Policy with JsonEquality {
               const [1, 3, 7, 14]))
         t as int,
     ],
+    pauseLateness: enumByName(
+      PauseLateness.values,
+      json['pauseLateness'] ?? 'waits',
+      'pause lateness',
+    ),
   );
 
   @override
@@ -126,5 +140,6 @@ class Policy with JsonEquality {
     if (trackStreak != null) 'trackStreak': trackStreak,
     'severityBasis': severityBasis.name,
     'severityThresholds': severityThresholds,
+    'pauseLateness': pauseLateness.name,
   };
 }

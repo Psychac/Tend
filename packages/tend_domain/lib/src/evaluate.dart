@@ -343,13 +343,15 @@ PeriodResult evaluatePeriod({
   // L2 judges a period by its last day. An open-ended period (a chore not
   // yet done) has no last day; while open, today stands in, so a pause
   // hides it only while the pause lasts and it is due again afterwards.
-  // A one-off past its due day works the same way (L2a): a pause over the
-  // due day hides it only until the pause ends; then it is overdue again.
-  final oneOffLate =
-      version.schedule.rule is OneTime && end != null && today.isAfter(end);
+  // Anything that waits to be done (onMiss: overdue) and is past its last
+  // day works the same way (L2a): a pause over the due day hides it only
+  // until the pause ends; then it is overdue again. Something that fails on
+  // a miss keeps L2: a pause over its last day skips it.
+  final waitingLate =
+      profile.onMiss == OnMiss.overdue && end != null && today.isAfter(end);
   final lastDay = end == null
       ? (upcoming ? start : today)
-      : (oneOffLate ? today : end);
+      : (waitingLate ? today : end);
 
   final limit = policy.behaviour == Behaviour.avoidLimit;
   final limitEval = limit ? first! : null;
@@ -406,7 +408,7 @@ PeriodResult evaluatePeriod({
           : result(PeriodState.unconfirmed);
     }
     if (profile.onMiss == OnMiss.overdue) {
-      return _overdueOpen(result, occurrence, today);
+      return _overdueOpen(result, occurrence, today, policy, pauses);
     }
     final anyProgress =
         evals.any((e) => e.progress > 0) || hasComplete(entryList);
@@ -414,13 +416,14 @@ PeriodResult evaluatePeriod({
   }
 
   if (profile.onMiss == OnMiss.overdue) {
-    return _overdueOpen(result, occurrence, today);
+    return _overdueOpen(result, occurrence, today, policy, pauses);
   }
   return result(PeriodState.open);
 }
 
 /// An open period under `onMiss: overdue`: overdue when its due day is past
-/// (S4, P3).
+/// (S4, P3). With `pauseLateness: waits` days inside a pause are not counted
+/// as late (L2b).
 PeriodResult _overdueOpen(
   PeriodResult Function(
     PeriodState state, {
@@ -432,9 +435,19 @@ PeriodResult _overdueOpen(
   result,
   Occurrence occurrence,
   LocalDate today,
+  Policy policy,
+  List<Pause> pauses,
 ) {
   final due = occurrence.dueOn;
-  final late = due == null || !due.isBefore(today) ? 0 : due.daysUntil(today);
+  if (due == null || !due.isBefore(today)) {
+    return result(PeriodState.open);
+  }
+  var late = due.daysUntil(today);
+  if (policy.pauseLateness == PauseLateness.waits && pauses.isNotEmpty) {
+    for (var d = due.addDays(1); !d.isAfter(today); d = d.addDays(1)) {
+      if (pauses.any((p) => p.covers(d))) late--;
+    }
+  }
   return result(PeriodState.open, overdue: late > 0, daysLate: late);
 }
 

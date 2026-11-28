@@ -1272,6 +1272,99 @@ void main() {
         expect(p.result.state, PeriodState.open);
         expect(p.result.overdue, isTrue);
       });
+
+      test('L2b paused days are not late by default (waits)', () {
+        expect(at('2026-11-12').result.daysLate, 3);
+      });
+
+      test('L2b keepsDeadline counts from the real due date', () {
+        final strict = ver(
+          Schedule(OneTime(d('2026-11-08'))),
+          from: '2026-11-01',
+          policy: const Policy(pauseLateness: PauseLateness.keepsDeadline),
+        );
+        final p = run(
+          item([strict]),
+          const [],
+          today: '2026-11-12',
+          from: '2026-11-01',
+          to: '2026-11-12',
+          pauses: [pause],
+        ).single;
+        expect(p.result.overdue, isTrue);
+        expect(p.result.daysLate, 4);
+      });
+
+      test('L2b a pause after the due day also waits', () {
+        final later = Pause(
+          id: 'p2',
+          from: d('2026-11-10'),
+          to: d('2026-11-11'),
+          createdAt: t0,
+          createdBy: 'u',
+        );
+        final p = run(
+          item([v]),
+          const [],
+          today: '2026-11-14',
+          from: '2026-11-01',
+          to: '2026-11-14',
+          pauses: [later],
+        ).single;
+        expect(p.result.daysLate, 4);
+      });
+
+      test('L2 a one-off that fails on a miss is skipped by the pause', () {
+        final fails = ver(
+          Schedule(OneTime(d('2026-11-08'))),
+          from: '2026-11-01',
+          policy: const Policy(onMiss: OnMiss.fail),
+        );
+        final p = run(
+          item([fails]),
+          const [],
+          today: '2026-11-12',
+          from: '2026-11-01',
+          to: '2026-11-12',
+          pauses: [pause],
+        ).single;
+        expect(p.result.state, PeriodState.skipped);
+        expect(p.result.skipReason, SkipReason.pause);
+      });
+    });
+
+    group('a repeating task due inside a pause (L2a)', () {
+      final v = ver(
+        const Schedule(MonthDays({15})),
+        from: '2026-11-01',
+        policy: const Policy(onMiss: OnMiss.overdue),
+      );
+      final pause = Pause(
+        id: 'p',
+        from: d('2026-11-10'),
+        to: d('2026-11-20'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
+      EvaluatedPeriod at(String today) => run(
+        item([v]),
+        const [],
+        today: today,
+        from: '2026-11-01',
+        to: today,
+        pauses: [pause],
+      ).firstWhere((p) => p.occurrence.dueOn == d('2026-11-15'));
+
+      test('is hidden while the pause lasts', () {
+        expect(at('2026-11-18').result.skipReason, SkipReason.pause);
+      });
+
+      test('is overdue once the pause ends, late only from then', () {
+        final p = at('2026-11-23');
+        expect(p.result.state, PeriodState.open);
+        expect(p.result.overdue, isTrue);
+        expect(p.result.daysLate, 3);
+      });
     });
 
     for (final op in [EntryOp.cancel, EntryOp.fail]) {
