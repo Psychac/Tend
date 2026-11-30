@@ -215,7 +215,7 @@ The week-start or day-start change (T2), a chore done early (S6) and moved occur
 | ---- | ------------------------------------------------------------------------------------------------------------------------- | ------ |
 | T4   | Reminder repeats and offsets stay the same number of minutes apart across a clock change. Tests `T4 …` in `planning_test.dart` | Tested |
 | V4   | Was a bug: every track had the id `main`, so a unit change re-read old amounts in the new unit (3 glasses became 3 litres). Now `alignTracks` gives a track a new id when its type or unit changes; a target change keeps it. Tests `V4 …` in `write_test.dart` and `controller_test.dart` | Fixed  |
-| P3   |                                                                                                                           | Open   |
+| P3   | Was a bug: a stored `onMiss: fail` (from a preset or an import) made a one-off fail when missed, and a chore or "Just log" resolve to fail. `profileFor` now always makes these wait (U3). Also tested: overdue is a flag on an open period, and severity changes neither state nor streak. Tests `P3 …` in `evaluate_test.dart` | Fixed  |
 | CH3  |                                                                                                                           | Open   |
 | CH6  |                                                                                                                           | Open   |
 | DV2  |                                                                                                                           | Open   |
