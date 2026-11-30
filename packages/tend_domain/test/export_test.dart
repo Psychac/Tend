@@ -708,6 +708,37 @@ void main() {
       expect((full['items'] as List).cast<Map>().first['notes'], 'note');
     });
 
+    test('PV1 a shareable export carries no cost, though it keeps who and how long', () {
+      final b = sample();
+      final record = Entry.fromRow({
+        ...entry('e9', 'i1', vis: EntryVisibility.shared, sec: 9).toRow(),
+        'performed_by': 'the plumber',
+        'duration_seconds': 5400,
+        'cost': 1200.5,
+      });
+      final withRecord = TendBackup(
+        categories: b.categories,
+        tags: b.tags,
+        items: b.items,
+        versions: b.versions,
+        events: b.events,
+        entries: [...b.entries, record],
+        pauses: b.pauses,
+        overrides: b.overrides,
+        reminders: b.reminders,
+        settings: b.settings,
+      );
+      final shared = exportData(withRecord, exportedAt: exportedAt, includePrivate: false)['data'] as Map;
+      final row = (shared['entries'] as List).cast<Map>().firstWhere((e) => e['id'] == 'e9');
+      expect(row['cost'], isNull);
+      expect(row['performed_by'], 'the plumber');
+      expect(row['duration_seconds'], 5400);
+      // The owner's own backup keeps it.
+      final full = exportData(withRecord, exportedAt: exportedAt)['data'] as Map;
+      final own = (full['entries'] as List).cast<Map>().firstWhere((e) => e['id'] == 'e9');
+      expect(own['cost'], 1200.5);
+    });
+
     test('PV1 a shareable export leaves out the amounts of rating tracks', () {
       final b = sample();
       final mood = ItemVersion(

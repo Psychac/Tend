@@ -241,7 +241,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 | `note`                         | text null        | private unless shared                                           |
 | `performed_by`                 | text null        | CH3: who did it, free text ("the plumber"); display only        |
 | `duration_seconds`             | integer null     | CH3: how long it took; never counts toward a target             |
-| `cost`                         | double null      | CH3: what it cost; zero or more; no accounting (product scope)  |
+| `cost`                         | double null      | CH3: what it cost; zero or more; private, like `note` (PV1)     |
 
 **`item_events`** (append-only): `id`, `item_id`, `kind` (`archive restore achieved abandoned paused resumed`), `on_date`, `recorded_at`, `user_id`. Archived intervals come from consecutive `archive` and `restore` events; periods closed during one are `skipped(archived)` (L1).
 
@@ -296,7 +296,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 
 - [TX25] **Append-only enforced on the server.** A trigger rejects `UPDATE` and `DELETE` on `entries`, `item_versions`, `occurrence_overrides` and `item_events`, except through a `purge_item` function (security definer) that only the creator can call.
 - [TX26] **Entry insert checks (RLS plus trigger):** `user_id = auth.uid()`; the user is a member of `item_id`; for a `void`, the voided entry has the same `user_id` and is not itself a `void` (SY3, E5); `idempotency_key` unique (duplicate insert is a no-op, not an error).
-- [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2).
+- [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, `cost` (CH3), rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2).
 - [TX28] The server never computes outcomes. `received_at` is stored for diagnostics only and is not an input to any domain result (TX6).
 - [TX29] Pauses: a trigger enforces that `to_date` only moves earlier (L4).
 

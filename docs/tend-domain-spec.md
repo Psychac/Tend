@@ -823,8 +823,8 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 
 ### 13.1 Privacy
 
-- **[PV1]** Every entry has `visibility: private | shared`. On a `just_me` item entries are private. On a `shared` or `together` item entries are `shared` by default, because the person chose to share the item. **Notes and the amounts of rating tracks are always private** unless that entry is explicitly marked shared. Self-tracking items (mood, energy) are never shared unless marked.
-- **[PV2]** A member of a shared or together item sees, for other members' shared entries: who, when (`occurredOn`, `occurredAt`), the operation, the period and the numeric amount of non-rating tracks. They never see private entries, notes or rating amounts, and never see a member's other items.
+- **[PV1]** Every entry has `visibility: private | shared`. On a `just_me` item entries are private. On a `shared` or `together` item entries are `shared` by default, because the person chose to share the item. **Notes, the cost of a maintenance record (CH3) and the amounts of rating tracks are always private** unless that entry is explicitly marked shared. Self-tracking items (mood, energy) are never shared unless marked.
+- **[PV2]** A member of a shared or together item sees, for other members' shared entries: who, when (`occurredOn`, `occurredAt`), the operation, the period and the numeric amount of non-rating tracks. They never see private entries, notes, costs or rating amounts, and never see a member's other items.
 - **[PV3]** Solo items need no account and no network. Turning on an account syncs entries and keeps their ids (E11).
 
 ### 13.2 Export and import

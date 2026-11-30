@@ -272,8 +272,9 @@ Map<String, List<Map<String, Object?>>> _sections(
       if (includePrivate || e.visibility == EntryVisibility.shared) e,
   ]..sort(Entry.compareForFold);
 
-  // PV1: notes and the amounts of rating tracks are always private, so a
-  // file to share carries neither (TX53).
+  // PV1: notes, the cost of a maintenance record (CH3) and the amounts of
+  // rating tracks are always private, so a file to share carries none of
+  // them (TX53).
   final ratingTracks = <String>{
     for (final v in b.versions)
       for (final t in v.tracks)
@@ -285,6 +286,7 @@ Map<String, List<Map<String, Object?>>> _sections(
     return {
       ...row,
       'note': null,
+      'cost': null,
       if (ratingTracks.contains('${e.itemId}|${e.trackId}')) 'amount': null,
     };
   }
