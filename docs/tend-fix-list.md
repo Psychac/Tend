@@ -209,4 +209,15 @@ At review time all existing tests passed (546 domain, 119 data, 81 app) and the 
 
 ## 7. Rules with no test
 
-T4, V4, P3, CH3, CH6, DV2, HB1, AV2. Also untested: a week-start or day-start change (T2, covered by F5), a chore done early (S6, covered by F2), and moved occurrences with a narrow range (covered by F13). Add a test for each when touching that area.
+The week-start or day-start change (T2), a chore done early (S6) and moved occurrences with a narrow range now have tests from F5, F2 and F13.
+
+| Rule | What the test checks                                                                                                      | Status |
+| ---- | ------------------------------------------------------------------------------------------------------------------------- | ------ |
+| T4   | Reminder repeats and offsets stay the same number of minutes apart across a clock change. Tests `T4 …` in `planning_test.dart` | Tested |
+| V4   | Was a bug: every track had the id `main`, so a unit change re-read old amounts in the new unit (3 glasses became 3 litres). Now `alignTracks` gives a track a new id when its type or unit changes; a target change keeps it. Tests `V4 …` in `write_test.dart` and `controller_test.dart` | Fixed  |
+| P3   |                                                                                                                           | Open   |
+| CH3  |                                                                                                                           | Open   |
+| CH6  |                                                                                                                           | Open   |
+| DV2  |                                                                                                                           | Open   |
+| HB1  |                                                                                                                           | Open   |
+| AV2  |                                                                                                                           | Open   |
