@@ -221,3 +221,36 @@ The week-start or day-start change (T2), a chore done early (S6) and moved occur
 | DV2  | Was a bug: a skipped, cancelled or "not done" one-off was never finished, so it stayed in the active list forever with no next date. It now leaves with the finished ones and shows under Done as "Skipped"; undoing brings it back; a pause does not drop it. Sorting (overdue first by oldest date, then next due, "Just log" last by latest log, never-logged by name) was right and is now labelled. Tests `DV2 …` in `views_test.dart`. Spec DV2 (3.6) and UX 3.2 now say finished means done or skipped | Fixed  |
 | HB1  | A month with nothing logged judges every day, each failed, none missing; a day is skipped only for the person's skip or a pause; the same for weekly quotas and chosen weekdays. No code change needed. Tests `HB1 …` in `evaluate_test.dart` | Tested |
 | AV2  | Was a gap: a limit saved with an "at least" target was silently judged as "at most", and a build habit with an "at most" target counted as met with nothing logged. `validateVersion` now refuses both (AV2); optional tracks are not checked (M3), and a counter takes any target or none. A counter is tracked whatever is logged, even with a target, and keeps no streak. Tests `AV2 …` in `occurrences_test.dart` and `evaluate_test.dart`; limit behaviour itself was already tested under 7.3, AV1, AV3 and K7 | Fixed  |
+
+---
+
+## 8. Rules with no test, found 30 Nov 2026
+
+A scan of every rule ID against the test names (domain Q1, tech TX57) after sections 6 and 7 were closed. At that point 93 of 196 domain rules and 43 of 66 tech rules were named in no test. Most belong to stages after v0.1 and get tests when built; the rest are below.
+
+**Gaps (v0.1 scope)**
+
+| ID   | What is wrong                                                                                                                                                                                                                              | Status |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| ST1  | Settings resolve item version, then category default, then user, then app. No category-level defaults exist in the code (categories hold only name, colour and order). Owner to decide whether v0.1 needs them or ST1 waits.              | Open   |
+| TX64 | The tech spec asks for a pre-push hook that runs the Dart checks. The old TypeScript hook was removed on 30 Nov and no Dart hook replaced it, so nothing checks the code before a push.                                                     | Open   |
+| TX57 | A script should list every rule ID in the specs and fail when one has no test named after it. There is none; this scan was done by hand.                                                                                                   | Open   |
+| Q4   | Golden tests for each worked example (section 16, 12 examples) and each edge case (section 15, 23 rows), also TX60. Only a few exist, under other names. Audit each and add the missing ones.                                              | Open   |
+| TX59 | Property tests (Q3): entry order does not change results, void then re-add restores them, `asOf` before an entry hides it. Check which exist and add the rest.                                                                               | Open   |
+| TX61 | Reference vectors: shared JSON scenarios (definitions, entries, settings, today, expected results). None exist.                                                                                                                            | Open   |
+| TX10 | A day-rollover timer and app resume force a recompute. The controller refreshes once a minute; no test checks that a new day is picked up.                                                                                                  | Open   |
+
+**Built and tested, but no test carries the rule ID (relabel only)**
+
+V3a (as "V3 daily to N times a week…"), I1 and I2 (the count-step tests), TK5 (the monthly-report tests), PR1 (the preset tests), Q5 (Sunday weeks, month-end dates, 29 February, 4 a.m. day start and DST all have tests), TX6 (fold order, tested as E1 and SY6), TX36 (tested as T1).
+
+**Statements, not behaviour (nothing to test)**
+
+HB2, SP1 to SP4, A1, Q1, TX1, TX4, TX7, TX8, TX11, TX15, TX33, TX55, TX58. TX2 and TX30 (repository interfaces in the domain) are worth a look when PowerSync storage is built.
+
+**Later stages (test when built)**
+
+- v0.2 and v0.3, accounts, sync and sharing: SY1 to SY6, SO1 to SO10, SC1, PV2, PV3, TX25 to TX29, TX45 to TX49, TX62, TX63.
+- Needs the Android build: TX9, TX34, TX42, TX44, TX54, TX56, TX65, TX66.
+- Caches, not built: AN1, AN2, TX13, TX19, TX20.
+- v2 and later, or extensions: minimum version (MV2, MV4, MV7, MV8), checklists and subtasks (C2, C4, C5, TK3), dependencies and calendar blocks (TK4, TK7, CL1 to CL4), ratings (RT4), meters (UC1 to UC6), strength and consequences (H1 to H4, CQ1 to CQ3), routines (R1 to R8), goals (PG1 to PG6), timers (TM1 to TM6), small wins, year grid and weekly review (DV4 to DV6), gamification (GM1 to GM6, TX3).
