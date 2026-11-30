@@ -98,19 +98,29 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
 
   final habitLike = profile == Profile.habit || profile == Profile.routine;
   final hasPeriods = rule is! AsNeeded;
-  // U3, P3: a one-off, a chore counted from the last time and "Just log"
-  // always wait; a stored `onMiss: fail` (from a preset or an import) never
-  // makes them fail.
-  final alwaysWaits =
-      rule is OneTime || rule is AfterCompletion || rule is AsNeeded;
+  // U3, P3, CH1: a one-off, a chore and "Just log" always wait, and never
+  // keep a streak (TK2, CH6); a stored `onMiss: fail` or `trackStreak: true`
+  // (from a preset or an import) never changes that.
+  final alwaysWaits = switch (rule) {
+    OneTime() ||
+    AfterCompletion() ||
+    Usage() ||
+    Triggered() ||
+    AnyOf() ||
+    AsNeeded() => true,
+    _ => false,
+  };
   return ProfileInfo(
     profile: profile,
     onMiss: alwaysWaits
         ? OnMiss.overdue
         : policy.onMiss ?? (habitLike ? OnMiss.fail : OnMiss.overdue),
     trackStreak:
-        policy.trackStreak ??
-        (habitLike && hasPeriods && policy.behaviour != Behaviour.avoidCounter),
+        !alwaysWaits &&
+        (policy.trackStreak ??
+            (habitLike &&
+                hasPeriods &&
+                policy.behaviour != Behaviour.avoidCounter)),
     hasPeriods: hasPeriods,
   );
 }

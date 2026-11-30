@@ -8,6 +8,7 @@ export 'src/core.dart';
 export 'src/entry.dart';
 export 'src/export.dart';
 export 'src/evaluate.dart';
+export 'src/intervals.dart';
 export 'src/item.dart';
 export 'src/policy.dart';
 export 'src/measure.dart';
