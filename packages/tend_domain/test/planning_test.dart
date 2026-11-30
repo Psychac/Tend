@@ -154,6 +154,40 @@ void main() {
       );
     });
 
+    final marchDaily = Schedule(Every(1, EveryUnit.day, d('2026-03-20')));
+
+    // T4: a duration is a span of instants, so the night the clocks go
+    // forward (Europe/Test, 29 Mar, 02:00 local becomes 03:00) does not
+    // stretch or shrink it.
+    test('T4 repeats stay the same number of minutes apart across DST', () {
+      final it = item(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
+      final r = reminder(
+        it,
+        const AtTime('01:30'),
+        repeat: const ReminderRepeat(everyMinutes: 60, times: 2),
+      );
+      final out = plan([it], [r], at: DateTime.utc(2026, 3, 28, 23, 45));
+      // 01:30 local (+1) is 00:30 UTC; then 60 and 120 minutes later, even
+      // though the wall clock reads 03:30 and 04:30.
+      expect(out.map(iso), [
+        '2026-03-29T00:30:00.000Z',
+        '2026-03-29T01:30:00.000Z',
+        '2026-03-29T02:30:00.000Z',
+      ]);
+    });
+
+    test('T4 an offset before the due time is measured in instants', () {
+      final it = item(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
+      // Due at the default 09:00 local on 29 Mar (+2), 07:00 UTC. Eight hours
+      // earlier is 23:00 UTC on 28 Mar, which the wall clock shows as 00:00.
+      final out = plan(
+        [it],
+        [reminder(it, const RelativeToDue(-480))],
+        at: DateTime.utc(2026, 3, 28, 22),
+      );
+      expect(iso(out.first), '2026-03-28T23:00:00.000Z');
+    });
+
     test('localDateInZone reads the date in the zone', () {
       final late = DateTime.utc(2026, 11, 16, 20);
       expect(localDateInZone(late, 'Asia/Kolkata', zones), d('2026-11-17'));
