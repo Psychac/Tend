@@ -98,9 +98,16 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
 
   final habitLike = profile == Profile.habit || profile == Profile.routine;
   final hasPeriods = rule is! AsNeeded;
+  // U3, P3: a one-off, a chore counted from the last time and "Just log"
+  // always wait; a stored `onMiss: fail` (from a preset or an import) never
+  // makes them fail.
+  final alwaysWaits =
+      rule is OneTime || rule is AfterCompletion || rule is AsNeeded;
   return ProfileInfo(
     profile: profile,
-    onMiss: policy.onMiss ?? (habitLike ? OnMiss.fail : OnMiss.overdue),
+    onMiss: alwaysWaits
+        ? OnMiss.overdue
+        : policy.onMiss ?? (habitLike ? OnMiss.fail : OnMiss.overdue),
     trackStreak:
         policy.trackStreak ??
         (habitLike && hasPeriods && policy.behaviour != Behaviour.avoidCounter),

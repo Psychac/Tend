@@ -982,6 +982,50 @@ void main() {
       expect(r.severity, Severity.critical);
     });
 
+    test('P3 overdue is a flag on an open period, not a state of its own', () {
+      final r = judge(due, [], today: '2026-11-20', on: '2026-11-05');
+      expect(r.state, PeriodState.open);
+      expect(r.overdue, isTrue);
+      expect(PeriodState.values.map((s) => s.name), isNot(contains('overdue')));
+    });
+
+    test('P3 a one-off never fails, even if its version says fail on a miss', () {
+      final strict = ver(
+        Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
+        from: '2026-11-01',
+        policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
+      );
+      final r = judge(strict, [], today: '2027-01-10', on: '2026-11-05');
+      expect(r.state, PeriodState.open);
+      expect(r.overdue, isTrue);
+    });
+
+    test('P3 chores and "Just log" always wait too (U3)', () {
+      for (final rule in [
+        const AfterCompletion(7, EveryUnit.day),
+        const AsNeeded(),
+      ]) {
+        final v = ver(Schedule(rule), policy: const Policy(onMiss: OnMiss.fail));
+        expect(profileOf(item([v]), v).onMiss, OnMiss.overdue);
+      }
+    });
+
+    test('P3 severity changes neither the state nor the streak', () {
+      // The same overdue task, mild and then critical.
+      final mild = judge(due, [], today: '2026-11-11', on: '2026-11-05');
+      final critical = judge(due, [], today: '2026-12-31', on: '2026-11-05');
+      expect(mild.severity, Severity.mild);
+      expect(critical.severity, Severity.critical);
+      expect(critical.state, mild.state);
+      const p = Policy();
+      const done = PeriodResult(state: PeriodState.completed);
+      expect(
+        streakOf([done, done, critical], p).current,
+        streakOf([done, done, mild], p).current,
+      );
+      expect(streakOf([done, done, critical], p).current, 2);
+    });
+
     test('U4 onMiss overdue on a weekly habit never produces failed', () {
       final v = ver(
         weeklyQuota,
@@ -1314,9 +1358,10 @@ void main() {
         expect(p.result.daysLate, 4);
       });
 
-      test('L2 a one-off that fails on a miss is skipped by the pause', () {
+      test('L2 something that fails on a miss is skipped by the pause', () {
+        // A monthly report set to "It counts as missed", due on the 8th.
         final fails = ver(
-          Schedule(OneTime(d('2026-11-08'))),
+          const Schedule(MonthDays({8})),
           from: '2026-11-01',
           policy: const Policy(onMiss: OnMiss.fail),
         );
@@ -1327,7 +1372,7 @@ void main() {
           from: '2026-11-01',
           to: '2026-11-12',
           pauses: [pause],
-        ).single;
+        ).firstWhere((p) => p.occurrence.dueOn == d('2026-11-08'));
         expect(p.result.state, PeriodState.skipped);
         expect(p.result.skipReason, SkipReason.pause);
       });
