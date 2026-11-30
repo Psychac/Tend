@@ -175,3 +175,44 @@ class Track with JsonEquality {
     'inputMethod': inputMethod.name,
   };
 }
+
+/// Whether [a] and [b] measure the same thing in the same unit, so an amount
+/// recorded on one means the same on the other (V4).
+bool sameMeasure(Track a, Track b) =>
+    a.measurement.type == b.measurement.type &&
+    a.measurement.unit == b.measurement.unit;
+
+/// [next] lined up with [current] for an edit (V4). Each track is matched to
+/// the current track with its id or, if no current track has that id, the
+/// one in the same position. A match that measures the same thing in the
+/// same unit takes the current track's id, so its entries keep counting
+/// ("8 glasses" to "10 glasses"). One whose type or unit changed gets a new
+/// id from [newId], so earlier amounts are never re-read in another unit
+/// ("8 glasses" to "2 litres" starts a new track).
+List<Track> alignTracks(
+  List<Track> current,
+  List<Track> next,
+  String Function() newId,
+) {
+  final used = <String>{};
+  final out = <Track>[];
+  for (var i = 0; i < next.length; i++) {
+    final t = next[i];
+    Track? match = current.where((c) => c.id == t.id).firstOrNull;
+    if (match == null && i < current.length) {
+      final c = current[i];
+      if (!next.any((n) => n.id == c.id)) match = c;
+    }
+    String id;
+    if (match != null && !used.contains(match.id)) {
+      id = sameMeasure(match, t) ? match.id : newId();
+    } else {
+      id = used.contains(t.id) || current.any((c) => c.id == t.id)
+          ? newId()
+          : t.id;
+    }
+    used.add(id);
+    out.add(id == t.id ? t : Track.fromJson({...t.toJson(), 'id': id}));
+  }
+  return out;
+}

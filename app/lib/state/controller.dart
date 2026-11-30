@@ -452,11 +452,15 @@ class TendController extends ChangeNotifier {
               createdBy: userId,
             ),
           ).policy;
+    // V4: compare the tracks as they would be saved, with the current ids.
+    final aligned = tracks == null
+        ? null
+        : alignTracks(current.tracks, tracks, () => 'new');
     final changed =
         jsonEncode(schedule.toJson()) !=
             jsonEncode(current.schedule.toJson()) ||
-        (tracks != null &&
-            jsonEncode([for (final t in tracks) t.toJson()]) !=
+        (aligned != null &&
+            jsonEncode([for (final t in aligned) t.toJson()]) !=
                 jsonEncode([for (final t in current.tracks) t.toJson()])) ||
         (wouldSave != null &&
             jsonEncode(wouldSave.toJson()) != jsonEncode(current.policy.toJson()));

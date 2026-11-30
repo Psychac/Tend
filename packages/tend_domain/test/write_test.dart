@@ -885,6 +885,98 @@ void main() {
     });
   });
 
+  group('a unit change is a new track (V4)', () {
+    Track glasses(num target, {String unit = 'glasses'}) => Track(
+      id: 'main',
+      measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
+      target: Target(Comparator.atLeast, target),
+      inputMethod: InputMethod.increment,
+    );
+
+    // Edits are saved a little after the item, as in real use, so the
+    // newer version is never decided by a tie.
+    final edit = ctx(at: DateTime.utc(2026, 11, 18, 12, 5));
+
+    Item withVersions(NewItem n, List<ItemVersion> vs) => Item(
+      id: n.item.id,
+      structure: n.item.structure,
+      name: n.item.name,
+      timezone: n.item.timezone,
+      createdBy: n.item.createdBy,
+      createdAt: n.item.createdAt,
+      versions: vs,
+    );
+
+    test('V4 earlier amounts are never re-read in the new unit', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+      final es = <Entry>[];
+      for (var i = 0; i < 3; i++) {
+        es.add(markDone(c, viewOf(n, c, entries: es), itemEntries: es).require);
+      }
+      // 8 glasses a day becomes 2 litres a day, from today.
+      final v = editVersion(
+        edit,
+        withVersions(n, [n.version]),
+        schedule: n.version.schedule,
+        tracks: [glasses(2, unit: 'litres')],
+      ).require;
+      expect(v.effectiveFrom, d('2026-11-18'));
+      expect(v.tracks.single.id, isNot('main'));
+      final view = buildItemView(
+        withVersions(n, [n.version, v]),
+        entries: es,
+        today: d('2026-11-18'),
+      );
+      // The 3 glasses stay glasses: today has 0 of 2 litres, not 3.
+      expect(view.current!.result.progress, 0);
+      expect(view.current!.result.state, PeriodState.open);
+    });
+
+    test('V4 changing only the target keeps the track and its entries', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+      final v = editVersion(
+        edit,
+        withVersions(n, [n.version]),
+        schedule: n.version.schedule,
+        tracks: [glasses(10)],
+      ).require;
+      expect(v.tracks.single.id, 'main');
+    });
+
+    test('V4 a later edit keeps the renamed track, though the caller says main', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+      final litres = editVersion(
+        edit,
+        withVersions(n, [n.version]),
+        schedule: n.version.schedule,
+        tracks: [glasses(2, unit: 'litres')],
+      ).require;
+      final later = ctx(at: DateTime.utc(2026, 11, 19, 12));
+      final more = editVersion(
+        later,
+        withVersions(n, [n.version, litres]),
+        schedule: n.version.schedule,
+        tracks: [glasses(3, unit: 'litres')],
+      ).require;
+      expect(more.tracks.single.id, litres.tracks.single.id);
+    });
+
+    test('V4 a change of type is a new track too', () {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+      final v = editVersion(
+        edit,
+        withVersions(n, [n.version]),
+        schedule: n.version.schedule,
+        tracks: [countTrack(8)],
+      ).require;
+      expect(v.tracks.single.id, isNot('main'));
+    });
+  });
+
   group('editing (V1 to V3)', () {
     test('V3 daily to N times a week on a Wednesday: daily runs to the week end', () {
       final c = ctx(at: DateTime.utc(2026, 11, 18, 12));

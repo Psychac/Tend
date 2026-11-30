@@ -174,6 +174,44 @@ void main() {
       },
     );
 
+    test('V4 after a unit change, saving it unchanged adds no version', () async {
+      // The clock moves on between saves, as it does in real use, so the
+      // later edit is the newer version.
+      var at = DateTime.utc(2026, 11, 17, 9);
+      final c = await make(clock: () => at);
+      final item = await c.addFromPreset(preset('water'));
+      final v = c.items.single.versions.single;
+      // The edit screen always builds its track with the id "main".
+      final litres = Track(
+        id: 'main',
+        measurement: const Measurement(
+          MeasureType.quantity,
+          unit: 'litres',
+          step: 1,
+        ),
+        target: const Target(Comparator.atLeast, 2),
+        inputMethod: InputMethod.increment,
+      );
+      at = at.add(const Duration(minutes: 5));
+      await c.updateItem(
+        item,
+        name: 'Drink water',
+        schedule: v.schedule,
+        tracks: [litres],
+      );
+      final saved = c.items.single.versions.last;
+      expect(saved.tracks.single.id, isNot('main'));
+      at = at.add(const Duration(minutes: 5));
+      await c.updateItem(
+        c.items.single,
+        name: 'Drink water',
+        schedule: saved.schedule,
+        tracks: [litres],
+        policy: saved.policy,
+      );
+      expect(c.items.single.versions, hasLength(2));
+    });
+
     test('an edit that is refused changes nothing', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));

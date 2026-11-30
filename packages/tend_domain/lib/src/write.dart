@@ -599,7 +599,10 @@ WriteResult<ItemVersion> editVersion(
           completions: completions,
           next: schedule,
         ),
-    tracks: tracks ?? current.tracks,
+    // V4: a unit or type change is a new track, never a silent conversion.
+    tracks: tracks == null
+        ? current.tracks
+        : alignTracks(current.tracks, tracks, ctx.newId),
     schedule: schedule,
     policy: policy ?? current.policy,
     extra: extra ?? current.extra,
