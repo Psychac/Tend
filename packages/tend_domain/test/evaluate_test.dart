@@ -1222,6 +1222,89 @@ void main() {
       asOf: asOf,
     );
 
+    group('every period is judged (HB1)', () {
+      // A daily habit from 1 Nov, judged on 30 Nov.
+      final habit = ver(
+        Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
+        from: '2026-11-01',
+      );
+
+      test('HB1 a month with nothing logged: every day judged, every one failed', () {
+        final out = run(
+          item([habit]),
+          const [],
+          today: '2026-11-30',
+          from: '2026-11-01',
+          to: '2026-11-29',
+        );
+        // One period a day, none missing, none skipped for silence (X6 is
+        // about the app not being opened; the closed day itself is a miss).
+        expect(out.map((p) => p.occurrence.periodStart), [
+          for (var i = 0; i < 29; i++) d('2026-11-01').addDays(i),
+        ]);
+        expect(out.map((p) => p.result.state).toSet(), {PeriodState.failed});
+      });
+
+      test('HB1 a day is skipped only when the person or a pause says so', () {
+        final pause = Pause(
+          id: 'p',
+          from: d('2026-11-10'),
+          to: d('2026-11-11'),
+          createdAt: t0,
+          createdBy: 'u',
+        );
+        final out = run(
+          item([habit]),
+          [
+            en(EntryOp.complete, on: '2026-11-03'),
+            en(EntryOp.skip, on: '2026-11-05'),
+          ],
+          today: '2026-11-15',
+          from: '2026-11-01',
+          to: '2026-11-14',
+          pauses: [pause],
+        );
+        final skipped = {
+          for (final p in out)
+            if (p.result.state == PeriodState.skipped)
+              p.occurrence.periodStart: p.result.skipReason,
+        };
+        expect(skipped, {
+          d('2026-11-05'): SkipReason.user,
+          d('2026-11-10'): SkipReason.pause,
+          d('2026-11-11'): SkipReason.pause,
+        });
+        expect(out, hasLength(14));
+        expect(
+          out.where((p) => p.result.state == PeriodState.failed),
+          hasLength(10),
+        );
+      });
+
+      test('HB1 holds for weekly quotas and chosen weekdays too', () {
+        for (final (schedule, periods) in [
+          (weeklyQuota, 4), // weeks starting 2, 9, 16, 23 Nov
+          (const Schedule(Weekdays({1, 3, 5})), 12), // Mon, Wed, Fri
+        ]) {
+          final v = ver(schedule, from: '2026-11-02', tracks: [count(1)]);
+          // Judged well after the last week's grace (P1) has ended.
+          final out = run(
+            item([v]),
+            const [],
+            today: '2026-12-10',
+            from: '2026-11-02',
+            to: '2026-11-29',
+          );
+          expect(out, hasLength(periods), reason: '$schedule');
+          expect(
+            out.every((p) => p.result.state == PeriodState.failed),
+            isTrue,
+            reason: '$schedule',
+          );
+        }
+      });
+    });
+
     test('Q2 evaluation is pure: the same inputs give the same results', () {
       final it = item([daily]);
       final es = [en(EntryOp.complete, on: '2026-11-16')];
