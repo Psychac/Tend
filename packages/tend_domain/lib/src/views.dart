@@ -58,6 +58,7 @@ class ItemView {
     required this.today,
     required this.archived,
     required this.done,
+    this.dropped = false,
     this.choreStatus,
     this.unmatchedLogs = 0,
   });
@@ -95,8 +96,12 @@ class ItemView {
   final LocalDate today;
   final bool archived;
 
-  /// A finished one-off (it moves to the Done filter).
+  /// A finished one-off, done or dropped (it moves to the Done filter, DV2).
   final bool done;
+
+  /// A finished one-off that was skipped, cancelled or marked not done
+  /// rather than completed (TK1, TK2).
+  final bool dropped;
 
   /// For a chore, where it stands today (CH2); null for other items.
   final ChoreStatus? choreStatus;
@@ -130,6 +135,7 @@ class ItemView {
     today: today,
     archived: archived,
     done: done,
+    dropped: dropped,
     choreStatus: choreStatus,
     unmatchedLogs: unmatchedLogs,
   );
@@ -201,6 +207,19 @@ ItemView buildItemView(
 
   final lastDone = _lastDone(log.effective);
   final isOneOff = version.schedule.rule is OneTime;
+  // DV2: a one-off is finished once completed, or once dropped (a skip, a
+  // cancel, or "not done", which a task treats as a skip: TK1, TK2). A
+  // pause only hides it for a while (L2a), so it is not dropped.
+  final completedOneOff =
+      isOneOff && periods.any((p) => p.result.state == PeriodState.completed);
+  final droppedOneOff =
+      isOneOff &&
+      periods.any(
+        (p) =>
+            p.result.state == PeriodState.skipped &&
+            p.result.skipReason != SkipReason.pause &&
+            p.result.skipReason != SkipReason.archived,
+      );
   final nextDue = current != null
       ? null
       : _nextDue(item, log.effective, today, pauses, overrides, s);
@@ -243,8 +262,8 @@ ItemView buildItemView(
     daysSince: daysSinceLast(log.effective, today),
     today: today,
     archived: isArchived(item.events),
-    done:
-        isOneOff && periods.any((p) => p.result.state == PeriodState.completed),
+    done: completedOneOff || droppedOneOff,
+    dropped: droppedOneOff && !completedOneOff,
     choreStatus: choreStatus,
     unmatchedLogs: unmatched,
   );
@@ -762,6 +781,8 @@ String _statusLine(ItemView v) {
   final target = cur == null || track == null
       ? track?.target
       : cur.occurrence.targets[track.id] ?? track.target;
+
+  if (v.dropped) return 'Skipped';
 
   if (v.isOverdue) {
     final since = formatDate(v.overdueSince!, v.today);

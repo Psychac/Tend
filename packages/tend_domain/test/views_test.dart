@@ -641,6 +641,60 @@ void main() {
       );
     });
 
+    test('DV2 a dropped one-off leaves the list too, and shows under Done', () {
+      final it = item(Schedule(OneTime(d('2026-11-20'))));
+      final es = [en(it, EntryOp.skip)];
+      expect(all([it], '2026-11-16', entries: es), isEmpty);
+      final shown = all([it], '2026-11-16', entries: es, done: true).single;
+      expect(shown.dropped, isTrue);
+      expect(statusLine(shown), 'Skipped');
+    });
+
+    test('DV2 "not done" on a one-off drops it too (TK2); undoing brings it back', () {
+      final it = item(Schedule(OneTime(d('2026-11-20'))));
+      final no = en(it, EntryOp.fail);
+      expect(all([it], '2026-11-16', entries: [no]), isEmpty);
+      final undo = Entry.fromRow({
+        ...en(it, EntryOp.void_).toRow(),
+        'voids': no.id,
+      });
+      expect(all([it], '2026-11-16', entries: [no, undo]), hasLength(1));
+    });
+
+    test('DV2 a one-off due inside a pause is not dropped', () {
+      final it = item(Schedule(OneTime(d('2026-11-18'))));
+      final p = Pause(
+        id: 'p',
+        from: d('2026-11-15'),
+        to: d('2026-11-20'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
+      final out = buildEverything([it], entries: const [], today: d('2026-11-19'), pauses: [p]);
+      expect(out, hasLength(1));
+      expect(out.single.done, isFalse);
+    });
+
+    test('DV2 overdue comes first, the longest overdue at the top', () {
+      final late = item(Schedule(OneTime(d('2026-11-01'))), name: 'Late');
+      final later = item(Schedule(OneTime(d('2026-11-10'))), name: 'Later');
+      final now = item(daily(), name: 'Daily');
+      final out = all([now, later, late], '2026-11-16');
+      expect(out.map((v) => v.item.name), ['Late', 'Later', 'Daily']);
+    });
+
+    test('DV2 never-logged "Just log" items come after logged ones, by name', () {
+      final b = item(const Schedule(AsNeeded()), name: 'b');
+      final a = item(const Schedule(AsNeeded()), name: 'a');
+      final logged = item(const Schedule(AsNeeded()), name: 'z');
+      final out = all(
+        [b, a, logged],
+        '2026-11-17',
+        entries: [en(logged, EntryOp.add, amount: 1, on: '2026-11-10')],
+      );
+      expect(out.map((v) => v.item.name), ['z', 'a', 'b']);
+    });
+
     test('UX 3.2 finished one-offs leave the list and show under Done', () {
       final it = item(Schedule(OneTime(d('2026-11-20'))));
       final es = [en(it, EntryOp.complete)];
