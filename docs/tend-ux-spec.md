@@ -56,7 +56,7 @@ Bottom tabs: **Today · Everything · You**. **People** arrives in v0.2 (shared 
 
 ### 3.2 Everything
 
-All items sorted by next due, with search. Tapping opens the item detail: the schedule sentence, the next 4 to 5 dates, streak or last done, a recent 4-week grid (a year grid for habits), and Edit, Pause, Archive and Export. Done one-offs leave the list and appear under a Done filter.
+All items sorted by next due, with search. Tapping opens the item detail: the schedule sentence, the next 4 to 5 dates, streak or last done, a recent 4-week grid (a year grid for habits), and Edit, Pause, Archive and Export. One-offs that are done or skipped leave the list and appear under a Done filter, a skipped one marked "Skipped".
 
 ### 3.3 Add an item (under 10 seconds)
 
