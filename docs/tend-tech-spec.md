@@ -239,6 +239,9 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 | `timer_session_id`, `block_id` | uuid null        | refs                                                            |
 | `idempotency_key`              | text             | unique (E8)                                                     |
 | `note`                         | text null        | private unless shared                                           |
+| `performed_by`                 | text null        | CH3: who did it, free text ("the plumber"); display only        |
+| `duration_seconds`             | integer null     | CH3: how long it took; never counts toward a target             |
+| `cost`                         | double null      | CH3: what it cost; zero or more; no accounting (product scope)  |
 
 **`item_events`** (append-only): `id`, `item_id`, `kind` (`archive restore achieved abandoned paused resumed`), `on_date`, `recorded_at`, `user_id`. Archived intervals come from consecutive `archive` and `restore` events; periods closed during one are `skipped(archived)` (L1).
 
