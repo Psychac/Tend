@@ -65,6 +65,14 @@ List<ValidationIssue> validateEntry(
     add('E4', 'Amount must be zero or more');
   }
 
+  // CH3: a maintenance record's duration and cost are zero or more.
+  final secs = entry.durationSeconds;
+  if (secs != null && secs < 0) add('CH3', 'Duration must be zero or more');
+  final cost = entry.cost;
+  if (cost != null && (cost.isNaN || cost.isNegative)) {
+    add('CH3', 'Cost must be zero or more');
+  }
+
   // E7: no entries in the future, within the clock-error tolerance. A snooze
   // is the exception: its time is when the reminder comes back (RM3).
   final limit = now.add(settings.futureTolerance);

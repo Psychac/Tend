@@ -877,6 +877,58 @@ void main() {
     });
   });
 
+  group('maintenance records (CH3)', () {
+    Entry record(Entry e, {String? by, int? secs, num? cost, String? note}) =>
+        Entry.fromRow({
+          ...e.toRow(),
+          'performed_by': by,
+          'duration_seconds': secs,
+          'cost': cost,
+          'note': note,
+        });
+
+    test('CH3 a record is an ordinary completion; its details change nothing', () {
+      for (final v in [
+        daily,
+        ver(const Schedule(AfterCompletion(1, EveryUnit.month))),
+      ]) {
+        final plain = en(EntryOp.complete, id: 'x');
+        final detailed = record(
+          plain,
+          by: 'the plumber',
+          secs: 5400,
+          cost: 1200,
+          note: 'replaced the washer',
+        );
+        final a = judge(v, [plain], today: '2026-11-20');
+        final b = judge(v, [detailed], today: '2026-11-20');
+        expect(b.state, PeriodState.completed);
+        expect(
+          [b.state, b.progress, b.ratio, b.overdue, b.severity],
+          [a.state, a.progress, a.ratio, a.overdue, a.severity],
+        );
+      }
+    });
+
+    test('CH3 a duration on a record never counts toward a duration target', () {
+      final v = ver(
+        Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
+        tracks: [
+          const Track(
+            id: 'main',
+            measurement: Measurement(MeasureType.duration),
+            target: Target(Comparator.atLeast, 1800),
+          ),
+        ],
+      );
+      final r = judge(v, [
+        record(en(EntryOp.add, amount: 600, trackId: 'main'), secs: 3600),
+      ], today: '2026-11-16');
+      expect(r.progress, 600);
+      expect(r.state, PeriodState.open);
+    });
+  });
+
   group('overdue and severity (S4, S4a, TK1, TK2, CH1, CH2)', () {
     final task = ver(
       Schedule(const OneTime(), startOn: d('2026-11-01')),

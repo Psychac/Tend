@@ -693,6 +693,65 @@ void main() {
       expect(statusLine(viewOf(n, c, entries: [a, s])), '2 of 8 today');
     });
 
+    test('CH3 markDone records who, how long and what it cost', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final e = markDone(
+        c,
+        viewOf(n, c),
+        itemEntries: const [],
+        performedBy: 'the plumber',
+        durationSeconds: 5400,
+        cost: 1200,
+        note: 'replaced the washer',
+      ).require;
+      expect(e.op, EntryOp.complete);
+      expect(e.performedBy, 'the plumber');
+      expect(e.durationSeconds, 5400);
+      expect(e.cost, 1200);
+    });
+
+    test('CH3 a negative duration or cost is refused', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      for (final (secs, cost) in [(-1, null), (null, -5), (null, double.nan)]) {
+        final r = markDone(
+          c,
+          viewOf(n, c),
+          itemEntries: const [],
+          durationSeconds: secs,
+          cost: cost,
+        );
+        expect(r.ok, isFalse);
+        expect(r.issues.map((i) => i.rule), contains('CH3'));
+      }
+    });
+
+    test('CH3 a correction keeps the record details', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
+      final a = markDone(
+        c,
+        viewOf(n, c),
+        itemEntries: const [],
+        amount: 5,
+        performedBy: 'me',
+        durationSeconds: 60,
+        cost: 3.5,
+      ).require;
+      final fixed = correctEntry(
+        c,
+        viewOf(n, c, entries: [a]),
+        itemEntries: [a],
+        entryId: a.id,
+        amount: 3,
+      ).require[1];
+      expect(
+        [fixed.performedBy, fixed.durationSeconds, fixed.cost],
+        ['me', 60, 3.5],
+      );
+    });
+
     test('E4 a negative typed amount is refused', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);

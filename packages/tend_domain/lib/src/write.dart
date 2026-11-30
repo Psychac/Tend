@@ -100,6 +100,9 @@ Entry _buildEntry(
   EntrySource source = EntrySource.manual,
   String? idempotencyKey,
   String? note,
+  String? performedBy,
+  int? durationSeconds,
+  num? cost,
   EntryLevel? level,
   String? voids,
   String? supersedes,
@@ -137,6 +140,9 @@ Entry _buildEntry(
     supersedes: supersedes,
     idempotencyKey: _keyOrNew(ctx, idempotencyKey),
     note: note,
+    performedBy: performedBy,
+    durationSeconds: durationSeconds,
+    cost: cost,
   );
 }
 
@@ -185,7 +191,8 @@ const _noOccurrence = [
 /// completing an overdue task counts (FP2).
 ///
 /// [slot] is the slot of the row tapped. [onDate] logs for another day ("I did
-/// it yesterday"); the date must not be in the future (E7).
+/// it yesterday"); the date must not be in the future (E7). [performedBy],
+/// [durationSeconds] and [cost] make it a maintenance record (CH3).
 WriteResult<Entry> markDone(
   WriteContext ctx,
   ItemView view, {
@@ -196,6 +203,9 @@ WriteResult<Entry> markDone(
   LocalDate? onDate,
   String? idempotencyKey,
   String? note,
+  String? performedBy,
+  int? durationSeconds,
+  num? cost,
 }) {
   final o = occurrence ?? view.current?.occurrence ?? _logOccurrence(ctx, view);
   if (o == null) return const WriteResult.refused(_noOccurrence);
@@ -234,6 +244,9 @@ WriteResult<Entry> markDone(
     source: source,
     idempotencyKey: idempotencyKey,
     note: note,
+    performedBy: performedBy,
+    durationSeconds: durationSeconds,
+    cost: cost,
   );
   return _validated(ctx, view, entry, itemEntries);
 }
@@ -416,6 +429,9 @@ WriteResult<List<Entry>> correctEntry(
     supersedes: old.id,
     idempotencyKey: ctx.newId(),
     note: old.note,
+    performedBy: old.performedBy,
+    durationSeconds: old.durationSeconds,
+    cost: old.cost,
   );
   final v = _validated(ctx, view, voided, itemEntries);
   if (!v.ok) return WriteResult.refused(v.issues);

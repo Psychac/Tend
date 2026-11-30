@@ -109,7 +109,13 @@ TendBackup sample() => TendBackup.of(
   entries: [
     entry('e2', 'i1', sec: 2),
     entry('e1', 'i1', vis: EntryVisibility.shared, sec: 1),
-    entry('e3', 'i2', op: EntryOp.complete, sec: 3),
+    // CH3: a maintenance record, so the round trip covers its details.
+    Entry.fromRow({
+      ...entry('e3', 'i2', op: EntryOp.complete, sec: 3).toRow(),
+      'performed_by': 'the plumber',
+      'duration_seconds': 5400,
+      'cost': 1200.5,
+    }),
   ],
   pauses: [
     Pause(id: 'p1', from: d('2026-12-01'), createdAt: t0, createdBy: 'u1'),
@@ -178,7 +184,20 @@ void main() {
     });
 
     test('XP1 sources only: no derived values or caches are in the file', () {
-      final text = jsonEncode(exported());
+      // Every key in the file, at any depth.
+      final keys = <String>{};
+      void walk(Object? v) {
+        if (v is Map) {
+          for (final e in v.entries) {
+            keys.add('${e.key}');
+            walk(e.value);
+          }
+        } else if (v is List) {
+          v.forEach(walk);
+        }
+      }
+
+      walk(jsonDecode(jsonEncode(exported())));
       for (final word in [
         'streak',
         'period_cache',
@@ -186,7 +205,9 @@ void main() {
         'progress',
         'ratio',
       ]) {
-        expect(text.contains(word), isFalse, reason: word);
+        // A whole word of a key, so "duration_seconds" is no match for ratio.
+        final asWord = RegExp('(^|_)$word(_|\$)', caseSensitive: false);
+        expect(keys.where(asWord.hasMatch), isEmpty, reason: word);
       }
     });
 

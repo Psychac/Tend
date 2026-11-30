@@ -83,6 +83,10 @@ final Schema tendSchema = Schema([
       Column.text('block_id'),
       Column.text('idempotency_key'),
       Column.text('note'),
+      // CH3: maintenance record details; never used in evaluation.
+      Column.text('performed_by'),
+      Column.integer('duration_seconds'),
+      Column.real('cost'),
     ],
     indexes: [
       Index.ascending('item_occurred', ['item_id', 'occurred_on']),

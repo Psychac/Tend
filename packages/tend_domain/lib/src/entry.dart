@@ -65,6 +65,9 @@ class Entry {
     this.blockId,
     required this.idempotencyKey,
     this.note,
+    this.performedBy,
+    this.durationSeconds,
+    this.cost,
   });
 
   final String id;
@@ -115,6 +118,13 @@ class Entry {
   final String idempotencyKey;
   final String? note;
 
+  /// Maintenance record details (CH3): who did it ("the plumber"), how long
+  /// it took, and what it cost. Recorded and shown only; never an input to
+  /// evaluation.
+  final String? performedBy;
+  final int? durationSeconds;
+  final num? cost;
+
   /// The order entries are folded in (E1): `(recordedAt, deviceId, id)`.
   static int compareForFold(Entry a, Entry b) {
     // To the millisecond, as stored (TX14): finer detail would be lost on a
@@ -151,6 +161,9 @@ class Entry {
     'block_id': blockId,
     'idempotency_key': idempotencyKey,
     'note': note,
+    'performed_by': performedBy,
+    'duration_seconds': durationSeconds,
+    'cost': cost?.toDouble(),
   };
 
   factory Entry.fromRow(Map<String, Object?> row) {
@@ -188,6 +201,9 @@ class Entry {
       blockId: row['block_id'] as String?,
       idempotencyKey: field<String>(row, 'idempotency_key'),
       note: row['note'] as String?,
+      performedBy: row['performed_by'] as String?,
+      durationSeconds: (row['duration_seconds'] as num?)?.toInt(),
+      cost: row['cost'] as num?,
     );
   }
 }
