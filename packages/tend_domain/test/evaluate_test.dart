@@ -830,6 +830,31 @@ void main() {
       expect(judge(v, [], today: '2026-11-30').state, PeriodState.tracked);
     });
 
+    test('AV2 a counter is only numbers: tracked even with a target, no streak', () {
+      final v = ver(
+        Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
+        tracks: [
+          const Track(
+            id: 'c',
+            measurement: Measurement(MeasureType.count),
+            target: Target(Comparator.atMost, 2),
+          ),
+        ],
+        policy: const Policy(behaviour: Behaviour.avoidCounter),
+      );
+      // Over the "limit", under it, and nothing at all: all just tracked.
+      for (final es in [
+        [add(5, on: '2026-11-16')],
+        [add(1, on: '2026-11-16')],
+        <Entry>[],
+      ]) {
+        final r = judge(v, es, today: '2026-11-30');
+        expect(r.state, PeriodState.tracked);
+      }
+      expect(judge(v, [add(5)], today: '2026-11-16').progress, 5);
+      expect(profileOf(item([v]), v).trackStreak, isFalse);
+    });
+
     test('RT3 a rating track with no target is tracked', () {
       final v = ver(
         Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),

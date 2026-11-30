@@ -1051,7 +1051,52 @@ void main() {
         target: Target(Comparator.atMost, 5),
         minimumTarget: Target(Comparator.atMost, 2),
       );
-      expect(rules(ver(const Schedule(AsNeeded()), tracks: [t])), {'MV6'});
+      const limit = Policy(behaviour: Behaviour.avoidLimit);
+      expect(
+        rules(ver(const Schedule(AsNeeded()), tracks: [t], policy: limit)),
+        {'MV6'},
+      );
+    });
+
+    group('limits are "at most", building is "at least" (AV2)', () {
+      Track counted(Comparator c, {bool required = true}) => Track(
+        id: c.name,
+        required: required,
+        measurement: const Measurement(MeasureType.count),
+        target: Target(c, 3),
+      );
+      final daily = Schedule(Every(1, EveryUnit.day, d('2026-01-01')));
+      Set<String> check(Behaviour b, List<Track> tracks) =>
+          rules(ver(daily, tracks: tracks, policy: Policy(behaviour: b)));
+
+      test('AV2 a limit needs an at-most amount', () {
+        expect(check(Behaviour.avoidLimit, [counted(Comparator.atMost)]), isEmpty);
+        expect(check(Behaviour.avoidLimit, [counted(Comparator.atLeast)]), {'AV2'});
+        expect(check(Behaviour.avoidLimit, [Track.check()]), {'AV2'});
+      });
+
+      test('AV2 building something needs an at-least amount', () {
+        expect(check(Behaviour.build, [counted(Comparator.atLeast)]), isEmpty);
+        expect(check(Behaviour.build, [counted(Comparator.atMost)]), {'AV2'});
+        // An optional track is never judged (M3), so it may be either.
+        expect(
+          check(Behaviour.build, [
+            counted(Comparator.atLeast),
+            counted(Comparator.atMost, required: false),
+          ]),
+          isEmpty,
+        );
+      });
+
+      test('AV2 a counter takes any target, or none', () {
+        for (final tracks in [
+          [Track.check()],
+          [counted(Comparator.atMost)],
+          [counted(Comparator.atLeast)],
+        ]) {
+          expect(check(Behaviour.avoidCounter, tracks), isEmpty);
+        }
+      });
     });
 
     test('S9 per-slot needs a target that divides by the slot count', () {

@@ -231,6 +231,26 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     }
   }
 
+  // 7.1, AV2: a limit is "at most N", judged on its first required track
+  // with a target (7.3); building something is "at least". A counter needs no
+  // target, and any it has is ignored ("just show me the numbers").
+  final judged = [
+    for (final t in version.tracks)
+      if (t.required && t.target != null) t,
+  ];
+  switch (version.policy.behaviour) {
+    case Behaviour.avoidLimit:
+      if (judged.isEmpty || judged.first.target!.comparator != Comparator.atMost) {
+        add('AV2', 'A limit needs an "at most" amount');
+      }
+    case Behaviour.build:
+      if (judged.any((t) => t.target!.comparator == Comparator.atMost)) {
+        add('AV2', 'An "at most" amount needs the limit behaviour');
+      }
+    case Behaviour.avoidCounter:
+      break;
+  }
+
   final grace = version.policy.graceDays;
   if (grace != null && grace < 0) add('P1', 'Grace cannot be negative');
   if (version.policy.missTolerance < 0) {
