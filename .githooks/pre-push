@@ -1,8 +1,0 @@
-#!/bin/sh
-# Tend pre-push gate: stands in for CI (G-06 is deferred). Skip once with `git push --no-verify`.
-set -e
-echo "pre-push: lint, typecheck, format, test"
-pnpm lint
-pnpm typecheck
-pnpm format:check
-pnpm test

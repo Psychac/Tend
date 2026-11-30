@@ -116,7 +116,7 @@ The order is indicative; trial results decide it.
 - `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 546 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
 - `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 119 tests. The PowerSync implementation of that interface is not written (needs the phone).
 - `app/`: the Flutter app, on the v3 domain. 81 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
-- The old TypeScript packages and `apps/web` are untouched on this branch and are not part of v1.
+- The old TypeScript packages, `apps/web`, its end-to-end tests, the pnpm, ESLint and Prettier setup and the pre-push hook that ran them were removed from this branch on 30 Nov 2026. They remain on `main` and in history.
 
 **Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
 
@@ -167,7 +167,6 @@ How the spec was filled where it was silent (change any of these in one place):
 
 - Old web-app docs live in `docs/archive/web-pwa/`, marked superseded.
 - The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), plus `reference/` and `archive/`.
-- `.prettierignore` and ESLint skip the Flutter and Dart folders.
 
 ### Pending for v0.1
 

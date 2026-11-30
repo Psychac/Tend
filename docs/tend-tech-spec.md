@@ -63,7 +63,7 @@ Last updated: 19 Nov 2026.
 | Capacitor           | UI is being redesigned; PowerSync support newer                              |
 | Tauri               | Mobile ecosystem younger; PowerSync alpha                                    |
 
-The earlier TypeScript web app (`packages/domain`, `application`, `contracts`, `infrastructure`, `apps/web`) is outside v1. It stays untouched on `main`, is not ported, and is not a behaviour reference.
+The earlier TypeScript web app (`packages/domain`, `application`, `contracts`, `infrastructure`, `apps/web`) is outside v1. It was removed from the v1 branch on 30 Nov 2026 (it remains on `main` and in history), is not ported, and is not a behaviour reference.
 
 ## 3. Architecture
 

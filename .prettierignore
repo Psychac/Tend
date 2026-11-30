@@ -1,9 +1,0 @@
-node_modules
-dist
-pnpm-lock.yaml
-Tend.md
-
-# Flutter / Dart projects (use dart format, not Prettier)
-app/
-packages/tend_domain/
-packages/tend_data/
