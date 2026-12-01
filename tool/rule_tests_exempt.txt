@@ -36,7 +36,6 @@ SO8   v0.2 and v0.3: accounts, sync and sharing
 SO9   v0.2 and v0.3: accounts, sync and sharing
 SO10  v0.2 and v0.3: accounts, sync and sharing
 SC1   v0.2 and v0.3: accounts, sync and sharing
-SY1   v0.2 and v0.3: accounts, sync and sharing
 SY2   v0.2 and v0.3: accounts, sync and sharing
 SY4   v0.2 and v0.3: accounts, sync and sharing
 SY5   v0.2 and v0.3: accounts, sync and sharing
