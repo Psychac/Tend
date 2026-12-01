@@ -174,6 +174,31 @@ void main() {
       expect(check(entry(amount: 0)), isEmpty);
     });
 
+    test('E4 one duration entry holds at most 24 hours by default', () {
+      expect(check(entry(amount: 86400)), isEmpty);
+      expect(rules(check(entry(amount: 86401))), {'E4'});
+      // A set is bounded too.
+      expect(rules(check(entry(op: EntryOp.set, amount: 90000))), {'E4'});
+    });
+
+    test('E4 the upper bounds are settings (X8)', () {
+      final wide = UserSettings(maxDurationSeconds: 2 * 86400);
+      expect(check(entry(amount: 90000), settings: wide), isEmpty);
+      expect(() => UserSettings(maxCountAmount: 0), throwsArgumentError);
+      final back = UserSettings.fromKeyValues(
+        UserSettings(maxQuantityAmount: 50).toKeyValues(),
+      );
+      expect(back.maxQuantityAmount, 50);
+      expect(UserSettings.fromKeyValues(const {}).maxCountAmount, 10000);
+    });
+
+    test('E4 a rating is bounded by its scale, not by the amount limits', () {
+      expect(
+        check(entry(op: EntryOp.set, amount: 5, trackId: 'mood')),
+        isEmpty,
+      );
+    });
+
     test('E4 a negative amount is rejected', () {
       expect(rules(check(entry(amount: -1))), {'E4'});
     });

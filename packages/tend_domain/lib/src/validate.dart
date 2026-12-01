@@ -131,6 +131,22 @@ List<ValidationIssue> validateEntry(
       add('RT1', 'A rating must be a whole number from $min to $max');
     }
   }
+  // E4: one entry carries at most a sane amount for its measurement type
+  // (settings, X8). Ratings are bounded by their scale (RT1) instead.
+  if (track != null &&
+      amount != null &&
+      (entry.op == EntryOp.add || entry.op == EntryOp.set)) {
+    final max = switch (track.measurement.type) {
+      MeasureType.count => settings.maxCountAmount,
+      MeasureType.quantity => settings.maxQuantityAmount,
+      MeasureType.duration => settings.maxDurationSeconds,
+      MeasureType.boolean || MeasureType.rating => null,
+    };
+    if (max != null && amount > max) {
+      add('E4', 'That is more than one entry can hold (at most $max)');
+    }
+  }
+
   if (entry.level == EntryLevel.minimum) {
     final ok =
         track != null &&

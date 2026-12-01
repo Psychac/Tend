@@ -749,11 +749,11 @@ void main() {
       expect(rules(check(add(-1), v: v)), contains('E4'));
     });
 
-    test(
-      'Q4 a huge amount is rejected (E4)',
-      () {},
-      skip: 'E4 names no upper bound per measurement type yet; open in the fix list',
-    );
+    test('Q4 a huge amount is rejected (E4)', () {
+      final v = ver(daily(), tracks: [count(8)]);
+      expect(rules(check(add(80000), v: v)), contains('E4'));
+      expect(check(add(10000), v: v), isEmpty);
+    });
 
     test('Q4 a pause resumed on two devices keeps the earliest end (L4)', () {
       final p = Pause(

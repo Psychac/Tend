@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.6, 30 November 2026 (3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.7, 1 December 2026 (3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -220,6 +220,7 @@ Every default in this specification is a setting. Settings that change how a per
 | `blocking`                                               | task                | soft                                              | TK4        |
 | `orderEnforcement`                                       | routine             | soft                                              | R5         |
 | `oneOffLeadDays`                                         | user                | 7                                                 | DV1        |
+| `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user          | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
 | `suggestRaiseAfter`, `suggestShrinkAfter`                | user                | 21 periods, 3 of the last 5                       | DV4        |
 | `features`: `dependencies`, `calendarBlocks`, `priority` | user                | off (hidden)                                      | SP1        |
 | `maxConcurrentTimers`, `maxTimerSession`                 | user                | 1, 12 hours                                       | TM5, TM6   |
@@ -272,7 +273,7 @@ Entry {
 - **[E1]** **Day progress** for a track on a date is a left fold over that day's effective `add` and `set` entries ordered by `(recordedAt, deviceId, id)`: `add` increments, `set` replaces. `set` always applies to the **day** it carries, never to a whole week.
 - **[E2]** **Period progress** is the sum of day progress over the period's days, or the count of days with progress above zero when the target aggregates by distinct days (5.4).
 - **[E3]** `complete` makes the period count as meeting its target regardless of numeric progress. Numeric entries on the same period are still recorded.
-- **[E4]** `amount` must be zero or more. To remove progress, `void` the entry or `set` a lower value. `add` never takes a negative.
+- **[E4]** `amount` must be zero or more. To remove progress, `void` the entry or `set` a lower value. `add` never takes a negative. One `add` or `set` carries at most `maxCountAmount` for a count (default 10,000), `maxQuantityAmount` for a quantity (default 1,000,000) and `maxDurationSeconds` for a duration (default 86,400, 24 hours); more is refused as a likely typo, not counted. A rating is bounded by its scale (RT1).
 - **[E5]** An entry is **effective** unless a `void` names it. A `void` cannot itself be voided; to undo a void, write a new entry.
 - **[E6]** **Corrections.** An edit is a `void` plus a new entry whose `refs.supersedes` points at the old one. Entries are never mutated.
 - **[E7]** **Retrospective logging.** `occurredOn` may be any past date. `recordedAt` always records when the entry was really made. An entry is "backfilled" when the tracking date of its `recordedAt` is after `occurredOn`. A future `occurredOn` is rejected for habits, chores and routines (an instant up to `futureTolerance` ahead of the device clock is accepted, to allow for clock error). Tasks get future dates only through the schedule, not through entries.
@@ -886,7 +887,7 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 | Limit habit never logged or confirmed          | Closes `unconfirmed` (neutral); never an automatic success                                         |
 | Units change                                   | V4: new track, no silent conversion                                                                |
 | Pause covering the period end, but target met  | Met wins; a pause only excuses                                                                     |
-| Negative or huge `amount`                      | Rejected (E4) with a sane upper bound per measurement type                                         |
+| Negative or huge `amount`                      | Rejected (E4); the upper bound per measurement type is a setting (4.6)                             |
 | Pause resumed on two devices                   | L4: the earliest end wins                                                                          |
 | Another member tries to void your entry        | Rejected (SY3)                                                                                     |
 | Local user creates an account                  | E11: `userId` rewritten once, nothing else changes                                                 |

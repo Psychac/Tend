@@ -16,6 +16,9 @@ class UserSettings {
     this.oneOffLeadDays = 7,
     this.defaultReminderTime = '09:00',
     this.weekStartChanges = const [],
+    this.maxCountAmount = 10000,
+    this.maxQuantityAmount = 1000000,
+    this.maxDurationSeconds = 86400,
   }) {
     if (dayStartHour < 0 || dayStartHour > 23) {
       throw ArgumentError.value(
@@ -35,6 +38,15 @@ class UserSettings {
     }
     if (oneOffLeadDays < 0) {
       throw ArgumentError.value(oneOffLeadDays, 'oneOffLeadDays');
+    }
+    for (final (name, value) in [
+      ('maxCountAmount', maxCountAmount),
+      ('maxQuantityAmount', maxQuantityAmount),
+      ('maxDurationSeconds', maxDurationSeconds),
+    ]) {
+      if (value.isNaN || value <= 0) {
+        throw ArgumentError.value(value, name, 'must be above 0');
+      }
     }
   }
 
@@ -61,6 +73,13 @@ class UserSettings {
   /// when the week start was never changed.
   final List<WeekStartChange> weekStartChanges;
 
+  /// The largest amount one entry may carry, by measurement type (E4): a
+  /// typo such as 80000 glasses is refused, not counted. Defaults 10,000
+  /// for counts, 1,000,000 for quantities, and 24 hours for a duration.
+  final num maxCountAmount;
+  final num maxQuantityAmount;
+  final num maxDurationSeconds;
+
   /// Where weeks fall over time: past weeks keep the start they had (T2).
   WeekGrid get weekGrid => WeekGrid(weekStart, weekStartChanges);
 
@@ -81,6 +100,9 @@ class UserSettings {
     'oneOffLeadDays',
     'defaultReminderTime',
     'weekStartChanges',
+    'maxCountAmount',
+    'maxQuantityAmount',
+    'maxDurationSeconds',
   ];
 
   /// Builds settings from stored key and value pairs. Missing keys take their
@@ -100,6 +122,9 @@ class UserSettings {
         for (final c in (values['weekStartChanges'] as List?) ?? const [])
           WeekStartChange.fromJson((c as Map).cast<String, Object?>()),
       ],
+      maxCountAmount: values['maxCountAmount'] as num? ?? 10000,
+      maxQuantityAmount: values['maxQuantityAmount'] as num? ?? 1000000,
+      maxDurationSeconds: values['maxDurationSeconds'] as num? ?? 86400,
     );
   }
 
@@ -114,6 +139,9 @@ class UserSettings {
     'defaultReminderTime': defaultReminderTime,
     if (weekStartChanges.isNotEmpty)
       'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
+    'maxCountAmount': maxCountAmount,
+    'maxQuantityAmount': maxQuantityAmount,
+    'maxDurationSeconds': maxDurationSeconds,
   };
 
   UserSettings copyWith({
@@ -124,6 +152,9 @@ class UserSettings {
     int? oneOffLeadDays,
     String? defaultReminderTime,
     List<WeekStartChange>? weekStartChanges,
+    num? maxCountAmount,
+    num? maxQuantityAmount,
+    num? maxDurationSeconds,
   }) => UserSettings(
     homeTimezone: homeTimezone ?? this.homeTimezone,
     dayStartHour: dayStartHour ?? this.dayStartHour,
@@ -132,6 +163,9 @@ class UserSettings {
     oneOffLeadDays: oneOffLeadDays ?? this.oneOffLeadDays,
     defaultReminderTime: defaultReminderTime ?? this.defaultReminderTime,
     weekStartChanges: weekStartChanges ?? this.weekStartChanges,
+    maxCountAmount: maxCountAmount ?? this.maxCountAmount,
+    maxQuantityAmount: maxQuantityAmount ?? this.maxQuantityAmount,
+    maxDurationSeconds: maxDurationSeconds ?? this.maxDurationSeconds,
   );
 }
 
