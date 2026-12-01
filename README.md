@@ -39,6 +39,8 @@ Needs Flutter 3.50 or newer.
 cd packages/tend_domain && dart test          # domain tests, no device needed
 cd packages/tend_data && dart test            # storage tests, no device needed
 cd app && flutter test                        # app tests
+sh tool/check.sh                              # every check that must pass before a push
+sh tool/install_hooks.sh                      # once per clone: runs tool/check.sh on git push
 cd app && flutter run -d web-server --web-port 8080   # then open http://localhost:8080
 ```
 

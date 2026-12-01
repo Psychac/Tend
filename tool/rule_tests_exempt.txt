@@ -1,0 +1,140 @@
+# Domain rules allowed to have no test yet (TX57). One per line: ID, then why.
+# tool/check_rule_tests.dart fails on a rule missing from tests and from here,
+# and on an entry here whose rule now has a test, so this list only shrinks.
+# When a feature is built, delete its lines and add the tests.
+
+# Principles and scope: statements, nothing to test on their own
+X1    Principles and scope: statements, nothing to test on their own
+X2    Principles and scope: statements, nothing to test on their own
+X3    Principles and scope: statements, nothing to test on their own
+X4    Principles and scope: statements, nothing to test on their own
+X5    Principles and scope: statements, nothing to test on their own
+X6    Principles and scope: statements, nothing to test on their own
+X7    Principles and scope: statements, nothing to test on their own
+X8    Principles and scope: statements, nothing to test on their own
+X9    Principles and scope: statements, nothing to test on their own
+X10   Principles and scope: statements, nothing to test on their own
+A1    Principles and scope: statements, nothing to test on their own
+SP1   Principles and scope: statements, nothing to test on their own
+SP2   Principles and scope: statements, nothing to test on their own
+SP3   Principles and scope: statements, nothing to test on their own
+SP4   Principles and scope: statements, nothing to test on their own
+HB2   Principles and scope: statements, nothing to test on their own
+Q1    Principles and scope: statements, nothing to test on their own
+
+# Built and tested under another name; relabel pending (fix list 8)
+V3a   Built and tested under another name; relabel pending (fix list 8)
+I1    Built and tested under another name; relabel pending (fix list 8)
+I2    Built and tested under another name; relabel pending (fix list 8)
+TK5   Built and tested under another name; relabel pending (fix list 8)
+PR1   Built and tested under another name; relabel pending (fix list 8)
+Q5    Built and tested under another name; relabel pending (fix list 8)
+
+# Open gap in fix list 8
+ST1   Open gap in fix list 8
+Q4    Open gap in fix list 8
+
+# v0.2 and v0.3: accounts, sync and sharing
+SO1   v0.2 and v0.3: accounts, sync and sharing
+SO2   v0.2 and v0.3: accounts, sync and sharing
+SO3   v0.2 and v0.3: accounts, sync and sharing
+SO4   v0.2 and v0.3: accounts, sync and sharing
+SO5   v0.2 and v0.3: accounts, sync and sharing
+SO6   v0.2 and v0.3: accounts, sync and sharing
+SO7   v0.2 and v0.3: accounts, sync and sharing
+SO8   v0.2 and v0.3: accounts, sync and sharing
+SO9   v0.2 and v0.3: accounts, sync and sharing
+SO10  v0.2 and v0.3: accounts, sync and sharing
+SC1   v0.2 and v0.3: accounts, sync and sharing
+SY1   v0.2 and v0.3: accounts, sync and sharing
+SY2   v0.2 and v0.3: accounts, sync and sharing
+SY3   v0.2 and v0.3: accounts, sync and sharing
+SY4   v0.2 and v0.3: accounts, sync and sharing
+SY5   v0.2 and v0.3: accounts, sync and sharing
+SY6   v0.2 and v0.3: accounts, sync and sharing
+PV2   v0.2 and v0.3: accounts, sync and sharing
+PV3   v0.2 and v0.3: accounts, sync and sharing
+
+# Caches, not built
+AN1   Caches, not built
+AN2   Caches, not built
+
+# v2: minimum version (MV5)
+MV2   v2: minimum version (MV5)
+MV3   v2: minimum version (MV5)
+MV4   v2: minimum version (MV5)
+MV7   v2: minimum version (MV5)
+MV8   v2: minimum version (MV5)
+
+# v2: checklists and subtasks
+C2    v2: checklists and subtasks
+C4    v2: checklists and subtasks
+C5    v2: checklists and subtasks
+TK3   v2: checklists and subtasks
+
+# v2: ratings
+RT4   v2: ratings
+
+# v2: meters and usage schedules
+UC1   v2: meters and usage schedules
+UC2   v2: meters and usage schedules
+UC3   v2: meters and usage schedules
+UC4   v2: meters and usage schedules
+UC5   v2: meters and usage schedules
+UC6   v2: meters and usage schedules
+
+# v2: strength and consequences
+H1    v2: strength and consequences
+H2    v2: strength and consequences
+H3    v2: strength and consequences
+H4    v2: strength and consequences
+CQ1   v2: strength and consequences
+CQ2   v2: strength and consequences
+CQ3   v2: strength and consequences
+
+# v2: small wins, year grid and weekly review
+DV4   v2: small wins, year grid and weekly review
+DV5   v2: small wins, year grid and weekly review
+DV6   v2: small wins, year grid and weekly review
+
+# Off by default (SP1): dependencies and calendar blocks
+TK4   Off by default (SP1): dependencies and calendar blocks
+TK7   Off by default (SP1): dependencies and calendar blocks
+CL1   Off by default (SP1): dependencies and calendar blocks
+CL2   Off by default (SP1): dependencies and calendar blocks
+CL3   Off by default (SP1): dependencies and calendar blocks
+CL4   Off by default (SP1): dependencies and calendar blocks
+
+# Not scheduled: routines
+R1    Not scheduled: routines
+R2    Not scheduled: routines
+R3    Not scheduled: routines
+R4    Not scheduled: routines
+R5    Not scheduled: routines
+R6    Not scheduled: routines
+R7    Not scheduled: routines
+R8    Not scheduled: routines
+
+# Not scheduled: goals
+PG1   Not scheduled: goals
+PG2   Not scheduled: goals
+PG3   Not scheduled: goals
+PG4   Not scheduled: goals
+PG5   Not scheduled: goals
+PG6   Not scheduled: goals
+
+# Not scheduled: timers
+TM1   Not scheduled: timers
+TM2   Not scheduled: timers
+TM3   Not scheduled: timers
+TM4   Not scheduled: timers
+TM5   Not scheduled: timers
+TM6   Not scheduled: timers
+
+# Extension (SP4): engagement
+GM1   Extension (SP4): engagement
+GM2   Extension (SP4): engagement
+GM3   Extension (SP4): engagement
+GM4   Extension (SP4): engagement
+GM5   Extension (SP4): engagement
+GM6   Extension (SP4): engagement

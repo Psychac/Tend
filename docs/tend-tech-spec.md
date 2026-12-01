@@ -401,7 +401,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 **Domain tests (`tend_domain`)**
 
-- [TX57] Every domain rule ID has at least one test with the ID in its name (domain Q1). A script lists rule IDs in the domain spec and fails the build if any lacks a test, once the corresponding feature is in scope for the build.
+- [TX57] Every domain rule ID has at least one test with the ID in its name (domain Q1). A script (`tool/check_rule_tests.dart`) lists rule IDs in the domain spec and fails the build if any lacks a test, once the corresponding feature is in scope for the build. Rules not yet in scope are listed with a reason in `tool/rule_tests_exempt.txt`; an exemption for a rule that has a test also fails, so the list only shrinks.
 - [TX58] **Pure by construction:** tests need no clock, database, platform or network (Q2). A fake `Clock` and a fixed `today` are the only time sources.
 - [TX59] **Property tests** (Q3): entry order does not change results; `void` then re-add restores results; `asOf` before an entry's `recorded_at` ignores it; evaluation is idempotent.
 - [TX60] **Golden tests** for every worked example (domain 16) and every edge-case row (domain 15); **boundary tests** for day start, week start, DST, month ends and leap days (Q5).
@@ -445,7 +445,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 ## 14. Build, environments and release
 
 - [TX63] **Environments:** `dev` and `prod` Supabase projects, selected by a `--dart-define-from-file` env file. All server addresses and keys live in one `TendConfig` value read at startup (self-hosting groundwork).
-- [TX64] The Flutter and Dart SDK versions are pinned in the repo and in CI; a pre-push hook runs the Dart checks from section 12, alongside the existing TypeScript hook.
+- [TX64] The Flutter and Dart SDK versions are pinned in the repo and in CI; a pre-push hook (`.githooks/pre-push`, installed with `sh tool/install_hooks.sh`) runs every check from section 12 through `tool/check.sh`.
 - [TX65] Release: `flutter build apk --release`, signed with a keystore kept outside the repo; the version name follows the stage (`0.1.0`, `0.2.0`, ...) with an incrementing build number. Each release is a tagged commit.
 - [TX66] Distribution is a signed APK plus a static page (download, one-page install guide, invite code). App stores, iOS and PC come later; store builds need the exact-alarm and backup policies revisited.
 

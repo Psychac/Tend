@@ -1,0 +1,4 @@
+#!/bin/sh
+# Tend pre-push gate (tech spec TX64): runs tool/check.sh.
+# Install with: sh tool/install_hooks.sh. Skip once with: git push --no-verify
+exec sh "$(git rev-parse --show-toplevel)/tool/check.sh"
