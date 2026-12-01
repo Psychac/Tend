@@ -995,7 +995,7 @@ void main() {
       },
     );
 
-    test('L3 only the creator may purge a shared item', () async {
+    test('L3 Q4 only the creator may purge a shared item', () async {
       final (_, s) = await open();
       await s.save(
         base(

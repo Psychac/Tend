@@ -99,6 +99,10 @@ List<ValidationIssue> validateEntry(
     } else if (!log.effective.any((e) => e.id == target)) {
       // A second undo of the same entry (a double tap) retracts nothing.
       add('E5', 'The entry is already undone');
+    } else if (log.all.firstWhere((e) => e.id == target).userId !=
+        entry.userId) {
+      // SY3: a person can only retract their own entries.
+      add('SY3', "Only the person who logged an entry can undo it");
     }
   } else if (entry.voids != null) {
     add('E5', 'Only a void entry can name an entry to retract');
