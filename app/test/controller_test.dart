@@ -542,6 +542,72 @@ void main() {
     });
   });
 
+  group('day rollover (TX10)', () {
+    // testWidgets runs on fake time: tester.pump(d) fires the timers due in
+    // d, and the clock below is moved by hand to match.
+    testWidgets('the timer picks up the new day at midnight, every night', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 11, 17, 23, 58);
+      final c = await make(clock: () => now);
+      var notes = 0;
+      c.addListener(() => notes++);
+      c.startClock();
+
+      now = now.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(minutes: 1));
+      expect(notes, 0, reason: 'nothing to do before midnight');
+      expect(c.today, LocalDate(2026, 11, 17));
+
+      now = DateTime.utc(2026, 11, 18, 0, 0, 1);
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      expect(notes, 1);
+      expect(c.today, LocalDate(2026, 11, 18));
+
+      now = now.add(const Duration(days: 1));
+      await tester.pump(const Duration(days: 1));
+      expect(notes, 2, reason: 'the timer is set again for the next night');
+      expect(c.today, LocalDate(2026, 11, 19));
+      c.dispose();
+    });
+
+    testWidgets('a new zone moves the timer to that zone\'s midnight', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 11, 17, 18);
+      final c = await make(clock: () => now);
+      c.startClock();
+      c.setTimezone('Asia/Kolkata'); // 23:30 there; midnight is 18:30 UTC
+      var notes = 0;
+      c.addListener(() => notes++);
+
+      now = DateTime.utc(2026, 11, 17, 18, 30, 1);
+      await tester.pump(const Duration(minutes: 30, seconds: 1));
+      expect(notes, 1);
+      expect(c.today, LocalDate(2026, 11, 18));
+      c.dispose();
+    });
+
+    testWidgets('a later day start moves the timer too', (tester) async {
+      var now = DateTime.utc(2026, 11, 17, 18);
+      final c = await make(clock: () => now);
+      c.startClock();
+      await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
+      var notes = 0;
+      c.addListener(() => notes++);
+
+      now = DateTime.utc(2026, 11, 18, 0, 0, 1);
+      await tester.pump(const Duration(hours: 6, seconds: 1));
+      expect(notes, 0, reason: 'midnight no longer turns the day');
+
+      now = DateTime.utc(2026, 11, 18, 4, 0, 1);
+      await tester.pump(const Duration(hours: 4));
+      expect(notes, 1);
+      expect(c.today, LocalDate(2026, 11, 18));
+      c.dispose();
+    });
+  });
+
   group('preview', () {
     test('the next dates of a draft schedule', () async {
       final c = await make();

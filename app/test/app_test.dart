@@ -367,6 +367,33 @@ void main() {
     expect(find.text('Walk'), findsOneWidget);
   });
 
+  testWidgets(
+    'TX10 coming back to the app the next morning shows the new day',
+    (tester) async {
+      var now = _t0;
+      await pumpApp(tester, clock: () => now);
+      await tester.tap(find.byKey(const ValueKey('preset-walk')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('All done for today'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = DateTime.utc(2026, 11, 18, 9); // next morning, no timer has run
+      await tester.pumpAndSettle();
+      expect(find.text('All done for today'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('All done for today'), findsNothing);
+      expect(find.text('Walk'), findsOneWidget);
+    },
+  );
+
   testWidgets('small phone with the largest text size does not overflow', (
     tester,
   ) async {

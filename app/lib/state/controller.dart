@@ -39,6 +39,7 @@ class TendController extends ChangeNotifier {
     if (zone == _timezone) return;
     _timezone = zone;
     _lastToday = today;
+    _scheduleRollover();
     notifyListeners();
   }
 
@@ -121,6 +122,7 @@ class TendController extends ChangeNotifier {
     _data = data;
     _items = data.assembledItems;
     _settings = SettingRow.toSettings(userId, data.settings);
+    _scheduleRollover(); // the day start hour may have changed
   }
 
   Future<void> retrySave() async {
@@ -140,22 +142,42 @@ class TendController extends ChangeNotifier {
     }
   }
 
-  /// Refreshes the screens when the date changes while the app stays open.
+  /// Refreshes the screens when the date changes while the app stays open
+  /// (TX10): a timer fires at the next day start in the device zone, and
+  /// is set again after each turn and whenever the zone or settings change.
   void startClock() {
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
+    _clockStarted = true;
+    _scheduleRollover();
   }
 
+  bool _clockStarted = false;
+
+  void _scheduleRollover() {
+    if (!_clockStarted) return;
+    _ticker?.cancel();
+    final now = this.now;
+    final turn = nextDayStart(now, timezone, zones, _settings);
+    // A second late, so the clock reads the new day when it fires.
+    _ticker = Timer(
+      turn.difference(now) + const Duration(seconds: 1),
+      refresh, // which sets the timer for the turn after
+    );
+  }
+
+  /// Picks up a new day (the rollover timer, or the app coming back).
   void refresh() {
     final t = today;
     if (t != _lastToday) {
       _lastToday = t;
       notifyListeners();
     }
+    // After a sleep the timer may be stale; aim it at the next turn again.
+    _scheduleRollover();
   }
 
   @override
   void dispose() {
+    _clockStarted = false;
     _ticker?.cancel();
     super.dispose();
   }
