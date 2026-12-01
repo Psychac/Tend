@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,15 +39,21 @@ class Pressable extends StatefulWidget {
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController.unbounded(vsync: this, value: 0);
+class _PressableState extends State<Pressable>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
 
   void _to(double target) {
     if (reduceMotion(context)) {
       _c.value = target;
       return;
     }
-    _c.animateWith(SpringSimulation(TendSpring.press, _c.value, target, _c.velocity));
+    _c.animateWith(
+      SpringSimulation(TendSpring.press, _c.value, target, _c.velocity),
+    );
   }
 
   @override
@@ -81,14 +88,20 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
                 widget.onLongPress!();
               },
         child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: widget.minSize, minHeight: widget.minSize),
+          constraints: BoxConstraints(
+            minWidth: widget.minSize,
+            minHeight: widget.minSize,
+          ),
           child: AnimatedBuilder(
             animation: _c,
             builder: (_, child) {
               final p = _c.value;
               return Opacity(
                 opacity: (1 - widget.dim * p).clamp(0.0, 1.0),
-                child: Transform.scale(scale: 1 - (1 - widget.pressedScale) * p, child: child),
+                child: Transform.scale(
+                  scale: 1 - (1 - widget.pressedScale) * p,
+                  child: child,
+                ),
               );
             },
             child: widget.child,
@@ -135,8 +148,14 @@ class TendButton extends StatelessWidget {
         minSize: 50,
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.symmetric(horizontal: Space.x20, vertical: Space.x12),
-          decoration: ShapeDecoration(color: bg, shape: Corner.shape(Corner.md)),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.x20,
+            vertical: Space.x12,
+          ),
+          decoration: ShapeDecoration(
+            color: bg,
+            shape: Corner.shape(Corner.md),
+          ),
           child: Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -146,7 +165,11 @@ class TendButton extends StatelessWidget {
                 const SizedBox(width: Space.x8),
               ],
               Flexible(
-                child: Text(label, style: context.type.headline.copyWith(color: fg), textAlign: TextAlign.center),
+                child: Text(
+                  label,
+                  style: context.type.headline.copyWith(color: fg),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),
@@ -185,7 +208,10 @@ class TendChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: Fade.state,
           curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: Space.x8 + Space.x2),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.x16,
+            vertical: Space.x8 + Space.x2,
+          ),
           decoration: ShapeDecoration(
             color: selected ? c.accent : c.surface,
             shape: const StadiumBorder(),
@@ -252,7 +278,12 @@ class TendIconButton extends StatelessWidget {
 /// The circle at the start of a Today row. Draws a check when completed, then
 /// hands over to [onDone]. Count items show a plus and just bump.
 class CheckButton extends StatefulWidget {
-  const CheckButton({super.key, required this.onDone, this.count = false, required this.label});
+  const CheckButton({
+    super.key,
+    required this.onDone,
+    this.count = false,
+    required this.label,
+  });
 
   final VoidCallback onDone;
   final bool count;
@@ -262,9 +293,16 @@ class CheckButton extends StatefulWidget {
   State<CheckButton> createState() => _CheckButtonState();
 }
 
-class _CheckButtonState extends State<CheckButton> with TickerProviderStateMixin {
-  late final AnimationController _draw = AnimationController(vsync: this, duration: Fade.draw);
-  late final AnimationController _pop = AnimationController.unbounded(vsync: this, value: 1);
+class _CheckButtonState extends State<CheckButton>
+    with TickerProviderStateMixin {
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    duration: Fade.draw,
+  );
+  late final AnimationController _pop = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
   bool _busy = false;
 
   @override
@@ -279,7 +317,9 @@ class _CheckButtonState extends State<CheckButton> with TickerProviderStateMixin
       _pop.value = target;
       return;
     }
-    _pop.animateWith(SpringSimulation(TendSpring.bouncy, _pop.value, target, _pop.velocity));
+    _pop.animateWith(
+      SpringSimulation(TendSpring.bouncy, _pop.value, target, _pop.velocity),
+    );
   }
 
   Future<void> _tap() async {
@@ -405,13 +445,21 @@ class _CheckPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CheckPainter old) => old.progress != progress || old.ring != ring || old.fill != fill;
+  bool shouldRepaint(_CheckPainter old) =>
+      old.progress != progress || old.ring != ring || old.fill != fill;
 }
 
 /// Large serif title at the top of a root screen, with an optional small
 /// label above it and a subtitle below.
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader({super.key, required this.title, this.eyebrow, this.subtitle, this.count, this.countUnit});
+  const ScreenHeader({
+    super.key,
+    required this.title,
+    this.eyebrow,
+    this.subtitle,
+    this.count,
+    this.countUnit,
+  });
 
   final String title;
   final String? eyebrow;
@@ -425,7 +473,12 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.type;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.margin, Space.x32, Space.margin, Space.x8),
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x32,
+        Space.margin,
+        Space.x8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -462,7 +515,10 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(Space.margin, top, Space.margin, Space.x4),
-    child: Semantics(header: true, child: Text(text.toUpperCase(), style: context.type.caption)),
+    child: Semantics(
+      header: true,
+      child: Text(text.toUpperCase(), style: context.type.caption),
+    ),
   );
 }
 
@@ -509,7 +565,11 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: Space.x20),
             Text(title, style: t.title1, textAlign: TextAlign.center),
             const SizedBox(height: Space.x8),
-            Text(body, style: t.subhead.copyWith(fontSize: 16), textAlign: TextAlign.center),
+            Text(
+              body,
+              style: t.subhead.copyWith(fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
             if (action != null) ...[const SizedBox(height: Space.x24), action!],
           ],
         ),
@@ -542,7 +602,10 @@ class ActionRow extends StatelessWidget {
       pressedScale: 1,
       dim: 0.5,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.margin,
+          vertical: Space.x12,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 22, color: c.ink),
@@ -572,7 +635,8 @@ class TodaySkeleton extends StatefulWidget {
   State<TodaySkeleton> createState() => _TodaySkeletonState();
 }
 
-class _TodaySkeletonState extends State<TodaySkeleton> with SingleTickerProviderStateMixin {
+class _TodaySkeletonState extends State<TodaySkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
@@ -603,7 +667,10 @@ class _TodaySkeletonState extends State<TodaySkeleton> with SingleTickerProvider
     Widget bar(double w, double h) => Container(
       width: w,
       height: h,
-      decoration: ShapeDecoration(color: c.surface, shape: Corner.shape(Corner.xs)),
+      decoration: ShapeDecoration(
+        color: c.surface,
+        shape: Corner.shape(Corner.xs),
+      ),
     );
     return ExcludeSemantics(
       child: AnimatedOpacity(
@@ -611,23 +678,36 @@ class _TodaySkeletonState extends State<TodaySkeleton> with SingleTickerProvider
         duration: Fade.standard,
         child: AnimatedBuilder(
           animation: _pulse,
-          builder: (_, child) => Opacity(opacity: 1 - 0.4 * _pulse.value, child: child),
+          builder: (_, child) =>
+              Opacity(opacity: 1 - 0.4 * _pulse.value, child: child),
           child: Column(
             children: [
               for (var i = 0; i < 5; i++)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.margin, Space.x12, Space.margin, Space.x12),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.margin,
+                    Space.x12,
+                    Space.margin,
+                    Space.x12,
+                  ),
                   child: Row(
                     children: [
                       Container(
                         width: 28,
                         height: 28,
-                        decoration: ShapeDecoration(color: c.surface, shape: const CircleBorder()),
+                        decoration: ShapeDecoration(
+                          color: c.surface,
+                          shape: const CircleBorder(),
+                        ),
                       ),
                       const SizedBox(width: Space.x16),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [bar(160 - i * 12, 16), const SizedBox(height: Space.x8), bar(110, 12)],
+                        children: [
+                          bar(160 - i * 12, 16),
+                          const SizedBox(height: Space.x8),
+                          bar(110, 12),
+                        ],
                       ),
                     ],
                   ),
@@ -642,7 +722,12 @@ class _TodaySkeletonState extends State<TodaySkeleton> with SingleTickerProvider
 
 /// A quiet inline banner for a problem that still lets you keep working.
 class StatusBanner extends StatelessWidget {
-  const StatusBanner({super.key, required this.message, required this.actionLabel, required this.onAction});
+  const StatusBanner({
+    super.key,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
 
   final String message;
   final String actionLabel;
@@ -656,16 +741,30 @@ class StatusBanner extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.fromLTRB(Space.x16, Space.x8, Space.x16, 0),
         padding: const EdgeInsets.only(left: Space.x16),
-        decoration: ShapeDecoration(color: c.surface, shape: Corner.shape(Corner.md)),
+        decoration: ShapeDecoration(
+          color: c.surface,
+          shape: Corner.shape(Corner.md),
+        ),
         child: Row(
           children: [
-            Expanded(child: Text(message, style: context.type.subhead.copyWith(color: c.ink))),
+            Expanded(
+              child: Text(
+                message,
+                style: context.type.subhead.copyWith(color: c.ink),
+              ),
+            ),
             Pressable(
               onTap: onAction,
               dim: 0.4,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: Space.x12),
-                child: Text(actionLabel, style: context.type.headline.copyWith(color: c.accent)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.x16,
+                  vertical: Space.x12,
+                ),
+                child: Text(
+                  actionLabel,
+                  style: context.type.headline.copyWith(color: c.accent),
+                ),
               ),
             ),
           ],
@@ -686,7 +785,9 @@ class RollingText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = reduceMotion(context);
-    final s = style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final s = style.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final chars = text.split('');
     return Semantics(
       label: text,
@@ -697,19 +798,31 @@ class RollingText extends StatelessWidget {
           for (var i = 0; i < chars.length; i++)
             ClipRect(
               child: AnimatedSwitcher(
-                duration: reduce ? Fade.standard : const Duration(milliseconds: 320),
+                duration: reduce
+                    ? Fade.standard
+                    : const Duration(milliseconds: 320),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) {
-                  if (reduce) return FadeTransition(opacity: anim, child: child);
-                  final incoming = child.key == ValueKey('${chars.length - i}:${chars[i]}');
+                  if (reduce) {
+                    return FadeTransition(opacity: anim, child: child);
+                  }
+                  final incoming =
+                      child.key == ValueKey('${chars.length - i}:${chars[i]}');
                   final offset = Tween<Offset>(
                     begin: Offset(0, incoming ? 0.6 : -0.6),
                     end: Offset.zero,
                   ).animate(anim);
-                  return FadeTransition(opacity: anim, child: SlideTransition(position: offset, child: child));
+                  return FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(position: offset, child: child),
+                  );
                 },
-                child: Text(chars[i], key: ValueKey('${chars.length - i}:${chars[i]}'), style: s),
+                child: Text(
+                  chars[i],
+                  key: ValueKey('${chars.length - i}:${chars[i]}'),
+                  style: s,
+                ),
               ),
             ),
         ],

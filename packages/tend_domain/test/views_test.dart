@@ -164,9 +164,18 @@ void main() {
         s(Every(2, EveryUnit.week, d('2026-11-22'))),
         'Every 2 weeks on Sunday',
       );
-      expect(s(Every(1, EveryUnit.month, d('2026-11-01'))), 'Every month on the 1st');
-      expect(s(Every(2, EveryUnit.month, d('2026-01-31'))), 'Every 2 months on the 31st');
-      expect(s(Every(1, EveryUnit.year, d('2026-03-14'))), 'Every year on 14 Mar');
+      expect(
+        s(Every(1, EveryUnit.month, d('2026-11-01'))),
+        'Every month on the 1st',
+      );
+      expect(
+        s(Every(2, EveryUnit.month, d('2026-01-31'))),
+        'Every 2 months on the 31st',
+      );
+      expect(
+        s(Every(1, EveryUnit.year, d('2026-03-14'))),
+        'Every year on 14 Mar',
+      );
       expect(s(Every(3, EveryUnit.day, d('2026-03-14'))), 'Every 3 days');
       expect(s(Every(3, EveryUnit.day, d('2026-11-01'))), 'Every 3 days');
     });
@@ -287,19 +296,39 @@ void main() {
     });
 
     test('DV2 F12 nextDates follows the week start setting', () {
-      final it = item(const Schedule(PeriodQuota(QuotaPeriod.week)), tracks: [count(3)], from: '2026-11-15');
+      final it = item(
+        const Schedule(PeriodQuota(QuotaPeriod.week)),
+        tracks: [count(3)],
+        from: '2026-11-15',
+      );
       final s = UserSettings(weekStart: DateTime.sunday);
-      final v = buildItemView(it, entries: const [], today: d('2026-11-26'), settings: s);
+      final v = buildItemView(
+        it,
+        entries: const [],
+        today: d('2026-11-26'),
+        settings: s,
+      );
       // Weeks run Sunday to Saturday and are due on Saturday.
-      expect(nextDates(v, count: 3, settings: s), [d('2026-11-28'), d('2026-12-05'), d('2026-12-12')]);
+      expect(nextDates(v, count: 3, settings: s), [
+        d('2026-11-28'),
+        d('2026-12-05'),
+        d('2026-12-12'),
+      ]);
     });
 
     test('DV2 F12 a chore lists its next due and projects on from there', () {
-      final it = item(const Schedule(AfterCompletion(2, EveryUnit.week)), from: '2026-11-01');
+      final it = item(
+        const Schedule(AfterCompletion(2, EveryUnit.week)),
+        from: '2026-11-01',
+      );
       final es = [en(it, EntryOp.complete, on: '2026-11-20')];
       final v = view(it, '2026-11-26', entries: es);
       expect(v.nextDue, d('2026-12-04'));
-      expect(nextDates(v, count: 3, entries: es), [d('2026-12-04'), d('2026-12-18'), d('2027-01-01')]);
+      expect(nextDates(v, count: 3, entries: es), [
+        d('2026-12-04'),
+        d('2026-12-18'),
+        d('2027-01-01'),
+      ]);
     });
 
     test('DV2 F12 a moved occurrence shows on its new date', () {
@@ -313,19 +342,40 @@ void main() {
         createdAt: t0,
         createdBy: 'u',
       );
-      final v = buildItemView(it, entries: const [], today: d('2026-11-26'), overrides: [move]);
-      expect(nextDates(v, count: 2, overrides: [move]), [d('2026-12-03'), d('2026-12-09')]);
+      final v = buildItemView(
+        it,
+        entries: const [],
+        today: d('2026-11-26'),
+        overrides: [move],
+      );
+      expect(nextDates(v, count: 2, overrides: [move]), [
+        d('2026-12-03'),
+        d('2026-12-09'),
+      ]);
     });
 
     test('DV2 F20 an open-ended pause shows no next date', () {
       final it = item(const Schedule(Weekdays({1})));
-      final p = Pause(id: 'p', itemId: it.id, from: d('2026-11-01'), createdAt: t0, createdBy: 'u');
+      final p = Pause(
+        id: 'p',
+        itemId: it.id,
+        from: d('2026-11-01'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
       expect(view(it, '2026-11-17', pauses: [p]).nextDue, isNull);
     });
 
     test('DV2 F20 a dated pause skips the dates it covers', () {
       final it = item(const Schedule(Weekdays({1})));
-      final p = Pause(id: 'p', itemId: it.id, from: d('2026-11-20'), to: d('2026-11-30'), createdAt: t0, createdBy: 'u');
+      final p = Pause(
+        id: 'p',
+        itemId: it.id,
+        from: d('2026-11-20'),
+        to: d('2026-11-30'),
+        createdAt: t0,
+        createdBy: 'u',
+      );
       expect(view(it, '2026-11-17', pauses: [p]).nextDue, d('2026-12-07'));
     });
 
@@ -492,8 +542,15 @@ void main() {
     });
 
     test('DV1 F14 a week still open in its grace day has its own row', () {
-      final it = item(const Schedule(PeriodQuota(QuotaPeriod.week)), tracks: [count(3)], from: '2026-11-09');
-      final es = [en(it, EntryOp.add, amount: 1, on: '2026-11-10'), en(it, EntryOp.add, amount: 1, on: '2026-11-12')];
+      final it = item(
+        const Schedule(PeriodQuota(QuotaPeriod.week)),
+        tracks: [count(3)],
+        from: '2026-11-09',
+      );
+      final es = [
+        en(it, EntryOp.add, amount: 1, on: '2026-11-10'),
+        en(it, EntryOp.add, amount: 1, on: '2026-11-12'),
+      ];
       // Monday 16 Nov: last week (2 of 3) is in its grace day; this week opened.
       final rows = today([it], '2026-11-16', entries: es);
       expect(rows, hasLength(2));
@@ -504,12 +561,19 @@ void main() {
       expect(rows.map((r) => r.key).toSet(), hasLength(2));
     });
 
-    test('TK6 F14 Done on a collapsed overdue row goes to the oldest period', () {
-      final it = item(daily(), policy: const Policy(onMiss: OnMiss.overdue), from: '2026-11-10');
-      final row = today([it], '2026-11-16').single;
-      expect(row.view.current!.occurrence.periodStart, d('2026-11-10'));
-      expect(row.view.overdueCount, 6);
-    });
+    test(
+      'TK6 F14 Done on a collapsed overdue row goes to the oldest period',
+      () {
+        final it = item(
+          daily(),
+          policy: const Policy(onMiss: OnMiss.overdue),
+          from: '2026-11-10',
+        );
+        final row = today([it], '2026-11-16').single;
+        expect(row.view.current!.occurrence.periodStart, d('2026-11-10'));
+        expect(row.view.overdueCount, 6);
+      },
+    );
 
     test('TK6 overdue occurrences of one item are one row with a count', () {
       final it = item(
@@ -650,16 +714,19 @@ void main() {
       expect(statusLine(shown), 'Skipped');
     });
 
-    test('DV2 "not done" on a one-off drops it too (TK2); undoing brings it back', () {
-      final it = item(Schedule(OneTime(d('2026-11-20'))));
-      final no = en(it, EntryOp.fail);
-      expect(all([it], '2026-11-16', entries: [no]), isEmpty);
-      final undo = Entry.fromRow({
-        ...en(it, EntryOp.void_).toRow(),
-        'voids': no.id,
-      });
-      expect(all([it], '2026-11-16', entries: [no, undo]), hasLength(1));
-    });
+    test(
+      'DV2 "not done" on a one-off drops it too (TK2); undoing brings it back',
+      () {
+        final it = item(Schedule(OneTime(d('2026-11-20'))));
+        final no = en(it, EntryOp.fail);
+        expect(all([it], '2026-11-16', entries: [no]), isEmpty);
+        final undo = Entry.fromRow({
+          ...en(it, EntryOp.void_).toRow(),
+          'voids': no.id,
+        });
+        expect(all([it], '2026-11-16', entries: [no, undo]), hasLength(1));
+      },
+    );
 
     test('DV2 a one-off due inside a pause is not dropped', () {
       final it = item(Schedule(OneTime(d('2026-11-18'))));
@@ -670,7 +737,12 @@ void main() {
         createdAt: t0,
         createdBy: 'u',
       );
-      final out = buildEverything([it], entries: const [], today: d('2026-11-19'), pauses: [p]);
+      final out = buildEverything(
+        [it],
+        entries: const [],
+        today: d('2026-11-19'),
+        pauses: [p],
+      );
       expect(out, hasLength(1));
       expect(out.single.done, isFalse);
     });
@@ -683,17 +755,20 @@ void main() {
       expect(out.map((v) => v.item.name), ['Late', 'Later', 'Daily']);
     });
 
-    test('DV2 never-logged "Just log" items come after logged ones, by name', () {
-      final b = item(const Schedule(AsNeeded()), name: 'b');
-      final a = item(const Schedule(AsNeeded()), name: 'a');
-      final logged = item(const Schedule(AsNeeded()), name: 'z');
-      final out = all(
-        [b, a, logged],
-        '2026-11-17',
-        entries: [en(logged, EntryOp.add, amount: 1, on: '2026-11-10')],
-      );
-      expect(out.map((v) => v.item.name), ['z', 'a', 'b']);
-    });
+    test(
+      'DV2 never-logged "Just log" items come after logged ones, by name',
+      () {
+        final b = item(const Schedule(AsNeeded()), name: 'b');
+        final a = item(const Schedule(AsNeeded()), name: 'a');
+        final logged = item(const Schedule(AsNeeded()), name: 'z');
+        final out = all(
+          [b, a, logged],
+          '2026-11-17',
+          entries: [en(logged, EntryOp.add, amount: 1, on: '2026-11-10')],
+        );
+        expect(out.map((v) => v.item.name), ['z', 'a', 'b']);
+      },
+    );
 
     test('UX 3.2 finished one-offs leave the list and show under Done', () {
       final it = item(Schedule(OneTime(d('2026-11-20'))));
@@ -730,17 +805,30 @@ void main() {
     });
 
     group('chore status (CH2)', () {
-      final it = item(const Schedule(AfterCompletion(90, EveryUnit.day)), from: '2026-01-01');
-      ItemView at(String today) => view(it, today, entries: [en(it, EntryOp.complete, on: '2026-03-01')]);
+      final it = item(
+        const Schedule(AfterCompletion(90, EveryUnit.day)),
+        from: '2026-01-01',
+      );
+      ItemView at(String today) => view(
+        it,
+        today,
+        entries: [en(it, EntryOp.complete, on: '2026-03-01')],
+      );
 
-      test('CH2 ok, then due soon from 7 days before, then due, then overdue', () {
-        // Done 1 Mar, due 30 May (the air filter).
-        expect(at('2026-05-22').choreStatus, ChoreStatus.ok);
-        expect(at('2026-05-23').choreStatus, ChoreStatus.dueSoon);
-        expect(statusLine(at('2026-05-23')), 'Due soon, Sat 30 May · last done 1 Mar');
-        expect(at('2026-05-30').choreStatus, ChoreStatus.due);
-        expect(at('2026-06-02').choreStatus, ChoreStatus.overdue);
-      });
+      test(
+        'CH2 ok, then due soon from 7 days before, then due, then overdue',
+        () {
+          // Done 1 Mar, due 30 May (the air filter).
+          expect(at('2026-05-22').choreStatus, ChoreStatus.ok);
+          expect(at('2026-05-23').choreStatus, ChoreStatus.dueSoon);
+          expect(
+            statusLine(at('2026-05-23')),
+            'Due soon, Sat 30 May · last done 1 Mar',
+          );
+          expect(at('2026-05-30').choreStatus, ChoreStatus.due);
+          expect(at('2026-06-02').choreStatus, ChoreStatus.overdue);
+        },
+      );
 
       test('CH2 warnBefore in the version moves the due soon day', () {
         final v = ver(
@@ -767,8 +855,14 @@ void main() {
           ],
         );
         final done = [en(withWarn, EntryOp.complete, on: '2026-03-01')];
-        expect(view(withWarn, '2026-05-16', entries: done).choreStatus, ChoreStatus.dueSoon);
-        expect(view(withWarn, '2026-05-15', entries: done).choreStatus, ChoreStatus.ok);
+        expect(
+          view(withWarn, '2026-05-16', entries: done).choreStatus,
+          ChoreStatus.dueSoon,
+        );
+        expect(
+          view(withWarn, '2026-05-15', entries: done).choreStatus,
+          ChoreStatus.ok,
+        );
       });
 
       test('a habit has no chore status', () {
@@ -776,12 +870,21 @@ void main() {
       });
     });
 
-    test('FP3 a log for a day no longer on the schedule is counted, not judged', () {
-      final it = item(const Schedule(Weekdays({1})));
-      // 17 Nov is a Tuesday: no period starts there.
-      final v = view(it, '2026-11-18', entries: [en(it, EntryOp.complete, on: '2026-11-17', forPeriod: '2026-11-17')]);
-      expect(v.unmatchedLogs, 1);
-    });
+    test(
+      'FP3 a log for a day no longer on the schedule is counted, not judged',
+      () {
+        final it = item(const Schedule(Weekdays({1})));
+        // 17 Nov is a Tuesday: no period starts there.
+        final v = view(
+          it,
+          '2026-11-18',
+          entries: [
+            en(it, EntryOp.complete, on: '2026-11-17', forPeriod: '2026-11-17'),
+          ],
+        );
+        expect(v.unmatchedLogs, 1);
+      },
+    );
 
     test('a count item shows progress with its unit', () {
       final it = item(

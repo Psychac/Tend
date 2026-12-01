@@ -16,8 +16,14 @@ void main() {
     });
 
     test('zero and below are refused', () {
-      expect(amountProblem('0', wholeOnly: false), 'It needs to be more than 0');
-      expect(amountProblem('-2', wholeOnly: false), 'It needs to be more than 0');
+      expect(
+        amountProblem('0', wholeOnly: false),
+        'It needs to be more than 0',
+      );
+      expect(
+        amountProblem('-2', wholeOnly: false),
+        'It needs to be more than 0',
+      );
     });
 
     test('times take whole numbers only', () {
@@ -26,7 +32,10 @@ void main() {
     });
 
     test('an absurd amount is refused', () {
-      expect(amountProblem('1e300', wholeOnly: false), 'That’s more than $maxAmount');
+      expect(
+        amountProblem('1e300', wholeOnly: false),
+        'That’s more than $maxAmount',
+      );
       expect(amountProblem('$maxAmount', wholeOnly: true), isNull);
     });
   });

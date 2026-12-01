@@ -61,11 +61,17 @@ class ItemDetailScreen extends StatelessWidget {
             onTap: () async {
               final files = TendScope.filesOf(context);
               final messenger = ScaffoldMessenger.of(context);
-              final slug = item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
-              final name = 'tend-${slug.isEmpty ? 'item' : slug}-${c.today.toIso()}.json';
+              final slug = item.name
+                  .toLowerCase()
+                  .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+                  .replaceAll(RegExp(r'^-|-$'), '');
+              final name =
+                  'tend-${slug.isEmpty ? 'item' : slug}-${c.today.toIso()}.json';
               String? message;
               try {
-                if (await files.saveText(name, c.exportItemJson(item))) message = 'Saved $name';
+                if (await files.saveText(name, c.exportItemJson(item))) {
+                  message = 'Saved $name';
+                }
               } catch (_) {
                 message = 'Couldn’t save the file.';
               }

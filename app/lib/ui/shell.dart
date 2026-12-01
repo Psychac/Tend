@@ -41,7 +41,11 @@ class _ShellState extends State<Shell> {
         if (reduceMotion(context)) {
           s.jumpTo(0);
         } else {
-          s.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+          s.animateTo(
+            0,
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+          );
         }
       }
       return;
@@ -61,7 +65,8 @@ class _ShellState extends State<Shell> {
           children: [
             if (controller.loadFailed)
               StatusBanner(
-                message: 'Couldn’t read your saved data. Nothing has been changed.',
+                message:
+                    'Couldn’t read your saved data. Nothing has been changed.',
                 actionLabel: 'Try again',
                 onAction: controller.load,
               ),
@@ -88,7 +93,9 @@ class _ShellState extends State<Shell> {
         ),
       ),
       // No adding until storage is read: a save replaces what is stored.
-      floatingActionButton: _index == 2 || !controller.canWrite ? null : const _AddButton(),
+      floatingActionButton: _index == 2 || !controller.canWrite
+          ? null
+          : const _AddButton(),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           color: c.paper,
@@ -163,7 +170,12 @@ class _Tab extends StatelessWidget {
             children: [
               AnimatedSwitcher(
                 duration: Fade.fast,
-                child: Icon(selected ? selectedIcon : icon, key: ValueKey(selected), size: 24, color: color),
+                child: Icon(
+                  selected ? selectedIcon : icon,
+                  key: ValueKey(selected),
+                  size: 24,
+                  color: color,
+                ),
               ),
               const SizedBox(height: Space.x2),
               Text(
@@ -198,12 +210,18 @@ class _AddButton extends StatelessWidget {
         haptic: true,
         semanticLabel: 'Add',
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const AddItemScreen(), fullscreenDialog: true),
+          MaterialPageRoute<void>(
+            builder: (_) => const AddItemScreen(),
+            fullscreenDialog: true,
+          ),
         ),
         child: Container(
           width: 56,
           height: 56,
-          decoration: ShapeDecoration(color: c.accent, shape: Corner.shape(Corner.lg)),
+          decoration: ShapeDecoration(
+            color: c.accent,
+            shape: Corner.shape(Corner.lg),
+          ),
           child: Icon(Icons.add, size: 28, color: c.onAccent),
         ),
       ),

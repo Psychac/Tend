@@ -86,7 +86,8 @@ class TendColors extends ThemeExtension<TendColors> {
   TendColors copyWith() => this;
 
   @override
-  TendColors lerp(TendColors? other, double t) => t < 0.5 ? this : (other ?? this);
+  TendColors lerp(TendColors? other, double t) =>
+      t < 0.5 ? this : (other ?? this);
 }
 
 extension TendTheme on BuildContext {
@@ -117,7 +118,10 @@ class TendType {
     fontSize: 34,
     height: 41 / 34,
     letterSpacing: -0.5,
-    fontVariations: const [FontVariation('wght', 600), FontVariation('opsz', 72)],
+    fontVariations: const [
+      FontVariation('wght', 600),
+      FontVariation('opsz', 72),
+    ],
     color: _ink,
   );
 
@@ -126,7 +130,10 @@ class TendType {
     fontSize: 28,
     height: 34 / 28,
     letterSpacing: -0.3,
-    fontVariations: const [FontVariation('wght', 600), FontVariation('opsz', 48)],
+    fontVariations: const [
+      FontVariation('wght', 600),
+      FontVariation('opsz', 48),
+    ],
     color: _ink,
   );
 
@@ -135,7 +142,10 @@ class TendType {
     fontSize: 22,
     height: 28 / 22,
     letterSpacing: -0.2,
-    fontVariations: const [FontVariation('wght', 600), FontVariation('opsz', 28)],
+    fontVariations: const [
+      FontVariation('wght', 600),
+      FontVariation('opsz', 28),
+    ],
     color: _ink,
   );
 
@@ -205,7 +215,10 @@ class TendType {
     fontFamily: _display,
     fontSize: 28,
     height: 34 / 28,
-    fontVariations: const [FontVariation('wght', 600), FontVariation('opsz', 48)],
+    fontVariations: const [
+      FontVariation('wght', 600),
+      FontVariation('opsz', 48),
+    ],
     fontFeatures: const [FontFeature.tabularFigures()],
     color: _ink,
   );
@@ -243,8 +256,13 @@ abstract final class Corner {
   static const double lg = 20;
   static const double xl = 28;
 
-  static RoundedSuperellipseBorder shape(double radius, {BorderSide side = BorderSide.none}) =>
-      RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius), side: side);
+  static RoundedSuperellipseBorder shape(
+    double radius, {
+    BorderSide side = BorderSide.none,
+  }) => RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: side,
+  );
 
   static BorderRadius radius(double r) => BorderRadius.circular(r);
 }
@@ -272,4 +290,5 @@ abstract final class Fade {
 }
 
 /// True when the OS asks for less motion.
-bool reduceMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context);
+bool reduceMotion(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context);

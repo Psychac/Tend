@@ -121,11 +121,7 @@ class TodayScreen extends StatelessWidget {
         );
       }
       children.add(
-        _TodayRow(
-          key: ValueKey('row-${e.key}'),
-          row: e,
-          showHairline: !first,
-        ),
+        _TodayRow(key: ValueKey('row-${e.key}'), row: e, showHairline: !first),
       );
     }
     final left = entries.length;

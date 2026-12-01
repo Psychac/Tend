@@ -397,26 +397,31 @@ void main() {
       );
     });
 
-    test('G7 importing an undo of an entry here under another id saves', () async {
-      final (_, s) = await open();
-      await s.save(base(entries: [entry('a', 'i1', key: 'done-k')]));
-      final file = TendBackup(
-        items: [item('i1')],
-        versions: [version('i1')],
-        entries: [
-          entry('b', 'i1', key: 'done-k'),
-          entry('u', 'i1', op: EntryOp.void_, voids: 'b'),
-        ],
-      );
-      final here = await s.load();
-      final r = importData(
-        jsonDecodeExport(exportData(file, exportedAt: t0)),
-        existing: here,
-      );
-      await s.save(with_(here, entries: [...here.entries, ...r.toAdd.entries]));
-      final saved = await s.load();
-      expect(EntryLog(saved.entries).effective, isEmpty); // "a" is undone
-    });
+    test(
+      'G7 importing an undo of an entry here under another id saves',
+      () async {
+        final (_, s) = await open();
+        await s.save(base(entries: [entry('a', 'i1', key: 'done-k')]));
+        final file = TendBackup(
+          items: [item('i1')],
+          versions: [version('i1')],
+          entries: [
+            entry('b', 'i1', key: 'done-k'),
+            entry('u', 'i1', op: EntryOp.void_, voids: 'b'),
+          ],
+        );
+        final here = await s.load();
+        final r = importData(
+          jsonDecodeExport(exportData(file, exportedAt: t0)),
+          existing: here,
+        );
+        await s.save(
+          with_(here, entries: [...here.entries, ...r.toAdd.entries]),
+        );
+        final saved = await s.load();
+        expect(EntryLog(saved.entries).effective, isEmpty); // "a" is undone
+      },
+    );
 
     test('E7 G6 an entry dated in the future is refused', () async {
       final (_, s) = await open(); // now is 17 Nov
@@ -446,7 +451,9 @@ void main() {
         id: 'v-i1',
         itemId: 'i1',
         effectiveFrom: d('2026-11-01'),
-        tracks: const [Track(id: 'mood', measurement: Measurement(MeasureType.rating))],
+        tracks: const [
+          Track(id: 'mood', measurement: Measurement(MeasureType.rating)),
+        ],
         schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
         createdAt: t0,
         createdBy: 'u1',
@@ -457,7 +464,10 @@ void main() {
         'op': 'set',
         'amount': 9,
       });
-      expect((await refused(() => s.save(base(versions: [v], entries: [e])))).rule, 'RT1');
+      expect(
+        (await refused(() => s.save(base(versions: [v], entries: [e])))).rule,
+        'RT1',
+      );
     });
 
     test('G6 an entry already stored is not checked again', () async {
@@ -553,9 +563,7 @@ void main() {
         () => s.save(with_(b, pauses: [pause(to: d('2026-12-09'))])),
       );
       expect(later.rule, 'L4');
-      final reopened = await refused(
-        () => s.save(with_(b, pauses: [pause()])),
-      );
+      final reopened = await refused(() => s.save(with_(b, pauses: [pause()])));
       expect(reopened.rule, 'L4');
     });
 

@@ -240,7 +240,8 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   ];
   switch (version.policy.behaviour) {
     case Behaviour.avoidLimit:
-      if (judged.isEmpty || judged.first.target!.comparator != Comparator.atMost) {
+      if (judged.isEmpty ||
+          judged.first.target!.comparator != Comparator.atMost) {
         add('AV2', 'A limit needs an "at most" amount');
       }
     case Behaviour.build:

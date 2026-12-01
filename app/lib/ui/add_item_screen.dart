@@ -203,19 +203,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
       createdAt: DateTime.utc(2000),
       createdBy: 'draft',
     );
-    return profileFor(widget.existing?.structure ?? Structure.simple, draft).onMiss;
+    return profileFor(
+      widget.existing?.structure ?? Structure.simple,
+      draft,
+    ).onMiss;
   }
 
   /// Whether the item waits until done, so "While paused" applies (L2b): a
   /// one-off or a chore always waits; a calendar schedule only when "If you
   /// miss one" is "It waits until you do it"; "Just log" never does.
   bool _waits(When w) =>
-      w.rule is! AsNeeded &&
-      (!_missApplies(w) || _missOf(w) == OnMiss.overdue);
+      w.rule is! AsNeeded && (!_missApplies(w) || _missOf(w) == OnMiss.overdue);
 
   /// The choice shown and saved for [w].
   OnMiss _missOf(When w) =>
-      (_missFor == null || _missFor == w.sentence ? _miss : null) ?? _defaultMiss(w);
+      (_missFor == null || _missFor == w.sentence ? _miss : null) ??
+      _defaultMiss(w);
 
   Policy _policy(When w) {
     final json = {..._basePolicy.toJson()};
@@ -430,7 +433,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   icon: Icons.tune,
                   label: 'Custom',
                   // A schedule that is not one of the picks came from here.
-                  selected: when.rule is! OneTime &&
+                  selected:
+                      when.rule is! OneTime &&
                       !picks.any((w) => w.sentence == when.sentence),
                   onTap: () async {
                     final picked = await showCustomSchedule(
@@ -461,14 +465,24 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       final picked = await showDatePicker(
                         context: context,
                         helpText: 'Due by',
-                        initialDate: DateTime(start.year, start.month, start.day),
+                        initialDate: DateTime(
+                          start.year,
+                          start.month,
+                          start.day,
+                        ),
                         firstDate: DateTime(today.year, today.month, today.day),
-                        lastDate: DateTime(today.year + 5, today.month, today.day),
+                        lastDate: DateTime(
+                          today.year + 5,
+                          today.month,
+                          today.day,
+                        ),
                       );
                       if (picked == null || !mounted) return;
                       setState(
                         () => _when = When(
-                          OneTime(LocalDate(picked.year, picked.month, picked.day)),
+                          OneTime(
+                            LocalDate(picked.year, picked.month, picked.day),
+                          ),
                         ),
                       );
                     },
@@ -477,7 +491,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   if (dueOn != null)
                     TextButton(
                       key: const ValueKey('clear-due'),
-                      onPressed: () => setState(() => _when = const When(OneTime())),
+                      onPressed: () =>
+                          setState(() => _when = const When(OneTime())),
                       child: const Text('No date'),
                     ),
                 ],
@@ -495,7 +510,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
               },
             ),
             const SizedBox(height: Space.x16),
-            _Preview(when: when, schedule: _schedule(when), tracks: _tracks(when)),
+            _Preview(
+              when: when,
+              schedule: _schedule(when),
+              tracks: _tracks(when),
+            ),
             const SizedBox(height: Space.x24),
             _timeOfDay(context, when.rule),
             const SizedBox(height: Space.x16),
@@ -513,26 +532,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ),
               children: [
                 if (!when.isQuota)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.x8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Count a number each time', style: t.body),
-                            Text('Like 8 glasses of water', style: t.subhead),
-                          ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.x8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Count a number each time', style: t.body),
+                              Text('Like 8 glasses of water', style: t.subhead),
+                            ],
+                          ),
                         ),
-                      ),
-                      Switch(
-                        value: _count,
-                        onChanged: (v) => setState(() => _count = v),
-                      ),
-                    ],
+                        Switch(
+                          value: _count,
+                          onChanged: (v) => setState(() => _count = v),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 if (_count && !when.isQuota) ...[
                   const SizedBox(height: Space.x8),
                   Row(
@@ -566,7 +585,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: 'Extra days before it counts as missed',
-                    hintText: '${defaultGraceDays(approxPeriodDays(when.rule))}',
+                    hintText:
+                        '${defaultGraceDays(approxPeriodDays(when.rule))}',
                   ),
                 ),
                 if (_missApplies(when)) ...[

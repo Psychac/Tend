@@ -16,7 +16,9 @@ class When {
   /// Plain words for the pick: "Every week on Tuesday", "3 times a week".
   String get sentence {
     final r = rule;
-    if (r is PeriodQuota && times != null) return quotaSentence(r.period, times!);
+    if (r is PeriodQuota && times != null) {
+      return quotaSentence(r.period, times!);
+    }
     return scheduleSentence(Schedule(r));
   }
 

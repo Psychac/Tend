@@ -138,7 +138,10 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       expect(await c.markDoneOn(c.viewFor(item), d('2026-11-10')), isNull);
       expect(c.entries, isEmpty);
-      expect(c.whyNotLoggedOn(c.viewFor(item), d('2026-11-10')), 'That day is before this started.');
+      expect(
+        c.whyNotLoggedOn(c.viewFor(item), d('2026-11-10')),
+        'That day is before this started.',
+      );
     });
 
     test('F18 a day the item was not due says so', () async {
@@ -194,29 +197,26 @@ void main() {
       },
     );
 
-    test(
-      'L4 open and dated pauses both resume, through yesterday',
-      () async {
-        var now = _t0.subtract(const Duration(days: 3));
-        final c = await make(clock: () => now);
-        final a = await c.addFromPreset(preset('walk'));
-        final b = await c.addFromPreset(preset('read'));
-        await c.pause(a);
-        await c.pause(b, until: d('2026-11-30'));
-        expect(c.coveringPause(a)!.to, isNull);
-        now = _t0;
-        await c.resume(a);
-        await c.resume(b);
-        final byItem = {for (final p in c.pauses) p.itemId: p};
-        expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
-        expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
-        expect(c.pausedItems, isEmpty);
-        // Resuming again does not move an end later.
-        now = _t0.add(const Duration(days: 2));
-        await c.resume(b);
-        expect(c.pauses.firstWhere((p) => p.itemId == b.id).to, d('2026-11-16'));
-      },
-    );
+    test('L4 open and dated pauses both resume, through yesterday', () async {
+      var now = _t0.subtract(const Duration(days: 3));
+      final c = await make(clock: () => now);
+      final a = await c.addFromPreset(preset('walk'));
+      final b = await c.addFromPreset(preset('read'));
+      await c.pause(a);
+      await c.pause(b, until: d('2026-11-30'));
+      expect(c.coveringPause(a)!.to, isNull);
+      now = _t0;
+      await c.resume(a);
+      await c.resume(b);
+      final byItem = {for (final p in c.pauses) p.itemId: p};
+      expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
+      expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
+      expect(c.pausedItems, isEmpty);
+      // Resuming again does not move an end later.
+      now = _t0.add(const Duration(days: 2));
+      await c.resume(b);
+      expect(c.pauses.firstWhere((p) => p.itemId == b.id).to, d('2026-11-16'));
+    });
   });
 
   group('settings', () {
@@ -321,22 +321,25 @@ void main() {
       expect(jsonDecode(empty), isA<Map>());
     });
 
-    test('L4 a pause ended sooner elsewhere ends sooner here on import', () async {
-      var now = _t0.subtract(const Duration(days: 3));
-      final a = await make(clock: () => now);
-      final item = await a.addFromPreset(preset('walk'));
-      await a.pause(item, until: d('2026-11-30'));
-      final b = await make(clock: () => now);
-      await b.importText(a.exportJson());
+    test(
+      'L4 a pause ended sooner elsewhere ends sooner here on import',
+      () async {
+        var now = _t0.subtract(const Duration(days: 3));
+        final a = await make(clock: () => now);
+        final item = await a.addFromPreset(preset('walk'));
+        await a.pause(item, until: d('2026-11-30'));
+        final b = await make(clock: () => now);
+        await b.importText(a.exportJson());
 
-      now = _t0;
-      await b.resume(b.items.single);
-      final r = await a.importText(b.exportJson());
-      expect(r.pausesEnded, 1);
-      expect(a.pauses.single.to, d('2026-11-16'));
-      expect(a.isPaused(item), isFalse);
-      expect((await a.importText(b.exportJson())).changedAnything, isFalse);
-    });
+        now = _t0;
+        await b.resume(b.items.single);
+        final r = await a.importText(b.exportJson());
+        expect(r.pausesEnded, 1);
+        expect(a.pauses.single.to, d('2026-11-16'));
+        expect(a.isPaused(item), isFalse);
+        expect((await a.importText(b.exportJson())).changedAnything, isFalse);
+      },
+    );
 
     test('imported data survives a reload', () async {
       final text = await sourceExport();
@@ -385,8 +388,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-go')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Added 1 thing and 1 time done.'), findsOneWidget);
-      expect(find.textContaining('1 entry'), findsNothing); // UX 7: never "entry"
+      expect(
+        find.textContaining('Added 1 thing and 1 time done.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('1 entry'),
+        findsNothing,
+      ); // UX 7: never "entry"
       expect(c.items.single.name, 'Go to the gym');
 
       // Again: nothing new.
@@ -428,9 +437,7 @@ void main() {
       expect(find.textContaining('Couldn’t save the file'), findsOneWidget);
     });
 
-    testWidgets('Import: choose a file and see what was added', (
-      tester,
-    ) async {
+    testWidgets('Import: choose a file and see what was added', (tester) async {
       final src = await make();
       await src.addFromPreset(preset('gym'));
       final files = FakeFiles()..toPick = src.exportJson();

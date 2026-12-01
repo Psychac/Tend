@@ -167,11 +167,23 @@ void main() {
 
     test('U2 calendar days are judged by how often they recur', () {
       // Worked example 16, "Monthly expense report".
-      expect(of(const Schedule(MonthDays({MonthDays.lastDay}))), Profile.recurringTask);
+      expect(
+        of(const Schedule(MonthDays({MonthDays.lastDay}))),
+        Profile.recurringTask,
+      );
       expect(of(const Schedule(MonthDays({1, 15}))), Profile.recurringTask);
-      expect(of(const Schedule(MonthDays({1, 6, 11, 16, 21, 26}))), Profile.habit);
-      expect(of(const Schedule(NthWeekday(-1, DateTime.friday))), Profile.recurringTask);
-      expect(of(const Schedule(YearDates([YearDate(3, 14)]))), Profile.recurringTask);
+      expect(
+        of(const Schedule(MonthDays({1, 6, 11, 16, 21, 26}))),
+        Profile.habit,
+      );
+      expect(
+        of(const Schedule(NthWeekday(-1, DateTime.friday))),
+        Profile.recurringTask,
+      );
+      expect(
+        of(const Schedule(YearDates([YearDate(3, 14)]))),
+        Profile.recurringTask,
+      );
       expect(of(const Schedule(Weekdays({1}))), Profile.habit);
       expect(of(const Schedule(Weekdays({1, 3, 5}))), Profile.habit);
     });
@@ -830,30 +842,33 @@ void main() {
       expect(judge(v, [], today: '2026-11-30').state, PeriodState.tracked);
     });
 
-    test('AV2 a counter is only numbers: tracked even with a target, no streak', () {
-      final v = ver(
-        Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
-        tracks: [
-          const Track(
-            id: 'c',
-            measurement: Measurement(MeasureType.count),
-            target: Target(Comparator.atMost, 2),
-          ),
-        ],
-        policy: const Policy(behaviour: Behaviour.avoidCounter),
-      );
-      // Over the "limit", under it, and nothing at all: all just tracked.
-      for (final es in [
-        [add(5, on: '2026-11-16')],
-        [add(1, on: '2026-11-16')],
-        <Entry>[],
-      ]) {
-        final r = judge(v, es, today: '2026-11-30');
-        expect(r.state, PeriodState.tracked);
-      }
-      expect(judge(v, [add(5)], today: '2026-11-16').progress, 5);
-      expect(profileOf(item([v]), v).trackStreak, isFalse);
-    });
+    test(
+      'AV2 a counter is only numbers: tracked even with a target, no streak',
+      () {
+        final v = ver(
+          Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
+          tracks: [
+            const Track(
+              id: 'c',
+              measurement: Measurement(MeasureType.count),
+              target: Target(Comparator.atMost, 2),
+            ),
+          ],
+          policy: const Policy(behaviour: Behaviour.avoidCounter),
+        );
+        // Over the "limit", under it, and nothing at all: all just tracked.
+        for (final es in [
+          [add(5, on: '2026-11-16')],
+          [add(1, on: '2026-11-16')],
+          <Entry>[],
+        ]) {
+          final r = judge(v, es, today: '2026-11-30');
+          expect(r.state, PeriodState.tracked);
+        }
+        expect(judge(v, [add(5)], today: '2026-11-16').progress, 5);
+        expect(profileOf(item([v]), v).trackStreak, isFalse);
+      },
+    );
 
     test('RT3 a rating track with no target is tracked', () {
       final v = ver(
@@ -912,46 +927,52 @@ void main() {
           'note': note,
         });
 
-    test('CH3 a record is an ordinary completion; its details change nothing', () {
-      for (final v in [
-        daily,
-        ver(const Schedule(AfterCompletion(1, EveryUnit.month))),
-      ]) {
-        final plain = en(EntryOp.complete, id: 'x');
-        final detailed = record(
-          plain,
-          by: 'the plumber',
-          secs: 5400,
-          cost: 1200,
-          note: 'replaced the washer',
-        );
-        final a = judge(v, [plain], today: '2026-11-20');
-        final b = judge(v, [detailed], today: '2026-11-20');
-        expect(b.state, PeriodState.completed);
-        expect(
-          [b.state, b.progress, b.ratio, b.overdue, b.severity],
-          [a.state, a.progress, a.ratio, a.overdue, a.severity],
-        );
-      }
-    });
+    test(
+      'CH3 a record is an ordinary completion; its details change nothing',
+      () {
+        for (final v in [
+          daily,
+          ver(const Schedule(AfterCompletion(1, EveryUnit.month))),
+        ]) {
+          final plain = en(EntryOp.complete, id: 'x');
+          final detailed = record(
+            plain,
+            by: 'the plumber',
+            secs: 5400,
+            cost: 1200,
+            note: 'replaced the washer',
+          );
+          final a = judge(v, [plain], today: '2026-11-20');
+          final b = judge(v, [detailed], today: '2026-11-20');
+          expect(b.state, PeriodState.completed);
+          expect(
+            [b.state, b.progress, b.ratio, b.overdue, b.severity],
+            [a.state, a.progress, a.ratio, a.overdue, a.severity],
+          );
+        }
+      },
+    );
 
-    test('CH3 a duration on a record never counts toward a duration target', () {
-      final v = ver(
-        Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
-        tracks: [
-          const Track(
-            id: 'main',
-            measurement: Measurement(MeasureType.duration),
-            target: Target(Comparator.atLeast, 1800),
-          ),
-        ],
-      );
-      final r = judge(v, [
-        record(en(EntryOp.add, amount: 600, trackId: 'main'), secs: 3600),
-      ], today: '2026-11-16');
-      expect(r.progress, 600);
-      expect(r.state, PeriodState.open);
-    });
+    test(
+      'CH3 a duration on a record never counts toward a duration target',
+      () {
+        final v = ver(
+          Schedule(Every(1, EveryUnit.day, d('2026-01-05'))),
+          tracks: [
+            const Track(
+              id: 'main',
+              measurement: Measurement(MeasureType.duration),
+              target: Target(Comparator.atLeast, 1800),
+            ),
+          ],
+        );
+        final r = judge(v, [
+          record(en(EntryOp.add, amount: 600, trackId: 'main'), secs: 3600),
+        ], today: '2026-11-16');
+        expect(r.progress, 600);
+        expect(r.state, PeriodState.open);
+      },
+    );
   });
 
   group('overdue and severity (S4, S4a, TK1, TK2, CH1, CH2)', () {
@@ -1066,23 +1087,29 @@ void main() {
       expect(PeriodState.values.map((s) => s.name), isNot(contains('overdue')));
     });
 
-    test('P3 a one-off never fails, even if its version says fail on a miss', () {
-      final strict = ver(
-        Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
-        from: '2026-11-01',
-        policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
-      );
-      final r = judge(strict, [], today: '2027-01-10', on: '2026-11-05');
-      expect(r.state, PeriodState.open);
-      expect(r.overdue, isTrue);
-    });
+    test(
+      'P3 a one-off never fails, even if its version says fail on a miss',
+      () {
+        final strict = ver(
+          Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
+          from: '2026-11-01',
+          policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
+        );
+        final r = judge(strict, [], today: '2027-01-10', on: '2026-11-05');
+        expect(r.state, PeriodState.open);
+        expect(r.overdue, isTrue);
+      },
+    );
 
     test('P3 chores and "Just log" always wait too (U3)', () {
       for (final rule in [
         const AfterCompletion(7, EveryUnit.day),
         const AsNeeded(),
       ]) {
-        final v = ver(Schedule(rule), policy: const Policy(onMiss: OnMiss.fail));
+        final v = ver(
+          Schedule(rule),
+          policy: const Policy(onMiss: OnMiss.fail),
+        );
         expect(profileOf(item([v]), v).onMiss, OnMiss.overdue);
       }
     });
@@ -1254,21 +1281,24 @@ void main() {
         from: '2026-11-01',
       );
 
-      test('HB1 a month with nothing logged: every day judged, every one failed', () {
-        final out = run(
-          item([habit]),
-          const [],
-          today: '2026-11-30',
-          from: '2026-11-01',
-          to: '2026-11-29',
-        );
-        // One period a day, none missing, none skipped for silence (X6 is
-        // about the app not being opened; the closed day itself is a miss).
-        expect(out.map((p) => p.occurrence.periodStart), [
-          for (var i = 0; i < 29; i++) d('2026-11-01').addDays(i),
-        ]);
-        expect(out.map((p) => p.result.state).toSet(), {PeriodState.failed});
-      });
+      test(
+        'HB1 a month with nothing logged: every day judged, every one failed',
+        () {
+          final out = run(
+            item([habit]),
+            const [],
+            today: '2026-11-30',
+            from: '2026-11-01',
+            to: '2026-11-29',
+          );
+          // One period a day, none missing, none skipped for silence (X6 is
+          // about the app not being opened; the closed day itself is a miss).
+          expect(out.map((p) => p.occurrence.periodStart), [
+            for (var i = 0; i < 29; i++) d('2026-11-01').addDays(i),
+          ]);
+          expect(out.map((p) => p.result.state).toSet(), {PeriodState.failed});
+        },
+      );
 
       test('HB1 a day is skipped only when the person or a pause says so', () {
         final pause = Pause(
@@ -1443,7 +1473,12 @@ void main() {
       });
 
       test('an open-ended pause keeps it hidden', () {
-        final open = Pause(id: 'p', from: d('2026-11-06'), createdAt: t0, createdBy: 'u');
+        final open = Pause(
+          id: 'p',
+          from: d('2026-11-06'),
+          createdAt: t0,
+          createdBy: 'u',
+        );
         final out = at('2026-11-30', pauses: [open]);
         expect(out.last.result.skipReason, SkipReason.pause);
       });

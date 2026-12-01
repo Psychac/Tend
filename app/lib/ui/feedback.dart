@@ -134,10 +134,7 @@ class _AmountSheetState extends State<AmountSheet> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: Space.x16),
-            TendButton(
-              label: 'Add',
-              onPressed: _submit,
-            ),
+            TendButton(label: 'Add', onPressed: _submit),
           ],
         ),
       ),
@@ -174,9 +171,7 @@ Future<void> logEarlier(BuildContext context, ItemView view) async {
   if (entry == null) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(c.whyNotLoggedOn(view, date))),
-      );
+      ..showSnackBar(SnackBar(content: Text(c.whyNotLoggedOn(view, date))));
     return;
   }
   showUndo(

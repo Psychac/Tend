@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-
 /// Builds ThemeData from the tokens. Material supplies behavior (scrolling,
 /// text input, accessibility); this file supplies the look.
 ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
@@ -53,7 +52,12 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       actionTextColor: c.toastAction,
       shape: Corner.shape(Corner.md),
       elevation: 0,
-      insetPadding: const EdgeInsets.fromLTRB(Space.x16, 0, Space.x16, Space.x16),
+      insetPadding: const EdgeInsets.fromLTRB(
+        Space.x16,
+        0,
+        Space.x16,
+        Space.x16,
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surfaceRaised,
@@ -62,7 +66,9 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       showDragHandle: true,
       dragHandleColor: c.inkTertiary,
       shape: RoundedSuperellipseBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(Corner.xl)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Corner.xl),
+        ),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -83,9 +89,18 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       filled: true,
       fillColor: c.surface,
       hintStyle: t.textTheme.bodyLarge?.copyWith(color: c.inkTertiary),
-      contentPadding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: Space.x16),
-      border: OutlineInputBorder(borderRadius: Corner.radius(Corner.sm), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: Corner.radius(Corner.sm), borderSide: BorderSide.none),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Space.x16,
+        vertical: Space.x16,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: Corner.radius(Corner.sm),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: Corner.radius(Corner.sm),
+        borderSide: BorderSide.none,
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: Corner.radius(Corner.sm),
         borderSide: BorderSide(color: c.accent, width: 1.5),
@@ -98,7 +113,11 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       selectionColor: c.accentTint,
       selectionHandleColor: c.accent,
     ),
-    dividerTheme: DividerThemeData(color: c.hairline, thickness: 0.5, space: 0.5),
+    dividerTheme: DividerThemeData(
+      color: c.hairline,
+      thickness: 0.5,
+      space: 0.5,
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.all(c.paper),
       trackColor: WidgetStateProperty.resolveWith(
@@ -135,7 +154,10 @@ class _FadePageTransitions extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Fade.curve), child: child);
+  ) => FadeTransition(
+    opacity: CurvedAnimation(parent: animation, curve: Fade.curve),
+    child: child,
+  );
 }
 
 /// Maps the token scale onto Material's TextTheme so stock widgets (text
@@ -147,7 +169,14 @@ class _TypeBridge {
   TextTheme get textTheme => _t;
 
   static TextTheme _build(TendColors c) {
-    TextStyle s(double size, double h, FontWeight w, Color color, {double ls = 0, String? family}) => TextStyle(
+    TextStyle s(
+      double size,
+      double h,
+      FontWeight w,
+      Color color, {
+      double ls = 0,
+      String? family,
+    }) => TextStyle(
       fontFamily: family ?? 'Figtree',
       fontSize: size,
       height: h / size,
@@ -156,8 +185,22 @@ class _TypeBridge {
       color: color,
     );
     return TextTheme(
-      headlineMedium: s(28, 34, FontWeight.w600, c.ink, ls: -0.3, family: 'Fraunces'),
-      headlineSmall: s(22, 28, FontWeight.w600, c.ink, ls: -0.2, family: 'Fraunces'),
+      headlineMedium: s(
+        28,
+        34,
+        FontWeight.w600,
+        c.ink,
+        ls: -0.3,
+        family: 'Fraunces',
+      ),
+      headlineSmall: s(
+        22,
+        28,
+        FontWeight.w600,
+        c.ink,
+        ls: -0.2,
+        family: 'Fraunces',
+      ),
       titleLarge: s(20, 25, FontWeight.w600, c.ink, ls: -0.2),
       titleMedium: s(17, 22, FontWeight.w600, c.ink, ls: -0.2),
       bodyLarge: s(17, 22, FontWeight.w400, c.ink, ls: -0.2),
@@ -170,4 +213,9 @@ class _TypeBridge {
 }
 
 /// Horizontal margin and bottom room (for the tab bar and add button).
-const pagePadding = EdgeInsets.fromLTRB(Space.margin, Space.x8, Space.margin, 120);
+const pagePadding = EdgeInsets.fromLTRB(
+  Space.margin,
+  Space.x8,
+  Space.margin,
+  120,
+);

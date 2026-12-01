@@ -646,16 +646,19 @@ void main() {
   });
 
   group('carrying a reminder forward (F9, F10)', () {
-    test('RM1 TX39 a done day is not carried to today when onlyIfUnmet is off', () {
-      final it = item(daily());
-      final out = plan(
-        [it],
-        [reminder(it, const AtTime('09:00'), onlyIfUnmet: false)],
-        entries: [entry(it, EntryOp.complete, on: '2026-11-15')],
-      );
-      expect(out.single.occurrenceKey, d('2026-11-16'));
-      expect(iso(out.single), '2026-11-16T09:00:00.000Z');
-    });
+    test(
+      'RM1 TX39 a done day is not carried to today when onlyIfUnmet is off',
+      () {
+        final it = item(daily());
+        final out = plan(
+          [it],
+          [reminder(it, const AtTime('09:00'), onlyIfUnmet: false)],
+          entries: [entry(it, EntryOp.complete, on: '2026-11-15')],
+        );
+        expect(out.single.occurrenceKey, d('2026-11-16'));
+        expect(iso(out.single), '2026-11-16T09:00:00.000Z');
+      },
+    );
 
     test('an open overdue chore is still reminded again today', () {
       final it = item(const Schedule(AfterCompletion(7, EveryUnit.day)));

@@ -45,7 +45,11 @@ Item item(
         slots: const ['morning', '20:30'],
         excludedDates: [d('2026-12-25')],
       ),
-      policy: const Policy(graceDays: 1, onMiss: OnMiss.overdue, trackStreak: true),
+      policy: const Policy(
+        graceDays: 1,
+        onMiss: OnMiss.overdue,
+        trackStreak: true,
+      ),
       extra: const {'k': 'v'},
       createdAt: t0,
       createdBy: 'u1',
@@ -281,7 +285,10 @@ void main() {
       // JavaScript decodes `1.0` as 1 and writes it back as `1`.
       Object? asJavaScriptReadsIt(Object? v) {
         if (v is Map) {
-          return <String, Object?>{for (final e in v.entries) e.key as String: asJavaScriptReadsIt(e.value)};
+          return <String, Object?>{
+            for (final e in v.entries)
+              e.key as String: asJavaScriptReadsIt(e.value),
+          };
         }
         if (v is List) return [for (final e in v) asJavaScriptReadsIt(e)];
         if (v is double && v == v.truncateToDouble()) return v.toInt();
@@ -298,7 +305,9 @@ void main() {
           events: b.events,
           entries: [
             for (final e in b.entries)
-              e.amount == null ? e : Entry.fromRow({...e.toRow(), 'amount': 2.0}),
+              e.amount == null
+                  ? e
+                  : Entry.fromRow({...e.toRow(), 'amount': 2.0}),
           ],
           pauses: b.pauses,
           overrides: b.overrides,
@@ -314,16 +323,22 @@ void main() {
       });
 
       test('a file read the way JavaScript reads it passes its check', () {
-        final file = asJavaScriptReadsIt(viaText(exported(b: withWholeAmount())));
+        final file = asJavaScriptReadsIt(
+          viaText(exported(b: withWholeAmount())),
+        );
         final r = importData(file);
         expect(r.toAdd.entries.where((e) => e.amount == 2), isNotEmpty);
       });
 
       test('an older file whose check was made over 1.0 still imports', () {
-        final j = viaText(exported(b: withWholeAmount())) as Map<String, Object?>;
+        final j =
+            viaText(exported(b: withWholeAmount())) as Map<String, Object?>;
         final data = j['data'] as Map<String, Object?>;
-        for (final e in (data['entries'] as List).cast<Map<String, Object?>>()) {
-          if (e['amount'] != null) e['amount'] = (e['amount'] as num).toDouble();
+        for (final e
+            in (data['entries'] as List).cast<Map<String, Object?>>()) {
+          if (e['amount'] != null) {
+            e['amount'] = (e['amount'] as num).toDouble();
+          }
         }
         // The old check: keys sorted, numbers left as they were.
         Object? sorted(Object? v) {
@@ -335,28 +350,36 @@ void main() {
           return v;
         }
 
-        final oldCrc = crc32(jsonEncode(sorted(data))).toRadixString(16).padLeft(8, '0');
+        final oldCrc = crc32(jsonEncode(sorted(data)))
+            .toRadixString(16)
+            .padLeft(8, '0');
         (j['integrity'] as Map<String, Object?>)['crc32'] = oldCrc;
         expect(importData(j).toAdd.entries, hasLength(3));
       });
     });
 
-    test('U6 a version saved before behaviour was stored gets it on import', () {
-      final old = ItemVersion(
-        id: 'v-old',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-01'),
-        tracks: [Track.check()],
-        schedule: const Schedule(MonthDays({MonthDays.lastDay})),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
-      final b = TendBackup(items: sample().items.where((i) => i.id == 'i1').toList(), versions: [old]);
-      final v = importData(viaText(exported(b: b))).toAdd.versions.single;
-      // The last day of each month recurs monthly: it waits until done (D1).
-      expect(v.policy.onMiss, OnMiss.overdue);
-      expect(v.policy.trackStreak, isFalse);
-    });
+    test(
+      'U6 a version saved before behaviour was stored gets it on import',
+      () {
+        final old = ItemVersion(
+          id: 'v-old',
+          itemId: 'i1',
+          effectiveFrom: d('2026-11-01'),
+          tracks: [Track.check()],
+          schedule: const Schedule(MonthDays({MonthDays.lastDay})),
+          createdAt: t0,
+          createdBy: 'u1',
+        );
+        final b = TendBackup(
+          items: sample().items.where((i) => i.id == 'i1').toList(),
+          versions: [old],
+        );
+        final v = importData(viaText(exported(b: b))).toAdd.versions.single;
+        // The last day of each month recurs monthly: it waits until done (D1).
+        expect(v.policy.onMiss, OnMiss.overdue);
+        expect(v.policy.trackStreak, isFalse);
+      },
+    );
 
     test('items come back with their versions, events and tags', () {
       final r = importData(viaText(exported()));
@@ -615,14 +638,27 @@ void main() {
 
     group('an undo for an entry that is here under another id (G7, E8)', () {
       Entry undoOf(String id, String target) => Entry.fromRow({
-        ...entry(id, 'i1', vis: EntryVisibility.shared, op: EntryOp.void_).toRow(),
+        ...entry(
+          id,
+          'i1',
+          vis: EntryVisibility.shared,
+          op: EntryOp.void_,
+        ).toRow(),
         'voids': target,
         'amount': null,
       });
-      final here = TendBackup.of(items: [item('i1')], entries: [entry('a', 'i1', key: 'done-k')]);
+      final here = TendBackup.of(
+        items: [item('i1')],
+        entries: [entry('a', 'i1', key: 'done-k')],
+      );
 
       test('is pointed at the entry here', () {
-        final file = TendBackup(entries: [entry('b', 'i1', key: 'done-k'), undoOf('u', 'b')]);
+        final file = TendBackup(
+          entries: [
+            entry('b', 'i1', key: 'done-k'),
+            undoOf('u', 'b'),
+          ],
+        );
         final r = importData(viaText(exported(b: file)), existing: here);
         expect(r.toAdd.entries.map((e) => e.id), ['u']);
         expect(r.toAdd.entries.single.voids, 'a');
@@ -632,9 +668,17 @@ void main() {
       test('is dropped when that entry is already undone here', () {
         final undone = TendBackup.of(
           items: [item('i1')],
-          entries: [entry('a', 'i1', key: 'done-k'), undoOf('x', 'a')],
+          entries: [
+            entry('a', 'i1', key: 'done-k'),
+            undoOf('x', 'a'),
+          ],
         );
-        final file = TendBackup(entries: [entry('b', 'i1', key: 'done-k'), undoOf('u', 'b')]);
+        final file = TendBackup(
+          entries: [
+            entry('b', 'i1', key: 'done-k'),
+            undoOf('u', 'b'),
+          ],
+        );
         final r = importData(viaText(exported(b: file)), existing: undone);
         expect(r.toAdd.entries, isEmpty);
         expect(r.report.added['entries'], 0);
@@ -651,8 +695,14 @@ void main() {
         createdAt: t0,
         createdBy: 'u1',
       );
-      final b = TendBackup(items: sample().items.where((i) => i.id == 'i1').toList(), versions: [bad]);
-      expect(fails(viaText(exported(b: b))).message, contains('not a valid schedule'));
+      final b = TendBackup(
+        items: sample().items.where((i) => i.id == 'i1').toList(),
+        versions: [bad],
+      );
+      expect(
+        fails(viaText(exported(b: b))).message,
+        contains('not a valid schedule'),
+      );
     });
 
     test('a row that refers to an item already in the app is accepted', () {
@@ -728,14 +778,25 @@ void main() {
         reminders: b.reminders,
         settings: b.settings,
       );
-      final shared = exportData(withRecord, exportedAt: exportedAt, includePrivate: false)['data'] as Map;
-      final row = (shared['entries'] as List).cast<Map>().firstWhere((e) => e['id'] == 'e9');
+      final shared =
+          exportData(
+                withRecord,
+                exportedAt: exportedAt,
+                includePrivate: false,
+              )['data']
+              as Map;
+      final row = (shared['entries'] as List).cast<Map>().firstWhere(
+        (e) => e['id'] == 'e9',
+      );
       expect(row['cost'], isNull);
       expect(row['performed_by'], 'the plumber');
       expect(row['duration_seconds'], 5400);
       // The owner's own backup keeps it.
-      final full = exportData(withRecord, exportedAt: exportedAt)['data'] as Map;
-      final own = (full['entries'] as List).cast<Map>().firstWhere((e) => e['id'] == 'e9');
+      final full =
+          exportData(withRecord, exportedAt: exportedAt)['data'] as Map;
+      final own = (full['entries'] as List).cast<Map>().firstWhere(
+        (e) => e['id'] == 'e9',
+      );
       expect(own['cost'], 1200.5);
     });
 
@@ -745,7 +806,9 @@ void main() {
         id: 'v-mood',
         itemId: 'i1',
         effectiveFrom: d('2026-11-20'),
-        tracks: const [Track(id: 'mood', measurement: Measurement(MeasureType.rating))],
+        tracks: const [
+          Track(id: 'mood', measurement: Measurement(MeasureType.rating)),
+        ],
         schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
         createdAt: t0,
         createdBy: 'u1',
@@ -768,8 +831,16 @@ void main() {
         reminders: b.reminders,
         settings: b.settings,
       );
-      final data = exportData(withMood, exportedAt: exportedAt, includePrivate: false)['data'] as Map;
-      final byId = {for (final e in (data['entries'] as List).cast<Map>()) e['id']: e};
+      final data =
+          exportData(
+                withMood,
+                exportedAt: exportedAt,
+                includePrivate: false,
+              )['data']
+              as Map;
+      final byId = {
+        for (final e in (data['entries'] as List).cast<Map>()) e['id']: e,
+      };
       expect(byId['e9']!['amount'], isNull);
       expect(byId['e1']!['amount'], 1.5); // a count stays
     });

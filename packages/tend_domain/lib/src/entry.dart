@@ -129,7 +129,9 @@ class Entry {
   static int compareForFold(Entry a, Entry b) {
     // To the millisecond, as stored (TX14): finer detail would be lost on a
     // round trip and change the order, and so the result.
-    final byTime = a.recordedAt.millisecondsSinceEpoch.compareTo(b.recordedAt.millisecondsSinceEpoch);
+    final byTime = a.recordedAt.millisecondsSinceEpoch.compareTo(
+      b.recordedAt.millisecondsSinceEpoch,
+    );
     if (byTime != 0) return byTime;
     final byDevice = a.deviceId.compareTo(b.deviceId);
     return byDevice != 0 ? byDevice : a.id.compareTo(b.id);

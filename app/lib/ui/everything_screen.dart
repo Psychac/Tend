@@ -43,7 +43,9 @@ class _EverythingScreenState extends State<EverythingScreen> {
       _Filter.done => c.everythingDone,
       _Filter.archived => c.archivedViews,
     };
-    final states = shown.where((v) => q.isEmpty || v.item.name.toLowerCase().contains(q)).toList();
+    final states = shown
+        .where((v) => q.isEmpty || v.item.name.toLowerCase().contains(q))
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 120),
@@ -55,7 +57,12 @@ class _EverythingScreenState extends State<EverythingScreen> {
           countUnit: all.length == 1 ? 'thing' : 'things',
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(Space.margin, Space.x8, Space.margin, Space.x16),
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            Space.x8,
+            Space.margin,
+            Space.x16,
+          ),
           child: SearchBar(
             hintText: 'Search',
             leading: Icon(Icons.search, size: 22, color: colors.inkSecondary),
@@ -65,13 +72,22 @@ class _EverythingScreenState extends State<EverythingScreen> {
             shape: WidgetStateProperty.all(Corner.shape(Corner.sm)),
             constraints: const BoxConstraints(minHeight: 48),
             textStyle: WidgetStateProperty.all(t.body),
-            hintStyle: WidgetStateProperty.all(t.body.copyWith(color: colors.inkTertiary)),
-            padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Space.x16)),
+            hintStyle: WidgetStateProperty.all(
+              t.body.copyWith(color: colors.inkTertiary),
+            ),
+            padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(horizontal: Space.x16),
+            ),
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(Space.margin, 0, Space.margin, Space.x8),
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            0,
+            Space.margin,
+            Space.x8,
+          ),
           child: Wrap(
             spacing: Space.x8,
             runSpacing: Space.x4,
@@ -106,7 +122,8 @@ class _EverythingScreenState extends State<EverythingScreen> {
               },
               body: switch (_filter) {
                 _Filter.done => 'One-off things you finish show up here.',
-                _Filter.archived => 'Things you archive show up here, and can be brought back.',
+                _Filter.archived =>
+                  'Things you archive show up here, and can be brought back.',
                 _ => 'Everything is up to date.',
               },
             ),
@@ -155,24 +172,43 @@ class _EverythingRow extends StatelessWidget {
       dim: 0.5,
       minSize: 64,
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: item.id)),
+        MaterialPageRoute<void>(
+          builder: (_) => ItemDetailScreen(itemId: item.id),
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.margin,
+          vertical: Space.x12,
+        ),
         child: Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.name, style: t.headline, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    item.name,
+                    style: t.headline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: Space.x2),
-                  Text(line, style: t.subhead, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(
+                    line,
+                    style: t.subhead,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: Space.x8),
-            Icon(Icons.chevron_right, size: 22, color: context.colors.inkTertiary),
+            Icon(
+              Icons.chevron_right,
+              size: 22,
+              color: context.colors.inkTertiary,
+            ),
           ],
         ),
       ),

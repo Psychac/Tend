@@ -6,9 +6,7 @@ Track? countedTrack(ItemView view) {
   final t = mainTrack(view.version);
   if (t == null) return null;
   return switch (t.measurement.type) {
-    MeasureType.count ||
-    MeasureType.quantity ||
-    MeasureType.duration => t,
+    MeasureType.count || MeasureType.quantity || MeasureType.duration => t,
     _ => null,
   };
 }
@@ -20,8 +18,7 @@ bool countsEachTap(ItemView view, {String? slot}) =>
     slot == null && countedTrack(view) != null;
 
 /// The word for what is counted: "glasses", or "times" when none was set.
-String unitOf(ItemView view) =>
-    countedTrack(view)?.measurement.unit ?? 'times';
+String unitOf(ItemView view) => countedTrack(view)?.measurement.unit ?? 'times';
 
 /// The track for "N times a week": a count with a target of [times], one tap
 /// adds one (spec S2).

@@ -261,7 +261,9 @@ LocalDate defaultEffectiveFrom(
   var from = today;
   if (here.isNotEmpty) {
     final o = here.first;
-    if (o.lengthDays != null && o.lengthDays != 1) from = o.periodEnd!.addDays(1);
+    if (o.lengthDays != null && o.lengthDays != 1) {
+      from = o.periodEnd!.addDays(1);
+    }
   }
   // Only grids fixed by the calendar; a one-off or a chore has no grid.
   final rule = next?.rule;

@@ -267,9 +267,16 @@ void main() {
 
     test('G2 the gym preset counts days, not taps', () {
       final c = ctx();
-      final g = createFromPreset(c, presets.firstWhere((p) => p.id == 'gym')).require;
+      final g = createFromPreset(
+        c,
+        presets.firstWhere((p) => p.id == 'gym'),
+      ).require;
       final item = g.item.copy(g.version);
-      final v0 = buildItemView(item, entries: const [], today: c.todayFor('UTC'));
+      final v0 = buildItemView(
+        item,
+        entries: const [],
+        today: c.todayFor('UTC'),
+      );
       final a = markDone(c, v0, itemEntries: const []).require;
       final v1 = buildItemView(item, entries: [a], today: c.todayFor('UTC'));
       final b = markDone(c, v1, itemEntries: [a]).require;
@@ -827,8 +834,18 @@ void main() {
       final c = ctx();
       final n = make(c, dailySchedule(c));
       final done = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      final undo = undoEntry(c, viewOf(n, c, entries: [done]), itemEntries: [done], entryId: done.id).require;
-      final again = undoEntry(c, viewOf(n, c, entries: [done, undo]), itemEntries: [done, undo], entryId: done.id);
+      final undo = undoEntry(
+        c,
+        viewOf(n, c, entries: [done]),
+        itemEntries: [done],
+        entryId: done.id,
+      ).require;
+      final again = undoEntry(
+        c,
+        viewOf(n, c, entries: [done, undo]),
+        itemEntries: [done, undo],
+        entryId: done.id,
+      );
       expect(again.ok, isFalse);
       expect(again.issues.single.rule, 'E5');
     });
@@ -836,9 +853,25 @@ void main() {
     test('E5 E6 correcting an undone entry is refused, not brought back', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(c, viewOf(n, c), itemEntries: const [], amount: 3).require;
-      final undo = undoEntry(c, viewOf(n, c, entries: [a]), itemEntries: [a], entryId: a.id).require;
-      final r = correctEntry(c, viewOf(n, c, entries: [a, undo]), itemEntries: [a, undo], entryId: a.id, amount: 5);
+      final a = markDone(
+        c,
+        viewOf(n, c),
+        itemEntries: const [],
+        amount: 3,
+      ).require;
+      final undo = undoEntry(
+        c,
+        viewOf(n, c, entries: [a]),
+        itemEntries: [a],
+        entryId: a.id,
+      ).require;
+      final r = correctEntry(
+        c,
+        viewOf(n, c, entries: [a, undo]),
+        itemEntries: [a, undo],
+        entryId: a.id,
+        amount: 5,
+      );
       expect(r.ok, isFalse);
       expect(r.issues.single.rule, 'E6');
     });
@@ -914,21 +947,27 @@ void main() {
       final daily = make(c, dailySchedule(c)).version.policy;
       expect(daily.onMiss, OnMiss.fail);
       expect(daily.trackStreak, isTrue);
-      final monthly = make(c, const Schedule(MonthDays({MonthDays.lastDay}))).version.policy;
+      final monthly = make(
+        c,
+        const Schedule(MonthDays({MonthDays.lastDay})),
+      ).version.policy;
       expect(monthly.onMiss, OnMiss.overdue);
       expect(monthly.trackStreak, isFalse);
     });
 
-    test('U6 a choice the person made is kept, not replaced by the default', () {
-      final c = ctx();
-      final v = make(
-        c,
-        const Schedule(MonthDays({MonthDays.lastDay})),
-        policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
-      ).version;
-      expect(v.policy.onMiss, OnMiss.fail);
-      expect(v.policy.trackStreak, isTrue);
-    });
+    test(
+      'U6 a choice the person made is kept, not replaced by the default',
+      () {
+        final c = ctx();
+        final v = make(
+          c,
+          const Schedule(MonthDays({MonthDays.lastDay})),
+          policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
+        ).version;
+        expect(v.policy.onMiss, OnMiss.fail);
+        expect(v.policy.trackStreak, isTrue);
+      },
+    );
 
     test('U6 an edit stores the behaviour too', () {
       final c = ctx();
@@ -1004,24 +1043,27 @@ void main() {
       expect(v.tracks.single.id, 'main');
     });
 
-    test('V4 a later edit keeps the renamed track, though the caller says main', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
-      final litres = editVersion(
-        edit,
-        withVersions(n, [n.version]),
-        schedule: n.version.schedule,
-        tracks: [glasses(2, unit: 'litres')],
-      ).require;
-      final later = ctx(at: DateTime.utc(2026, 11, 19, 12));
-      final more = editVersion(
-        later,
-        withVersions(n, [n.version, litres]),
-        schedule: n.version.schedule,
-        tracks: [glasses(3, unit: 'litres')],
-      ).require;
-      expect(more.tracks.single.id, litres.tracks.single.id);
-    });
+    test(
+      'V4 a later edit keeps the renamed track, though the caller says main',
+      () {
+        final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+        final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+        final litres = editVersion(
+          edit,
+          withVersions(n, [n.version]),
+          schedule: n.version.schedule,
+          tracks: [glasses(2, unit: 'litres')],
+        ).require;
+        final later = ctx(at: DateTime.utc(2026, 11, 19, 12));
+        final more = editVersion(
+          later,
+          withVersions(n, [n.version, litres]),
+          schedule: n.version.schedule,
+          tracks: [glasses(3, unit: 'litres')],
+        ).require;
+        expect(more.tracks.single.id, litres.tracks.single.id);
+      },
+    );
 
     test('V4 a change of type is a new track too', () {
       final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
@@ -1037,28 +1079,31 @@ void main() {
   });
 
   group('editing (V1 to V3)', () {
-    test('V3 daily to N times a week on a Wednesday: daily runs to the week end', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c));
-      final v = editVersion(
-        c,
-        n.item.copy(n.version),
-        schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
-        tracks: [countTrack(3)],
-      ).require;
-      expect(v.effectiveFrom, d('2026-11-23'));
-      // No day is left without an expectation.
-      final os = occurrences(
-        itemId: n.item.id,
-        versions: [n.version, v],
-        from: d('2026-11-18'),
-        to: d('2026-11-29'),
-      );
-      expect(os.first.periodStart, d('2026-11-18'));
-      expect(os.last.periodStart, d('2026-11-23'));
-      expect(os.last.periodEnd, d('2026-11-29'));
-      expect(os, hasLength(6));
-    });
+    test(
+      'V3 daily to N times a week on a Wednesday: daily runs to the week end',
+      () {
+        final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+        final n = make(c, dailySchedule(c));
+        final v = editVersion(
+          c,
+          n.item.copy(n.version),
+          schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+          tracks: [countTrack(3)],
+        ).require;
+        expect(v.effectiveFrom, d('2026-11-23'));
+        // No day is left without an expectation.
+        final os = occurrences(
+          itemId: n.item.id,
+          versions: [n.version, v],
+          from: d('2026-11-18'),
+          to: d('2026-11-29'),
+        );
+        expect(os.first.periodStart, d('2026-11-18'));
+        expect(os.last.periodStart, d('2026-11-23'));
+        expect(os.last.periodEnd, d('2026-11-29'));
+        expect(os, hasLength(6));
+      },
+    );
 
     test('V3 daily to monthly quota mid-month starts next month', () {
       final c = ctx(at: DateTime.utc(2026, 11, 18, 12));

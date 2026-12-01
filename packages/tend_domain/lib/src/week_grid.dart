@@ -47,9 +47,9 @@ class WeekGrid {
     : _changes = [...changes]..sort((a, b) => a.from.compareTo(b.from)),
       _initial = changes.isEmpty
           ? weekStart
-          : ([...changes]..sort((a, b) => a.from.compareTo(b.from)))
-                .first
-                .before;
+          : ([
+              ...changes,
+            ]..sort((a, b) => a.from.compareTo(b.from))).first.before;
 
   /// A grid whose weeks always start on [weekStart].
   WeekGrid.fixed(int weekStart) : this(weekStart);

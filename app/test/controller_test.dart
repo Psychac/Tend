@@ -174,43 +174,46 @@ void main() {
       },
     );
 
-    test('V4 after a unit change, saving it unchanged adds no version', () async {
-      // The clock moves on between saves, as it does in real use, so the
-      // later edit is the newer version.
-      var at = DateTime.utc(2026, 11, 17, 9);
-      final c = await make(clock: () => at);
-      final item = await c.addFromPreset(preset('water'));
-      final v = c.items.single.versions.single;
-      // The edit screen always builds its track with the id "main".
-      final litres = Track(
-        id: 'main',
-        measurement: const Measurement(
-          MeasureType.quantity,
-          unit: 'litres',
-          step: 1,
-        ),
-        target: const Target(Comparator.atLeast, 2),
-        inputMethod: InputMethod.increment,
-      );
-      at = at.add(const Duration(minutes: 5));
-      await c.updateItem(
-        item,
-        name: 'Drink water',
-        schedule: v.schedule,
-        tracks: [litres],
-      );
-      final saved = c.items.single.versions.last;
-      expect(saved.tracks.single.id, isNot('main'));
-      at = at.add(const Duration(minutes: 5));
-      await c.updateItem(
-        c.items.single,
-        name: 'Drink water',
-        schedule: saved.schedule,
-        tracks: [litres],
-        policy: saved.policy,
-      );
-      expect(c.items.single.versions, hasLength(2));
-    });
+    test(
+      'V4 after a unit change, saving it unchanged adds no version',
+      () async {
+        // The clock moves on between saves, as it does in real use, so the
+        // later edit is the newer version.
+        var at = DateTime.utc(2026, 11, 17, 9);
+        final c = await make(clock: () => at);
+        final item = await c.addFromPreset(preset('water'));
+        final v = c.items.single.versions.single;
+        // The edit screen always builds its track with the id "main".
+        final litres = Track(
+          id: 'main',
+          measurement: const Measurement(
+            MeasureType.quantity,
+            unit: 'litres',
+            step: 1,
+          ),
+          target: const Target(Comparator.atLeast, 2),
+          inputMethod: InputMethod.increment,
+        );
+        at = at.add(const Duration(minutes: 5));
+        await c.updateItem(
+          item,
+          name: 'Drink water',
+          schedule: v.schedule,
+          tracks: [litres],
+        );
+        final saved = c.items.single.versions.last;
+        expect(saved.tracks.single.id, isNot('main'));
+        at = at.add(const Duration(minutes: 5));
+        await c.updateItem(
+          c.items.single,
+          name: 'Drink water',
+          schedule: saved.schedule,
+          tracks: [litres],
+          policy: saved.policy,
+        );
+        expect(c.items.single.versions, hasLength(2));
+      },
+    );
 
     test('an edit that is refused changes nothing', () async {
       final c = await make();
@@ -379,19 +382,25 @@ void main() {
       expect(report.added['entries'], 1);
     });
 
-    test('G5 N5 Done and Archived lists, and restoring an archived item', () async {
-      final c = await make();
-      final walk = await c.addFromPreset(preset('walk'));
-      final once = (await c.addItem(name: 'Passport', schedule: const Schedule(OneTime())))!;
-      await c.markDone(c.viewFor(once));
-      expect(c.everythingDone.map((v) => v.item.name), ['Passport']);
-      expect(c.everything.map((v) => v.item.name), ['Walk']);
-      await c.archive(walk);
-      expect(c.archivedViews.map((v) => v.item.name), ['Walk']);
-      await c.unarchive(c.itemById(walk.id)!);
-      expect(c.archivedViews, isEmpty);
-      expect(c.everything.map((v) => v.item.name), ['Walk']);
-    });
+    test(
+      'G5 N5 Done and Archived lists, and restoring an archived item',
+      () async {
+        final c = await make();
+        final walk = await c.addFromPreset(preset('walk'));
+        final once = (await c.addItem(
+          name: 'Passport',
+          schedule: const Schedule(OneTime()),
+        ))!;
+        await c.markDone(c.viewFor(once));
+        expect(c.everythingDone.map((v) => v.item.name), ['Passport']);
+        expect(c.everything.map((v) => v.item.name), ['Walk']);
+        await c.archive(walk);
+        expect(c.archivedViews.map((v) => v.item.name), ['Walk']);
+        await c.unarchive(c.itemById(walk.id)!);
+        expect(c.archivedViews, isEmpty);
+        expect(c.everything.map((v) => v.item.name), ['Walk']);
+      },
+    );
 
     test('U6 loading fills in the behaviour of older versions, once', () async {
       final first = await make();
@@ -449,31 +458,45 @@ void main() {
       expect(e.forPeriod, isNull); // not logged late for the 17th
     });
 
-    test('E8 G3 a double tap on a row writes one entry; a later tap counts', () async {
-      var at = _t0;
-      final c = await make(clock: () => at);
-      final item = await c.addFromPreset(preset('water'));
-      await c.markDone(c.viewFor(item));
-      at = at.add(const Duration(milliseconds: 150));
-      expect(await c.markDone(c.viewFor(item)), isNull); // the same tap
-      expect(c.entries, hasLength(1));
-      at = at.add(const Duration(milliseconds: 600));
-      await c.markDone(c.viewFor(item)); // a second glass
-      expect(c.entries, hasLength(2));
-    });
+    test(
+      'E8 G3 a double tap on a row writes one entry; a later tap counts',
+      () async {
+        var at = _t0;
+        final c = await make(clock: () => at);
+        final item = await c.addFromPreset(preset('water'));
+        await c.markDone(c.viewFor(item));
+        at = at.add(const Duration(milliseconds: 150));
+        expect(await c.markDone(c.viewFor(item)), isNull); // the same tap
+        expect(c.entries, hasLength(1));
+        at = at.add(const Duration(milliseconds: 600));
+        await c.markDone(c.viewFor(item)); // a second glass
+        expect(c.entries, hasLength(2));
+      },
+    );
 
-    test('T2a changing the week start keeps past weeks and is saved with its date', () async {
-      final store = MemoryStore();
-      final c = await make(store: store); // Tue 17 Nov
-      await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday, dayStartHour: 4));
-      expect(c.settings.weekStart, DateTime.sunday);
-      expect(c.settings.dayStartHour, 4);
-      expect(c.settings.weekStartChanges.single.from, LocalDate(2026, 11, 29));
-      expect(c.settings.weekGrid.weekOf(LocalDate(2026, 11, 20)), (LocalDate(2026, 11, 16), LocalDate(2026, 11, 28)));
+    test(
+      'T2a changing the week start keeps past weeks and is saved with its date',
+      () async {
+        final store = MemoryStore();
+        final c = await make(store: store); // Tue 17 Nov
+        await c.saveSettings(
+          c.settings.copyWith(weekStart: DateTime.sunday, dayStartHour: 4),
+        );
+        expect(c.settings.weekStart, DateTime.sunday);
+        expect(c.settings.dayStartHour, 4);
+        expect(
+          c.settings.weekStartChanges.single.from,
+          LocalDate(2026, 11, 29),
+        );
+        expect(c.settings.weekGrid.weekOf(LocalDate(2026, 11, 20)), (
+          LocalDate(2026, 11, 16),
+          LocalDate(2026, 11, 28),
+        ));
 
-      final again = await make(store: store);
-      expect(again.settings.weekStartChanges, c.settings.weekStartChanges);
-    });
+        final again = await make(store: store);
+        expect(again.settings.weekStartChanges, c.settings.weekStartChanges);
+      },
+    );
 
     test('F1 nothing can be written before storage is read', () async {
       final store = MemoryStore();

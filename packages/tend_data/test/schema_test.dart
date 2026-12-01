@@ -346,25 +346,34 @@ void main() {
       },
     );
 
-    test('N8 the migration and its version write get the transaction', () async {
-      final tx = _NoSql();
-      final seen = <SqlRunner>[];
-      await migrate(
-        current: 1,
-        migrations: [DataMigration(2, (r) async => seen.add(r))],
-        transaction: (body) => body(tx),
-        saveVersion: (r, _) async => seen.add(r),
-      );
-      expect(seen, [same(tx), same(tx)]);
-    });
+    test(
+      'N8 the migration and its version write get the transaction',
+      () async {
+        final tx = _NoSql();
+        final seen = <SqlRunner>[];
+        await migrate(
+          current: 1,
+          migrations: [DataMigration(2, (r) async => seen.add(r))],
+          transaction: (body) => body(tx),
+          saveVersion: (r, _) async => seen.add(r),
+        );
+        expect(seen, [same(tx), same(tx)]);
+      },
+    );
   });
 }
 
 /// A runner that is only passed around, never queried.
 class _NoSql implements SqlRunner {
   @override
-  Future<List<Map<String, Object?>>> getAll(String sql, [List<Object?> parameters = const []]) async => const [];
+  Future<List<Map<String, Object?>>> getAll(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) async => const [];
 
   @override
-  Future<void> execute(String sql, [List<Object?> parameters = const []]) async {}
+  Future<void> execute(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) async {}
 }

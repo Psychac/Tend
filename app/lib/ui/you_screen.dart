@@ -20,13 +20,26 @@ class YouScreen extends StatelessWidget {
       children: [
         const ScreenHeader(title: 'You'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(Space.margin, Space.x16, Space.margin, Space.x8),
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            Space.x16,
+            Space.margin,
+            Space.x8,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              RollingText('$active', style: t.numeral.copyWith(fontSize: 56, height: 1)),
+              RollingText(
+                '$active',
+                style: t.numeral.copyWith(fontSize: 56, height: 1),
+              ),
               const SizedBox(height: Space.x4),
-              Text(active == 1 ? 'thing you’re keeping up with' : 'things you’re keeping up with', style: t.subhead),
+              Text(
+                active == 1
+                    ? 'thing you’re keeping up with'
+                    : 'things you’re keeping up with',
+                style: t.subhead,
+              ),
             ],
           ),
         ),
@@ -45,7 +58,9 @@ class YouScreen extends StatelessWidget {
               final name = 'tend-export-${c.today.toIso()}.json';
               String? message;
               try {
-                if (await files.saveText(name, c.exportJson())) message = 'Saved $name';
+                if (await files.saveText(name, c.exportJson())) {
+                  message = 'Saved $name';
+                }
               } catch (_) {
                 message = 'Couldn’t save the file. Try copying it instead.';
               }
@@ -64,7 +79,9 @@ class YouScreen extends StatelessWidget {
               final messenger = ScaffoldMessenger.of(context);
               await Clipboard.setData(ClipboardData(text: c.exportJson()));
               messenger.clearSnackBars();
-              messenger.showSnackBar(const SnackBar(content: Text('Copied to the clipboard')));
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Copied to the clipboard')),
+              );
             },
           ),
           const Hairline(indent: Space.margin + 22 + Space.x16),
@@ -73,7 +90,9 @@ class YouScreen extends StatelessWidget {
             icon: Icons.upload_outlined,
             title: 'Import',
             subtitle: 'Add things from an export file; safe to do twice',
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportScreen())),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
+            ),
           ),
           const Hairline(indent: Space.margin + 22 + Space.x16),
           ActionRow(
@@ -81,12 +100,17 @@ class YouScreen extends StatelessWidget {
             icon: Icons.tune,
             title: 'Settings',
             subtitle: 'Week start, day start, reminders',
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            ),
           ),
           const Hairline(indent: Space.margin + 22 + Space.x16),
         ],
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.margin, vertical: Space.x12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.margin,
+            vertical: Space.x12,
+          ),
           child: Row(
             children: [
               Icon(Icons.info_outline, size: 22, color: context.colors.ink),
@@ -96,7 +120,10 @@ class YouScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('About Tend', style: t.body),
-                    Text('Remembers everything recurring, so you don’t have to.', style: t.subhead),
+                    Text(
+                      'Remembers everything recurring, so you don’t have to.',
+                      style: t.subhead,
+                    ),
                   ],
                 ),
               ),

@@ -300,7 +300,10 @@ class TendDataStore {
           if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
       ];
       if (issues.isNotEmpty) {
-        _violate(issues.first.rule, 'An entry is not valid: ${issues.first.message}.');
+        _violate(
+          issues.first.rule,
+          'An entry is not valid: ${issues.first.message}.',
+        );
       }
     }
 

@@ -41,6 +41,7 @@ class TendController extends ChangeNotifier {
     _lastToday = today;
     notifyListeners();
   }
+
   final String userId;
   final ZoneResolver zones;
   final DateTime Function() _clock;
@@ -161,7 +162,9 @@ class TendController extends ChangeNotifier {
 
   Future<void> _commit(TendBackup next) async {
     if (!canWrite) {
-      throw StateError('Storage was not read yet, or reading it failed; nothing was written.');
+      throw StateError(
+        'Storage was not read yet, or reading it failed; nothing was written.',
+      );
     }
     _setData(next);
     notifyListeners();
@@ -235,10 +238,14 @@ class TendController extends ChangeNotifier {
   );
 
   /// Archived items, newest name order, for Everything's Archived filter.
-  List<ItemView> get archivedViews => [
-    for (final i in items)
-      if (isArchived(i.events)) viewFor(i),
-  ]..sort((a, b) => a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()));
+  List<ItemView> get archivedViews =>
+      [
+        for (final i in items)
+          if (isArchived(i.events)) viewFor(i),
+      ]..sort(
+        (a, b) =>
+            a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()),
+      );
 
   ItemView viewFor(Item item) => buildItemView(
     item,
@@ -363,7 +370,8 @@ class TendController extends ChangeNotifier {
           if (r.itemId == id) r,
       ],
     );
-    return const JsonEncoder.withIndent('  ').convert(exportData(part, exportedAt: now));
+    return const JsonEncoder.withIndent('  ')
+        .convert(exportData(part, exportedAt: now));
   }
 
   // ---- Items ------------------------------------------------------------
@@ -463,7 +471,8 @@ class TendController extends ChangeNotifier {
             jsonEncode([for (final t in aligned) t.toJson()]) !=
                 jsonEncode([for (final t in current.tracks) t.toJson()])) ||
         (wouldSave != null &&
-            jsonEncode(wouldSave.toJson()) != jsonEncode(current.policy.toJson()));
+            jsonEncode(wouldSave.toJson()) !=
+                jsonEncode(current.policy.toJson()));
 
     ItemVersion? version;
     if (changed) {
@@ -534,10 +543,13 @@ class TendController extends ChangeNotifier {
     // E8: a double tap is one tap. A second tap on the same row within
     // [doubleTapWindow] writes nothing; a deliberate second "+1" a moment
     // later still counts.
-    final row = '${view.item.id}|${view.current?.occurrence.key.toIso()}|${slot ?? ''}';
+    final row =
+        '${view.item.id}|${view.current?.occurrence.key.toIso()}|${slot ?? ''}';
     final last = _lastTap[row];
     final at = now;
-    if (amount == null && last != null && at.difference(last) < doubleTapWindow) {
+    if (amount == null &&
+        last != null &&
+        at.difference(last) < doubleTapWindow) {
       return null;
     }
     _lastTap[row] = at;
@@ -666,13 +678,15 @@ class TendController extends ChangeNotifier {
   Future<void> saveSettings(UserSettings next) {
     if (next.weekStart != _settings.weekStart) {
       // Dated, so past weeks keep their start and this one stretches (T2).
-      next = _settings.withWeekStart(next.weekStart, today).copyWith(
-        homeTimezone: next.homeTimezone,
-        dayStartHour: next.dayStartHour,
-        futureTolerance: next.futureTolerance,
-        oneOffLeadDays: next.oneOffLeadDays,
-        defaultReminderTime: next.defaultReminderTime,
-      );
+      next = _settings
+          .withWeekStart(next.weekStart, today)
+          .copyWith(
+            homeTimezone: next.homeTimezone,
+            dayStartHour: next.dayStartHour,
+            futureTolerance: next.futureTolerance,
+            oneOffLeadDays: next.oneOffLeadDays,
+            defaultReminderTime: next.defaultReminderTime,
+          );
     }
     final rows = SettingRow.of(userId, next, now);
     return _commit(

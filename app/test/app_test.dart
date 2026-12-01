@@ -134,11 +134,16 @@ void main() {
     expect(c.items.single.versions.single.schedule.rule, isA<Every>());
   });
 
-  testWidgets('G1 a one-off can be added, with or without a due date', (tester) async {
+  testWidgets('G1 a one-off can be added, with or without a due date', (
+    tester,
+  ) async {
     final c = await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Renew passport');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Renew passport',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('just-once')));
     await tester.pumpAndSettle();
@@ -161,19 +166,29 @@ void main() {
     final c = await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Call the plumber');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Call the plumber',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('just-once')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
-    expect((c.items.single.versions.single.schedule.rule as OneTime).dueOn, isNull);
+    expect(
+      (c.items.single.versions.single.schedule.rule as OneTime).dueOn,
+      isNull,
+    );
     expect(c.todayRows.map((r) => r.view.item.name), ['Call the plumber']);
   });
 
-  testWidgets('G5 N5 an archived item is found under Archived and restored', (tester) async {
+  testWidgets('G5 N5 an archived item is found under Archived and restored', (
+    tester,
+  ) async {
     final c = await pumpApp(tester);
-    final walk = await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    final walk = await c.addFromPreset(
+      presets.firstWhere((p) => p.id == 'walk'),
+    );
     await c.archive(walk);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Everything').last);
@@ -186,12 +201,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('restore')));
     await tester.pumpAndSettle();
     expect(isArchived(c.itemById(walk.id)!.events), isFalse);
-    expect(find.byKey(const ValueKey('export-item')), findsOneWidget); // the item page again
+    expect(
+      find.byKey(const ValueKey('export-item')),
+      findsOneWidget,
+    ); // the item page again
   });
 
-  testWidgets('N4 the 4-week grid starts on the week-start day', (tester) async {
+  testWidgets('N4 the 4-week grid starts on the week-start day', (
+    tester,
+  ) async {
     final c = await pumpApp(tester);
-    final walk = await c.addFromPreset(presets.firstWhere((p) => p.id == 'walk'));
+    final walk = await c.addFromPreset(
+      presets.firstWhere((p) => p.id == 'walk'),
+    );
     await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Everything').last);
@@ -203,41 +225,67 @@ void main() {
     expect(find.byKey(const ValueKey('grid-2026-10-24')), findsNothing);
   });
 
-  testWidgets('D1 U6 "If you miss one" starts on the default and can be changed', (tester) async {
-    final c = await pumpApp(tester);
-    await tester.tap(find.text('Add your own'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Pay rent');
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('typed-schedule')), 'monthly');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('more-options')));
-    await tester.pumpAndSettle();
-    // Monthly: by default it waits until done.
-    expect(find.text('No streak. It stays on Today as overdue until done.'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('miss-fail')));
-    await tester.tap(find.byKey(const ValueKey('miss-fail')));
-    await tester.pumpAndSettle();
-    expect(find.text('Keeps a streak. A missed one counts against it.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('save')));
-    await tester.pumpAndSettle();
-    final p = c.items.single.versions.single.policy;
-    expect(p.onMiss, OnMiss.fail);
-    expect(p.trackStreak, isTrue);
-  });
+  testWidgets(
+    'D1 U6 "If you miss one" starts on the default and can be changed',
+    (tester) async {
+      final c = await pumpApp(tester);
+      await tester.tap(find.text('Add your own'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('name-field')),
+        'Pay rent',
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('typed-schedule')),
+        'monthly',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('more-options')));
+      await tester.pumpAndSettle();
+      // Monthly: by default it waits until done.
+      expect(
+        find.text('No streak. It stays on Today as overdue until done.'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('miss-fail')));
+      await tester.tap(find.byKey(const ValueKey('miss-fail')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Keeps a streak. A missed one counts against it.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('save')));
+      await tester.pumpAndSettle();
+      final p = c.items.single.versions.single.policy;
+      expect(p.onMiss, OnMiss.fail);
+      expect(p.trackStreak, isTrue);
+    },
+  );
 
-  testWidgets('L2b "While paused" shows only while it waits, and is saved', (tester) async {
+  testWidgets('L2b "While paused" shows only while it waits, and is saved', (
+    tester,
+  ) async {
     final c = await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Pay rent');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Pay rent',
+    );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('typed-schedule')), 'monthly');
+    await tester.enterText(
+      find.byKey(const ValueKey('typed-schedule')),
+      'monthly',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('more-options')));
     await tester.pumpAndSettle();
     // Monthly waits by default, so the choice shows, on "Waits for me".
-    expect(find.text('Days you are paused do not count as late.'), findsOneWidget);
+    expect(
+      find.text('Days you are paused do not count as late.'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(find.byKey(const ValueKey('miss-fail')));
     await tester.tap(find.byKey(const ValueKey('miss-fail')));
     await tester.pumpAndSettle();
@@ -258,7 +306,10 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Renew passport');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Renew passport',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('just-once')));
     await tester.pumpAndSettle();
@@ -267,11 +318,16 @@ void main() {
     expect(find.byKey(const ValueKey('paused-waits')), findsOneWidget);
   });
 
-  testWidgets('D1 a schedule counted from the last time has no miss choice', (tester) async {
+  testWidgets('D1 a schedule counted from the last time has no miss choice', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await tester.tap(find.text('Add your own'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('name-field')), 'Call the plumber');
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Call the plumber',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('just-once')));
     await tester.pumpAndSettle();
@@ -338,7 +394,9 @@ void main() {
     await tester.pumpAndSettle();
     final id = c.items.firstWhere((i) => i.name == 'Walk').id;
     Finder rowOf(String itemId) => find.byWidgetPredicate(
-      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('today-$itemId|'),
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('today-$itemId|'),
     );
     await tester.drag(rowOf(id), const Offset(500, 0));
     await tester.pumpAndSettle();
@@ -346,10 +404,7 @@ void main() {
     expect(find.text('Undo'), findsOneWidget);
 
     final other = c.items.firstWhere((i) => i.name == 'Vacuum').id;
-    await tester.drag(
-      rowOf(other),
-      const Offset(-500, 0),
-    );
+    await tester.drag(rowOf(other), const Offset(-500, 0));
     await tester.pumpAndSettle();
     expect(c.entries.last.op, EntryOp.skip);
   });
@@ -390,11 +445,16 @@ void main() {
     expect(find.text('Couldn’t save your last change.'), findsNothing);
   });
 
-  testWidgets('F1 a damaged save says so and offers no way to write over it', (tester) async {
+  testWidgets('F1 a damaged save says so and offers no way to write over it', (
+    tester,
+  ) async {
     final store = _DamagedStore();
     final c = await pumpApp(tester, store: store);
     expect(c.loadFailed, isTrue);
-    expect(find.text('Couldn’t read your saved data. Nothing has been changed.'), findsOneWidget);
+    expect(
+      find.text('Couldn’t read your saved data. Nothing has been changed.'),
+      findsOneWidget,
+    );
     expect(find.text('Couldn’t read your things'), findsOneWidget);
     expect(find.byKey(const ValueKey('add')), findsNothing);
     store.damaged = false;
@@ -532,11 +592,16 @@ void main() {
     expect(c.items.single.name, 'Lift');
     expect(c.items.single.versions, hasLength(1)); // nothing about it changed
     // Counting days, not taps, survives the edit (G2).
-    expect(c.items.single.versions.single.tracks.single.target!.aggregation, Aggregation.distinctDays);
+    expect(
+      c.items.single.versions.single.tracks.single.target!.aggregation,
+      Aggregation.distinctDays,
+    );
     expect(c.entries, hasLength(1)); // history untouched
   });
 
-  testWidgets('F17 Custom then Use this with no change keeps the dates', (tester) async {
+  testWidgets('F17 Custom then Use this with no change keeps the dates', (
+    tester,
+  ) async {
     final c = await pumpApp(tester);
     final item = (await c.addItem(
       name: 'Wash the car',
@@ -556,7 +621,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save')));
     await tester.pumpAndSettle();
     expect(c.items.single.versions, hasLength(1));
-    expect((c.items.single.versions.single.schedule.rule as Every).anchor, LocalDate(2026, 11, 3));
+    expect(
+      (c.items.single.versions.single.schedule.rule as Every).anchor,
+      LocalDate(2026, 11, 3),
+    );
   });
 
   testWidgets('a "3 times a week" item shows its count and adds one per tap', (
@@ -619,10 +687,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('month-day-17')));
       await tester.pumpAndSettle();
       expect(find.text(sentenceOf(const MonthDays({17}))), findsWidgets);
-      expect(find.text('In shorter months, it falls on the last day.'), findsNothing);
+      expect(
+        find.text('In shorter months, it falls on the last day.'),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const ValueKey('month-day-31')));
       await tester.pumpAndSettle();
-      expect(find.text('In shorter months, it falls on the last day.'), findsOneWidget);
+      expect(
+        find.text('In shorter months, it falls on the last day.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the last Friday of the month', (tester) async {
@@ -639,7 +713,10 @@ void main() {
       await tester.tap(find.text('Fri'));
       await tester.pumpAndSettle();
       await useAndSave(tester);
-      expect(c.items.single.versions.single.schedule.rule, const NthWeekday(-1, 5));
+      expect(
+        c.items.single.versions.single.schedule.rule,
+        const NthWeekday(-1, 5),
+      );
     });
 
     testWidgets('a date each year, 29 February included', (tester) async {
@@ -665,7 +742,9 @@ void main() {
       final c = await pumpApp(tester);
       final item = (await c.addItem(
         name: 'Service the boiler',
-        schedule: Schedule(YearDates([const YearDate(3, 4), const YearDate(9, 10)])),
+        schedule: Schedule(
+          YearDates([const YearDate(3, 4), const YearDate(9, 10)]),
+        ),
       ))!;
       await tester.pumpAndSettle();
       await tester.tap(find.text('Everything').last);

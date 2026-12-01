@@ -232,7 +232,9 @@ ItemView buildItemView(
       _ => defaultWarnBeforeDays,
     };
     if (current != null) {
-      choreStatus = current.result.overdue ? ChoreStatus.overdue : ChoreStatus.due;
+      choreStatus = current.result.overdue
+          ? ChoreStatus.overdue
+          : ChoreStatus.due;
     } else if (nextDue != null && today.daysUntil(nextDue) <= warn) {
       choreStatus = ChoreStatus.dueSoon;
     } else {
@@ -243,7 +245,12 @@ ItemView buildItemView(
   // FP3: a log naming a period that no longer exists.
   final keys = {for (final p in periods) p.occurrence.key};
   final unmatched = log.effective
-      .where((e) => e.forPeriod != null && !e.forPeriod!.isAfter(today) && !keys.contains(e.forPeriod))
+      .where(
+        (e) =>
+            e.forPeriod != null &&
+            !e.forPeriod!.isAfter(today) &&
+            !keys.contains(e.forPeriod),
+      )
       .length;
 
   return ItemView(
@@ -613,11 +620,12 @@ List<TodayRow> buildToday(
         );
         continue;
       }
-      final pv = v.withCurrent(p, openSlots: _openSlotsOf(item, v.info, p, log));
+      final pv = v.withCurrent(
+        p,
+        openSlots: _openSlotsOf(item, v.info, p, log),
+      );
       final slots = pv.openSlots.isEmpty
-          ? [
-              if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first,
-            ]
+          ? [if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first]
           : pv.openSlots;
       if (slots.isEmpty) {
         rows.add(

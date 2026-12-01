@@ -78,7 +78,9 @@ class TendBackup {
   ///
   /// [structures] names the structure of items not in [items] (an import's
   /// versions for items already here).
-  TendBackup withFrozenBehaviour({Map<String, Structure> structures = const {}}) {
+  TendBackup withFrozenBehaviour({
+    Map<String, Structure> structures = const {},
+  }) {
     final structureOf = {
       ...structures,
       for (final i in items) i.id: i.structure,
@@ -298,7 +300,9 @@ Map<String, List<Map<String, Object?>>> _sections(
     'entries': [for (final e in entries) entryOut(e)],
     'events': sorted(b.events.map((e) => e.toRow())),
     'items': sorted(
-      b.items.map((i) => includePrivate ? _itemOut(i) : {..._itemOut(i), 'notes': null}),
+      b.items.map(
+        (i) => includePrivate ? _itemOut(i) : {..._itemOut(i), 'notes': null},
+      ),
     ),
     'overrides': sorted(b.overrides.map((o) => o.toRow())),
     'pauses': sorted(b.pauses.map((p) => p.toRow())),
@@ -377,11 +381,7 @@ class ImportResult {
 /// correction in the file that names it is retargeted to the one here, so
 /// the import is not refused for naming an entry that does not exist. An
 /// undo that would retract something already undone here is dropped.
-List<Entry> _retarget(
-  List<Entry> kept,
-  List<Entry> inFile,
-  List<Entry> here,
-) {
+List<Entry> _retarget(List<Entry> kept, List<Entry> inFile, List<Entry> here) {
   final keptIds = {for (final e in kept) e.id};
   final hereIds = {for (final e in here) e.id};
   final idByKey = <String, String>{
@@ -414,7 +414,9 @@ List<Entry> _retarget(
     if (e.op == EntryOp.void_ && voids != null && !undone.add(voids)) {
       continue; // already undone here
     }
-    out.add(Entry.fromRow({...e.toRow(), 'voids': voids, 'supersedes': supersedes}));
+    out.add(
+      Entry.fromRow({...e.toRow(), 'voids': voids, 'supersedes': supersedes}),
+    );
   }
   return out;
 }
