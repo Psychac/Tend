@@ -22,14 +22,6 @@ SP4   Principles and scope: statements, nothing to test on their own
 HB2   Principles and scope: statements, nothing to test on their own
 Q1    Principles and scope: statements, nothing to test on their own
 
-# Built and tested under another name; relabel pending (fix list 8)
-V3a   Built and tested under another name; relabel pending (fix list 8)
-I1    Built and tested under another name; relabel pending (fix list 8)
-I2    Built and tested under another name; relabel pending (fix list 8)
-TK5   Built and tested under another name; relabel pending (fix list 8)
-PR1   Built and tested under another name; relabel pending (fix list 8)
-Q5    Built and tested under another name; relabel pending (fix list 8)
-
 # Open gap in fix list 8
 ST1   Open gap in fix list 8
 Q4    Open gap in fix list 8

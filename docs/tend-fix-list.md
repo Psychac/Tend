@@ -242,7 +242,7 @@ A scan of every rule ID against the test names (domain Q1, tech TX57) after sect
 
 **Built and tested, but no test carries the rule ID (relabel only)**
 
-V3a (as "V3 daily to N times a week…"), I1 and I2 (the count-step tests), TK5 (the monthly-report tests), PR1 (the preset tests), Q5 (Sunday weeks, month-end dates, 29 February, 4 a.m. day start and DST all have tests), TX6 (fold order, tested as E1 and SY6), TX36 (tested as T1).
+Done 1 Dec 2026. Relabelled: V3a (the two edits to a longer calendar period), I2 (the step and typed-amount tests), PR1 (the preset tests) and Q5 (day start at 4, Sunday weeks, DST, month-end clamps and 29 February). Three needed a new test, since no existing one checked what the rule says: I1 (tapping twice and typing 2 give the same result, recorded differently), I2 (`completeAll` writes `complete`) and TK5 (each month of the expense report is completed on its own). TX6 and TX36 are tech rules, which the TX57 check does not cover; their behaviour is tested as E1, SY6 and T1.
 
 **Statements, not behaviour (nothing to test)**
 

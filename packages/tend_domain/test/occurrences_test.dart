@@ -97,7 +97,7 @@ void main() {
       expect(os.single.dueOn, d('2026-11-02'));
     });
 
-    test('S1 monthly keeps the anchor day and clamps at month end', () {
+    test('S1 Q5 monthly keeps the anchor day and clamps at month end', () {
       final os = occ(
         [ver(Schedule(Every(1, EveryUnit.month, d('2026-01-31'))))],
         '2026-01-01',
@@ -111,7 +111,7 @@ void main() {
       ]);
     });
 
-    test('S1 a leap year gives 29 February', () {
+    test('S1 Q5 a leap year gives 29 February', () {
       final os = occ(
         [ver(Schedule(Every(1, EveryUnit.month, d('2028-01-31'))))],
         '2028-02-01',
@@ -120,19 +120,22 @@ void main() {
       expect(starts(os), ['2028-01-31', '2028-02-29']);
     });
 
-    test('S1 yearly from 29 February lands on 28 February in common years', () {
-      final os = occ(
-        [ver(Schedule(Every(1, EveryUnit.year, d('2028-02-29'))))],
-        '2028-01-01',
-        '2031-12-31',
-      );
-      expect(starts(os), [
-        '2028-02-29',
-        '2029-02-28',
-        '2030-02-28',
-        '2031-02-28',
-      ]);
-    });
+    test(
+      'S1 Q5 yearly from 29 February lands on 28 February in common years',
+      () {
+        final os = occ(
+          [ver(Schedule(Every(1, EveryUnit.year, d('2028-02-29'))))],
+          '2028-01-01',
+          '2031-12-31',
+        );
+        expect(starts(os), [
+          '2028-02-29',
+          '2029-02-28',
+          '2030-02-28',
+          '2031-02-28',
+        ]);
+      },
+    );
 
     test('6.3 a period that began before the range is still returned', () {
       final os = occ(

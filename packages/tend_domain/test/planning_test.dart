@@ -159,7 +159,7 @@ void main() {
     // T4: a duration is a span of instants, so the night the clocks go
     // forward (Europe/Test, 29 Mar, 02:00 local becomes 03:00) does not
     // stretch or shrink it.
-    test('T4 repeats stay the same number of minutes apart across DST', () {
+    test('T4 Q5 repeats stay the same number of minutes apart across DST', () {
       final it = item(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
       final r = reminder(
         it,

@@ -105,7 +105,7 @@ void main() {
       );
     });
 
-    test('T1 dayStartHour 4 keeps 02:00 on the previous tracking day', () {
+    test('T1 Q5 dayStartHour 4 keeps 02:00 on the previous tracking day', () {
       final s = UserSettings(dayStartHour: 4);
       final night = DateTime.utc(2026, 11, 20, 2, 0);
       expect(occurredOnFor(night, 'UTC', zones, s), d('2026-11-19'));

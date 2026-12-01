@@ -201,7 +201,7 @@ void main() {
       },
     );
 
-    test('11.2 every preset makes a valid item', () {
+    test('PR1 11.2 every preset makes a valid item', () {
       for (final p in presets) {
         final r = createFromPreset(ctx(), p);
         expect(r.ok, isTrue, reason: '${p.id}: ${r.issues}');
@@ -210,7 +210,7 @@ void main() {
       }
     });
 
-    test('11.2 preset ids are unique and the list is the starter 20', () {
+    test('PR1 11.2 preset ids are unique and the list is the starter 20', () {
       expect(presets.map((p) => p.id).toSet().length, presets.length);
       expect(presets.length, 20);
     });
@@ -311,7 +311,7 @@ void main() {
       expect(e.visibility, EntryVisibility.private);
     });
 
-    test('a count item adds its step, one per tap', () {
+    test('I2 increment adds its step, one per tap', () {
       final c = ctx();
       final n = make(
         c,
@@ -324,7 +324,7 @@ void main() {
       expect(e.source, EntrySource.increment);
     });
 
-    test('a count item with no step adds 1', () {
+    test('I2 increment with no step adds 1', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
       expect(
@@ -333,7 +333,7 @@ void main() {
       );
     });
 
-    test('a typed amount adds that amount, recorded as manual', () {
+    test('I2 a typed amount adds that amount, recorded as manual', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
       final e = markDone(
@@ -345,6 +345,64 @@ void main() {
       expect(e.amount, 3);
       expect(e.source, EntrySource.manual);
     });
+
+    test('I2 completeAll writes complete; a typed amount is still an add', () {
+      final c = ctx();
+      final n = make(
+        c,
+        dailySchedule(c),
+        tracks: [countTrack(8, input: InputMethod.completeAll)],
+      );
+      final all = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      expect(all.op, EntryOp.complete);
+      expect(all.amount, isNull);
+      final typed = markDone(
+        c,
+        viewOf(n, c),
+        itemEntries: const [],
+        amount: 3,
+      ).require;
+      expect(typed.op, EntryOp.add);
+    });
+
+    test(
+      'I1 the input method changes how it is recorded, never the result',
+      () {
+        final c = ctx();
+        final tapped = make(
+          c,
+          dailySchedule(c),
+          tracks: [countTrack(2, step: 1, input: InputMethod.increment)],
+        );
+        final typed = make(
+          c,
+          dailySchedule(c),
+          tracks: [countTrack(2, input: InputMethod.manual)],
+        );
+        final taps = <Entry>[];
+        for (var i = 0; i < 2; i++) {
+          taps.add(
+            markDone(
+              c,
+              viewOf(tapped, c, entries: taps),
+              itemEntries: taps,
+            ).require,
+          );
+        }
+        final one = markDone(
+          c,
+          viewOf(typed, c),
+          itemEntries: const [],
+          amount: 2,
+        ).require;
+        final a = viewOf(tapped, c, entries: taps).periods.last.result;
+        final b = viewOf(typed, c, entries: [one]).periods.last.result;
+        expect(taps.map((e) => e.source).toSet(), {EntrySource.increment});
+        expect(one.source, EntrySource.manual);
+        expect([b.state, b.progress, b.ratio], [a.state, a.progress, a.ratio]);
+        expect(a.state, PeriodState.completed);
+      },
+    );
 
     test('five taps then the status line reads 5 of 8', () {
       final c = ctx();
@@ -1080,7 +1138,7 @@ void main() {
 
   group('editing (V1 to V3)', () {
     test(
-      'V3 daily to N times a week on a Wednesday: daily runs to the week end',
+      'V3a daily to N times a week on a Wednesday: daily runs to the week end',
       () {
         final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
         final n = make(c, dailySchedule(c));
@@ -1105,7 +1163,7 @@ void main() {
       },
     );
 
-    test('V3 daily to monthly quota mid-month starts next month', () {
+    test('V3a daily to monthly quota mid-month starts next month', () {
       final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
       final n = make(c, dailySchedule(c));
       final v = editVersion(

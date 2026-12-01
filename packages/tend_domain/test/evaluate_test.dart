@@ -975,6 +975,43 @@ void main() {
     );
   });
 
+  group('recurring tasks (TK5)', () {
+    // Worked example 16, "Monthly expense report": the 25th, waits until done.
+    final report = ver(
+      const Schedule(MonthDays({25})),
+      from: '2026-10-01',
+      policy: const Policy(onMiss: OnMiss.overdue),
+    );
+    List<EvaluatedPeriod> months(List<Entry> es, String today) => evaluateItem(
+      item: item([report]),
+      entries: es,
+      today: d(today),
+      from: d('2026-10-01'),
+      to: d('2026-12-31'),
+    );
+
+    test('TK5 each month is its own instance, completed on its own', () {
+      // October done late, in November; November not done yet.
+      final out = months([
+        en(EntryOp.complete, on: '2026-11-02', forPeriod: '2026-10-25'),
+      ], '2026-11-30');
+      final byDue = {for (final p in out) p.occurrence.dueOn: p.result};
+      expect(byDue[d('2026-10-25')]!.state, PeriodState.completed);
+      expect(byDue[d('2026-11-25')]!.state, PeriodState.open);
+      expect(byDue[d('2026-11-25')]!.overdue, isTrue);
+      expect(byDue[d('2026-12-25')]!.state, PeriodState.upcoming);
+    });
+
+    test('TK5 completing one month does not complete the next', () {
+      final out = months([
+        en(EntryOp.complete, on: '2026-10-25'),
+      ], '2026-11-26');
+      final states = [for (final p in out) p.result.state];
+      expect(states.first, PeriodState.completed);
+      expect(states.where((s) => s == PeriodState.completed), hasLength(1));
+    });
+  });
+
   group('overdue and severity (S4, S4a, TK1, TK2, CH1, CH2)', () {
     final task = ver(
       Schedule(const OneTime(), startOn: d('2026-11-01')),

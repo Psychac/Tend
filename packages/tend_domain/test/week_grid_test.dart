@@ -12,7 +12,7 @@ void main() {
     });
 
     test(
-      'T2 Monday to Sunday on Wed 25 Nov stretches this week to Sat 5 Dec',
+      'T2 Q5 Monday to Sunday on Wed 25 Nov stretches this week to Sat 5 Dec',
       () {
         final g = WeekGrid.fixed(DateTime.monday)
             .change(DateTime.sunday, d('2026-11-25'));
