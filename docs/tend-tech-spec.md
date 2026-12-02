@@ -405,7 +405,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 - [TX58] **Pure by construction:** tests need no clock, database, platform or network (Q2). A fake `Clock` and a fixed `today` are the only time sources.
 - [TX59] **Property tests** (Q3): entry order does not change results; `void` then re-add restores results; `asOf` before an entry's `recorded_at` ignores it; evaluation is idempotent.
 - [TX60] **Golden tests** for every worked example (domain 16) and every edge-case row (domain 15); **boundary tests** for day start, week start, DST, month ends and leap days (Q5).
-- [TX61] **Reference vectors:** a shared set of JSON scenarios (`definitions + entries + settings + today -> expected results`) lives in the repo. The same vectors run in `tend_domain` and, if a server-side check is ever written, against it, so two implementations cannot drift.
+- [TX61] **Reference vectors:** a shared set of JSON scenarios (`definitions + entries + settings + today -> expected results`) lives in the repo, in `reference-vectors/`, one file per case. Inputs use the export file's `data` block (XP), read with `readExportData`; the expected results cover every period (with each track's value), the item view and the Today rows. The same vectors run in `tend_domain` and, if a server-side check is ever written, against it, so two implementations cannot drift. The cases are built in `tend_domain`'s `test/vectors/scenarios.dart` and written by `test/vectors/make.dart`; a test fails while the files and the scenarios disagree. The folder's README defines the format.
 
 **Data and sync tests**
 

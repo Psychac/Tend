@@ -1,0 +1,144 @@
+{
+  "id": "air-filter-every-90-days",
+  "title": "Air filter every 90 days: done 1 Mar would be due 30 May; a record for 10 Mar, added later, moves it to 8 Jun; due soon from 1 Jun",
+  "rules": [
+    "S6",
+    "CH1"
+  ],
+  "user": "me",
+  "today": "2026-06-01",
+  "from": "2026-01-01",
+  "to": "2026-06-01",
+  "data": {
+    "entries": [
+      {
+        "device_id": "phone",
+        "id": "i1-e1",
+        "idempotency_key": "i1-k1",
+        "item_id": "i1",
+        "occurred_on": "2026-03-01",
+        "op": "complete",
+        "recorded_at": "2026-03-01T12:00:01.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private"
+      },
+      {
+        "device_id": "phone",
+        "id": "i1-e2",
+        "idempotency_key": "i1-k2",
+        "item_id": "i1",
+        "occurred_on": "2026-03-10",
+        "op": "complete",
+        "recorded_at": "2026-05-01T09:00:00.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private"
+      }
+    ],
+    "items": [
+      {
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "created_by": "me",
+        "id": "i1",
+        "mode": "just_me",
+        "name": "Air filter",
+        "structure": "simple",
+        "tags": [],
+        "timezone": "UTC"
+      }
+    ],
+    "versions": [
+      {
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "created_by": "me",
+        "effective_from": "2026-01-01",
+        "id": "i1-v1",
+        "item_id": "i1",
+        "policy": {
+          "behaviour": "build",
+          "habitMaxPeriodDays": 7,
+          "limitResolution": "confirm",
+          "minimumWeight": 0.5,
+          "missTolerance": 1,
+          "onMiss": "overdue",
+          "partialPolicy": "neutral",
+          "pauseLateness": "waits",
+          "severityBasis": "daysLate",
+          "severityThresholds": [
+            1,
+            3,
+            7,
+            14
+          ],
+          "slotEvaluation": "total",
+          "trackStreak": false
+        },
+        "schedule": {
+          "rule": {
+            "kind": "afterCompletion",
+            "n": 90,
+            "unit": "day"
+          }
+        },
+        "tracks": [
+          {
+            "id": "main",
+            "inputMethod": "completeAll",
+            "measurement": {
+              "type": "boolean"
+            },
+            "required": true,
+            "target": {
+              "aggregation": "sum",
+              "comparator": "atLeast",
+              "value": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "i1": {
+        "periods": [
+          {
+            "start": "2026-01-01",
+            "end": "2026-06-07",
+            "due": "2026-01-01",
+            "state": "completed",
+            "progress": 0,
+            "target": 1,
+            "ratio": 1,
+            "overdue": false,
+            "daysLate": 0,
+            "severity": "none",
+            "tracks": {
+              "main": 0
+            }
+          }
+        ],
+        "view": {
+          "status": "Due soon, Mon 8 Jun · last done 10 Mar",
+          "streak": {
+            "current": 0,
+            "best": 0
+          },
+          "nextDue": "2026-06-08",
+          "lastDone": "2026-03-10",
+          "daysSince": 83,
+          "overdueCount": 0,
+          "severity": "none",
+          "done": false,
+          "dropped": false,
+          "choreStatus": "dueSoon",
+          "unmatchedLogs": 0
+        }
+      }
+    },
+    "today": []
+  }
+}

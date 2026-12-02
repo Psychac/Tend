@@ -1,0 +1,209 @@
+{
+  "id": "void-a-complete",
+  "title": "Voiding the complete that closed a day re-judges it as failed; \"never miss twice\" keeps the streak at 2",
+  "rules": [
+    "E5",
+    "K4"
+  ],
+  "user": "me",
+  "today": "2026-11-16",
+  "from": "2026-11-13",
+  "to": "2026-11-15",
+  "data": {
+    "entries": [
+      {
+        "device_id": "phone",
+        "id": "i1-e1",
+        "idempotency_key": "i1-k1",
+        "item_id": "i1",
+        "occurred_on": "2026-11-13",
+        "op": "complete",
+        "recorded_at": "2026-11-13T12:00:01.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private"
+      },
+      {
+        "device_id": "phone",
+        "id": "i1-e2",
+        "idempotency_key": "i1-k2",
+        "item_id": "i1",
+        "occurred_on": "2026-11-14",
+        "op": "complete",
+        "recorded_at": "2026-11-14T12:00:02.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private"
+      },
+      {
+        "device_id": "phone",
+        "id": "i1-e3",
+        "idempotency_key": "i1-k3",
+        "item_id": "i1",
+        "occurred_on": "2026-11-15",
+        "op": "complete",
+        "recorded_at": "2026-11-15T12:00:03.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private"
+      },
+      {
+        "device_id": "phone",
+        "id": "i1-e4",
+        "idempotency_key": "i1-k4",
+        "item_id": "i1",
+        "occurred_on": "2026-11-15",
+        "op": "void",
+        "recorded_at": "2026-11-15T12:00:04.000Z",
+        "source": "manual",
+        "tz": "UTC",
+        "user_id": "me",
+        "visibility": "private",
+        "voids": "i1-e3"
+      }
+    ],
+    "items": [
+      {
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "created_by": "me",
+        "id": "i1",
+        "mode": "just_me",
+        "name": "Walk",
+        "structure": "simple",
+        "tags": [],
+        "timezone": "UTC"
+      }
+    ],
+    "versions": [
+      {
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "created_by": "me",
+        "effective_from": "2026-01-01",
+        "id": "i1-v1",
+        "item_id": "i1",
+        "policy": {
+          "behaviour": "build",
+          "habitMaxPeriodDays": 7,
+          "limitResolution": "confirm",
+          "minimumWeight": 0.5,
+          "missTolerance": 1,
+          "onMiss": "fail",
+          "partialPolicy": "neutral",
+          "pauseLateness": "waits",
+          "severityBasis": "daysLate",
+          "severityThresholds": [
+            1,
+            3,
+            7,
+            14
+          ],
+          "slotEvaluation": "total",
+          "trackStreak": true
+        },
+        "schedule": {
+          "rule": {
+            "anchor": "2026-01-01",
+            "kind": "every",
+            "n": 1,
+            "unit": "day"
+          }
+        },
+        "tracks": [
+          {
+            "id": "main",
+            "inputMethod": "completeAll",
+            "measurement": {
+              "type": "boolean"
+            },
+            "required": true,
+            "target": {
+              "aggregation": "sum",
+              "comparator": "atLeast",
+              "value": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "i1": {
+        "periods": [
+          {
+            "start": "2026-11-13",
+            "end": "2026-11-13",
+            "due": "2026-11-13",
+            "state": "completed",
+            "progress": 0,
+            "target": 1,
+            "ratio": 1,
+            "overdue": false,
+            "daysLate": 0,
+            "severity": "none",
+            "tracks": {
+              "main": 0
+            }
+          },
+          {
+            "start": "2026-11-14",
+            "end": "2026-11-14",
+            "due": "2026-11-14",
+            "state": "completed",
+            "progress": 0,
+            "target": 1,
+            "ratio": 1,
+            "overdue": false,
+            "daysLate": 0,
+            "severity": "none",
+            "tracks": {
+              "main": 0
+            }
+          },
+          {
+            "start": "2026-11-15",
+            "end": "2026-11-15",
+            "due": "2026-11-15",
+            "state": "failed",
+            "progress": 0,
+            "target": 1,
+            "ratio": 0,
+            "overdue": false,
+            "daysLate": 0,
+            "severity": "none",
+            "tracks": {
+              "main": 0
+            }
+          }
+        ],
+        "view": {
+          "status": "Streak 2 · best 2",
+          "current": "2026-11-16",
+          "streak": {
+            "current": 2,
+            "best": 2
+          },
+          "lastDone": "2026-11-14",
+          "daysSince": 2,
+          "overdueCount": 0,
+          "severity": "none",
+          "done": false,
+          "dropped": false,
+          "unmatchedLogs": 0
+        }
+      }
+    },
+    "today": [
+      {
+        "item": "i1",
+        "group": "anytime",
+        "overdueCount": 0,
+        "severity": "none",
+        "status": "Streak 2 · best 2"
+      }
+    ]
+  }
+}

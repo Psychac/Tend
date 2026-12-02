@@ -26,6 +26,7 @@ Start at [docs/README.md](docs/README.md).
 app/                     The Flutter app (Today, Everything, You, add and edit)
 packages/tend_domain/    Pure-Dart domain: schedules, windows, outcomes, streaks, presets, export
 packages/tend_data/      Local storage schema and store (PowerSync schema, tested over SQLite)
+reference-vectors/       Shared JSON test cases for the rules; any implementation must pass them (TX61)
 ```
 
 The old TypeScript web app was removed from this branch on 30 Nov 2026. It is still on `main`, and in this

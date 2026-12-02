@@ -421,6 +421,47 @@ List<Entry> _retarget(List<Entry> kept, List<Entry> inFile, List<Entry> here) {
   return out;
 }
 
+/// The rows of an export's `data` block (each section a list of rows, as
+/// [exportData] writes them) read back into a [TendBackup]. Missing sections
+/// are empty. Throws a [FormatException] naming the row that cannot be read.
+/// Checks nothing else: [importData] adds the integrity, ownership and
+/// validity checks. The reference vectors (TX61) use it for their inputs.
+TendBackup readExportData(Map<String, Object?> data) {
+  List<T> read<T>(String key, T Function(Map<String, Object?>) decode) {
+    final rows = data[key];
+    if (rows == null) return const [];
+    if (rows is! List) throw FormatException('"$key" is not a list.');
+    final out = <T>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      if (row is! Map<String, Object?>) {
+        throw FormatException('Row $i of "$key" is not an object.');
+      }
+      try {
+        out.add(decode(row));
+      } on FormatException catch (e) {
+        throw FormatException('Row $i of "$key": ${e.message}');
+      } on TypeError {
+        throw FormatException('Row $i of "$key" has a wrong field type.');
+      }
+    }
+    return out;
+  }
+
+  return TendBackup(
+    categories: read('categories', Category.fromRow),
+    tags: read('tags', Tag.fromRow),
+    items: read('items', _itemIn),
+    versions: read('versions', _versionIn),
+    events: read('events', ItemEvent.fromRow),
+    entries: read('entries', Entry.fromRow),
+    pauses: read('pauses', Pause.fromRow),
+    overrides: read('overrides', OccurrenceOverride.fromRow),
+    reminders: read('reminders', _reminderIn),
+    settings: read('settings', _settingIn),
+  );
+}
+
 /// Reads an export (a decoded JSON value). Throws a [FormatException] with a
 /// message fit to show the person when the file cannot be used.
 ///
@@ -487,39 +528,7 @@ ImportResult importData(
     }
   }
 
-  List<T> read<T>(String key, T Function(Map<String, Object?>) decode) {
-    final rows = data[key];
-    if (rows == null) return const [];
-    if (rows is! List) throw FormatException('"$key" is not a list.');
-    final out = <T>[];
-    for (var i = 0; i < rows.length; i++) {
-      final row = rows[i];
-      if (row is! Map<String, Object?>) {
-        throw FormatException('Row $i of "$key" is not an object.');
-      }
-      try {
-        out.add(decode(row));
-      } on FormatException catch (e) {
-        throw FormatException('Row $i of "$key": ${e.message}');
-      } on TypeError {
-        throw FormatException('Row $i of "$key" has a wrong field type.');
-      }
-    }
-    return out;
-  }
-
-  final file = TendBackup(
-    categories: read('categories', Category.fromRow),
-    tags: read('tags', Tag.fromRow),
-    items: read('items', _itemIn),
-    versions: read('versions', _versionIn),
-    events: read('events', ItemEvent.fromRow),
-    entries: read('entries', Entry.fromRow),
-    pauses: read('pauses', Pause.fromRow),
-    overrides: read('overrides', OccurrenceOverride.fromRow),
-    reminders: read('reminders', _reminderIn),
-    settings: read('settings', _settingIn),
-  );
+  final file = readExportData(data);
 
   // Every row must belong to an item we will have.
   final itemIds = {
