@@ -198,7 +198,7 @@ How the spec was filled where it was silent (change any of these in one place):
 **Process**
 
 - No CI, by the owner's choice. The checks run in the pre-push hook.
-- The branch is on `origin`, but the last 9 commits (rule-test work, golden, property and reference-vector tests, E4, the day timer) have not been pushed, so the home PC cannot pull them yet.
+- The branch is pushed to `origin` (4 Dec 2026), so the home PC can pull it.
 
 ### Assumptions made that the owner has not confirmed
 
