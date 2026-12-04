@@ -113,12 +113,14 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 546 tests (rule IDs in the test names). Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
-- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 119 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 81 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 752 tests (rule IDs in the test names, 6 skipped with a reason), including golden tests for every worked example and edge case, property tests over random histories, and the reference vectors. Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
+- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 125 tests. The PowerSync implementation of that interface is not written (needs the phone).
+- `app/`: the Flutter app, on the v3 domain. 117 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
 - The old TypeScript packages, `apps/web`, its end-to-end tests, the pnpm, ESLint and Prettier setup and the pre-push hook that ran them were removed from this branch on 30 Nov 2026. They remain on `main` and in history.
+- `reference-vectors/`: 20 JSON scenarios (input as an export file's `data` block, expected results for every period, the item view and Today rows) so another implementation can check itself against the rules. Its README defines the format.
+- `tool/check.sh`: every check that must pass before a push (format, analyze with infos fatal, and tests for the domain, data and app packages, then the rule-ID check). `tool/check_rule_tests.dart` fails on a domain rule that no test names and no exemption in `tool/rule_tests_exempt.txt` covers. On 4 Dec 2026: 206 rules, 112 named in tests, 94 exempt with a reason.
 
-**Verification so far:** `dart test` (both packages), `flutter test`, `dart analyze` and `flutter build web` all pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added; those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
+**Verification so far (4 Dec 2026):** `dart test` (both packages), `flutter test` and the rule-ID check pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added and before the fix-list work changed the UI (Just once, Everything filters, item Export, "If you miss one", "While paused", amount entry). Those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
 
 ### The domain rebuild
 
@@ -145,32 +147,35 @@ How the spec was filled where it was silent (change any of these in one place):
 - Evaluation: build habits, avoid limits and counters, several tracks, per-slot evaluation, grace, skip, fail, pause and archive; tasks and chores go overdue with severity and never fail; never-miss-twice streaks with a tolerance setting.
 - Views: Today (groups, per-slot rows, collapsed overdue, one-off lead time), Everything, item view, status lines, plain-words schedule sentences, 20 presets as data.
 - Writes as pure functions returning the rows to append: done, set, skip, fail, snooze, undo, correct, archive, pause, resume, create and edit.
-- Reminder planner (next occurrence per reminder in a rolling horizon, stable keys and ids, suppression, DST-safe times, diff against the OS) and export and import (sorted keys, integrity block, idempotent import with a report, shareable export without private data).
+- Reminder planner (next occurrence per reminder in a rolling horizon, stable keys and ids, suppression, DST-safe times, diff against the OS) and export and import (sorted keys, integrity block, idempotent import with a report, shareable export without notes or ratings).
+- What a miss does is stored on each version (`onMiss`, U6) and a "While paused" choice decides whether paused days count as late (L2a, L2b). Chores have ok, due soon, due and overdue (CH2). Entries for days no longer on the schedule are counted and reported (FP3). Entries carry who did it, how long and cost (CH3; no UI until v2). One entry's amount has an upper bound from settings (E4). A track gets a new id when its type or unit changes, so old amounts are never re-read in the new unit (V4).
+- `nextDayStart`: the first instant of the next tracking date, following the zone, the day start hour and clock changes.
 
 **App (`app/`)**
 
 - Today, Everything and You tabs, with "+" on the first two.
 - Today: groups, one-tap done, undo toast (about 5 seconds, no confirm dialogs), count items add one per tap, long-press amount entry, row menu with Skip, Pause and Open, "All done for today" state, first-run preset chips.
-- Everything: list by next due, search.
-- Item detail: schedule sentence, status line, next 5 dates, 4-week grid for items with a streak, best streak, Edit, Pause or Resume, Archive with undo.
-- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Custom, live next-dates preview, a visible Time of day row, Save. More options holds count target and unit, and grace days. Editing appends a version only when what the item expects changed.
+- Everything: list by next due, search, and All, Due now, Done and Archived filters. Archived items can be restored from their page.
+- Item detail: schedule sentence, status line, next 5 dates, 4-week grid for items with a streak (starting on the week-start day), best streak, Edit, Pause or Resume, Archive with undo, Export (that item alone, importable).
+- Add and edit: name field, preset chips that filter as you type, exactly 3 schedule suggestions plus Just once (optional due date) and Custom, live next-dates preview, a visible Time of day row, Save. More options holds count target and unit, grace days, "If you miss one" and "While paused". Editing appends a version only when what the item expects changed.
 - Custom schedule sheet: Every N units (fixed dates or from when last done), On days, N times a week or month, Just log.
 - Add screen: a typed schedule field ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily") that is read into the schedule and echoed back as the preview sentence; anything else is ignored and the quick picks stay.
 - Today row menu: Enter an amount (counts), Skip, I did it on another day, Pause, Edit, Open. A quiet line at the bottom of Today names what is paused, and an "All done" screen mentions it too.
 - I did it on another day: from the item page or the Today row menu. Pick a day in the last 60; it counts for the period that day falls in (so a missed daily becomes done and today is untouched), asks how many for counted items, and offers Undo.
 - Pause: until I resume, or until a day. Resume ends either kind early; the item is paused through yesterday (spec L4: an end only moves earlier). Both offer Undo.
 - You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; takes an earlier pause end from the file, so a pause ended sooner elsewhere ends sooner here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
-- Data persists between sessions. Screens refresh when the date changes or the app resumes. A damaged save is refused on load (integrity check) rather than half read.
+- Amount entry takes whole numbers for "times", refuses amounts over the E4 bound and says when it cannot read the text. A second tap on the same row within 400 ms writes nothing, and an entry whose idempotency key is already stored is dropped.
+- Data persists between sessions. A timer turns the day at the next day start (and is set again after a zone or settings change); the zone is re-read and screens refresh when the app resumes. A damaged save is refused on load (integrity check) rather than half read.
 - Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
 
 **Docs and repo**
 
 - Old web-app docs live in `docs/archive/web-pwa/`, marked superseded.
-- The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), plus `reference/` and `archive/`.
+- The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), fix list, plus `reference/` and `archive/`.
+- Fix list from the 26 Nov review ([tend-fix-list.md](tend-fix-list.md)): all 20 bugs, 7 gaps, 8 smaller issues and 3 doc conflicts are fixed or decided, including the planner items (F9 to F11) that notifications depend on. The rules found with no test (sections 7 and 8) are tested or exempt with a reason. Only ST1 (category-level default settings) is open; the owner decided on 1 Dec 2026 that it waits.
+- `tool/check.sh` runs from the pre-push hook (`.githooks/pre-push`; install it in each clone with `sh tool/install_hooks.sh`).
 
 ### Pending for v0.1
-
-**Fix list from the 26 Nov review:** [tend-fix-list.md](tend-fix-list.md) has 20 bugs, 7 gaps, 8 smaller issues and 2 doc conflicts, each with where, scenario and fix. Work it before the Android steps below; the planner items (F9 to F11) must be done before notifications are built.
 
 **Needs Android (do on the home PC)**
 
@@ -187,12 +192,13 @@ How the spec was filled where it was silent (change any of these in one place):
 - Recent 4-week grid is shown only for items with a streak and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
 - The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
-- Open the Settings, Import (file and paste), file export, log-for-another-day and pause screens in Chrome and look at them (tested, not seen).
+- Open these screens in a browser and look at them (tested, not seen): Settings, Import (file and paste), file export, log-for-another-day, pause, Just once, the Everything filters with Restore, item Export, "If you miss one" and "While paused", and amount entry messages.
+- The E4 amount bounds are user settings but the Settings screen does not show them. Add them if the defaults turn out to be wrong.
 
 **Process**
 
-- Dart checks are not in the pre-push hook or any CI.
-- The branch is local only; it has not been pushed, so the home PC cannot pull it yet.
+- No CI, by the owner's choice. The checks run in the pre-push hook.
+- The branch is on `origin`, but the last 9 commits (rule-test work, golden, property and reference-vector tests, E4, the day timer) have not been pushed, so the home PC cannot pull them yet.
 
 ### Assumptions made that the owner has not confirmed
 
