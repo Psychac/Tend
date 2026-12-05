@@ -75,12 +75,22 @@ void main() {
       expect(find.text('For morning and evening'), findsOneWidget);
 
       await _tap(tester, 'add-time');
+      expect(find.text('Remind me at'), findsOneWidget); // the clock
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('time-08:00')), findsOneWidget);
       expect(find.text('Use 8:00 am'), findsOneWidget);
       await _tap(tester, 'later-08:00');
       await _tap(tester, 'later-08:15');
       expect(find.byKey(const ValueKey('time-08:30')), findsOneWidget);
       await _tap(tester, 'earlier-08:30');
+      expect(find.byKey(const ValueKey('time-08:15')), findsOneWidget);
+
+      // Tapping the time opens the clock to pick another; cancel keeps it.
+      await _tap(tester, 'time-08:15');
+      expect(find.text('Remind me at'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('time-08:15')), findsOneWidget);
 
       await _tap(tester, 'remove-08:15');
@@ -91,6 +101,9 @@ void main() {
       final c = await _pump(tester);
       await _openFor(tester, 'Pills');
       await _tap(tester, 'add-time');
+      expect(find.text('Remind me at'), findsOneWidget); // the clock
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
       await _tap(tester, 'lead-1'); // 15 min before
       await _tap(tester, 'repeat-1'); // again in 1 hour
       expect(find.text('Every day · 8:00 am'), findsOneWidget);

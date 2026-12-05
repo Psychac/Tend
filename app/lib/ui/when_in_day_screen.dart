@@ -102,14 +102,43 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
     _slots = normalizeSlots(parts);
   });
 
-  void _addTime() => _set(() {
+  /// Asks for a time on the clock, starting at [from].
+  Future<String?> _pickTime(String from, {String help = 'Remind me at'}) async {
+    final picked = await showTimePicker(
+      context: context,
+      helpText: help,
+      initialTime: TimeOfDay(
+        hour: _minutes(from) ~/ 60,
+        minute: _minutes(from) % 60,
+      ),
+    );
+    if (picked == null) return null;
+    return _clock(picked.hour * 60 + picked.minute);
+  }
+
+  /// Picks a new time on the clock and adds it (or, when only one time is
+  /// allowed, makes it the time).
+  Future<void> _addTime() async {
     final times = _times;
-    var m = times.isEmpty ? 8 * 60 : 20 * 60 + 30;
-    while (times.contains(_clock(m))) {
-      m = (m + 15) % (24 * 60);
-    }
-    _slots = normalizeSlots(widget.many ? [...times, _clock(m)] : [_clock(m)]);
-  });
+    final picked = await _pickTime(times.isEmpty ? '08:00' : '20:30');
+    if (picked == null || !mounted) return;
+    _set(() {
+      _slots = normalizeSlots(widget.many ? [...times, picked] : [picked]);
+    });
+  }
+
+  /// Picks a different time on the clock for [time].
+  Future<void> _changeTime(String time) async {
+    final picked = await _pickTime(time);
+    if (picked == null || !mounted) return;
+    _set(() {
+      _slots = normalizeSlots([
+        for (final t in _times)
+          if (t != time) t,
+        picked,
+      ]);
+    });
+  }
 
   void _moveTime(String time, int minutes) => _set(() {
     final m = (_minutes(time) + minutes) % (24 * 60);
@@ -251,11 +280,23 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
           children: [
             roundButton('earlier-$time', 'Earlier', () => _moveTime(time, -15)),
             Expanded(
-              child: Text(
-                slotLabel(time),
-                key: ValueKey('time-$time'),
-                textAlign: TextAlign.center,
-                style: t.title3,
+              child: Semantics(
+                button: true,
+                hint: 'Change the time',
+                child: Pressable(
+                  key: ValueKey('time-$time'),
+                  pressedScale: 1,
+                  dim: 0.5,
+                  onTap: () => _changeTime(time),
+                  child: Text(
+                    slotLabel(time),
+                    textAlign: TextAlign.center,
+                    style: t.title3.copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                    ),
+                  ),
+                ),
               ),
             ),
             roundButton('later-$time', 'Later', () => _moveTime(time, 15)),
