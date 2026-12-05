@@ -51,6 +51,7 @@ void main() {
       expect(s.homeTimezone, isNull);
       expect(s.dayStartHour, 0);
       expect(s.weekStart, DateTime.monday);
+      expect(s.reminders, isTrue);
       expect(s.futureTolerance, const Duration(minutes: 5)); // E7
       expect(s.oneOffLeadDays, 7); // DV1
     });
@@ -62,6 +63,7 @@ void main() {
         weekStart: DateTime.sunday,
         futureTolerance: const Duration(minutes: 10),
         oneOffLeadDays: 3,
+        reminders: false,
       );
       final back = UserSettings.fromKeyValues(
         jsonDecode(jsonEncode(s.toKeyValues())) as Map<String, Object?>,
@@ -73,6 +75,7 @@ void main() {
       final s = UserSettings.fromKeyValues({'dayStartHour': 4, 'future': true});
       expect(s.dayStartHour, 4);
       expect(s.weekStart, DateTime.monday);
+      expect(s.reminders, isTrue);
     });
 
     test('ST out of range values are rejected', () {

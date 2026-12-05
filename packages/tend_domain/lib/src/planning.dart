@@ -253,6 +253,8 @@ List<PlannedNotification> planReminders({
   required ZoneResolver zones,
 }) {
   final s = settings ?? UserSettings();
+  // Off in Settings: nothing is scheduled, and the next plan cancels what was.
+  if (!s.reminders) return const [];
   final entriesByItem = <String, List<Entry>>{};
   for (final e in entries) {
     entriesByItem.putIfAbsent(e.itemId, () => []).add(e);

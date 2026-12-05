@@ -146,17 +146,65 @@ class SettingsScreen extends StatelessWidget {
                   c.saveSettings(s.copyWith(oneOffLeadDays: d.toInt())),
             ),
           ),
-          card(
-            'Reminders',
-            'For things with no set time, remind me at',
-            chips<String>(
-              keyPrefix: 'remind',
-              values: const ['08:00', '09:00', '12:00', '18:00'],
-              selected: s.defaultReminderTime,
-              sort: true,
-              label: slotLabel,
-              onSelect: (v) =>
-                  c.saveSettings(s.copyWith(defaultReminderTime: v)),
+          // One switch for every reminder (UX spec 3.8); off, nothing is
+          // scheduled, and Today still shows what is due.
+          Padding(
+            padding: const EdgeInsets.only(top: Space.x16),
+            child: TendCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MergeSemantics(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Reminders', style: t.headline),
+                              const SizedBox(height: 2),
+                              Text(
+                                s.reminders
+                                    ? 'On. Each thing sets its own in More '
+                                          'options.'
+                                    : 'Off for everything. Today still shows '
+                                          'what is due.',
+                                style: t.subhead.copyWith(height: 1.45),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: Space.x12),
+                        Switch(
+                          key: const ValueKey('reminders-switch'),
+                          value: s.reminders,
+                          onChanged: (v) {
+                            HapticFeedback.selectionClick();
+                            c.saveSettings(s.copyWith(reminders: v));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (s.reminders) ...[
+                    const SizedBox(height: Space.x16),
+                    Text(
+                      'For things with no set time, remind me at',
+                      style: t.subhead.copyWith(height: 1.45),
+                    ),
+                    const SizedBox(height: Space.x12),
+                    chips<String>(
+                      keyPrefix: 'remind',
+                      values: const ['08:00', '09:00', '12:00', '18:00'],
+                      selected: s.defaultReminderTime,
+                      sort: true,
+                      label: slotLabel,
+                      onSelect: (v) =>
+                          c.saveSettings(s.copyWith(defaultReminderTime: v)),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],

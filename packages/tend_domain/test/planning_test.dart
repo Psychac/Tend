@@ -572,6 +572,16 @@ void main() {
     });
   });
 
+  group('reminders off in Settings (UX spec 3.8)', () {
+    test('nothing is planned, and the reminders are kept', () {
+      final it = item(daily());
+      final rs = [reminder(it, const AtTime('09:00'))];
+      expect(plan([it], rs, settings: UserSettings(reminders: false)), isEmpty);
+      // On again: the same reminder plans as before.
+      expect(plan([it], rs, settings: UserSettings()), hasLength(1));
+    });
+  });
+
   group('the line under the name (UX spec 4)', () {
     test('a set time shows the schedule and that time', () {
       final it = item(daily());

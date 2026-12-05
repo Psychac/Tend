@@ -225,6 +225,7 @@ Every default in this specification is a setting. Settings that change how a per
 | `blocking`                                               | task                | soft                                              | TK4        |
 | `orderEnforcement`                                       | routine             | soft                                              | R5         |
 | `oneOffLeadDays`                                         | user                | 7                                                 | DV1        |
+| `reminders` on/off, `defaultReminderTime`               | user                | on, 09:00                                         | 10.1       |
 | `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user          | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
 | `suggestRaiseAfter`, `suggestShrinkAfter`                | user                | 21 periods, 3 of the last 5                       | DV4        |
 | `features`: `dependencies`, `calendarBlocks`, `priority` | user                | off (hidden)                                      | SP1        |
@@ -707,7 +708,7 @@ Reminder { itemId, rule: atTime | atSlot | relativeToDue(offset) | dayBefore | o
 Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | delivered | actedOn | dismissed | suppressed }
 ```
 
-- **[RM1]** Reminders are generated from occurrences and re-planned whenever versions, entries, pauses, overrides or settings change.
+- **[RM1]** Reminders are generated from occurrences and re-planned whenever versions, entries, pauses, overrides or settings change. With the user setting `reminders` off, nothing is planned; items, results and Today are unchanged. An item with no time of day is reminded at `defaultReminderTime`.
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
 - **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).

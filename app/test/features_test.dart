@@ -372,6 +372,30 @@ void main() {
       expect(c.settings.oneOffLeadDays, 3);
     });
 
+    testWidgets('Settings: reminders switch off for everything', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('reminders-switch'));
+      await tester.scrollUntilVisible(toggle, 200);
+      expect(find.textContaining('Each thing sets its own'), findsOneWidget);
+      expect(find.byKey(const ValueKey('remind-09:00')), findsOneWidget);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(c.settings.reminders, isFalse);
+      expect(find.textContaining('Today still shows'), findsOneWidget);
+      // The time only matters while reminders are on.
+      expect(find.byKey(const ValueKey('remind-09:00')), findsNothing);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(c.settings.reminders, isTrue);
+    });
+
     testWidgets('You: this week shows what was done', (tester) async {
       final c = await pumpApp(tester);
       final walk = await c.addFromPreset(preset('walk'));

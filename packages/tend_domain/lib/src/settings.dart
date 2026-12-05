@@ -15,6 +15,7 @@ class UserSettings {
     this.futureTolerance = const Duration(minutes: 5),
     this.oneOffLeadDays = 7,
     this.defaultReminderTime = '09:00',
+    this.reminders = true,
     this.weekStartChanges = const [],
     this.maxCountAmount = 10000,
     this.maxQuantityAmount = 1000000,
@@ -69,6 +70,10 @@ class UserSettings {
   /// (10.1). Default 09:00.
   final String defaultReminderTime;
 
+  /// Reminders on this account (UX spec 3.8). Off, nothing is scheduled;
+  /// the reminders themselves are kept, so turning it on brings them back.
+  final bool reminders;
+
   /// Every past or pending change of [weekStart], oldest first (T2). Empty
   /// when the week start was never changed.
   final List<WeekStartChange> weekStartChanges;
@@ -99,6 +104,7 @@ class UserSettings {
     'futureToleranceMinutes',
     'oneOffLeadDays',
     'defaultReminderTime',
+    'reminders',
     'weekStartChanges',
     'maxCountAmount',
     'maxQuantityAmount',
@@ -118,6 +124,7 @@ class UserSettings {
           : const Duration(minutes: 5),
       oneOffLeadDays: values['oneOffLeadDays'] as int? ?? 7,
       defaultReminderTime: values['defaultReminderTime'] as String? ?? '09:00',
+      reminders: values['reminders'] as bool? ?? true,
       weekStartChanges: [
         for (final c in (values['weekStartChanges'] as List?) ?? const [])
           WeekStartChange.fromJson((c as Map).cast<String, Object?>()),
@@ -137,6 +144,7 @@ class UserSettings {
     'futureToleranceMinutes': futureTolerance.inMinutes,
     'oneOffLeadDays': oneOffLeadDays,
     'defaultReminderTime': defaultReminderTime,
+    'reminders': reminders,
     if (weekStartChanges.isNotEmpty)
       'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
     'maxCountAmount': maxCountAmount,
@@ -151,6 +159,7 @@ class UserSettings {
     Duration? futureTolerance,
     int? oneOffLeadDays,
     String? defaultReminderTime,
+    bool? reminders,
     List<WeekStartChange>? weekStartChanges,
     num? maxCountAmount,
     num? maxQuantityAmount,
@@ -162,6 +171,7 @@ class UserSettings {
     futureTolerance: futureTolerance ?? this.futureTolerance,
     oneOffLeadDays: oneOffLeadDays ?? this.oneOffLeadDays,
     defaultReminderTime: defaultReminderTime ?? this.defaultReminderTime,
+    reminders: reminders ?? this.reminders,
     weekStartChanges: weekStartChanges ?? this.weekStartChanges,
     maxCountAmount: maxCountAmount ?? this.maxCountAmount,
     maxQuantityAmount: maxQuantityAmount ?? this.maxQuantityAmount,
