@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:powersync_core/powersync_core.dart';
+import 'package:powersync/powersync.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';

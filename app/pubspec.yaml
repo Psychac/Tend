@@ -35,6 +35,8 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  tend_data:
+    path: ../packages/tend_data
   tend_domain:
     path: ../packages/tend_domain
   shared_preferences: ^2.5.6
@@ -43,6 +45,9 @@ dependencies:
   timezone: ^0.10.0
   file_picker: ^13.4.1
   path_drawing: ^1.0.1
+  powersync: ^2.6.3
+  path_provider: ^2.1.6
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:

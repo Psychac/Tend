@@ -7,11 +7,12 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  powersync_core: ^1.0.0
+  powersync: ^2.6.3
+  sqlite_async: ^0.14.4
   tend_domain:
     path: ../tend_domain
 
 dev_dependencies:
   lints: ^6.0.0
-  sqlite3: ^2.0.0
+  sqlite3: ^3.3.3
   test: ^1.25.6

@@ -1,4 +1,4 @@
-import 'package:powersync_core/powersync_core.dart';
+import 'package:powersync/powersync.dart';
 
 /// Plain SQLite statements for [schema]: one `CREATE TABLE` per table plus its
 /// indexes.

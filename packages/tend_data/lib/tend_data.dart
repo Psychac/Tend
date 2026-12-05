@@ -5,6 +5,7 @@ library;
 export 'src/database.dart';
 export 'src/ddl.dart';
 export 'src/migrations.dart';
+export 'src/powersync_database.dart';
 export 'src/schema.dart';
 export 'src/store.dart';
 export 'src/violation.dart';

@@ -1,4 +1,4 @@
-import 'package:powersync_core/powersync_core.dart';
+import 'package:powersync/powersync.dart';
 
 /// Version of the local data layout, stored in `local_state` (TX21).
 /// Bump it when a data migration is added to `dataMigrations`.

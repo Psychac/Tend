@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'state/controller.dart';
 import 'state/files.dart';
-import 'state/store.dart';
+import 'state/powersync_store.dart';
 import 'state/zones.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -12,7 +12,7 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final controller = TendController(
-    store: PrefsStore(),
+    store: await PowerSyncStore.open(),
     timezone: await _deviceTimezone(),
   );
   // Paint first; Today shows a skeleton if reading storage takes a moment.
