@@ -9,6 +9,8 @@ import 'background.dart';
 import 'controller.dart';
 import 'notifications.dart';
 import 'reminders.dart';
+import '../ui/today_screen.dart' show dateLine;
+import '../ui/tokens.dart' show ItemPalette;
 
 /// The home-screen widget's provider class (`TodayWidget.kt`).
 const todayWidgetAndroidName = 'app.tend.tend.TodayWidget';
@@ -16,22 +18,40 @@ const todayWidgetAndroidName = 'app.tend.tend.TodayWidget';
 /// How many rows the widget has room for.
 const todayWidgetRows = 5;
 
-/// What the Today widget shows (tech spec stack spike item 6): what is due
-/// now, nearest first, as plain rows for the Kotlin side to draw.
+/// What the Today widget shows (stack spike item 6), in Today's look: the
+/// date, how many are done, and a tile per thing, due ones first, then what
+/// was done today (DV1a). Colours go as ARGB numbers for the Kotlin side.
 Map<String, Object?> todayWidgetData(TendController c) {
-  final rows = c.todayRows;
+  final tiles = c.todayTiles;
+  final ordered = [
+    for (final r in tiles)
+      if (!r.isDone) r,
+    for (final r in tiles)
+      if (r.isDone) r,
+  ];
+  final done = tiles.where((r) => r.isDone).length;
   return {
+    'date': dateLine(c.today),
+    'count': tiles.isEmpty ? '' : '$done of ${tiles.length} done',
     'rows': [
-      for (final r in rows.take(todayWidgetRows))
+      for (final r in ordered.take(todayWidgetRows))
         {
           'item': r.view.item.id,
           'name': r.view.item.name,
           if (r.slot != null) 'slot': r.slot,
-          'line': _line(r),
+          'meta': r.isDone ? 'Done' : statusLine(r.view, slot: r.slot),
+          'done': r.isDone,
+          'icon': drawnIcon(r.view.item.icon),
+          'colour': ItemPalette.of(r.view.item.colour).toARGB32(),
+          'tint': ItemPalette.tintOf(r.view.item.colour).toARGB32(),
         },
     ],
-    'more': rows.length > todayWidgetRows ? rows.length - todayWidgetRows : 0,
-    'empty': c.items.isEmpty ? 'Add something in Tend' : 'All done for today',
+    'more': ordered.length > todayWidgetRows
+        ? '${ordered.length - todayWidgetRows} more in Tend'
+        : '',
+    'empty': c.items.isEmpty
+        ? 'Nothing here yet. Tap to add something in Tend.'
+        : 'Nothing due today. Enjoy it.',
   };
 }
 
@@ -110,12 +130,4 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
       userId: controller.userId,
     );
   });
-}
-
-/// The small line under a row's name: overdue, or its time of day.
-String _line(TodayRow r) {
-  if (r.overdueCount > 0) return 'Overdue';
-  final slots = r.view.version.schedule.slots;
-  final slot = r.slot ?? (slots.isEmpty ? null : slots.first);
-  return slot == null ? '' : slotLabel(slot);
 }

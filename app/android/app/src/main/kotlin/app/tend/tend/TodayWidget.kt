@@ -3,6 +3,7 @@ package app.tend.tend
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Color
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
@@ -11,15 +12,15 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 
-/// Today on the home screen (stack spike item 6). The app writes the rows
-/// as JSON under "today" (today_widget.dart); this only draws them. Done
-/// sends a link to the app's background callback, which writes the entry
-/// and sends the rows again.
+/// Today on the home screen (stack spike item 6), drawn like Today's tiles
+/// (ItemTile in kit.dart): a white card with the item's tinted icon square
+/// and a ring; done, the card fills with the item's colour and the ring
+/// becomes a white disc with a tick. The app writes the rows as JSON under
+/// "today" (today_widget.dart); this only draws them.
+///
+/// Tapping a due tile marks it done, as on Today, through the app's
+/// background callback. A done tile, the header and the empty card open Tend.
 class TodayWidget : HomeWidgetProvider() {
-    private val rowIds = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4)
-    private val nameIds = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4)
-    private val lineIds = intArrayOf(R.id.line0, R.id.line1, R.id.line2, R.id.line3, R.id.line4)
-    private val doneIds = intArrayOf(R.id.done0, R.id.done1, R.id.done2, R.id.done3, R.id.done4)
 
     override fun onUpdate(
         context: Context,
@@ -34,51 +35,105 @@ class TodayWidget : HomeWidgetProvider() {
         }
         val rows = data.optJSONArray("rows")
         val count = rows?.length() ?: 0
+        val rowIds = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4)
+        val cardIds = intArrayOf(R.id.card0, R.id.card1, R.id.card2, R.id.card3, R.id.card4)
+        val squareIds = intArrayOf(R.id.square0, R.id.square1, R.id.square2, R.id.square3, R.id.square4)
+        val iconIds = intArrayOf(R.id.icon0, R.id.icon1, R.id.icon2, R.id.icon3, R.id.icon4)
+        val nameIds = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4)
+        val metaIds = intArrayOf(R.id.meta0, R.id.meta1, R.id.meta2, R.id.meta3, R.id.meta4)
+        val ringIds = intArrayOf(R.id.ring0, R.id.ring1, R.id.ring2, R.id.ring3, R.id.ring4)
+        val tickIds = intArrayOf(R.id.tick0, R.id.tick1, R.id.tick2, R.id.tick3, R.id.tick4)
+        val openApp = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
 
         for (widgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.today_widget)
-            // Anywhere but a Done opens the app.
-            views.setOnClickPendingIntent(
-                R.id.widget_root,
-                HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
-            )
+            val v = RemoteViews(context.packageName, R.layout.today_widget)
+            v.setOnClickPendingIntent(R.id.header, openApp)
+            v.setOnClickPendingIntent(R.id.empty, openApp)
+            v.setOnClickPendingIntent(R.id.more, openApp)
+            v.setTextViewText(R.id.date, data.optString("date"))
+            v.setTextViewText(R.id.count, data.optString("count"))
 
-            for (i in rowIds.indices) {
+            for (i in 0 until 5) {
                 if (i >= count) {
-                    views.setViewVisibility(rowIds[i], View.GONE)
+                    v.setViewVisibility(rowIds[i], View.GONE)
                     continue
                 }
                 val row = rows!!.getJSONObject(i)
-                views.setViewVisibility(rowIds[i], View.VISIBLE)
-                views.setTextViewText(nameIds[i], row.optString("name"))
-                val line = row.optString("line")
-                views.setTextViewText(lineIds[i], line)
-                views.setViewVisibility(lineIds[i], if (line.isEmpty()) View.GONE else View.VISIBLE)
+                val done = row.optBoolean("done")
+                val hue = row.optInt("colour", Color.parseColor("#0F7385"))
+                val tint = row.optInt("tint", Color.WHITE)
+                v.setViewVisibility(rowIds[i], View.VISIBLE)
 
-                val link = Uri.Builder().scheme("tend").authority("done")
-                    .appendQueryParameter("item", row.optString("item"))
-                if (row.has("slot")) link.appendQueryParameter("slot", row.optString("slot"))
-                views.setOnClickPendingIntent(
-                    doneIds[i],
-                    HomeWidgetBackgroundIntent.getBroadcast(context, link.build()),
+                // The card: white, or the item's colour once done.
+                v.setInt(cardIds[i], "setColorFilter", if (done) hue else Color.WHITE)
+                // The icon square: the 10% tint, or white at 20% over the colour.
+                v.setInt(
+                    squareIds[i],
+                    "setColorFilter",
+                    if (done) blend(Color.WHITE, 0.2f, hue) else tint,
                 )
+                val icon = context.resources.getIdentifier(
+                    "widget_icon_${row.optString("icon")}",
+                    "drawable",
+                    context.packageName,
+                )
+                if (icon != 0) v.setImageViewResource(iconIds[i], icon)
+                v.setInt(iconIds[i], "setColorFilter", if (done) Color.WHITE else hue)
+
+                v.setTextViewText(nameIds[i], row.optString("name"))
+                v.setTextColor(nameIds[i], if (done) Color.WHITE else INK)
+                v.setTextViewText(metaIds[i], row.optString("meta"))
+                v.setTextColor(metaIds[i], if (done) Color.argb(230, 255, 255, 255) else SECONDARY)
+
+                // The ring: grey and empty, or a white disc with a tick.
+                v.setImageViewResource(
+                    ringIds[i],
+                    if (done) R.drawable.widget_disc else R.drawable.widget_ring,
+                )
+                v.setViewVisibility(tickIds[i], if (done) View.VISIBLE else View.GONE)
+                v.setInt(tickIds[i], "setColorFilter", hue)
+
+                val name = row.optString("name")
+                v.setContentDescription(rowIds[i], if (done) "$name, done" else "Mark done: $name")
+                if (done) {
+                    v.setOnClickPendingIntent(rowIds[i], openApp)
+                } else {
+                    val link = Uri.Builder().scheme("tend").authority("done")
+                        .appendQueryParameter("item", row.optString("item"))
+                    if (row.has("slot")) link.appendQueryParameter("slot", row.optString("slot"))
+                    v.setOnClickPendingIntent(
+                        rowIds[i],
+                        HomeWidgetBackgroundIntent.getBroadcast(context, link.build()),
+                    )
+                }
             }
 
             if (count == 0) {
-                views.setViewVisibility(R.id.empty, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.empty,
-                    data.optString("empty", "Open Tend to see what is due"),
-                )
+                v.setViewVisibility(R.id.empty, View.VISIBLE)
+                v.setTextViewText(R.id.empty, data.optString("empty", "Open Tend to see what is due."))
             } else {
-                views.setViewVisibility(R.id.empty, View.GONE)
+                v.setViewVisibility(R.id.empty, View.GONE)
             }
+            val more = data.optString("more")
+            v.setViewVisibility(R.id.more, if (more.isEmpty()) View.GONE else View.VISIBLE)
+            v.setTextViewText(R.id.more, more)
 
-            val more = data.optInt("more", 0)
-            views.setViewVisibility(R.id.more, if (more > 0) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.more, "and $more more in Tend")
+            appWidgetManager.updateAppWidget(widgetId, v)
+        }
+    }
 
-            appWidgetManager.updateAppWidget(widgetId, views)
+    private companion object {
+        val INK = Color.parseColor("#17181C")
+        val SECONDARY = Color.parseColor("#5F6068")
+
+        /// [top] at [alpha] over [bottom], made opaque.
+        fun blend(top: Int, alpha: Float, bottom: Int): Int {
+            fun ch(t: Int, b: Int) = (t * alpha + b * (1 - alpha)).toInt()
+            return Color.rgb(
+                ch(Color.red(top), Color.red(bottom)),
+                ch(Color.green(top), Color.green(bottom)),
+                ch(Color.blue(top), Color.blue(bottom)),
+            )
         }
     }
 }

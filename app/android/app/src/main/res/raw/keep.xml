@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Release builds drop resources nothing in code refers to. The reminder
-     icon is only named from Dart, so say it must stay. -->
+     icon is only named from Dart, and the widget finds its item icons by
+     name, so say they must stay. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_tend" />
+    tools:keep="@drawable/ic_stat_tend,@drawable/widget_icon_*" />

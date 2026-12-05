@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TickMark not done: a 2dp ring in the control colour. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <stroke android:width="2dp" android:color="#FFD9D7D0" />
+    <size android:width="24dp" android:height="24dp" />
+</shape>
