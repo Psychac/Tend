@@ -652,16 +652,16 @@ void main() {
       findsOneWidget,
     );
 
-    // Tapping it goes straight to the time choices.
+    // Tapping it opens When in the day; morning turns the reminder on.
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('slot-morning')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('slot-morning')));
+    expect(find.text('When in the day?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('part-morning')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('use-time')));
     await tester.pumpAndSettle();
 
-    // And the row now shows the chosen time.
-    await tester.tap(find.byKey(const ValueKey('more-options')));
-    await tester.pumpAndSettle();
+    // Back on the add screen, the row now shows the chosen time.
     expect(
       find.descendant(of: row, matching: find.text('In the morning')),
       findsOneWidget,

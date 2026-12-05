@@ -438,6 +438,7 @@ class TendController extends ChangeNotifier {
     String? presetId,
     String? colour,
     String? icon,
+    ReminderChoice? reminder,
   }) async {
     final r = createItem(
       _ctx,
@@ -451,20 +452,38 @@ class TendController extends ChangeNotifier {
       coloursInUse: _coloursInUse,
     );
     if (!r.ok) return null;
-    await _saveNew(r.require);
+    await _saveNew(r.require, reminder: reminder);
     return itemById(r.require.item.id);
   }
 
-  Future<void> _saveNew(NewItem n) => _append(
+  /// Saves a new item with its reminders: [reminder] if the person chose,
+  /// otherwise the usual one for its schedule.
+  Future<void> _saveNew(NewItem n, {ReminderChoice? reminder}) => _append(
     items: [n.item],
     versions: [n.version],
-    reminders: slotReminders(
+    reminders: _remindersFor(
       n.item,
       n.version,
-      newId: () => _uuid.v4(),
-      now: now,
+      reminder ?? ReminderChoice.defaultFor(n.version.schedule),
     ),
   );
+
+  List<Reminder> _remindersFor(
+    Item item,
+    ItemVersion version,
+    ReminderChoice choice,
+  ) => remindersFor(
+    item,
+    version,
+    choice,
+    newId: () => _uuid.v4(),
+    now: now,
+    defaultTime: _settings.defaultReminderTime,
+  );
+
+  /// What the item's reminders are, as the add screen shows them.
+  ReminderChoice reminderChoiceFor(Item item) =>
+      ReminderChoice.of(_data.reminders.where((r) => r.itemId == item.id));
 
   /// Applies an edit from the edit screen. Presentational changes (the name)
   /// replace the item's row; a change to what it expects appends a new
@@ -478,6 +497,7 @@ class TendController extends ChangeNotifier {
     Policy? policy,
     String? colour,
     String? icon,
+    ReminderChoice? reminder,
   }) async {
     final item = itemById(given.id) ?? given;
     final current = currentVersion(item, today);
@@ -533,9 +553,20 @@ class TendController extends ChangeNotifier {
       versions: const [],
       events: const [],
     );
-    final newReminders = version == null
-        ? const <Reminder>[]
-        : slotReminders(renamed, version, newId: () => _uuid.v4(), now: now);
+    // Reminders are made again when the person changed them, or when the
+    // times they hang on changed. With no new choice, the old one carries
+    // over; an anytime item with none that now has times gets the usual
+    // one. Reminders turned off on a timed item stay off.
+    final was = reminderChoiceFor(item);
+    final choice =
+        reminder ??
+        (!was.on && version != null && current.schedule.slots.isEmpty
+            ? ReminderChoice.defaultFor(schedule)
+            : was);
+    final remake = version != null || choice != was;
+    final newReminders = remake
+        ? _remindersFor(renamed, version ?? current, choice)
+        : const <Reminder>[];
 
     await _commit(
       TendBackup(
@@ -547,11 +578,11 @@ class TendController extends ChangeNotifier {
         entries: _data.entries,
         pauses: _data.pauses,
         overrides: _data.overrides,
-        reminders: version == null
+        reminders: !remake
             ? _data.reminders
             : [
                 for (final r in _data.reminders)
-                  if (!(r.itemId == item.id && r.rule is AtSlot)) r,
+                  if (!(r.itemId == item.id && isChosenReminder(r.rule))) r,
                 ...newReminders,
               ],
         settings: _data.settings,

@@ -9,6 +9,7 @@ import 'kit.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'typed_schedule.dart';
+import 'when_in_day_screen.dart';
 import 'widgets.dart';
 
 /// Add (or edit) an item (UX spec 3.5, AddFlow.dc.html): a name, then one
@@ -84,6 +85,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _colour = e.colour;
       _icon = e.icon;
       _slots = v.schedule.slots;
+      _loadedReminder = c.reminderChoiceFor(e);
+      _loadedHadSlots = v.schedule.slots.isNotEmpty;
       _basePolicy = v.policy;
       _grace = v.policy.graceDays;
       _loadDefinition(v.schedule.rule, v.tracks);
@@ -130,6 +133,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     _colour = p.colour;
     _icon = p.icon;
     _slots = def.schedule.slots;
+    _reminder = null;
     _loadDefinition(def.schedule.rule, def.tracks);
     _miss = def.policy.onMiss;
     _missFor = _miss == null ? null : _when!.sentence;
@@ -189,16 +193,44 @@ class _AddItemScreenState extends State<AddItemScreen> {
     });
   }
 
-  Future<void> _addSpecificTime(ScheduleRule rule) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 9, minute: 0),
+  /// The reminder the person chose on When in the day; null until they do,
+  /// so a new item gets the usual one for its times.
+  ReminderChoice? _reminder;
+
+  /// The item's reminder when editing, and whether it had times then.
+  ReminderChoice? _loadedReminder;
+  var _loadedHadSlots = false;
+
+  /// The reminder this screen would save, as the Reminder row shows it.
+  ReminderChoice _shownReminder(ScheduleRule rule) {
+    final chosen = _reminder;
+    if (chosen != null) return chosen;
+    final loaded = _loadedReminder;
+    // An edit keeps its reminder; one that had no times and none to keep
+    // gets the usual one once it has times (as the controller does).
+    if (loaded != null && (loaded.on || _loadedHadSlots)) return loaded;
+    return ReminderChoice.defaultFor(Schedule(rule, slots: _slotsFor(rule)));
+  }
+
+  /// When in the day and the reminder (UX spec 3.5), on their own screen.
+  Future<void> _openWhenInDay(ScheduleRule rule) async {
+    FocusScope.of(context).unfocus();
+    final result = await Navigator.of(context).push<WhenInDay>(
+      MaterialPageRoute(
+        builder: (_) => WhenInDayScreen(
+          slots: _slotsFor(rule),
+          reminder: _shownReminder(rule),
+          rule: rule,
+          many: allowsManySlots(rule),
+          name: _name.text,
+        ),
+      ),
     );
-    if (picked == null) return;
-    final hh = picked.hour.toString().padLeft(2, '0');
-    final mm = picked.minute.toString().padLeft(2, '0');
-    final slot = '$hh:$mm';
-    if (!_slotsFor(rule).contains(slot)) _toggleSlot(rule, slot);
+    if (result == null || !mounted) return;
+    setState(() {
+      _slots = result.slots;
+      _reminder = result.reminder;
+    });
   }
 
   /// The schedule this screen describes: the picked rule and times of day.
@@ -337,6 +369,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         presetId: _preset?.id,
         colour: _colour,
         icon: _icon,
+        reminder: _reminder,
       );
     } else {
       await c.updateItem(
@@ -347,6 +380,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         policy: _policy(w),
         colour: _colour,
         icon: _icon,
+        reminder: _reminder,
       );
     }
     if (mounted) Navigator.of(context).pop();
@@ -367,10 +401,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
     return slots.every(isDayPart) ? 'in the $lower' : 'at $lower';
   }
 
-  /// What the Reminder row says. A reminder exists only for a time of day,
-  /// so an item set to "anytime" has none.
-  String _reminderWord(ScheduleRule rule) =>
-      _slotsFor(rule).isEmpty ? 'None, pick a time' : _cap(_timeWord(rule));
+  /// What the Reminder row says: off, or when it comes ("In the evening",
+  /// "15 min before, at 8:00 am", "At 9:00 am" for anytime).
+  String _reminderWord(ScheduleRule rule) {
+    final r = _shownReminder(rule);
+    final anytime = _slotsFor(rule).isEmpty;
+    if (!r.on) return anytime ? 'None, pick a time' : 'Off';
+    final time = anytime
+        ? 'at ${slotLabel(TendScope.read(context).settings.defaultReminderTime)}'
+        : _timeWord(rule);
+    return switch (r.lead) {
+      ReminderLead.atTheTime => _cap(time),
+      ReminderLead.quarterBefore => '15 min before, $time',
+      ReminderLead.hourBefore => '1 hour before, $time',
+      ReminderLead.dayBefore => 'The day before',
+    };
+  }
 
   String _lowerFirst(String s) =>
       s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
@@ -387,7 +433,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final openTime = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => _MoreOptions(owner: this)));
-    if (openTime == true && mounted) setState(() => _open = _Open.time);
+    if (openTime == true && mounted) await _openWhenInDay(_when!.rule);
   }
 
   @override
@@ -562,10 +608,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       key: const ValueKey('more-row-reminder'),
                       label: 'Reminder',
                       value: _reminderWord(when.rule),
-                      onTap: () => setState(() {
-                        _open = _Open.time;
-                        _moreOpen = false;
-                      }),
+                      onTap: () => _openWhenInDay(when.rule),
                     ),
                     if (!when.isQuota)
                       _SummaryRow(
@@ -750,7 +793,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 key: const ValueKey('slot-specific'),
                 label: 'Specific times…',
                 dashed: true,
-                onTap: () => _addSpecificTime(rule),
+                onTap: () => _openWhenInDay(rule),
               ),
             ],
           ),

@@ -703,12 +703,13 @@ running ⇄ paused ──stop──> stopped
 ### 10.1 Reminders
 
 ```
-Reminder { itemId, rule: atTime | atSlot | relativeToDue(offset) | dayBefore | onTrigger | whenUntilDue(lessThan),
+Reminder { itemId, rule: atTime | atSlot(offset?) | relativeToDue(offset) | dayBefore | onTrigger | whenUntilDue(lessThan),
            repeat?, onlyIfUnmet: true, snooze? }
 Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | delivered | actedOn | dismissed | suppressed }
 ```
 
 - **[RM1]** Reminders are generated from occurrences and re-planned whenever versions, entries, pauses, overrides or settings change. With the user setting `reminders` off, nothing is planned; items, results and Today are unchanged. An item with no time of day is reminded at `defaultReminderTime`.
+- The add screen's choice (UX spec 3.5) makes these rules: with times of day, one `atSlot` per slot, at it or 15 or 60 minutes before (`offset`); anytime, one `relativeToDue` from `defaultReminderTime`; "the day before", one `dayBefore` at the first time. "If I don't do it" is the `repeat`. A new item with a time is reminded at it; an anytime item is not, until asked.
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
 - **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).

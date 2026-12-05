@@ -204,17 +204,122 @@ DateTime localToInstant(
   return guess;
 }
 
-/// Default reminders for an item's slots: one `atSlot` rule per slot (6.4,
-/// 10.1). The app creates these when the person picks times of day.
-List<Reminder> slotReminders(
+/// When, relative to the item's time, a reminder comes (the add screen's
+/// "When" choice, UX spec 3.3).
+enum ReminderLead {
+  atTheTime(0),
+  quarterBefore(-15),
+  hourBefore(-60),
+  dayBefore(0);
+
+  const ReminderLead(this.offsetMinutes);
+  final int offsetMinutes;
+}
+
+/// What the person chose for an item's reminders: whether to be reminded,
+/// when, and what happens if they do not do it. The rules themselves are
+/// made by [remindersFor].
+class ReminderChoice {
+  const ReminderChoice({
+    this.on = true,
+    this.lead = ReminderLead.atTheTime,
+    this.repeat,
+  });
+
+  /// Off: no reminders; the item still shows on Today.
+  static const off = ReminderChoice(on: false);
+
+  final bool on;
+  final ReminderLead lead;
+
+  /// Again after a while if it is still not done; null for just once.
+  final ReminderRepeat? repeat;
+
+  /// The usual choice for a new item: on at its time when it has one, off
+  /// when it is anytime (nothing to remind at but the default time).
+  static ReminderChoice defaultFor(Schedule schedule) =>
+      schedule.slots.isEmpty ? off : const ReminderChoice();
+
+  /// Read back from an item's reminders, the way [remindersFor] made them.
+  /// Rules it would not make (v2 kinds) are left out of the reading.
+  static ReminderChoice of(Iterable<Reminder> reminders) {
+    final made = [
+      for (final r in reminders)
+        if (r.rule is AtSlot || r.rule is RelativeToDue || r.rule is DayBefore)
+          r,
+    ];
+    if (made.isEmpty) return off;
+    final first = made.first;
+    final offset = switch (first.rule) {
+      AtSlot(:final offsetMinutes) => offsetMinutes,
+      RelativeToDue(:final offsetMinutes) => offsetMinutes,
+      _ => 0,
+    };
+    final lead = first.rule is DayBefore
+        ? ReminderLead.dayBefore
+        : ReminderLead.values.firstWhere(
+            (l) => l != ReminderLead.dayBefore && l.offsetMinutes == offset,
+            orElse: () => ReminderLead.atTheTime,
+          );
+    return ReminderChoice(lead: lead, repeat: first.repeat);
+  }
+
+  ReminderChoice copyWith({
+    bool? on,
+    ReminderLead? lead,
+    ReminderRepeat? Function()? repeat,
+  }) => ReminderChoice(
+    on: on ?? this.on,
+    lead: lead ?? this.lead,
+    repeat: repeat == null ? this.repeat : repeat(),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReminderChoice &&
+      other.on == on &&
+      other.lead == lead &&
+      other.repeat == repeat;
+
+  @override
+  int get hashCode => Object.hash(on, lead, repeat);
+}
+
+/// Whether [rule] is one [remindersFor] makes, so an edit replaces it.
+bool isChosenReminder(ReminderRule rule) =>
+    rule is AtSlot || rule is RelativeToDue || rule is DayBefore;
+
+/// The reminders for an item from the person's [choice] (6.4, 10.1). With
+/// times of day, one per slot, at the slot or [ReminderLead]'s minutes
+/// before it. Anytime, one at the default time in Settings (it follows the
+/// setting if that changes). The day before is at the item's first time, or
+/// at [defaultTime].
+List<Reminder> remindersFor(
   Item item,
-  ItemVersion version, {
+  ItemVersion version,
+  ReminderChoice choice, {
   required IdGenerator newId,
   required DateTime now,
-}) => [
-  for (final slot in version.schedule.slots)
-    Reminder(id: newId(), itemId: item.id, rule: AtSlot(slot), updatedAt: now),
-];
+  String defaultTime = '09:00',
+}) {
+  if (!choice.on) return const [];
+  final slots = version.schedule.slots;
+  Reminder make(ReminderRule rule) => Reminder(
+    id: newId(),
+    itemId: item.id,
+    rule: rule,
+    repeat: choice.repeat,
+    updatedAt: now,
+  );
+  if (choice.lead == ReminderLead.dayBefore) {
+    return [
+      make(DayBefore(slots.isEmpty ? defaultTime : slotClock(slots.first))),
+    ];
+  }
+  final offset = choice.lead.offsetMinutes;
+  if (slots.isEmpty) return [make(RelativeToDue(offset))];
+  return [for (final s in slots) make(AtSlot(s, offsetMinutes: offset))];
+}
 
 /// Plans the notifications to schedule (TX39 to TX43).
 ///
@@ -463,7 +568,13 @@ _When? _timeFor(
       return build(day, rule.time);
     case AtSlot():
       if (!o.slots.contains(rule.slot) && o.slots.isNotEmpty) return null;
-      return build(day, slotClock(rule.slot), slot: rule.slot);
+      final w = build(day, slotClock(rule.slot), slot: rule.slot);
+      if (rule.offsetMinutes == 0) return w;
+      return _When(
+        w.instant.add(Duration(minutes: rule.offsetMinutes)),
+        w.slot,
+        w.clock,
+      );
     case RelativeToDue():
       final base = at(day, baseTime).add(Duration(minutes: rule.offsetMinutes));
       if (catchUp && !base.isAfter(now) && day.isBefore(localToday)) {

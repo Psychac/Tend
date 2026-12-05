@@ -233,19 +233,97 @@ void main() {
       expect(plan([it], [reminder(it, const AtSlot('evening'))]), isEmpty);
     });
 
-    test('slotReminders makes one rule per slot', () {
-      final it = item(daily(slots: const ['morning', '20:30']));
-      final rs = slotReminders(
+    group('remindersFor: the add screen choice (10.1)', () {
+      List<Reminder> make(Item it, ReminderChoice choice) => remindersFor(
         it,
         it.versions.first,
+        choice,
         newId: () => 'r${++_n}',
         now: t0,
       );
-      expect(rs.map((r) => r.rule), [
-        const AtSlot('morning'),
-        const AtSlot('20:30'),
-      ]);
-      expect(rs.every((r) => r.itemId == it.id), isTrue);
+
+      test('at the time: one atSlot per slot', () {
+        final it = item(daily(slots: const ['morning', '20:30']));
+        final rs = make(it, const ReminderChoice());
+        expect(rs.map((r) => r.rule), [
+          const AtSlot('morning'),
+          const AtSlot('20:30'),
+        ]);
+        expect(rs.every((r) => r.itemId == it.id), isTrue);
+      });
+
+      test('15 min before fires 15 minutes before the slot', () {
+        final it = item(daily(slots: const ['20:30']));
+        final rs = make(
+          it,
+          const ReminderChoice(lead: ReminderLead.quarterBefore),
+        );
+        expect(rs.single.rule, const AtSlot('20:30', offsetMinutes: -15));
+        expect(iso(plan([it], rs).single), '2026-11-16T20:15:00.000Z');
+      });
+
+      test('anytime is reminded at the default time, and can lead it', () {
+        final it = item(daily());
+        expect(
+          make(it, const ReminderChoice()).single.rule,
+          const RelativeToDue(0),
+        );
+        final rs = make(
+          it,
+          const ReminderChoice(lead: ReminderLead.hourBefore),
+        );
+        expect(iso(plan([it], rs).single), '2026-11-16T08:00:00.000Z');
+      });
+
+      test('the day before is one reminder at the first time', () {
+        final it = item(daily(slots: const ['20:30', 'morning']));
+        final rs = make(it, const ReminderChoice(lead: ReminderLead.dayBefore));
+        expect(rs.single.rule, isA<DayBefore>());
+      });
+
+      test('off makes none; repeat is carried on every rule', () {
+        final it = item(daily(slots: const ['morning', 'evening']));
+        expect(make(it, ReminderChoice.off), isEmpty);
+        const again = ReminderRepeat(everyMinutes: 30, times: 3);
+        final rs = make(it, const ReminderChoice(repeat: again));
+        expect(rs.every((r) => r.repeat == again), isTrue);
+      });
+
+      test('a choice reads back from what it made', () {
+        final it = item(daily(slots: const ['evening']));
+        for (final choice in [
+          ReminderChoice.off,
+          const ReminderChoice(),
+          const ReminderChoice(lead: ReminderLead.quarterBefore),
+          const ReminderChoice(
+            lead: ReminderLead.hourBefore,
+            repeat: ReminderRepeat(everyMinutes: 60, times: 1),
+          ),
+          const ReminderChoice(lead: ReminderLead.dayBefore),
+        ]) {
+          expect(ReminderChoice.of(make(it, choice)), choice);
+        }
+        final anytime = item(daily());
+        const c = ReminderChoice(lead: ReminderLead.quarterBefore);
+        expect(ReminderChoice.of(make(anytime, c)), c);
+      });
+
+      test('a new item is reminded when it has a time, not when anytime', () {
+        expect(
+          ReminderChoice.defaultFor(daily(slots: const ['evening'])).on,
+          isTrue,
+        );
+        expect(ReminderChoice.defaultFor(daily()).on, isFalse);
+      });
+
+      test('an atSlot offset survives JSON', () {
+        const r = AtSlot('20:30', offsetMinutes: -60);
+        expect(ReminderRule.fromJson(r.toJson()), r);
+        expect(
+          const AtSlot('morning').toJson().containsKey('offsetMinutes'),
+          isFalse,
+        );
+      });
     });
 
     test('relativeToDue offsets from the due time', () {

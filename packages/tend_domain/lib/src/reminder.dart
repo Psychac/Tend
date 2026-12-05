@@ -16,7 +16,10 @@ sealed class ReminderRule with JsonEquality {
       case 'atTime':
         return AtTime(field<String>(json, 'time'));
       case 'atSlot':
-        return AtSlot(field<String>(json, 'slot'));
+        return AtSlot(
+          field<String>(json, 'slot'),
+          offsetMinutes: json['offsetMinutes'] as int? ?? 0,
+        );
       case 'relativeToDue':
         return RelativeToDue(field<int>(json, 'offsetMinutes'));
       case 'dayBefore':
@@ -40,13 +43,19 @@ class AtTime extends ReminderRule {
   Map<String, Object?> toJson() => {'kind': 'atTime', 'time': time};
 }
 
-/// At the item's slot (a day part or a time).
+/// At the item's slot (a day part or a time), or [offsetMinutes] before
+/// (negative) or after it.
 class AtSlot extends ReminderRule {
-  const AtSlot(this.slot);
+  const AtSlot(this.slot, {this.offsetMinutes = 0});
   final String slot;
+  final int offsetMinutes;
 
   @override
-  Map<String, Object?> toJson() => {'kind': 'atSlot', 'slot': slot};
+  Map<String, Object?> toJson() => {
+    'kind': 'atSlot',
+    'slot': slot,
+    if (offsetMinutes != 0) 'offsetMinutes': offsetMinutes,
+  };
 }
 
 /// So many minutes before (negative) or after (positive) it is due.
