@@ -222,15 +222,32 @@ Stack spike (tech spec section 13), on that phone:
 | 1 | Domain runs on a phone | Done |
 | 2 | PowerSync local-only | Done: `tend.db` in private storage, data kept between launches, opened from background isolates while the app is open without a lock error |
 | 3 | Reminder fires with the app killed; Done records an entry | Done, in a release build: on the minute, Done written in about 0.4 s, tomorrow's reminder planned again |
-| 4 | Exact alarms, reboot, 48-alarm horizon, two OEMs | Exact alarms and reboot done. The 48 cap is tested, not yet seen on a phone. One OEM so far |
-| 5 | Budgets measured | Not started |
+| 4 | Exact alarms, reboot, 48-alarm horizon, two OEMs | Exact alarms and reboot done. 32 alarms seen scheduled on the phone, under the 48 cap. One OEM so far |
+| 5 | Budgets measured | Measured 5 Dec (below). APK, battery and typical cold start pass; Today recompute and mark done miss with heavy data, and mark done misses even with typical data |
 | 6 | Home-screen widget (Should) | Not started |
-| 7 | Minimum Android version | Not chosen |
+| 7 | Minimum Android version | Android 8.0 (API 26), set in `build.gradle.kts` (tech spec 15, item 17) |
+
+Budgets (spike item 5), measured 5 Dec 2026 on the owner's Xiaomi (POCO 24069PC21I, Android 16) with a release build. The benchmark is `app/lib/bench_main.dart` (build it with `-t lib/bench_main.dart`; it uses its own database files). "Heavy" is the spec's 300 items and 50,000 entries; "typical" is 20 items and 5,000 entries over ten months.
+
+| Budget | Heavy | Typical | Verdict |
+| ------ | ----- | ------- | ------- |
+| Cold start to usable Today, under 1.5 s | First frame 0.35 to 0.43 s (0.95 s on the very first launch), plus 2.0 s to read and show the data | Plus 0.21 s | Passes typical, misses heavy |
+| Today recompute, under 50 ms | 484 ms | 37 ms | Misses heavy |
+| Mark done to persisted, under 100 ms | 2,167 ms | 221 ms | Misses both |
+| Notification Done, app killed | Persisted (spike item 3) | | Passes |
+| Battery | Only the planned reminder alarms (32) and one WorkManager job | | Passes |
+| APK size, under 40 MB | 20.9 MB for arm64 (`--split-per-abi`); 53 MB for the all-ABI APK | | Passes with split APKs |
+
+Why, and the fixes (not done yet):
+
+- **Mark done** is slow because `TendDataStore.save` reads the whole database back and compares it on every write. Fix: an append path that inserts only the new rows (checking the same rules on them), used for entries, which are most writes.
+- **Today** re-evaluates every item's whole history on every change, about 1.6 ms per item. Fix: keep each item's view and recompute only items whose rows changed (a write touches one item), then `period_cache` if needed. TX9's 8 ms threshold stays; a single-item recompute is well under it, so evaluation can stay on the main isolate once views are cached. The first Today after a cold start (0.5 s heavy) can run in `Isolate.run`.
 
 Built:
 
 - **When in the day.** Its own screen (AddTime.dc.html), opened from Specific times and the Reminder rows: parts of the day, specific times picked on the clock (tap a time to change it, − and + nudge by 15 minutes), and Remind me with When (at the time, 15 min or 1 hour before, the day before) and If I don't do it, with a preview. A new item with a time is reminded at it; an anytime item only when asked.
 - **First-run checklist.** "Make sure reminders arrive", offered once the first time a reminder is scheduled, and from Settings. On Xiaomi: Autostart, Battery saver No restrictions, Floating notifications; elsewhere battery and pop on screen; plus exact alarms. Each step opens its settings page (a `MainActivity` channel, falling back to App info). What the phone reports ticks itself; the rest are ticked by hand.
+- **Export and import on the phone.** Checked by the owner on 5 Dec: the Android save dialog and file picker work.
 - **Real storage.** `PowerSyncStore` wraps `TendDataStore`. Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone (spike item 5).
 - **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. Each reminder line names the schedule and time; it has Done and "In 1 hour" buttons, and a tap opens the item. One plain sentence before Android asks to notify. A Reminders switch in Settings turns them all off.
 
@@ -243,10 +260,10 @@ What the phone taught us:
 Still to do on Android:
 
 - Confirm the top-up task runs with the app closed, now that Autostart is on.
-- Try on the phone: When in the day, the checklist's settings pages on HyperOS (Autostart and Battery details are Xiaomi's own pages; the battery one moved in HyperOS to `com.miui.powercenter.legacypowerrank.PowerDetailActivity` with `package_name`), and the Settings switch.
-- Spike items 4 to 7 above.
+- Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
+- Spike item 4: a second phone maker. Item 6: the home-screen widget.
 - Build and install the APK, plus the one-page install guide.
-- Check export and import files on the phone. They use `file_picker`, which works in the web build; the Android save dialog and picker have not been tried.
+- Fix the two budgets that miss: an append path for writes and per-item cached views (see Budgets above).
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
 **Can be done here (not started)**
