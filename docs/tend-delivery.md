@@ -263,6 +263,17 @@ Built:
 - **Real storage.** `PowerSyncStore` wraps `TendDataStore`. Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone (spike item 5).
 - **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. Each reminder line names the schedule and time; it has Done and "In 1 hour" buttons, and a tap opens the item. One plain sentence before Android asks to notify. A Reminders switch in Settings turns them all off.
 
+**Released: Tend 0.1.0, 5 Dec 2026** ([GitHub release](https://github.com/Psychac/Tend/releases/tag/v0.1.0), tag `v0.1.0` on `feat/tend-v1-mobile`). APKs: `tend-0.1.0-arm64.apk` and `tend-0.1.0-armv7.apk`.
+
+Making a release (no CI, by the owner's choice; done on the home PC):
+
+1. Bump `version` in `app/pubspec.yaml` (name and build number; the build number must go up for Android to update).
+2. `flutter build apk --release --split-per-abi` from `app/`. It signs with the release key named in `app/android/key.properties` (git-ignored). The key is `D:\Android\keys\tend-release.jks`, alias `tend`, certificate `CN=Tend`; the owner keeps the key and its password backed up. Without them no update can be installed over this release.
+3. Check the signature: `apksigner verify --print-certs` should show `CN=Tend`.
+4. `gh release create vX.Y.Z --draft ...` with the arm64 and armv7 APKs renamed `tend-X.Y.Z-<abi>.apk`, check the draft, then publish. The repository is public, so published APKs are public.
+
+Builds signed with the debug key (everything before 0.1.0) cannot be updated to a release build: uninstall once, then bring in a backup.
+
 What the phone taught us:
 
 - Test reminders in a **release build** (`flutter run --release`). HyperOS killed the debug build's background process before it could record Done.
@@ -274,7 +285,6 @@ Still to do on Android:
 - Confirm the top-up task runs with the app closed, now that Autostart is on.
 - Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
 - Spike item 4: a second phone maker. Item 6: place the widget on the phone and try Done with the app closed.
-- Build and install the APK, plus the one-page install guide.
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
 **Can be done here (not started)**
