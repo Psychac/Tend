@@ -12,3 +12,4 @@
   @com.google.gson.annotations.SerializedName <fields>;
 }
 -keep class com.dexterous.flutterlocalnotifications.** { *; }
+-keep class app.tend.tend.** { *; }

@@ -3,6 +3,7 @@ import 'package:workmanager/workmanager.dart';
 import 'background.dart';
 import 'notifications.dart';
 import 'reminders.dart';
+import 'today_widget.dart';
 
 /// The periodic top-up of reminders (tech spec TX41, TX42).
 ///
@@ -28,6 +29,8 @@ Future<void> topUpReminders() =>
         'scheduled ${diff.toSchedule.length}, '
         'cancelled ${diff.toCancel.length}, unchanged ${diff.unchanged}',
       );
+      // The widget moves to the new day even if the app is not opened.
+      await publishTodayWidget(controller);
     });
 
 /// What WorkManager starts in the background (its entry point).

@@ -224,7 +224,7 @@ Stack spike (tech spec section 13), on that phone:
 | 3 | Reminder fires with the app killed; Done records an entry | Done, in a release build: on the minute, Done written in about 0.4 s, tomorrow's reminder planned again |
 | 4 | Exact alarms, reboot, 48-alarm horizon, two OEMs | Exact alarms and reboot done. 32 alarms seen scheduled on the phone, under the 48 cap. One OEM so far |
 | 5 | Budgets measured | Measured 5 Dec (below). APK, battery and typical cold start pass; Today recompute and mark done miss with heavy data, and mark done misses even with typical data |
-| 6 | Home-screen widget (Should) | Not started |
+| 6 | Home-screen widget (Should) | Built 5 Dec: `TodayWidget` (home_widget), up to five due rows with a Done each, written in the background. To try on the phone |
 | 7 | Minimum Android version | Android 8.0 (API 26), set in `build.gradle.kts` (tech spec 15, item 17) |
 
 Budgets (spike item 5), measured 5 Dec 2026 on the owner's Xiaomi (POCO 24069PC21I, Android 16) with a release build. The benchmark is `app/lib/bench_main.dart` (build it with `-t lib/bench_main.dart`; it uses its own database files). "Heavy" is the spec's 300 items and 50,000 entries; "typical" is 20 items and 5,000 entries over ten months.
@@ -261,7 +261,7 @@ Still to do on Android:
 
 - Confirm the top-up task runs with the app closed, now that Autostart is on.
 - Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
-- Spike item 4: a second phone maker. Item 6: the home-screen widget.
+- Spike item 4: a second phone maker. Item 6: place the widget on the phone and try Done with the app closed.
 - Build and install the APK, plus the one-page install guide.
 - Fix the two budgets that miss: an append path for writes and per-item cached views (see Budgets above).
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.

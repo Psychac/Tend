@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'state/controller.dart';
@@ -9,6 +10,7 @@ import 'state/powersync_store.dart';
 import 'state/reminders.dart';
 import 'state/store.dart';
 import 'state/top_up.dart';
+import 'state/today_widget.dart';
 import 'state/zones.dart';
 import 'ui/item_detail_screen.dart';
 import 'ui/reminder_checklist.dart';
@@ -83,6 +85,9 @@ Future<void> _startReminders(TendController controller) async {
     await handleResponseInApp(controller, launch, openItem: openItem);
   }
   ReminderSync(controller: controller, port: port).start();
+  // The home-screen widget: kept in step, and its Done buttons heard.
+  TodayWidgetSync(controller).start();
+  await HomeWidget.registerInteractivityCallback(onTodayWidgetTap);
   await scheduleTopUp();
 }
 
