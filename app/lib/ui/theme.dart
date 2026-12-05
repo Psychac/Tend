@@ -3,53 +3,64 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-/// Builds ThemeData from the tokens. Material supplies behavior (scrolling,
-/// text input, accessibility); this file supplies the look.
-ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
-  final c = brightness == Brightness.light ? TendColors.light : TendColors.dark;
+/// Builds ThemeData from the tokens. Material supplies behaviour (scrolling,
+/// text input, accessibility); this file supplies the look (UX spec 8).
+///
+/// The look is light only: UX spec section 8 defines one set of colours.
+ThemeData tendTheme({bool reduceMotion = false}) {
+  const c = TendColors.light;
   final scheme = ColorScheme(
-    brightness: brightness,
-    primary: c.accent,
-    onPrimary: c.onAccent,
+    brightness: Brightness.light,
+    primary: c.ink, // main buttons are ink (UX 8)
+    onPrimary: c.card,
     secondary: c.accent,
     onSecondary: c.onAccent,
-    error: c.ink,
-    onError: c.paper,
+    error: c.accentText,
+    onError: c.card,
     surface: c.paper,
     onSurface: c.ink,
-    surfaceContainerHighest: c.surface,
+    onSurfaceVariant: c.inkSecondary,
+    surfaceContainerLowest: c.card,
+    surfaceContainerLow: c.card,
+    surfaceContainer: c.card,
+    surfaceContainerHigh: c.card,
+    surfaceContainerHighest: c.field,
+    outline: c.inkSecondary,
     outlineVariant: c.hairline,
-    outline: c.inkTertiary,
   );
-  final t = _TypeBridge(c);
+  final t = _typeBridge(c);
+  final input = OutlineInputBorder(
+    borderRadius: Corner.radius(Corner.md),
+    borderSide: BorderSide.none,
+  );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: c.paper,
     canvasColor: c.paper,
-    fontFamily: 'Figtree',
-    extensions: [c],
+    fontFamily: fontFamily,
+    extensions: const [c],
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
-    textTheme: t.textTheme,
+    textTheme: t,
+    iconTheme: IconThemeData(color: c.ink, size: 24),
     appBarTheme: AppBarTheme(
       backgroundColor: c.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      systemOverlayStyle: brightness == Brightness.light
-          ? SystemUiOverlayStyle.dark
-          : SystemUiOverlayStyle.light,
-      titleTextStyle: t.textTheme.titleMedium,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      titleTextStyle: t.titleMedium,
       iconTheme: IconThemeData(color: c.ink),
     ),
+    // The Undo message: ink, white text, the undo colour for the action.
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: c.toast,
-      contentTextStyle: t.textTheme.bodyMedium?.copyWith(color: c.onToast),
-      actionTextColor: c.toastAction,
+      backgroundColor: c.ink,
+      contentTextStyle: t.bodyMedium?.copyWith(color: c.card),
+      actionTextColor: c.undo,
       shape: Corner.shape(Corner.md),
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(
@@ -60,52 +71,46 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.surfaceRaised,
+      backgroundColor: c.card,
       surfaceTintColor: Colors.transparent,
-      modalBarrierColor: const Color(0x66000000),
+      modalBarrierColor: c.scrim,
+      elevation: 0,
       showDragHandle: true,
-      dragHandleColor: c.inkTertiary,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(Corner.xl),
-        ),
+      dragHandleColor: c.hairline,
+      dragHandleSize: const Size(40, 5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Corner.xl)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: c.surfaceRaised,
+      color: c.card,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: Corner.shape(Corner.md, side: BorderSide(color: c.hairline)),
-      textStyle: t.textTheme.bodyLarge,
+      elevation: 4,
+      shadowColor: c.shadow,
+      shape: Corner.shape(Corner.md),
+      textStyle: t.bodyLarge,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: c.surfaceRaised,
+      backgroundColor: c.card,
       surfaceTintColor: Colors.transparent,
       shape: Corner.shape(Corner.xl),
-      titleTextStyle: t.textTheme.titleLarge,
-      contentTextStyle: t.textTheme.bodyLarge,
+      titleTextStyle: t.titleLarge,
+      contentTextStyle: t.bodyLarge,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.surface,
-      hintStyle: t.textTheme.bodyLarge?.copyWith(color: c.inkTertiary),
+      fillColor: c.field,
+      hintStyle: t.bodyLarge?.copyWith(color: c.inkSecondary),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: Space.x16,
         vertical: Space.x16,
       ),
-      border: OutlineInputBorder(
-        borderRadius: Corner.radius(Corner.sm),
-        borderSide: BorderSide.none,
+      border: input,
+      enabledBorder: input,
+      focusedBorder: input.copyWith(
+        borderSide: BorderSide(color: c.ink, width: 1.5),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: Corner.radius(Corner.sm),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: Corner.radius(Corner.sm),
-        borderSide: BorderSide(color: c.accent, width: 1.5),
-      ),
-      labelStyle: t.textTheme.bodyMedium,
+      labelStyle: t.bodyMedium,
       floatingLabelBehavior: FloatingLabelBehavior.always,
     ),
     textSelectionTheme: TextSelectionThemeData(
@@ -113,20 +118,45 @@ ThemeData tendTheme(Brightness brightness, {bool reduceMotion = false}) {
       selectionColor: c.accentTint,
       selectionHandleColor: c.accent,
     ),
-    dividerTheme: DividerThemeData(
-      color: c.hairline,
-      thickness: 0.5,
-      space: 0.5,
-    ),
+    dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.all(c.paper),
+      thumbColor: WidgetStateProperty.all(c.card),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.accent : c.inkTertiary,
+        (s) => s.contains(WidgetState.selected) ? c.on : c.hairline,
       ),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: c.ink,
+        foregroundColor: c.card,
+        disabledBackgroundColor: c.hairline,
+        disabledForegroundColor: c.inkSecondary,
+        minimumSize: const Size.fromHeight(56),
+        shape: Corner.shape(Corner.md),
+        textStyle: t.titleMedium,
+        elevation: 0,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: c.accentText,
+        minimumSize: const Size(Space.hit, Space.hit),
+        shape: Corner.shape(Corner.sm),
+        textStyle: t.labelLarge,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: c.field,
+      selectedColor: c.ink,
+      labelStyle: t.labelLarge,
+      secondaryLabelStyle: t.labelLarge?.copyWith(color: c.card),
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      showCheckmark: false,
+    ),
     timePickerTheme: TimePickerThemeData(
-      backgroundColor: c.surfaceRaised,
+      backgroundColor: c.card,
       shape: Corner.shape(Corner.xl),
     ),
     // Reduce Motion: screens crossfade instead of sliding.
@@ -162,57 +192,39 @@ class _FadePageTransitions extends PageTransitionsBuilder {
 
 /// Maps the token scale onto Material's TextTheme so stock widgets (text
 /// fields, menus, pickers) pick up the same type.
-class _TypeBridge {
-  _TypeBridge(this.c) : _t = _build(c);
-  final TendColors c;
-  final TextTheme _t;
-  TextTheme get textTheme => _t;
-
-  static TextTheme _build(TendColors c) {
-    TextStyle s(
-      double size,
-      double h,
-      FontWeight w,
-      Color color, {
-      double ls = 0,
-      String? family,
-    }) => TextStyle(
-      fontFamily: family ?? 'Figtree',
-      fontSize: size,
-      height: h / size,
-      fontWeight: w,
-      letterSpacing: ls,
-      color: color,
-    );
-    return TextTheme(
-      headlineMedium: s(
-        28,
-        34,
-        FontWeight.w600,
-        c.ink,
-        ls: -0.3,
-        family: 'Fraunces',
-      ),
-      headlineSmall: s(
-        22,
-        28,
-        FontWeight.w600,
-        c.ink,
-        ls: -0.2,
-        family: 'Fraunces',
-      ),
-      titleLarge: s(20, 25, FontWeight.w600, c.ink, ls: -0.2),
-      titleMedium: s(17, 22, FontWeight.w600, c.ink, ls: -0.2),
-      bodyLarge: s(17, 22, FontWeight.w400, c.ink, ls: -0.2),
-      bodyMedium: s(15, 20, FontWeight.w400, c.inkSecondary),
-      bodySmall: s(13, 18, FontWeight.w400, c.inkSecondary),
-      labelLarge: s(15, 20, FontWeight.w600, c.ink),
-      labelMedium: s(12, 16, FontWeight.w600, c.inkSecondary, ls: 0.6),
-    );
-  }
+TextTheme _typeBridge(TendColors c) {
+  TextStyle s(
+    double size,
+    FontWeight w,
+    Color color, {
+    double height = 1.25,
+    double tracking = 0,
+  }) => TextStyle(
+    fontFamily: fontFamily,
+    fontSize: size,
+    height: height,
+    fontWeight: w,
+    fontVariations: [FontVariation('wght', w.value.toDouble())],
+    letterSpacing: size * tracking,
+    color: color,
+  );
+  return TextTheme(
+    headlineLarge: s(30, FontWeight.w800, c.ink, height: 1.15, tracking: -.02),
+    headlineMedium: s(26, FontWeight.w800, c.ink, height: 1.2, tracking: -.02),
+    headlineSmall: s(22, FontWeight.w800, c.ink, height: 1.2, tracking: -.02),
+    titleLarge: s(22, FontWeight.w800, c.ink, height: 1.2, tracking: -.02),
+    titleMedium: s(17, FontWeight.w800, c.ink, tracking: -.01),
+    titleSmall: s(15, FontWeight.w800, c.ink),
+    bodyLarge: s(15, FontWeight.w600, c.ink, height: 1.45),
+    bodyMedium: s(15, FontWeight.w600, c.ink, height: 1.45),
+    bodySmall: s(13, FontWeight.w600, c.inkSecondary, height: 1.45),
+    labelLarge: s(14, FontWeight.w700, c.ink),
+    labelMedium: s(12, FontWeight.w700, c.inkSecondary),
+    labelSmall: s(11, FontWeight.w700, c.inkSecondary, tracking: .04),
+  );
 }
 
-/// Horizontal margin and bottom room (for the tab bar and add button).
+/// Side padding and bottom room (for the tab bar and the add button).
 const pagePadding = EdgeInsets.fromLTRB(
   Space.margin,
   Space.x8,

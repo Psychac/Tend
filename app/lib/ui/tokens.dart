@@ -1,85 +1,106 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:path_drawing/path_drawing.dart';
+import 'package:tend_domain/tend_domain.dart'
+    show drawnColour, drawnIcon, itemColours, itemIcons;
 
-/// Tend's design tokens. Nothing outside this file (and theme.dart, which
-/// builds ThemeData from it) may use raw colors, sizes, radii or durations.
+/// Tend's design tokens (tech spec TX67). They mirror UX spec section 8 and
+/// the design files in docs/design/screens. Nothing outside this file (and
+/// theme.dart, which builds ThemeData from it) uses raw colours, sizes,
+/// radii or durations.
 ///
-/// Art direction: calm, warm, precise, unhurried. Paper and ink, a single
-/// moss-green accent, a soft serif for the moments that matter, a clean text
-/// face for everything else. Soft squircle corners everywhere.
+/// The look: warm paper, white cards, near-black ink, one red-orange accent,
+/// and a colour and an icon per item. Flat, no glows. Manrope throughout.
 
-// ───────────────────────────── Color ─────────────────────────────
+// ───────────────────────────── Colour ─────────────────────────────
 
 @immutable
 class TendColors extends ThemeExtension<TendColors> {
   const TendColors({
     required this.paper,
-    required this.surface,
-    required this.surfaceRaised,
+    required this.card,
     required this.ink,
     required this.inkSecondary,
-    required this.inkTertiary,
     required this.hairline,
+    required this.field,
     required this.accent,
     required this.onAccent,
+    required this.accentText,
     required this.accentTint,
-    required this.toast,
-    required this.onToast,
-    required this.toastAction,
+    required this.waitingTint,
+    required this.undo,
+    required this.on,
+    required this.scrim,
+    required this.shadow,
   });
 
-  /// Screen background: warm paper.
+  /// Screen background and tab bar.
   final Color paper;
 
-  /// Inputs and chips that sit on paper.
-  final Color surface;
+  /// Tiles, cards and sheets.
+  final Color card;
 
-  /// Sheets and menus that float above paper.
-  final Color surfaceRaised;
-
+  /// Text, main buttons, the Undo message.
   final Color ink;
+
+  /// Secondary text, inactive tabs, icons in lists.
   final Color inkSecondary;
-  final Color inkTertiary;
+
+  /// Dividers, the empty ring and bars.
   final Color hairline;
 
-  /// The one accent. Marks what can be tapped and what is selected.
+  /// Chips, steppers and fields that sit on a card.
+  final Color field;
+
+  /// The add button, the day ring, today in charts, key actions.
   final Color accent;
   final Color onAccent;
+
+  /// Highlighted words and links on light backgrounds.
+  final Color accentText;
+
+  /// Behind highlighted words.
   final Color accentTint;
 
-  final Color toast;
-  final Color onToast;
-  final Color toastAction;
+  /// The waiting status card.
+  final Color waitingTint;
+
+  /// "Undo" on the dark message.
+  final Color undo;
+
+  /// Switches that are on.
+  final Color on;
+
+  /// Behind a bottom sheet.
+  final Color scrim;
+
+  /// The add button's soft shadow (the only shadow, with floating menus).
+  final Color shadow;
+
+  // Older names the current screens still use. The screens move to the
+  // names above as they are rebuilt (delivery doc, rebuild step 4).
+  Color get surface => field;
+  Color get surfaceRaised => card;
+  Color get inkTertiary => inkSecondary;
+  Color get toast => ink;
+  Color get onToast => card;
+  Color get toastAction => undo;
 
   static const light = TendColors(
-    paper: Color(0xFFF7F3EB),
-    surface: Color(0xFFEFE9DD),
-    surfaceRaised: Color(0xFFFCFAF5),
-    ink: Color(0xFF1F2622),
-    inkSecondary: Color(0x991F2622), // 60%
-    inkTertiary: Color(0x4D1F2622), // 30%
-    hairline: Color(0x1F1F2622), // 12%
-    accent: Color(0xFF2E6B57),
-    onAccent: Color(0xFFF7F3EB),
-    accentTint: Color(0x1F2E6B57), // 12%
-    toast: Color(0xFF1F2622),
-    onToast: Color(0xFFF7F3EB),
-    toastAction: Color(0xFF9FD3BE),
-  );
-
-  static const dark = TendColors(
-    paper: Color(0xFF111512),
-    surface: Color(0xFF1B211D),
-    surfaceRaised: Color(0xFF232A25),
-    ink: Color(0xFFEDE8DC),
-    inkSecondary: Color(0x99EDE8DC),
-    inkTertiary: Color(0x4DEDE8DC),
-    hairline: Color(0x1FEDE8DC),
-    accent: Color(0xFF7CC2A6),
-    onAccent: Color(0xFF0E1A15),
-    accentTint: Color(0x247CC2A6),
-    toast: Color(0xFFEDE8DC),
-    onToast: Color(0xFF111512),
-    toastAction: Color(0xFF2E6B57),
+    paper: Color(0xFFF4F3EF),
+    card: Color(0xFFFFFFFF),
+    ink: Color(0xFF17181C),
+    inkSecondary: Color(0xFF5F6068),
+    hairline: Color(0xFFE6E4DE),
+    field: Color(0xFFF4F3EF),
+    accent: Color(0xFFD4462A),
+    onAccent: Color(0xFFFFFFFF),
+    accentText: Color(0xFFB83C22),
+    accentTint: Color(0xFFFFF1EC),
+    waitingTint: Color(0xFFFFF1E2),
+    undo: Color(0xFFFFB59F),
+    on: Color(0xFF18805A),
+    scrim: Color(0x6617181C), // ink at 40%
+    shadow: Color(0x2917181C), // ink at 16%
   );
 
   @override
@@ -95,13 +116,151 @@ extension TendTheme on BuildContext {
   TendType get type => TendType.of(this);
 }
 
+// ─────────────────────── Item colours and icons ───────────────────────
+
+/// The seven item colours (domain AP1, UX spec 8). Equally deep, so white
+/// text passes 4.5:1 on each.
+abstract final class ItemPalette {
+  static const _values = {
+    'rose': Color(0xFFC2366B),
+    'blue': Color(0xFF2463D1),
+    'amber': Color(0xFFA35700),
+    'violet': Color(0xFF6B48D1),
+    'green': Color(0xFF18805A),
+    'teal': Color(0xFF0F7385),
+    'coral': Color(0xFFC9452B),
+  };
+
+  /// The colour to draw for [key]; an unknown key draws as teal (AP3).
+  static Color of(String key) => _values[drawnColour(key)]!;
+
+  /// The 10% tint behind a not-done tile's icon, made opaque on a card.
+  static Color tintOf(String key) => Color.alphaBlend(
+    of(key).withValues(alpha: 0.10),
+    const Color(0xFFFFFFFF),
+  );
+
+  /// The keys in picker order.
+  static List<String> get keys => itemColours;
+}
+
+/// The item icons (domain AP1, UX spec 8): 24 px grid, 2 px line, round caps.
+/// The paths come from the design files; `heart`, `star` and `dot` are drawn
+/// here in the same style.
+abstract final class ItemIcons {
+  static const paths = {
+    'pill': 'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M7 7l10 10',
+    'drop': 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+    'walk':
+        'M13 3.5a1.8 1.8 0 1 0 .01 0 M9 21l3-7 3 3v4 M12 14l-1.2-5L15 11l2 3 '
+        'M10.8 9L7 11',
+    'gym': 'M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12',
+    'book': 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M19 19v2H6',
+    'plant':
+        'M12 21v-8 M12 13c0-4 3-7 7-7 0 4-3 7-7 7z '
+        'M12 15c0-3-2-5-6-5 0 3 2 5 6 5z',
+    'phone':
+        'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2'
+        'A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+    'bed':
+        'M3 18V8 M3 13h18v5 M21 18v-3a3 3 0 0 0-3-3h-7v1 '
+        'M7 11a1.5 1.5 0 1 0 .01 0',
+    'bin': 'M5 7h14 M9 7V4h6v3 M6 7l1 13h10l1-13',
+    'home': 'M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-5h4v5',
+    'filter': 'M4 6h16v12H4z M4 10h16 M4 14h16',
+    'car': 'M5 16h14v-4l-2-5H7l-2 5z M7 19v-3 M17 19v-3 M5 12h14',
+    'gift':
+        'M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-6-3-5 0 '
+        'M12 7c2-4 6-3 5 0',
+    'heart':
+        'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+    'star':
+        'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8'
+        '-4.3-4.1 5.9-.9z',
+    'run':
+        'M13 3.5a1.8 1.8 0 1 0 .01 0 M9 21l3-7 3 3v4 M12 14l-1.2-5L15 11l2 3',
+    'dot': 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+  };
+
+  static final _parsed = <String, Path>{};
+
+  /// The path for [key] on the 24 px grid; an unknown key draws as `dot`
+  /// (AP3).
+  static Path of(String key) {
+    final k = drawnIcon(key);
+    return _parsed[k] ??= parseSvgPathData(paths[k]!);
+  }
+
+  /// The keys in picker order.
+  static List<String> get keys => itemIcons;
+}
+
+/// Draws an item icon (or any 24-grid line path) at [size] in [color].
+class LineIcon extends StatelessWidget {
+  const LineIcon(
+    this.iconKey, {
+    super.key,
+    this.size = 24,
+    this.color,
+    this.strokeWidth = 2,
+    this.semanticLabel,
+  });
+
+  final String iconKey;
+  final double size;
+  final Color? color;
+  final double strokeWidth;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = CustomPaint(
+      size: Size.square(size),
+      painter: _LinePainter(
+        ItemIcons.of(iconKey),
+        color ?? IconTheme.of(context).color ?? context.colors.ink,
+        strokeWidth,
+      ),
+    );
+    return semanticLabel == null
+        ? ExcludeSemantics(child: icon)
+        : Semantics(label: semanticLabel, image: true, child: icon);
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.path, this.color, this.strokeWidth);
+  final Path path;
+  final Color color;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 24;
+    canvas.scale(scale);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) =>
+      old.path != path || old.color != color || old.strokeWidth != strokeWidth;
+}
+
 // ─────────────────────────── Typography ──────────────────────────
 
-const _display = 'Fraunces';
-const _text = 'Figtree';
+/// The one face (UX spec 8).
+const fontFamily = 'Manrope';
 
-/// The type scale. Display face for large titles and numbers, text face for
-/// everything else. Sizes scale with the user's font setting automatically.
+/// The type scale: Manrope at 600, 700 and 800 only. Sizes scale with the
+/// person's font setting automatically.
 class TendType {
   const TendType._(this._ink, this._secondary);
 
@@ -113,120 +272,79 @@ class TendType {
   final Color _ink;
   final Color _secondary;
 
-  TextStyle get largeTitle => TextStyle(
-    fontFamily: _display,
-    fontSize: 34,
-    height: 41 / 34,
-    letterSpacing: -0.5,
-    fontVariations: const [
-      FontVariation('wght', 600),
-      FontVariation('opsz', 72),
-    ],
-    color: _ink,
+  static TextStyle _s(
+    double size,
+    FontWeight weight,
+    Color color, {
+    double height = 1.25,
+    double tracking = 0,
+  }) => TextStyle(
+    fontFamily: fontFamily,
+    fontSize: size,
+    height: height,
+    fontWeight: weight,
+    fontVariations: [FontVariation('wght', weight.value.toDouble())],
+    letterSpacing: size * tracking,
+    color: color,
   );
 
-  TextStyle get title1 => TextStyle(
-    fontFamily: _display,
-    fontSize: 28,
-    height: 34 / 28,
-    letterSpacing: -0.3,
-    fontVariations: const [
-      FontVariation('wght', 600),
-      FontVariation('opsz', 48),
-    ],
-    color: _ink,
-  );
+  /// Screen titles: 30, 800.
+  TextStyle get largeTitle =>
+      _s(30, FontWeight.w800, _ink, height: 1.15, tracking: -0.02);
 
-  TextStyle get title2 => TextStyle(
-    fontFamily: _display,
-    fontSize: 22,
-    height: 28 / 22,
-    letterSpacing: -0.2,
-    fontVariations: const [
-      FontVariation('wght', 600),
-      FontVariation('opsz', 28),
-    ],
-    color: _ink,
-  );
+  /// Sheet and step titles, large: 26, 800.
+  TextStyle get title1 =>
+      _s(26, FontWeight.w800, _ink, height: 1.2, tracking: -0.02);
 
-  TextStyle get title3 => TextStyle(
-    fontFamily: _text,
-    fontSize: 20,
-    height: 25 / 20,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.2,
-    color: _ink,
-  );
+  /// Sheet and step titles: 22, 800.
+  TextStyle get title2 =>
+      _s(22, FontWeight.w800, _ink, height: 1.2, tracking: -0.02);
 
-  TextStyle get headline => TextStyle(
-    fontFamily: _text,
-    fontSize: 17,
-    height: 22 / 17,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.2,
-    color: _ink,
-  );
+  /// Main buttons and emphasised lines: 17, 800.
+  TextStyle get title3 => _s(17, FontWeight.w800, _ink, tracking: -0.01);
 
-  TextStyle get body => TextStyle(
-    fontFamily: _text,
-    fontSize: 17,
-    height: 22 / 17,
-    fontWeight: FontWeight.w400,
-    letterSpacing: -0.2,
-    color: _ink,
-  );
+  /// Main button label: 17, 800.
+  TextStyle get button => title3;
 
-  TextStyle get callout => TextStyle(
-    fontFamily: _text,
-    fontSize: 16,
-    height: 21 / 16,
-    fontWeight: FontWeight.w400,
-    color: _ink,
-  );
+  /// Item names and group headers: 15, 800.
+  TextStyle get headline => _s(15, FontWeight.w800, _ink);
 
-  TextStyle get subhead => TextStyle(
-    fontFamily: _text,
-    fontSize: 15,
-    height: 20 / 15,
-    fontWeight: FontWeight.w400,
-    color: _secondary,
-  );
+  /// Body: 15, 600.
+  TextStyle get body => _s(15, FontWeight.w600, _ink, height: 1.45);
 
-  TextStyle get footnote => TextStyle(
-    fontFamily: _text,
-    fontSize: 13,
-    height: 18 / 13,
-    fontWeight: FontWeight.w400,
-    color: _secondary,
-  );
+  /// Body, a step stronger (list rows, labels): 15, 700.
+  TextStyle get callout => _s(15, FontWeight.w700, _ink);
 
-  /// Small labels. Used for section labels, with a little tracking.
-  TextStyle get caption => TextStyle(
-    fontFamily: _text,
-    fontSize: 12,
-    height: 16 / 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.6,
-    color: _secondary,
-  );
+  /// Chips and small buttons: 14, 700.
+  TextStyle get chip => _s(14, FontWeight.w700, _ink);
 
-  /// Big numbers: tabular so they don't jitter when they change.
-  TextStyle get numeral => TextStyle(
-    fontFamily: _display,
-    fontSize: 28,
-    height: 34 / 28,
-    fontVariations: const [
-      FontVariation('wght', 600),
-      FontVariation('opsz', 48),
-    ],
-    fontFeatures: const [FontFeature.tabularFigures()],
-    color: _ink,
-  );
+  /// Secondary lines: 13, 600.
+  TextStyle get subhead => _s(13, FontWeight.w600, _secondary, height: 1.45);
+
+  /// Secondary lines: 13, 600.
+  TextStyle get footnote => subhead;
+
+  /// Small labels: 12, 700.
+  TextStyle get label => _s(12, FontWeight.w700, _secondary);
+
+  /// Section labels and tab labels: 11, 700, a little tracking.
+  TextStyle get caption => _s(11, FontWeight.w700, _secondary, tracking: 0.04);
+
+  /// Big numbers (counts, streaks): 32, 800, tabular so they don't jitter.
+  /// Sizes 26 to 44 come from [copyWith] on this.
+  TextStyle get numeral => _s(
+    32,
+    FontWeight.w800,
+    _ink,
+    height: 1,
+    tracking: -0.02,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }
 
 // ───────────────────────── Spacing & shape ───────────────────────
 
-/// 4-pt grid.
+/// Spacing steps (UX spec 8): 4, 8, 12, 16, 20, 24. The larger and the 2 px
+/// steps are older; the screens drop them as they are rebuilt.
 abstract final class Space {
   static const double x2 = 2;
   static const double x4 = 4;
@@ -241,25 +359,55 @@ abstract final class Space {
   static const double x64 = 64;
   static const double x80 = 80;
 
-  /// Horizontal screen margin.
+  /// Screen side padding.
   static const double margin = 20;
+
+  /// Between groups.
+  static const double group = 24;
+
+  /// Inside a group.
+  static const double inGroup = 12;
 
   /// Smallest tappable size.
   static const double hit = 44;
 }
 
-/// Soft squircle corners, one shape language.
+/// Fixed sizes from the design files.
+abstract final class Dim {
+  /// A Today tile.
+  static const double tile = 124;
+
+  /// The floating add button.
+  static const double addButton = 56;
+
+  /// The square behind an item icon on a tile or row.
+  static const double iconSquare = 40;
+}
+
+/// Corner radii (UX spec 8).
 abstract final class Corner {
-  static const double xs = 6;
-  static const double sm = 10;
-  static const double md = 14;
+  /// Icon squares and small buttons.
+  static const double sm = 12;
+
+  /// Inputs and main buttons.
+  static const double md = 16;
+
+  /// Cards and tiles.
   static const double lg = 20;
+
+  /// The top of bottom sheets.
   static const double xl = 28;
 
-  static RoundedSuperellipseBorder shape(
+  /// Chips: fully round.
+  static const double pill = 999;
+
+  /// Older name; the screens drop it as they are rebuilt.
+  static const double xs = 8;
+
+  static RoundedRectangleBorder shape(
     double radius, {
     BorderSide side = BorderSide.none,
-  }) => RoundedSuperellipseBorder(
+  }) => RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
     side: side,
   );
@@ -267,9 +415,14 @@ abstract final class Corner {
   static BorderRadius radius(double r) => BorderRadius.circular(r);
 }
 
+/// The add button's soft shadow. Floating menus use the same.
+List<BoxShadow> floatShadow(TendColors c) => [
+  BoxShadow(color: c.shadow, blurRadius: 12, offset: const Offset(0, 4)),
+];
+
 // ───────────────────────────── Motion ────────────────────────────
 
-/// The five springs. Everything that moves uses one of these.
+/// The springs. Everything that moves uses one of these.
 abstract final class TendSpring {
   static const press = SpringDescription(mass: 1, stiffness: 987, damping: 63);
   static const snappy = SpringDescription(mass: 1, stiffness: 439, damping: 38);
@@ -278,15 +431,22 @@ abstract final class TendSpring {
   static const bouncy = SpringDescription(mass: 1, stiffness: 158, damping: 16);
 }
 
-/// Timed motion is only for opacity and color.
+/// Timed motion (UX spec 8: done fills in 250 ms; a tap scales to 96%).
 abstract final class Fade {
   static const fast = Duration(milliseconds: 120);
   static const standard = Duration(milliseconds: 200);
   static const exit = Duration(milliseconds: 150);
   static const state = Duration(milliseconds: 180);
+  static const fill = Duration(milliseconds: 250);
   static const draw = Duration(milliseconds: 300);
   static const curve = Cubic(0.2, 0, 0, 1);
   static const curveExit = Cubic(0.4, 0, 1, 1);
+
+  /// The tick's slight overshoot when a tile is done.
+  static const overshoot = Cubic(0.3, 1.3, 0.5, 1);
+
+  /// How far a tile shrinks while pressed.
+  static const pressScale = 0.96;
 }
 
 /// True when the OS asks for less motion.

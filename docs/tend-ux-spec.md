@@ -277,7 +277,7 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 
 ## 8. Visual identity
 
-These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes.
+These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; no dark theme.
 
 **Colour**
 
@@ -307,9 +307,9 @@ These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing el
 | teal   | `#0F7385` |
 | coral  | `#C9452B` |
 
-**Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. Keys: `pill`, `drop`, `walk`, `gym`, `book`, `plant`, `phone`, `bed`, `bin`, `home`, `filter`, `car`, `gift`, `heart`, `star`, `run`, and `dot` (the fallback). The paths are in the design files.
+**Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. Keys: `pill`, `drop`, `walk`, `gym`, `book`, `plant`, `phone`, `bed`, `bin`, `home`, `filter`, `car`, `gift`, `heart`, `star`, `run`, and `dot` (the fallback). The paths are in the design files; `heart`, `star` and `dot` are drawn only in `tokens.dart`, in the same style.
 
-**Type:** Manrope only, weights 600, 700 and 800. Sizes: 30 (screen titles, 800), 22 to 26 (sheet and step titles, 800), 17 (main buttons, 800), 15 (body, names, group headers), 13 (secondary lines), 11 (tab labels). Big numbers (counts, streaks) are 26 to 44, weight 800.
+**Type:** Manrope only, weights 600, 700 and 800. Sizes: 30 (screen titles, 800), 22 to 26 (sheet and step titles, 800), 17 (main buttons, 800), 15 (body, names, group headers), 14 (chips and small buttons, 700), 13 (secondary lines), 12 (small labels, 700), 11 (tab labels). Big numbers (counts, streaks) are 26 to 44, weight 800.
 
 **Spacing:** 4, 8, 12, 16, 20, 24. Screen side padding 20; gaps between groups 24, inside groups 12.
 

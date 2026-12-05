@@ -89,8 +89,7 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
       files: widget.files,
       child: MaterialApp(
         title: 'Tend',
-        theme: tendTheme(Brightness.light, reduceMotion: _reduceMotion),
-        darkTheme: tendTheme(Brightness.dark, reduceMotion: _reduceMotion),
+        theme: tendTheme(reduceMotion: _reduceMotion),
         home: const Shell(),
       ),
     );
