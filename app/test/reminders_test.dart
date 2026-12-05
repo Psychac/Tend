@@ -52,6 +52,16 @@ Future<PlanDiff> run(TendController c, TendStore s, ReminderPort p) =>
       zones: const DeviceZones(),
     );
 
+/// Every time the port has scheduled, earliest first.
+List<DateTime> times(FakePort p) =>
+    [for (final n in p.scheduled.values) n.scheduledFor]..sort();
+
+/// 08:00 (or [minute] past) on each of the 7 days from 17 Nov.
+List<DateTime> week({int minute = 0, int from = 17}) => [
+  for (var day = from; day < 17 + 7; day++)
+    DateTime.utc(2026, 11, day, 8, minute),
+];
+
 void main() {
   group('reconciling reminders with the OS (TX40, TX42)', () {
     test('schedules what is planned and remembers it', () async {
@@ -61,13 +71,11 @@ void main() {
 
       final diff = await run(c, store, port);
 
-      expect(diff.toSchedule, hasLength(1));
-      expect(
-        port.scheduled.values.single.scheduledFor,
-        DateTime.utc(2026, 11, 17, 8),
-      );
+      // A week ahead (TX41), so reminders keep coming if nothing tops up.
+      expect(diff.toSchedule, hasLength(7));
+      expect(times(port), week());
       final saved = await store.scheduled();
-      expect(saved.single.id, port.scheduled.keys.single);
+      expect({for (final s in saved) s.id}, port.scheduled.keys.toSet());
     });
 
     test('running it again changes nothing', () async {
@@ -80,7 +88,7 @@ void main() {
 
       expect(again.toSchedule, isEmpty);
       expect(again.toCancel, isEmpty);
-      expect(again.unchanged, 1);
+      expect(again.unchanged, 7);
       expect(port.asked, 1); // not asked again when there is nothing to add
     });
 
@@ -89,18 +97,18 @@ void main() {
       final item = await addMorningItem(c);
       final port = FakePort();
       await run(c, store, port);
-      final first = port.scheduled.values.single;
+      final today = port.scheduled.values.firstWhere(
+        (n) => n.scheduledFor == DateTime.utc(2026, 11, 17, 8),
+      );
 
       await c.markDone(c.viewFor(item));
       final diff = await run(c, store, port);
 
-      expect(diff.toCancel.single.key, first.key);
-      expect(port.scheduled.containsKey(first.id), isFalse);
-      // The next reminder, tomorrow's, takes its place.
-      expect(
-        port.scheduled.values.single.scheduledFor,
-        DateTime.utc(2026, 11, 18, 8),
-      );
+      // Only today's is cancelled; the rest of the week stays as it was.
+      expect(diff.toCancel.single.key, today.key);
+      expect(diff.toSchedule, isEmpty);
+      expect(port.scheduled.containsKey(today.id), isFalse);
+      expect(times(port), week(from: 18));
     });
 
     test(
@@ -116,8 +124,8 @@ void main() {
 
         port.allowed = true;
         await run(c, store, port);
-        expect(port.scheduled, hasLength(1));
-        expect(await store.scheduled(), hasLength(1));
+        expect(port.scheduled, hasLength(7));
+        expect(await store.scheduled(), hasLength(7));
       },
     );
 
@@ -196,13 +204,11 @@ void main() {
       final port = FakePort();
       final e = (await c.markDone(c.viewFor(item)))!;
       await run(c, store, port);
+      expect(times(port), week(from: 18));
       await c.undo(e);
       await run(c, store, port);
 
-      expect(
-        port.scheduled.values.single.scheduledFor,
-        DateTime.utc(2026, 11, 17, 8),
-      );
+      expect(times(port), week());
     });
 
     test('moving the time keeps today\'s reminder at the new time', () async {
@@ -232,10 +238,8 @@ void main() {
       );
       await run(c, store, port);
 
-      expect(
-        port.scheduled.values.single.scheduledFor,
-        DateTime.utc(2026, 11, 17, 8, 30),
-      );
+      // Every day moves to the new time, today's included.
+      expect(times(port), week(minute: 30));
     });
   });
 }

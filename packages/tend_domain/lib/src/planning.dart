@@ -201,13 +201,13 @@ List<Reminder> slotReminders(
 
 /// Plans the notifications to schedule (TX39 to TX43).
 ///
-/// Per item it plans only the **next** occurrence within [horizon] (TX41):
-/// the occurrence of the item's earliest upcoming reminder, with every
-/// reminder of the item for that occurrence and their repeats. Later
-/// occurrences are planned when the plan is topped up. Then it keeps the
-/// nearest [maxCount] overall. Re-run it after any change to definitions, entries, pauses,
-/// overrides or settings, after a reboot, and after a zone or time change
-/// (TX42).
+/// Per item it plans every occurrence within [horizon] (TX41), each with
+/// every reminder of the item for that occurrence and their repeats, so
+/// reminders keep coming for days even if nothing tops the plan up (a phone
+/// that will not run background work). [maxPerItem] keeps only an item's
+/// nearest few occurrences. Then it keeps the nearest [maxCount] overall.
+/// Re-run it after any change to definitions, entries, pauses, overrides or
+/// settings, after a reboot, and after a zone or time change (TX42).
 ///
 /// - A reminder with `onlyIfUnmet` is suppressed when the occurrence is
 ///   completed or skipped (RM2, TX43). A pause or archive silences it
@@ -232,6 +232,7 @@ List<PlannedNotification> planReminders({
   required DateTime now,
   Duration horizon = const Duration(days: 7),
   int maxCount = 48,
+  int? maxPerItem,
   required ZoneResolver zones,
 }) {
   final s = settings ?? UserSettings();
@@ -316,50 +317,60 @@ List<PlannedNotification> planReminders({
       }
     }
 
-    // TX41: the next occurrence of the item is the one its earliest
-    // reminder is for; only that occurrence's reminders are planned.
-    _Candidate? first;
+    // TX41: the item's occurrences, nearest first (by the earliest reminder
+    // for each), each with every reminder the item has for it.
+    final firstAt = <LocalDate, DateTime>{};
     for (final cs in byReminder.values) {
       for (final c in cs) {
-        if (first == null || c.at.isBefore(first.at)) first = c;
+        final seen = firstAt[c.occurrence.key];
+        if (seen == null || c.at.isBefore(seen)) {
+          firstAt[c.occurrence.key] = c.at;
+        }
       }
     }
-    if (first == null) continue;
-    final nextKey = first.occurrence.key;
+    if (firstAt.isEmpty) continue;
+    final keys = firstAt.keys.toList()
+      ..sort((a, b) => firstAt[a]!.compareTo(firstAt[b]!));
+    final kept = (maxPerItem == null ? keys : keys.take(maxPerItem)).toSet();
 
     for (final r in mine) {
-      final forNext = [
-        for (final c in byReminder[r]!)
-          if (c.occurrence.key == nextKey) c,
-      ]..sort((a, b) => a.at.compareTo(b.at));
-      if (forNext.isEmpty) continue;
-      final next = forNext.first;
-      final repeats = r.repeat;
-      final count = repeats == null ? 1 : 1 + repeats.times;
-      for (var k = 0; k < count; k++) {
-        final at = k == 0
-            ? next.at
-            : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
-        if (at.isAfter(limit)) break;
-        final key = notificationKey(
-          item.id,
-          next.occurrence.key,
-          slot: next.slot,
-          reminderId: r.id,
-          repeat: k,
-        );
-        out.add(
-          PlannedNotification(
-            key: key,
-            id: notificationIdFor(key),
-            itemId: item.id,
-            reminderId: r.id,
-            occurrenceKey: next.occurrence.key,
+      // One per occurrence: the earliest, if a reminder has several.
+      final byOccurrence = <LocalDate, _Candidate>{};
+      for (final c in byReminder[r]!) {
+        if (!kept.contains(c.occurrence.key)) continue;
+        final had = byOccurrence[c.occurrence.key];
+        if (had == null || c.at.isBefore(had.at)) {
+          byOccurrence[c.occurrence.key] = c;
+        }
+      }
+      for (final next in byOccurrence.values) {
+        final repeats = r.repeat;
+        final count = repeats == null ? 1 : 1 + repeats.times;
+        for (var k = 0; k < count; k++) {
+          final at = k == 0
+              ? next.at
+              : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
+          if (at.isAfter(limit)) break;
+          final key = notificationKey(
+            item.id,
+            next.occurrence.key,
             slot: next.slot,
-            scheduledFor: at,
-            title: item.name,
-          ),
-        );
+            reminderId: r.id,
+            repeat: k,
+          );
+          out.add(
+            PlannedNotification(
+              key: key,
+              id: notificationIdFor(key),
+              itemId: item.id,
+              reminderId: r.id,
+              occurrenceKey: next.occurrence.key,
+              slot: next.slot,
+              scheduledFor: at,
+              title: item.name,
+            ),
+          );
+        }
       }
     }
   }

@@ -111,6 +111,9 @@ List<PlannedNotification> plan(
   DateTime? at,
   Duration horizon = const Duration(days: 7),
   int maxCount = 48,
+  // Most tests are about when the next reminder lands; TX41 tests pass
+  // null to see the whole horizon.
+  int? maxPerItem = 1,
   UserSettings? settings,
 }) => planReminders(
   items: items,
@@ -122,6 +125,7 @@ List<PlannedNotification> plan(
   now: at ?? now,
   horizon: horizon,
   maxCount: maxCount,
+  maxPerItem: maxPerItem,
   zones: zones,
 );
 
@@ -569,9 +573,57 @@ void main() {
   });
 
   group('rolling horizon (TX41)', () {
-    test('TX41 only the next occurrence per reminder is planned', () {
+    test('TX41 every day in the horizon is planned, not just the next', () {
       final it = item(daily());
-      expect(plan([it], [reminder(it, const AtTime('09:00'))]).length, 1);
+      final out = plan(
+        [it],
+        [reminder(it, const AtTime('09:00'))],
+        maxPerItem: null,
+      );
+      // 07:00 on 16 Nov with a 7-day horizon: 16 to 22 Nov at 09:00.
+      expect(out.map(iso), [
+        for (var day = 16; day <= 22; day++) '2026-11-${day}T09:00:00.000Z',
+      ]);
+      expect(out.map((p) => p.key).toSet(), hasLength(7));
+    });
+
+    test('TX41 maxPerItem keeps only the nearest occurrences', () {
+      final it = item(daily());
+      final out = plan(
+        [it],
+        [reminder(it, const AtTime('09:00'))],
+        maxPerItem: 2,
+      );
+      expect(out.map((p) => p.occurrenceKey), [
+        d('2026-11-16'),
+        d('2026-11-17'),
+      ]);
+    });
+
+    test('TX41 RM2 a day already done is skipped, the days after are not', () {
+      final it = item(daily());
+      final out = plan(
+        [it],
+        [reminder(it, const AtTime('09:00'))],
+        entries: [entry(it, EntryOp.complete)],
+        maxPerItem: null,
+      );
+      expect(out.first.occurrenceKey, d('2026-11-17'));
+      expect(out, hasLength(6));
+    });
+
+    test('TX41 the 48 cap holds across items, nearest first', () {
+      final items = [for (var i = 0; i < 10; i++) item(daily(), name: 'i$i')];
+      final rs = [
+        for (var i = 0; i < 10; i++)
+          reminder(items[i], AtTime('1$i:00'), id: 'r$i'),
+      ];
+      final out = plan(items, rs, maxPerItem: null);
+      // 10 items over 7 days would be 70.
+      expect(out, hasLength(48));
+      for (var i = 1; i < out.length; i++) {
+        expect(out[i].scheduledFor.isBefore(out[i - 1].scheduledFor), isFalse);
+      }
     });
 
     test('TX41 nothing beyond the horizon is planned', () {
@@ -628,7 +680,7 @@ void main() {
       ]);
     });
 
-    test('TX41 only the next occurrence per item: a passed slot waits for the top-up', () {
+    test('TX41 with one per item, a passed slot waits for the next day', () {
       final it = item(daily(slots: const ['morning', 'evening']));
       final out = plan(
         [it],
@@ -643,6 +695,27 @@ void main() {
       expect(out.map((p) => p.slot), ['evening']);
       expect(out.single.occurrenceKey, d('2026-11-16'));
     });
+
+    test(
+      'TX41 over the horizon, both slots of the following days come too',
+      () {
+        final it = item(daily(slots: const ['morning', 'evening']));
+        final out = plan(
+          [it],
+          [
+            reminder(it, const AtSlot('morning'), id: 'm'),
+            reminder(it, const AtSlot('evening'), id: 'e'),
+          ],
+          at: DateTime.utc(2026, 11, 16, 12),
+          maxPerItem: null,
+        );
+        expect(out.take(3).map((p) => '${p.occurrenceKey.toIso()} ${p.slot}'), [
+          '2026-11-16 evening',
+          '2026-11-17 morning',
+          '2026-11-17 evening',
+        ]);
+      },
+    );
   });
 
   group('carrying a reminder forward (F9, F10)', () {

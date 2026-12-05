@@ -334,14 +334,14 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 
 - [TX39] `tend_domain.planning` is pure: `planReminders(items, entries, settings, now, horizon) -> List<PlannedNotification>`. Each has a stable **notification key** (item, occurrence, slot) and a deterministic numeric id derived from it.
 - [TX40] An adapter **reconciles** the plan with the OS: it diffs against `scheduled_notifications` and schedules, updates or cancels only what changed. The OS is never the source of truth.
-- [TX41] **Rolling horizon.** Schedule at most the next occurrence per item, within 7 days, and at most 48 notifications in total (nearest first), staying under Android's per-app alarm limits. A periodic WorkManager task and every app open top the horizon up.
+- [TX41] **Rolling horizon.** Schedule every occurrence of each item within 7 days, and at most 48 notifications in total (nearest first), staying under Android's per-app alarm limits. A periodic WorkManager task and every app open top the horizon up. Planning days ahead, not only the next occurrence, is what keeps reminders coming on phones that will not start the app in the background (decided 5 Dec 2026, after HyperOS blocked the top-up task while Autostart was off).
 - [TX42] Re-plan after any change to definitions, entries, pauses, overrides or settings, after a device reboot, and after a time-zone or time change.
 - [TX43] Suppression: with `onlyIfUnmet`, a planned notification for a completed or skipped occurrence is cancelled at the next plan (RM2). An ignored or dismissed notification never writes an entry (RM4).
 
 **Android specifics (verify in the stack spike)**
 
 - Exact reminder times need `SCHEDULE_EXACT_ALARM` (or `USE_EXACT_ALARM`); for the sideloaded APK this is acceptable, for a store build it needs review. Fall back to inexact windows if the permission is denied, and say so in the UI.
-- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app.
+- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app. On Xiaomi (HyperOS) that means **Autostart** on, **Battery saver: No restrictions**, and **Floating notifications** on for Tend: without Autostart no background task runs at all, and floating notifications start off.
 - Notification permission (Android 13+) is requested when the first reminder is set, not at launch.
 
 **Done action**

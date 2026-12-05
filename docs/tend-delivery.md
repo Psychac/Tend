@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 25 Nov 2026, branch `feat/tend-v1-mobile`.
+As of 5 Dec 2026, branch `feat/tend-v1-mobile`.
 
 ---
 
@@ -113,14 +113,14 @@ The order is indicative; trial results decide it.
 
 **Where things are**
 
-- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 752 tests (rule IDs in the test names, 6 skipped with a reason), including golden tests for every worked example and edge case, property tests over random histories, and the reference vectors. Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
-- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface; the tests implement it over plain SQLite. 125 tests. The PowerSync implementation of that interface is not written (needs the phone).
-- `app/`: the Flutter app, on the v3 domain. 117 tests. It stores the whole data set as an export file in shared preferences behind `TendStore`; the PowerSync store replaces that on Android.
+- `packages/tend_domain`: pure Dart, no Flutter, no clock and no time zone database. The domain spec v3 as code, 774 tests (rule IDs in the test names, 6 skipped with a reason), including golden tests for every worked example and edge case, property tests over random histories, and the reference vectors. Modules: model, validate, measure, schedule (occurrences), evaluate, views, write use-cases, planning (reminders), export.
+- `packages/tend_data`: the v0.1 local schema, declared once as a PowerSync `Schema`, and `TendDataStore`, which loads and saves the same `TendBackup` the app and export use and enforces what the schema cannot (append-only tables, pause ends that only move earlier, unique idempotency keys, references, valid definitions, fixed item identity, purge with an audit line), all in one transaction. It runs over a tiny `TendDatabase` interface: `PowerSyncTendDatabase` on the phone (on the `powersync` 2.x package, since `powersync_core` is discontinued), plain SQLite in the tests. It also keeps the record of what the OS was told to schedule (TX40). 127 tests.
+- `app/`: the Flutter app, on the v3 domain. 147 tests. On a phone it stores its data in a local PowerSync database (`PowerSyncStore`, wrapping `TendDataStore`); in the browser it keeps the export file in shared preferences (`PrefsStore`). Reminders are in `app/lib/state/` (`reminders.dart` plans and reconciles, `notifications.dart` is the Android side, `top_up.dart` the hourly background task).
 - The old TypeScript packages, `apps/web`, its end-to-end tests, the pnpm, ESLint and Prettier setup and the pre-push hook that ran them were removed from this branch on 30 Nov 2026. They remain on `main` and in history.
 - `reference-vectors/`: 20 JSON scenarios (input as an export file's `data` block, expected results for every period, the item view and Today rows) so another implementation can check itself against the rules. Its README defines the format.
 - `tool/check.sh`: every check that must pass before a push (format, analyze with infos fatal, and tests for the domain, data and app packages, then the rule-ID check). `tool/check_rule_tests.dart` fails on a domain rule that no test names and no exemption in `tool/rule_tests_exempt.txt` covers. On 4 Dec 2026: 206 rules, 112 named in tests, 94 exempt with a reason.
 
-**Verification so far (4 Dec 2026):** `dart test` (both packages), `flutter test` and the rule-ID check pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added and before the fix-list work changed the UI (Just once, Everything filters, item Export, "If you miss one", "While paused", amount entry). Those have widget tests but have not been looked at in a browser. It has not been run on an Android device.
+**Verification so far (4 Dec 2026):** `dart test` (both packages), `flutter test` and the rule-ID check pass. The owner ran the rebuilt app in Chrome (served with `flutter run -d web-server`, since the company browser policy blocks `-d chrome`) and found it fine, before the Settings, Import, log-for-another-day and dated-pause screens were added and before the fix-list work changed the UI (Just once, Everything filters, item Export, "If you miss one", "While paused", amount entry). Those have widget tests but have not been looked at in a browser. Since 5 Dec 2026 it also runs on the owner's Android phone; see "Android" under Pending for what was checked there.
 
 ### The domain rebuild
 
@@ -166,7 +166,7 @@ How the spec was filled where it was silent (change any of these in one place):
 - You: item count, Export everything (saves `tend-export-<date>.json`: a browser download on the web, the system save dialog on Android), Copy export (clipboard fallback), Import (choose a file, or paste an export; reports added and already here; takes an earlier pause end from the file, so a pause ended sooner elsewhere ends sooner here; refuses a damaged, newer or non-Tend file), Settings (week start, day start, how early one-offs appear, default reminder time; the screen says changes apply from now on), About.
 - Amount entry takes whole numbers for "times", refuses amounts over the E4 bound and says when it cannot read the text. A second tap on the same row within 400 ms writes nothing, and an entry whose idempotency key is already stored is dropped.
 - Data persists between sessions. A timer turns the day at the next day start (and is set again after a zone or settings change); the zone is re-read and screens refresh when the app resumes. A damaged save is refused on load (integrity check) rather than half read.
-- Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`. Slots are saved as reminder rules; nothing fires yet.
+- Groundwork: ids are UUIDs generated on the device and every item carries `createdBy`.
 
 **Docs and repo**
 
@@ -211,13 +211,42 @@ How the spec was filled where it was silent (change any of these in one place):
 
 The People screens are designed but wait for v0.2.
 
-**Needs Android (do on the home PC)**
+**Android (home PC), started 5 Dec 2026**
 
-- Stack spike (tech spec section 8): domain runs on a phone; PowerSync works local-only; a reminder fires with the app killed and its Done button records an entry; a home-screen widget shows Today (Should).
-- Reminders: local notifications with a Done action and a tap-to-open target; permission when the first reminder is set; reschedule after changes; one notification per open slot. Slots are saved; nothing fires yet.
-- Real storage: implement `TendDatabase` over PowerSync, and replace `PrefsStore` with a `TendStore` that wraps `TendDataStore` (rules and purge are already written and tested). Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone.
+The home PC has the Android toolchain (Flutter 3.50.2, SDK at `D:\Android\Sdk`). The test phone is the owner's: a Xiaomi on Android 16 (HyperOS), over wireless debugging.
+
+Stack spike (tech spec section 13), on that phone:
+
+| # | Item | Status |
+| - | ---- | ------ |
+| 1 | Domain runs on a phone | Done |
+| 2 | PowerSync local-only | Done: `tend.db` in private storage, data kept between launches, opened from background isolates while the app is open without a lock error |
+| 3 | Reminder fires with the app killed; Done records an entry | Done, in a release build: on the minute, Done written in about 0.4 s, tomorrow's reminder planned again |
+| 4 | Exact alarms, reboot, 48-alarm horizon, two OEMs | Exact alarms and reboot done. The 48 cap is tested, not yet seen on a phone. One OEM so far |
+| 5 | Budgets measured | Not started |
+| 6 | Home-screen widget (Should) | Not started |
+| 7 | Minimum Android version | Not chosen |
+
+Built:
+
+- **Real storage.** `PowerSyncStore` wraps `TendDataStore`. Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone (spike item 5).
+- **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. The Add screen's Reminder row shows the real time of day and opens the time choices.
+
+What the phone taught us:
+
+- Test reminders in a **release build** (`flutter run --release`). HyperOS killed the debug build's background process before it could record Done.
+- Release builds shrink resources and code, so the status icon and the notifications plugin need keep rules (`res/raw/keep.xml`, `proguard-rules.pro`).
+- On HyperOS, background work needs **Autostart** on for Tend. Without it the top-up task never ran and was dropped; alarms and the Done button still worked. **Floating notifications** are off until turned on. Both go in the first-run checklist and the install guide.
+
+Still to do on Android:
+
+- Confirm the top-up task runs with the app closed, now that Autostart is on.
+- Spike items 4 to 7 above.
+- Reminders: a tap-to-open target, the snooze action ("In 1 hour", UX spec 4), the plain-sentence permission prompt, and a Reminders switch in Settings.
+- A first-run checklist for Autostart, battery and floating notifications (tech spec section 8).
 - Build and install the APK, plus the one-page install guide.
 - Check export and import files on the phone. They use `file_picker`, which works in the web build; the Android save dialog and picker have not been tried.
+- Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
 **Can be done here (not started)**
 
@@ -244,10 +273,10 @@ The People screens are designed but wait for v0.2.
 
 ### Stage gate for v0.1
 
-Not started. See section 2. It cannot begin until reminders and real storage are on a phone.
+Not started. See section 2. Reminders and real storage now work on a phone; the trial can begin once the APK, the install guide and the first-run checklist are ready.
 
 ### Suggested order from here
 
 1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (Custom editor).
-2. Home PC: install the Android toolchain, run the stack spike, then build reminders (the planner is done; this is the notifications adapter, the Done action and boot handling) and the PowerSync `TendDatabase`.
+2. Home PC: finish the stack spike (the top-up check, budgets, minimum Android version), then the first-run checklist, the rest of reminders, and the APK with its install guide.
 3. First install on the friend's phone; start the 2-week trial.
