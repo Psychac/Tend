@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:tend_domain/tend_domain.dart';
+
+import 'controller.dart';
+import 'store.dart';
+
+/// What the app asks of the operating system for reminders. The Android
+/// version is in `notifications.dart`; tests use a fake.
+abstract class ReminderPort {
+  /// Asks for permission to notify, once something needs it (tech spec
+  /// section 8: when the first reminder is set, not at launch). Returns
+  /// whether reminders may be shown.
+  Future<bool> ensurePermission();
+
+  /// Schedules [n], replacing any notification with the same id.
+  Future<void> schedule(PlannedNotification n);
+
+  /// Cancels the notification with [id], if it is still scheduled.
+  Future<void> cancel(int id);
+}
+
+/// What a tap on Done needs to know, carried in the notification (TX44).
+class ReminderPayload {
+  const ReminderPayload({
+    required this.itemId,
+    required this.occurrence,
+    this.slot,
+  });
+
+  final String itemId;
+  final LocalDate occurrence;
+  final String? slot;
+
+  String encode() => jsonEncode({
+    'item': itemId,
+    'occurrence': occurrence.toIso(),
+    if (slot != null) 'slot': slot,
+  });
+
+  /// Null if [text] is not one of ours.
+  static ReminderPayload? decode(String? text) {
+    if (text == null) return null;
+    try {
+      final j = jsonDecode(text) as Map<String, Object?>;
+      return ReminderPayload(
+        itemId: j['item'] as String,
+        occurrence: LocalDate.parse(j['occurrence'] as String),
+        slot: j['slot'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static ReminderPayload of(PlannedNotification n) => ReminderPayload(
+    itemId: n.itemId,
+    occurrence: n.occurrenceKey,
+    slot: n.slot,
+  );
+}
+
+/// Makes the OS match the plan (TX40). Plans the notifications for [data] at
+/// [now], compares them with what was last scheduled (the store's record,
+/// never the OS), and schedules or cancels only the difference. Returns the
+/// difference, so callers can see what changed.
+///
+/// Safe to run again at any time: a notification is replaced by id, and the
+/// record is written after the OS has been told, so a run cut short is put
+/// right by the next one (TX42).
+Future<PlanDiff> reconcileReminders({
+  required TendStore store,
+  required ReminderPort port,
+  required TendBackup data,
+  required DateTime now,
+  required ZoneResolver zones,
+  String userId = 'local',
+}) async {
+  final planned = planReminders(
+    items: data.assembledItems,
+    entries: data.entries,
+    reminders: data.reminders,
+    pauses: data.pauses,
+    overrides: data.overrides,
+    settings: SettingRow.toSettings(userId, data.settings),
+    now: now,
+    zones: zones,
+  );
+  final diff = diffPlan(planned, await store.scheduled());
+
+  var allowed = true;
+  if (diff.toSchedule.isNotEmpty) allowed = await port.ensurePermission();
+  // Without permission nothing is scheduled and nothing is recorded, so the
+  // next run tries again once the person has allowed it.
+  final toSchedule = allowed ? diff.toSchedule : const <PlannedNotification>[];
+
+  for (final c in diff.toCancel) {
+    await port.cancel(c.id);
+  }
+  for (final p in toSchedule) {
+    await port.schedule(p);
+  }
+  await store.recordScheduled(
+    add: [for (final p in toSchedule) ScheduledNotification.of(p)],
+    remove: diff.toCancel,
+  );
+  return diff;
+}
+
+/// Records what a tap on a reminder's Done button means (TX44): the item is
+/// done for its current occurrence, by the same write the screens use.
+/// Returns false if nothing was written (the item is gone, or the write was
+/// refused), which is never an error: the reminder was just out of date.
+Future<bool> recordDone(
+  TendController controller,
+  ReminderPayload payload,
+) async {
+  final item = controller.itemById(payload.itemId);
+  if (item == null) return false;
+  final entry = await controller.markDone(
+    controller.viewFor(item),
+    slot: payload.slot,
+  );
+  return entry != null;
+}
+
+/// Keeps the OS in step with the controller (TX42): plans again whenever the
+/// data changes, once things have been quiet for a moment, and one run at a
+/// time. A failure is dropped, never thrown: reminders must not take the app
+/// down, and the next change plans again from scratch.
+class ReminderSync {
+  ReminderSync({
+    required this.controller,
+    required this.port,
+    this.quiet = const Duration(milliseconds: 400),
+  });
+
+  final TendController controller;
+  final ReminderPort port;
+  final Duration quiet;
+
+  TendBackup? _seen;
+  Timer? _timer;
+  Future<void> _running = Future.value();
+
+  /// Plans now, and again after every change.
+  void start() {
+    controller.addListener(_changed);
+    unawaited(run());
+  }
+
+  void stop() {
+    controller.removeListener(_changed);
+    _timer?.cancel();
+  }
+
+  void _changed() {
+    // Listeners also fire for the clock and for screens; only data matters.
+    if (identical(controller.data, _seen)) return;
+    _timer?.cancel();
+    _timer = Timer(quiet, () => unawaited(run()));
+  }
+
+  /// Plans and reconciles once, after any run already under way.
+  Future<void> run() => _running = _running.then((_) async {
+    if (!controller.canWrite) return;
+    final data = controller.data;
+    _seen = data;
+    try {
+      await reconcileReminders(
+        store: controller.store,
+        port: port,
+        data: data,
+        now: controller.now,
+        zones: controller.zones,
+        userId: controller.userId,
+      );
+    } catch (_) {
+      // Planned again at the next change or the next time the app opens.
+    }
+  });
+}

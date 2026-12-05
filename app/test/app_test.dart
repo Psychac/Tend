@@ -631,6 +631,43 @@ void main() {
     expect(c.todayRows.single.slot, 'evening');
   });
 
+  testWidgets('the Reminder row tells the truth and opens the time choices', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('type-your-own')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('name-field')),
+      'Take meds',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+
+    // No time of day means no reminder, and the row says so.
+    final row = find.byKey(const ValueKey('more-row-reminder'));
+    expect(
+      find.descendant(of: row, matching: find.text('None, pick a time')),
+      findsOneWidget,
+    );
+
+    // Tapping it goes straight to the time choices.
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('slot-morning')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('slot-morning')));
+    await tester.pumpAndSettle();
+
+    // And the row now shows the chosen time.
+    await tester.tap(find.byKey(const ValueKey('more-options')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text('In the morning')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a weekly item keeps one time of day', (tester) async {
     final c = await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('type-your-own')));

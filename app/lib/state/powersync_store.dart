@@ -38,4 +38,18 @@ class PowerSyncStore implements TendStore {
 
   @override
   Future<void> save(TendBackup data) => _store.save(data);
+
+  @override
+  Future<List<ScheduledNotification>> scheduled() =>
+      _store.scheduledNotifications();
+
+  @override
+  Future<void> recordScheduled({
+    Iterable<ScheduledNotification> add = const [],
+    Iterable<ScheduledNotification> remove = const [],
+  }) => _store.recordScheduled(add: add, remove: remove);
+
+  /// Closes the database. A background isolate does this when it is done, so
+  /// the file is free for the app and the write-ahead log is folded in.
+  Future<void> close() => database.close();
 }

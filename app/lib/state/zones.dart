@@ -1,3 +1,4 @@
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -51,5 +52,15 @@ class DeviceZones implements ZoneResolver {
     final location = tz.getLocation(canonicalZone(zone));
     final ms = instant.toUtc().millisecondsSinceEpoch;
     return Duration(milliseconds: location.timeZone(ms).offset);
+  }
+}
+
+/// The device's zone as the time zone database knows it; UTC if the device
+/// will not say.
+Future<String> deviceTimezone() async {
+  try {
+    return canonicalZone((await FlutterTimezone.getLocalTimezone()).identifier);
+  } catch (_) {
+    return 'UTC';
   }
 }

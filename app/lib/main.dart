@@ -1,9 +1,12 @@
-import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'state/controller.dart';
 import 'state/files.dart';
+import 'state/notifications.dart';
 import 'state/powersync_store.dart';
+import 'state/reminders.dart';
+import 'state/store.dart';
 import 'state/zones.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -11,22 +14,32 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The browser has no file storage for PowerSync; it keeps the data in
+  // preferences, which is enough to look at the screens.
+  final TendStore store = kIsWeb ? PrefsStore() : await PowerSyncStore.open();
   final controller = TendController(
-    store: await PowerSyncStore.open(),
-    timezone: await _deviceTimezone(),
+    store: store,
+    timezone: await deviceTimezone(),
   );
   // Paint first; Today shows a skeleton if reading storage takes a moment.
-  runApp(TendApp(controller: controller, readZone: _deviceTimezone));
+  runApp(TendApp(controller: controller, readZone: deviceTimezone));
   await controller.load();
   controller.startClock();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await _startReminders(controller);
+  }
 }
 
-Future<String> _deviceTimezone() async {
-  try {
-    return canonicalZone((await FlutterTimezone.getLocalTimezone()).identifier);
-  } catch (_) {
-    return 'UTC';
-  }
+/// Reminders (tech spec section 8): the plan is made from the controller's
+/// data and handed to Android; a Done press is recorded either here or, with
+/// the app closed, in a background isolate.
+Future<void> _startReminders(TendController controller) async {
+  final port = LocalNotificationsPort();
+  await port.initialize(
+    onResponse: (response) => handleResponseInApp(controller, response),
+    onBackgroundResponse: onBackgroundNotificationResponse,
+  );
+  ReminderSync(controller: controller, port: port).start();
 }
 
 class TendApp extends StatefulWidget {
@@ -64,6 +77,9 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    // A Done pressed on a reminder while the app was closed was written by a
+    // background isolate; read it back so the screens show it (TX44).
+    widget.controller.load();
     widget.controller.refresh();
     final read = widget.readZone;
     if (read != null) {

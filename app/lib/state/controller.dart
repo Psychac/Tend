@@ -54,6 +54,10 @@ class TendController extends ChangeNotifier {
   Timer? _ticker;
   LocalDate? _lastToday;
 
+  /// Everything held, as it would be saved. Read only: change it through the
+  /// actions below.
+  TendBackup get data => _data;
+
   /// Every item with its versions and events.
   List<Item> get items => _items;
 

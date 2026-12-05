@@ -643,4 +643,45 @@ class TendDataStore {
         PurgeRecord.fromJson(j as Map<String, Object?>),
     ];
   }
+
+  // ---- Scheduled notifications (TX40) ------------------------------------
+
+  /// What the OS was last told to schedule. The plan is diffed against this,
+  /// never against the OS itself.
+  Future<List<ScheduledNotification>> scheduledNotifications() async => [
+    for (final row in await db.getAll(
+      'SELECT * FROM scheduled_notifications ORDER BY scheduled_for',
+    ))
+      ScheduledNotification.fromRow(row),
+  ];
+
+  /// Records that [remove] were cancelled and [add] were scheduled (a changed
+  /// one replaces the old row), in one transaction.
+  Future<void> recordScheduled({
+    Iterable<ScheduledNotification> add = const [],
+    Iterable<ScheduledNotification> remove = const [],
+  }) => db.transaction((tx) async {
+    for (final s in [...remove, ...add]) {
+      await tx.execute('DELETE FROM scheduled_notifications WHERE id = ?', [
+        s.key,
+      ]);
+    }
+    for (final s in add) {
+      final row = s.toRow();
+      await tx.execute(
+        'INSERT INTO scheduled_notifications (id, notification_key, '
+        'notification_id, reminder_id, item_id, occurrence_key, scheduled_for) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          row['id'],
+          row['notification_key'],
+          row['notification_id'],
+          row['reminder_id'],
+          row['item_id'],
+          row['occurrence_key'],
+          row['scheduled_for'],
+        ],
+      );
+    }
+  });
 }

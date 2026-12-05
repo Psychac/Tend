@@ -1,0 +1,191 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tend/state/controller.dart';
+import 'package:tend/state/reminders.dart';
+import 'package:tend/state/store.dart';
+import 'package:tend/state/zones.dart';
+import 'package:tend_domain/tend_domain.dart';
+
+/// Tuesday 17 Nov 2026, 07:00 UTC: today's 08:00 reminder is still ahead.
+final _t0 = DateTime.utc(2026, 11, 17, 7);
+
+class FakePort implements ReminderPort {
+  FakePort({this.allowed = true});
+
+  bool allowed;
+  int asked = 0;
+  final scheduled = <int, PlannedNotification>{};
+
+  @override
+  Future<bool> ensurePermission() async {
+    asked++;
+    return allowed;
+  }
+
+  @override
+  Future<void> schedule(PlannedNotification n) async => scheduled[n.id] = n;
+
+  @override
+  Future<void> cancel(int id) async => scheduled.remove(id);
+}
+
+Future<(TendController, MemoryStore)> setUp() async {
+  final store = MemoryStore();
+  final c = TendController(store: store, timezone: 'UTC', clock: () => _t0);
+  await c.load();
+  return (c, store);
+}
+
+Future<Item> addMorningItem(TendController c) async => (await c.addItem(
+  name: 'Meds',
+  schedule: Schedule(
+    const Weekdays({1, 2, 3, 4, 5, 6, 7}),
+    slots: const ['08:00'],
+  ),
+))!;
+
+Future<PlanDiff> run(TendController c, TendStore s, ReminderPort p) =>
+    reconcileReminders(
+      store: s,
+      port: p,
+      data: c.data,
+      now: _t0,
+      zones: const DeviceZones(),
+    );
+
+void main() {
+  group('reconciling reminders with the OS (TX40, TX42)', () {
+    test('schedules what is planned and remembers it', () async {
+      final (c, store) = await setUp();
+      await addMorningItem(c);
+      final port = FakePort();
+
+      final diff = await run(c, store, port);
+
+      expect(diff.toSchedule, hasLength(1));
+      expect(
+        port.scheduled.values.single.scheduledFor,
+        DateTime.utc(2026, 11, 17, 8),
+      );
+      final saved = await store.scheduled();
+      expect(saved.single.id, port.scheduled.keys.single);
+    });
+
+    test('running it again changes nothing', () async {
+      final (c, store) = await setUp();
+      await addMorningItem(c);
+      final port = FakePort();
+      await run(c, store, port);
+
+      final again = await run(c, store, port);
+
+      expect(again.toSchedule, isEmpty);
+      expect(again.toCancel, isEmpty);
+      expect(again.unchanged, 1);
+      expect(port.asked, 1); // not asked again when there is nothing to add
+    });
+
+    test('doing it before the time cancels that one (RM2, TX43)', () async {
+      final (c, store) = await setUp();
+      final item = await addMorningItem(c);
+      final port = FakePort();
+      await run(c, store, port);
+      final first = port.scheduled.values.single;
+
+      await c.markDone(c.viewFor(item));
+      final diff = await run(c, store, port);
+
+      expect(diff.toCancel.single.key, first.key);
+      expect(port.scheduled.containsKey(first.id), isFalse);
+      // The next reminder, tomorrow's, takes its place.
+      expect(
+        port.scheduled.values.single.scheduledFor,
+        DateTime.utc(2026, 11, 18, 8),
+      );
+    });
+
+    test(
+      'without permission nothing is scheduled, then it is once allowed',
+      () async {
+        final (c, store) = await setUp();
+        await addMorningItem(c);
+        final port = FakePort(allowed: false);
+
+        await run(c, store, port);
+        expect(port.scheduled, isEmpty);
+        expect(await store.scheduled(), isEmpty);
+
+        port.allowed = true;
+        await run(c, store, port);
+        expect(port.scheduled, hasLength(1));
+        expect(await store.scheduled(), hasLength(1));
+      },
+    );
+
+    test('an archived item has its reminder cancelled', () async {
+      final (c, store) = await setUp();
+      final item = await addMorningItem(c);
+      final port = FakePort();
+      await run(c, store, port);
+
+      await c.archive(item);
+      await run(c, store, port);
+
+      expect(port.scheduled, isEmpty);
+      expect(await store.scheduled(), isEmpty);
+    });
+  });
+
+  group('the Done payload (TX44)', () {
+    test('survives a round trip, with or without a slot', () {
+      final a = ReminderPayload(
+        itemId: 'i1',
+        occurrence: LocalDate(2026, 11, 17),
+      );
+      final b = ReminderPayload(
+        itemId: 'i2',
+        occurrence: LocalDate(2026, 12, 1),
+        slot: 'morning',
+      );
+      for (final p in [a, b]) {
+        final back = ReminderPayload.decode(p.encode())!;
+        expect(back.itemId, p.itemId);
+        expect(back.occurrence, p.occurrence);
+        expect(back.slot, p.slot);
+      }
+    });
+
+    test('text that is not ours reads as nothing', () {
+      expect(ReminderPayload.decode(null), isNull);
+      expect(ReminderPayload.decode('hello'), isNull);
+      expect(ReminderPayload.decode('{"item":1}'), isNull);
+    });
+  });
+
+  group('Done from a reminder (TX44)', () {
+    test('writes the same entry a tap on Today would', () async {
+      final (c, _) = await setUp();
+      final item = await addMorningItem(c);
+      final payload = ReminderPayload(
+        itemId: item.id,
+        occurrence: LocalDate(2026, 11, 17),
+        slot: '08:00',
+      );
+
+      expect(await recordDone(c, payload), isTrue);
+
+      expect(c.entries, hasLength(1));
+      expect(c.entries.single.itemId, item.id);
+      expect(c.viewFor(item).isDue, isFalse);
+    });
+
+    test('an item that is gone writes nothing', () async {
+      final (c, _) = await setUp();
+      final payload = ReminderPayload(
+        itemId: 'nope',
+        occurrence: LocalDate(2026, 11, 17),
+      );
+      expect(await recordDone(c, payload), isFalse);
+      expect(c.entries, isEmpty);
+    });
+  });
+}

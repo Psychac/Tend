@@ -1013,4 +1013,35 @@ void main() {
       await s.save(await s.load());
     });
   });
+
+  group('scheduled notifications (TX40)', () {
+    ScheduledNotification sn(String key, {int hour = 9}) =>
+        ScheduledNotification(
+          key: key,
+          id: notificationIdFor(key),
+          reminderId: 'r1',
+          itemId: 'i1',
+          occurrenceKey: d('2026-12-06'),
+          scheduledFor: DateTime.utc(2026, 12, 6, hour),
+        );
+
+    test('starts empty and remembers what was scheduled', () async {
+      final (_, s) = await open();
+      expect(await s.scheduledNotifications(), isEmpty);
+      await s.recordScheduled(add: [sn('a'), sn('b', hour: 8)]);
+      final back = await s.scheduledNotifications();
+      expect([for (final n in back) n.key], ['b', 'a']);
+      expect(back.first.id, notificationIdFor('b'));
+      expect(back.first.scheduledFor, DateTime.utc(2026, 12, 6, 8));
+    });
+
+    test('a changed time replaces the row; a cancelled one goes', () async {
+      final (_, s) = await open();
+      await s.recordScheduled(add: [sn('a'), sn('b')]);
+      await s.recordScheduled(add: [sn('a', hour: 10)], remove: [sn('b')]);
+      final back = await s.scheduledNotifications();
+      expect([for (final n in back) n.key], ['a']);
+      expect(back.single.scheduledFor, DateTime.utc(2026, 12, 6, 10));
+    });
+  });
 }

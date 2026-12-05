@@ -367,6 +367,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
     return slots.every(isDayPart) ? 'in the $lower' : 'at $lower';
   }
 
+  /// What the Reminder row says. A reminder exists only for a time of day,
+  /// so an item set to "anytime" has none.
+  String _reminderWord(ScheduleRule rule) =>
+      _slotsFor(rule).isEmpty ? 'None, pick a time' : _cap(_timeWord(rule));
+
   String _lowerFirst(String s) =>
       s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
@@ -556,8 +561,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     _SummaryRow(
                       key: const ValueKey('more-row-reminder'),
                       label: 'Reminder',
-                      value: 'None',
-                      onTap: _openMore,
+                      value: _reminderWord(when.rule),
+                      onTap: () => setState(() {
+                        _open = _Open.time;
+                        _moreOpen = false;
+                      }),
                     ),
                     if (!when.isQuota)
                       _SummaryRow(
@@ -1417,9 +1425,9 @@ class _MoreOptionsState extends State<_MoreOptions> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Time of day', style: t.headline),
+                          Text('Reminder and time of day', style: t.headline),
                           const SizedBox(height: 2),
-                          Text(_cap(o._timeWord(when.rule)), style: t.subhead),
+                          Text(o._reminderWord(when.rule), style: t.subhead),
                         ],
                       ),
                     ),

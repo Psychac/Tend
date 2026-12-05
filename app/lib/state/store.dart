@@ -8,24 +8,53 @@ import 'package:tend_domain/tend_domain.dart';
 abstract class TendStore {
   Future<TendBackup> load();
   Future<void> save(TendBackup data);
+
+  /// What the OS was last told to schedule (TX40), which the next reminder
+  /// plan is compared with. A store that cannot remember says none.
+  Future<List<ScheduledNotification>> scheduled() async => const [];
+
+  /// Records that [remove] were cancelled and [add] were scheduled.
+  Future<void> recordScheduled({
+    Iterable<ScheduledNotification> add = const [],
+    Iterable<ScheduledNotification> remove = const [],
+  }) async {}
 }
 
 class MemoryStore implements TendStore {
   MemoryStore([this._data = const TendBackup()]);
   TendBackup _data;
+  final _scheduled = <String, ScheduledNotification>{};
 
   @override
   Future<TendBackup> load() async => _data;
 
   @override
   Future<void> save(TendBackup data) async => _data = data;
+
+  @override
+  Future<List<ScheduledNotification>> scheduled() async => [
+    ..._scheduled.values,
+  ];
+
+  @override
+  Future<void> recordScheduled({
+    Iterable<ScheduledNotification> add = const [],
+    Iterable<ScheduledNotification> remove = const [],
+  }) async {
+    for (final s in remove) {
+      _scheduled.remove(s.key);
+    }
+    for (final s in add) {
+      _scheduled[s.key] = s;
+    }
+  }
 }
 
 /// Saves the whole data set as the export JSON in shared preferences. Works
 /// in the browser and on a phone, which is enough until real storage lands.
 /// The export format already carries an integrity check, so a damaged save
 /// is refused on load rather than half read.
-class PrefsStore implements TendStore {
+class PrefsStore extends TendStore {
   static const _key = 'tend.data.v2';
 
   @override
