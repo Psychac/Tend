@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'kit.dart';
+import 'reminder_checklist.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
@@ -202,6 +204,23 @@ class SettingsScreen extends StatelessWidget {
                       onSelect: (v) =>
                           c.saveSettings(s.copyWith(defaultReminderTime: v)),
                     ),
+                    // Phone settings that hold reminders back (tech spec 8).
+                    if (!kIsWeb &&
+                        defaultTargetPlatform == TargetPlatform.android) ...[
+                      const SizedBox(height: Space.x12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: const ValueKey('reminder-checklist'),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ReminderChecklistScreen(),
+                            ),
+                          ),
+                          child: const Text('Make sure they arrive'),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),

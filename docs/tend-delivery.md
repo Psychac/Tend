@@ -229,8 +229,10 @@ Stack spike (tech spec section 13), on that phone:
 
 Built:
 
+- **When in the day.** Its own screen (AddTime.dc.html), opened from Specific times and the Reminder rows: parts of the day, specific times in 15-minute steps, and Remind me with When (at the time, 15 min or 1 hour before, the day before) and If I don't do it, with a preview. A new item with a time is reminded at it; an anytime item only when asked.
+- **First-run checklist.** "Make sure reminders arrive", offered once the first time a reminder is scheduled, and from Settings. On Xiaomi: Autostart, Battery saver No restrictions, Floating notifications; elsewhere battery and pop on screen; plus exact alarms. Each step opens its settings page (a `MainActivity` channel, falling back to App info). What the phone reports ticks itself; the rest are ticked by hand.
 - **Real storage.** `PowerSyncStore` wraps `TendDataStore`. Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone (spike item 5).
-- **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. The Add screen's Reminder row shows the real time of day and opens the time choices.
+- **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. Each reminder line names the schedule and time; it has Done and "In 1 hour" buttons, and a tap opens the item. One plain sentence before Android asks to notify. A Reminders switch in Settings turns them all off.
 
 What the phone taught us:
 
@@ -241,16 +243,15 @@ What the phone taught us:
 Still to do on Android:
 
 - Confirm the top-up task runs with the app closed, now that Autostart is on.
+- Try on the phone: When in the day, the checklist's settings pages on HyperOS (the Autostart and battery pages are Xiaomi's own and may have moved), and the Settings switch.
 - Spike items 4 to 7 above.
-- Reminders: a tap-to-open target, the snooze action ("In 1 hour", UX spec 4), the plain-sentence permission prompt, and a Reminders switch in Settings.
-- A first-run checklist for Autostart, battery and floating notifications (tech spec section 8).
 - Build and install the APK, plus the one-page install guide.
 - Check export and import files on the phone. They use `file_picker`, which works in the web build; the Android save dialog and picker have not been tried.
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
 **Can be done here (not started)**
 
-- Settings still to add: notifications (needs Android). Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
+- Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
 - The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
 - The E4 amount bounds are user settings but the Settings screen does not show them. Add them if the defaults turn out to be wrong.

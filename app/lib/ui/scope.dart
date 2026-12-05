@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../state/controller.dart';
+import '../state/device_settings.dart';
 import '../state/files.dart';
 
 /// Gives every screen the controller and rebuilds them when it changes.
@@ -9,11 +10,15 @@ class TendScope extends InheritedNotifier<TendController> {
     super.key,
     required TendController controller,
     this.files = const PickerFiles(),
+    this.device = const PlatformDeviceSettings(),
     required super.child,
   }) : super(notifier: controller);
 
   /// Saving and opening export files.
   final TendFiles files;
+
+  /// The phone's settings pages, for the reminder checklist.
+  final DeviceSettings device;
 
   static TendController of(BuildContext context) => _scope(context).notifier!;
 
@@ -27,6 +32,9 @@ class TendScope extends InheritedNotifier<TendController> {
 
   static TendFiles filesOf(BuildContext context) => _scope(context).files;
 
+  static DeviceSettings deviceOf(BuildContext context) =>
+      _scope(context).device;
+
   static TendScope _scope(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<TendScope>();
     assert(scope != null, 'No TendScope above this widget');
@@ -35,5 +43,7 @@ class TendScope extends InheritedNotifier<TendController> {
 
   @override
   bool updateShouldNotify(TendScope oldWidget) =>
-      super.updateShouldNotify(oldWidget) || files != oldWidget.files;
+      super.updateShouldNotify(oldWidget) ||
+      files != oldWidget.files ||
+      device != oldWidget.device;
 }

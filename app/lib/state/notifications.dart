@@ -24,6 +24,7 @@ class LocalNotificationsPort implements ReminderPort {
     FlutterLocalNotificationsPlugin? plugin,
     this.canAsk = true,
     this.explain,
+    this.onReady,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   /// False in a background isolate, where there is no screen to ask on: it
@@ -33,6 +34,10 @@ class LocalNotificationsPort implements ReminderPort {
   /// Says in a plain sentence why Tend wants to notify, before Android asks
   /// (UX spec 4). Returns whether the person wants to go on.
   final Future<bool> Function()? explain;
+
+  /// Called each time reminders may be shown, on the screen side, so the
+  /// first-run checklist can be offered once (tech spec section 8).
+  final void Function()? onReady;
 
   /// Explained once per run at most, so a "Not now" is not asked again at
   /// every change.
@@ -88,6 +93,7 @@ class LocalNotificationsPort implements ReminderPort {
     if (!(await android.canScheduleExactNotifications() ?? false)) {
       await android.requestExactAlarmsPermission();
     }
+    onReady?.call();
     return true;
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'state/controller.dart';
+import 'state/device_settings.dart';
 import 'state/files.dart';
 import 'state/notifications.dart';
 import 'state/powersync_store.dart';
@@ -10,6 +11,7 @@ import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/zones.dart';
 import 'ui/item_detail_screen.dart';
+import 'ui/reminder_checklist.dart';
 import 'ui/reminder_prompt.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -50,10 +52,24 @@ Future<void> _startReminders(TendController controller) async {
     );
   }
 
+  const device = PlatformDeviceSettings();
+  var offering = false;
   final port = LocalNotificationsPort(
     explain: () async {
       final context = _navigator.currentContext;
       return context != null && await explainReminders(context);
+    },
+    // The first time a reminder can be shown, offer the checklist of phone
+    // settings that hold reminders back (tech spec section 8), once.
+    onReady: () async {
+      if (offering || await device.offered()) return;
+      offering = true;
+      await device.setOffered();
+      await _navigator.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ReminderChecklistScreen(),
+        ),
+      );
     },
   );
   await port.initialize(
@@ -77,11 +93,13 @@ class TendApp extends StatefulWidget {
     super.key,
     required this.controller,
     this.files = const PickerFiles(),
+    this.device = const PlatformDeviceSettings(),
     this.readZone,
     this.navigatorKey,
   });
   final TendController controller;
   final TendFiles files;
+  final DeviceSettings device;
 
   /// Reads the device's zone again when the app comes back (N3).
   final Future<String> Function()? readZone;
@@ -137,6 +155,7 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
     return TendScope(
       controller: widget.controller,
       files: widget.files,
+      device: widget.device,
       child: MaterialApp(
         navigatorKey: widget.navigatorKey,
         title: 'Tend',
