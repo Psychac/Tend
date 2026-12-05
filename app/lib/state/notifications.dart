@@ -10,6 +10,9 @@ import 'reminders.dart';
 /// The id of the Done button on a reminder.
 const doneActionId = 'done';
 
+/// The id of the "In 1 hour" button on a reminder.
+const snoozeActionId = 'snooze';
+
 // A new id whenever the channel's importance or sound must change: Android
 // freezes a channel's settings once it exists.
 const _channelId = 'reminders_v2';
@@ -20,11 +23,20 @@ class LocalNotificationsPort implements ReminderPort {
   LocalNotificationsPort({
     FlutterLocalNotificationsPlugin? plugin,
     this.canAsk = true,
+    this.explain,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   /// False in a background isolate, where there is no screen to ask on: it
   /// can only check what the person already allowed.
   final bool canAsk;
+
+  /// Says in a plain sentence why Tend wants to notify, before Android asks
+  /// (UX spec 4). Returns whether the person wants to go on.
+  final Future<bool> Function()? explain;
+
+  /// Explained once per run at most, so a "Not now" is not asked again at
+  /// every change.
+  bool _explained = false;
 
   final FlutterLocalNotificationsPlugin _plugin;
 
@@ -33,8 +45,9 @@ class LocalNotificationsPort implements ReminderPort {
         AndroidFlutterLocalNotificationsPlugin
       >();
 
-  /// Sets the plugin up. [onResponse] hears taps and Done presses while the
-  /// app is running; [onBackgroundResponse] hears them when it is not.
+  /// Sets the plugin up. [onResponse] hears taps and button presses while the
+  /// app is running; [onBackgroundResponse] hears button presses when it is
+  /// not.
   Future<void> initialize({
     DidReceiveNotificationResponseCallback? onResponse,
     DidReceiveBackgroundNotificationResponseCallback? onBackgroundResponse,
@@ -48,16 +61,30 @@ class LocalNotificationsPort implements ReminderPort {
     );
   }
 
+  /// The reminder whose tap opened the app, if one did.
+  Future<NotificationResponse?> launchResponse() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return null;
+    return details.notificationResponse;
+  }
+
   /// Notifications first, then exact alarms. Without the exact-alarm
   /// permission reminders still work, a little late (see [schedule]).
   @override
   Future<bool> ensurePermission() async {
     final android = _android;
     if (android == null) return false;
+    final enabled = await android.areNotificationsEnabled() ?? false;
     // With no screen to ask on, only check (asking needs an activity).
-    if (!canAsk) return await android.areNotificationsEnabled() ?? false;
-    final notify = await android.requestNotificationsPermission() ?? false;
-    if (!notify) return false;
+    if (!canAsk) return enabled;
+    if (!enabled) {
+      if (_explained) return false;
+      _explained = true;
+      final explain = this.explain;
+      if (explain != null && !await explain()) return false;
+      final notify = await android.requestNotificationsPermission() ?? false;
+      if (!notify) return false;
+    }
     if (!(await android.canScheduleExactNotifications() ?? false)) {
       await android.requestExactAlarmsPermission();
     }
@@ -70,7 +97,7 @@ class LocalNotificationsPort implements ReminderPort {
     await _plugin.zonedSchedule(
       n.id,
       n.title,
-      _dueText(n.scheduledFor),
+      n.body,
       tz.TZDateTime.from(n.scheduledFor, tz.UTC),
       const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -84,10 +111,16 @@ class LocalNotificationsPort implements ReminderPort {
           color: Color(0xFFD4462A),
           ticker: 'Reminder',
           actions: [
+            // Both write without opening the app (TX44, RM3).
             AndroidNotificationAction(
               doneActionId,
               'Done',
-              // Records the entry without opening the app (TX44).
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+            AndroidNotificationAction(
+              snoozeActionId,
+              'In 1 hour',
               showsUserInterface: false,
               cancelNotification: true,
             ),
@@ -107,38 +140,43 @@ class LocalNotificationsPort implements ReminderPort {
   Future<void> cancel(int id) => _plugin.cancel(id);
 }
 
-/// "Due 8:00 am", in the device's own zone.
-String _dueText(DateTime instant) {
-  final t = instant.toLocal();
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  final m = t.minute.toString().padLeft(2, '0');
-  return 'Due $h:$m ${t.hour < 12 ? 'am' : 'pm'}';
-}
-
-/// A Done press while the app is running: the live controller records it.
+/// A tap or a button press while the app is running. Done and "In 1 hour"
+/// are recorded by the live controller; a tap on the reminder itself opens
+/// the item through [openItem].
 Future<void> handleResponseInApp(
   TendController controller,
-  NotificationResponse response,
-) async {
-  if (response.actionId != doneActionId) return;
+  NotificationResponse response, {
+  required void Function(String itemId) openItem,
+}) async {
   final payload = ReminderPayload.decode(response.payload);
   if (payload == null) return;
-  await recordDone(controller, payload);
+  switch (response.actionId) {
+    case doneActionId:
+      await recordDone(controller, payload);
+    case snoozeActionId:
+      await recordSnooze(controller, payload);
+    case null || '':
+      openItem(payload.itemId);
+  }
 }
 
-/// A Done press with the app not running (TX44). Android starts a background
-/// isolate for this; it opens the database itself, writes the same entry the
-/// screens would, plans again, and closes the database.
+/// Done or "In 1 hour" pressed with the app not running (TX44). Android
+/// starts a background isolate for this; it opens the database itself,
+/// writes the same entry the screens would, plans again, and closes the
+/// database.
 @pragma('vm:entry-point')
 Future<void> onBackgroundNotificationResponse(
   NotificationResponse response,
 ) async {
-  if (response.actionId != doneActionId) return;
+  final action = response.actionId;
+  if (action != doneActionId && action != snoozeActionId) return;
   final payload = ReminderPayload.decode(response.payload);
   if (payload == null) return;
 
-  await runInBackground('reminder-done', (controller, store, trace) async {
-    final wrote = await recordDone(controller, payload);
+  await runInBackground('reminder-$action', (controller, store, trace) async {
+    final wrote = action == doneActionId
+        ? await recordDone(controller, payload)
+        : await recordSnooze(controller, payload);
     trace(wrote ? 'entry written' : 'nothing written');
     await reconcileReminders(
       store: store,

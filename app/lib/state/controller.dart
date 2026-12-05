@@ -673,6 +673,31 @@ class TendController extends ChangeNotifier {
     return r.require;
   }
 
+  /// Holds the reminders for an occurrence for [minutes] (RM3): a `snooze`
+  /// entry, which changes no result. [occurrence] is the one a reminder was
+  /// for; without it, the current one.
+  Future<Entry?> snooze(
+    ItemView view, {
+    required int minutes,
+    LocalDate? occurrence,
+  }) async {
+    view = _fresh(view);
+    Occurrence? o;
+    for (final p in view.periods) {
+      if (p.occurrence.key == occurrence) o = p.occurrence;
+    }
+    final r = snoozeOccurrence(
+      _ctx,
+      view,
+      itemEntries: _entriesOf(view.item),
+      minutes: minutes,
+      occurrence: o,
+    );
+    if (!r.ok) return null;
+    await _append(entries: [r.require]);
+    return r.require;
+  }
+
   /// The entry that makes [item] done today, the one "tap to undo" takes
   /// back (DV1a); null if it is not done today.
   Entry? doneToday(Item item) => doneTodayEntry(_entriesOf(item), today);

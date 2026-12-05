@@ -572,6 +572,33 @@ void main() {
     });
   });
 
+  group('the line under the name (UX spec 4)', () {
+    test('a set time shows the schedule and that time', () {
+      final it = item(daily());
+      final out = plan([it], [reminder(it, const AtTime('09:00'))]);
+      expect(out.single.body, 'Every day · 9:00 am');
+    });
+
+    test('a part of the day shows the time it reminds at', () {
+      final it = item(daily(slots: const ['evening']));
+      final out = plan([it], [reminder(it, const AtSlot('evening'))]);
+      expect(out.single.body, 'Every day · 7:00 pm');
+    });
+
+    test('a reminder before the time still shows the item\'s own time', () {
+      final it = item(daily(slots: const ['18:30']));
+      final out = plan([it], [reminder(it, const RelativeToDue(-15))]);
+      expect(iso(out.single), '2026-11-16T18:15:00.000Z');
+      expect(out.single.body, 'Every day · 6:30 pm');
+    });
+
+    test('the day before says tomorrow, with no time', () {
+      final it = item(Schedule(Weekdays(const {3})));
+      final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
+      expect(out.single.body, 'Tomorrow, every Wed');
+    });
+  });
+
   group('rolling horizon (TX41)', () {
     test('TX41 every day in the horizon is planned, not just the next', () {
       final it = item(daily());

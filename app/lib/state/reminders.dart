@@ -125,6 +125,25 @@ Future<bool> recordDone(
   return entry != null;
 }
 
+/// How long "In 1 hour" on a reminder holds it (UX spec 4).
+const snoozeMinutes = 60;
+
+/// Records a reminder's snooze (RM3): the occurrence's reminders come back
+/// in [snoozeMinutes]. Returns false if nothing was written.
+Future<bool> recordSnooze(
+  TendController controller,
+  ReminderPayload payload,
+) async {
+  final item = controller.itemById(payload.itemId);
+  if (item == null) return false;
+  final entry = await controller.snooze(
+    controller.viewFor(item),
+    minutes: snoozeMinutes,
+    occurrence: payload.occurrence,
+  );
+  return entry != null;
+}
+
 /// Keeps the OS in step with the controller (TX42): plans again whenever the
 /// data changes, once things have been quiet for a moment, and one run at a
 /// time. A failure is dropped, never thrown: reminders must not take the app

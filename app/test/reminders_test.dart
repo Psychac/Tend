@@ -1,5 +1,7 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tend/state/controller.dart';
+import 'package:tend/state/notifications.dart';
 import 'package:tend/state/reminders.dart';
 import 'package:tend/state/store.dart';
 import 'package:tend/state/zones.dart';
@@ -240,6 +242,86 @@ void main() {
 
       // Every day moves to the new time, today's included.
       expect(times(port), week(minute: 30));
+    });
+  });
+
+  group('In 1 hour (RM3)', () {
+    test('holds the reminder that just fired for an hour', () async {
+      // 08:01: the 08:00 reminder has just fired.
+      final at = DateTime.utc(2026, 11, 17, 8, 1);
+      final store = MemoryStore();
+      final c = TendController(store: store, timezone: 'UTC', clock: () => at);
+      await c.load();
+      final item = await addMorningItem(c);
+      final payload = ReminderPayload(
+        itemId: item.id,
+        occurrence: LocalDate(2026, 11, 17),
+        slot: '08:00',
+      );
+
+      expect(await recordSnooze(c, payload), isTrue);
+      final port = FakePort();
+      await reconcileReminders(
+        store: store,
+        port: port,
+        data: c.data,
+        now: at,
+        zones: const DeviceZones(),
+      );
+
+      // Back at 09:01 today, still not done, and tomorrow is untouched.
+      expect(times(port).first, DateTime.utc(2026, 11, 17, 9, 1));
+      expect(times(port)[1], DateTime.utc(2026, 11, 18, 8));
+      expect(c.viewFor(item).isDue, isTrue);
+    });
+  });
+
+  group('responses while the app is open', () {
+    NotificationResponse response(String? action, Item item) =>
+        NotificationResponse(
+          notificationResponseType: action == null
+              ? NotificationResponseType.selectedNotification
+              : NotificationResponseType.selectedNotificationAction,
+          actionId: action,
+          payload: ReminderPayload(
+            itemId: item.id,
+            occurrence: LocalDate(2026, 11, 17),
+            slot: '08:00',
+          ).encode(),
+        );
+
+    test('a tap on the reminder opens its item', () async {
+      final (c, _) = await setUp();
+      final item = await addMorningItem(c);
+      final opened = <String>[];
+      await handleResponseInApp(c, response(null, item), openItem: opened.add);
+      expect(opened, [item.id]);
+      expect(c.entries, isEmpty);
+    });
+
+    test('Done records it and opens nothing', () async {
+      final (c, _) = await setUp();
+      final item = await addMorningItem(c);
+      final opened = <String>[];
+      await handleResponseInApp(
+        c,
+        response(doneActionId, item),
+        openItem: opened.add,
+      );
+      expect(opened, isEmpty);
+      expect(c.entries.single.op, EntryOp.complete);
+    });
+
+    test('In 1 hour writes a snooze, which changes no result', () async {
+      final (c, _) = await setUp();
+      final item = await addMorningItem(c);
+      await handleResponseInApp(
+        c,
+        response(snoozeActionId, item),
+        openItem: (_) {},
+      );
+      expect(c.entries.single.op, EntryOp.snooze);
+      expect(c.viewFor(item).isDue, isTrue);
     });
   });
 }

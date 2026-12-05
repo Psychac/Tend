@@ -7,6 +7,8 @@ import 'item.dart';
 import 'measure.dart';
 import 'occurrences.dart';
 import 'reminder.dart';
+import 'schedule.dart';
+import 'sentence.dart';
 import 'settings.dart';
 import 'slots.dart';
 import 'time.dart';
@@ -26,6 +28,7 @@ class PlannedNotification {
     this.slot,
     required this.scheduledFor,
     required this.title,
+    this.body = '',
   });
 
   /// Stable: the same reminder for the same occurrence and slot always has the
@@ -45,8 +48,22 @@ class PlannedNotification {
   final DateTime scheduledFor;
   final String title;
 
+  /// The line under the name: its schedule and time ([reminderLine]).
+  final String body;
+
   @override
   String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
+}
+
+/// The line a reminder shows under the item's name (UX spec 4): the schedule
+/// in plain words and the item's time, "Every day · 8:00 am". A warning the
+/// day before has no time: "Tomorrow, every day".
+String reminderLine(Schedule schedule, {String? clock}) {
+  final sentence = scheduleSentence(schedule);
+  if (clock == null) {
+    return 'Tomorrow, ${sentence[0].toLowerCase()}${sentence.substring(1)}';
+  }
+  return '$sentence · ${slotLabel(clock)}';
 }
 
 /// The key of a notification (TX39): item, occurrence, slot, reminder and,
@@ -313,7 +330,7 @@ List<PlannedNotification> planReminders({
         final snoozed = _snoozedUntil(log, o);
         if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
         if (!at.isAfter(now) || at.isAfter(limit)) continue;
-        candidates.add(_Candidate(o, when.slot, at));
+        candidates.add(_Candidate(o, when.slot, at, when.clock));
       }
     }
 
@@ -368,6 +385,10 @@ List<PlannedNotification> planReminders({
               slot: next.slot,
               scheduledFor: at,
               title: item.name,
+              body: reminderLine(
+                versionsById[next.occurrence.versionId]!.schedule,
+                clock: next.clock,
+              ),
             ),
           );
         }
@@ -383,16 +404,21 @@ List<PlannedNotification> planReminders({
 }
 
 class _Candidate {
-  _Candidate(this.occurrence, this.slot, this.at);
+  _Candidate(this.occurrence, this.slot, this.at, this.clock);
   final Occurrence occurrence;
   final String? slot;
   final DateTime at;
+  final String? clock;
 }
 
 class _When {
-  _When(this.instant, this.slot);
+  _When(this.instant, this.slot, this.clock);
   final DateTime instant;
   final String? slot;
+
+  /// The item's own time ("HH:mm") this is for, shown on the
+  /// notification; null for a day-before warning.
+  final String? clock;
 }
 
 /// When [rule] fires for [o], or null if the rule does not apply (v2 kinds).
@@ -427,7 +453,7 @@ _When? _timeFor(
         instant = at(catchUp, time);
       }
     }
-    return _When(instant, slot);
+    return _When(instant, slot, time);
   }
 
   switch (rule) {
@@ -441,11 +467,11 @@ _When? _timeFor(
       if (catchUp && !base.isAfter(now) && day.isBefore(localToday)) {
         return build(day, baseTime);
       }
-      return _When(base, null);
+      return _When(base, null, baseTime);
     case DayBefore():
       // A warning for the day before; once that day has passed it has
       // nothing left to warn about, so it is never carried forward.
-      return _When(at(day.addDays(-1), rule.time), null);
+      return _When(at(day.addDays(-1), rule.time), null, null);
     case OnTrigger():
     case WhenUntilDue():
       return null;

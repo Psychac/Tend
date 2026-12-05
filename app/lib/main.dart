@@ -9,6 +9,8 @@ import 'state/reminders.dart';
 import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/zones.dart';
+import 'ui/item_detail_screen.dart';
+import 'ui/reminder_prompt.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -23,7 +25,13 @@ Future<void> main() async {
     timezone: await deviceTimezone(),
   );
   // Paint first; Today shows a skeleton if reading storage takes a moment.
-  runApp(TendApp(controller: controller, readZone: deviceTimezone));
+  runApp(
+    TendApp(
+      controller: controller,
+      readZone: deviceTimezone,
+      navigatorKey: _navigator,
+    ),
+  );
   await controller.load();
   controller.startClock();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -35,14 +43,34 @@ Future<void> main() async {
 /// data and handed to Android; a Done press is recorded either here or, with
 /// the app closed, in a background isolate.
 Future<void> _startReminders(TendController controller) async {
-  final port = LocalNotificationsPort();
+  void openItem(String itemId) {
+    if (controller.itemById(itemId) == null) return;
+    _navigator.currentState?.push(
+      MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: itemId)),
+    );
+  }
+
+  final port = LocalNotificationsPort(
+    explain: () async {
+      final context = _navigator.currentContext;
+      return context != null && await explainReminders(context);
+    },
+  );
   await port.initialize(
-    onResponse: (response) => handleResponseInApp(controller, response),
+    onResponse: (response) =>
+        handleResponseInApp(controller, response, openItem: openItem),
     onBackgroundResponse: onBackgroundNotificationResponse,
   );
+  // A tap on a reminder that started the app opens its item (UX spec 4).
+  final launch = await port.launchResponse();
+  if (launch != null) {
+    await handleResponseInApp(controller, launch, openItem: openItem);
+  }
   ReminderSync(controller: controller, port: port).start();
   await scheduleTopUp();
 }
+
+final _navigator = GlobalKey<NavigatorState>();
 
 class TendApp extends StatefulWidget {
   const TendApp({
@@ -50,12 +78,16 @@ class TendApp extends StatefulWidget {
     required this.controller,
     this.files = const PickerFiles(),
     this.readZone,
+    this.navigatorKey,
   });
   final TendController controller;
   final TendFiles files;
 
   /// Reads the device's zone again when the app comes back (N3).
   final Future<String> Function()? readZone;
+
+  /// Lets a reminder open a screen from outside the widget tree.
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<TendApp> createState() => _TendAppState();
@@ -106,6 +138,7 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
       controller: widget.controller,
       files: widget.files,
       child: MaterialApp(
+        navigatorKey: widget.navigatorKey,
         title: 'Tend',
         theme: tendTheme(reduceMotion: _reduceMotion),
         home: const Shell(),
