@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend add someone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{transition:background-color .15s ease, border-color .15s ease, transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pick:active{transform:scale(.97)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px">
+    <button onClick="{{back}}" aria-label="Back" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;color:#17181C;display:flex;align-items:center;justify-content:center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <div style="display:flex;gap:6px" aria-label="{{stepLabel}}">
+      <sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><span style="width:{{d.w}};height:6px;border-radius:3px;background:{{d.c}};transition:width .2s"></span></sc-for>
+    </div>
+    <div style="width:44px"></div>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:12px 20px 120px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="width:32px;height:32px;border-radius:10px;background:#6B48D11A;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B48D1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12"></path></svg></span>
+      <span style="font-size:14px;font-weight:700;color:#5F6068">Gym · 3 times a week</span>
+    </div>
+    <h1 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2">{{title}}</h1>
+
+    <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+        <button class="pick" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border:2px solid {{m.border}};background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;cursor:pointer;font:inherit;color:#17181C;text-align:left">
+          <span style="display:flex;align-items:center;gap:10px"><span style="font-size:17px;font-weight:800;flex:1">{{m.label}}</span>
+            <span style="width:22px;height:22px;border-radius:50%;border:2px solid {{m.dotBorder}};box-sizing:border-box;display:flex;align-items:center;justify-content:center"><span style="width:10px;height:10px;border-radius:50%;background:{{m.dot}}"></span></span></span>
+          <span style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.45">{{m.sub}}</span>
+          <span style="font-size:13px;font-weight:700;color:#17181C;background:#F4F3EF;border-radius:12px;padding:8px 10px">{{m.eg}}</span>
+        </button>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{s2together}}" hint-placeholder-val="{{ false }}">
+      <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+        <div style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.45">You each keep your own schedule. Set a goal for the two of you each month.</div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <button onClick="{{tMinus}}" aria-label="Lower" style="width:52px;height:52px;border-radius:16px;border:0;background:#F4F3EF;font:800 24px Manrope, sans-serif;cursor:pointer;color:#17181C">−</button>
+          <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:44px;font-weight:800;line-height:1">{{target}}</span><span style="font-size:13px;font-weight:700;color:#5F6068">sessions between you a month</span></div>
+          <button onClick="{{tPlus}}" aria-label="Raise" style="width:52px;height:52px;border-radius:16px;border:0;background:#F4F3EF;font:800 24px Manrope, sans-serif;cursor:pointer;color:#17181C">+</button>
+        </div>
+        <div style="font-size:13px;font-weight:600;color:#5F6068">Suggested from 3 a week each. Changes start next month.</div>
+      </div>
+      <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:15px;font-weight:800">How to play it</div>
+        <sc-for list="{{styles}}" as="o" hint-placeholder-count="2">
+          <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:2px solid {{o.border}};background:#FFFFFF;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit;color:#17181C;text-align:left"><span style="font-size:14px;font-weight:800">{{o.label}}</span><span style="font-size:13px;font-weight:600;color:#5F6068">{{o.sub}}</span></button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{s2shared}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.45">One item for both of you. Who does it?</div>
+      <sc-for list="{{who}}" as="o" hint-placeholder-count="3">
+        <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:2px solid {{o.border}};background:#FFFFFF;border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;cursor:pointer;font:inherit;color:#17181C;text-align:left"><span style="font-size:16px;font-weight:800">{{o.label}}</span><span style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.45">{{o.sub}}</span></button>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.5">Sharing needs an account so your phones can sync. Your other things stay on this phone and private.</div>
+      <button onClick="{{signIn}}" style="height:56px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 16px Manrope, sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px">
+        <span style="width:22px;height:22px;border-radius:50%;background:#FFFFFF;color:#17181C;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center">G</span>Continue with Google</button>
+      <button onClick="{{signIn}}" style="height:56px;border:0;border-radius:16px;background:#FFFFFF;color:#17181C;font:800 16px Manrope, sans-serif;cursor:pointer">Continue with email</button>
+    </sc-if>
+
+    <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+      <div style="background:#FFFFFF;border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">
+        <div style="font-size:15px;font-weight:800">{{inviteLine}}</div>
+        <div style="width:100%;box-sizing:border-box;background:#F4F3EF;border-radius:12px;padding:12px;font-size:14px;font-weight:700;color:#5F6068">tend.app/j/K7Q-42F</div>
+        <div style="font-size:13px;font-weight:600;color:#5F6068">Works for 7 days. Only what you share here is visible to them.</div>
+      </div>
+      <button onClick="{{share}}" style="height:56px;border:0;border-radius:16px;background:#D4462A;color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">{{shareLabel}}</button>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{showNext}}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%)">
+      <button onClick="{{next}}" style="width:100%;height:56px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">Next</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 1, mode: 'each', target: 24, style: 'collab', who: 'any', shared: false }; }
+  renderVals() {
+    const s = this.state;
+    const radio = (on) => ({ on, border: on ? '#17181C' : '#FFFFFF', dotBorder: on ? '#17181C' : '#C9C6BD', dot: on ? '#17181C' : 'transparent' });
+    const titles = { 1: 'How do you want to share it?', 2: s.mode === 'each' ? 'Your goal together' : 'Who does it?', 3: 'Sign in to share', 4: 'Invite them' };
+    return {
+      dots: [1, 2, 3, 4].map((i) => ({ w: i === s.step ? '22px' : '6px', c: i <= s.step ? '#17181C' : '#D9D7D0' })),
+      stepLabel: 'Step ' + s.step + ' of 4',
+      title: titles[s.step],
+      s1: s.step === 1, s2together: s.step === 2 && s.mode === 'each', s2shared: s.step === 2 && s.mode === 'one', s3: s.step === 3, s4: s.step === 4,
+      modes: [
+        { key: 'each', label: 'We each do it', sub: 'You both go to the gym. Each of you marks your own, and you see each other’s progress.', eg: 'Like: gym with a friend, reading, no sugar' },
+        { key: 'one', label: 'One of us does it', sub: 'One item for both of you. Whoever does it marks it, and it is done for both.', eg: 'Like: bins, rent, watering the plants' }
+      ].map((m) => ({ ...m, ...radio(s.mode === m.key), pick: () => this.setState({ mode: m.key }) })),
+      target: s.target,
+      tMinus: () => this.setState({ target: Math.max(1, s.target - 1) }),
+      tPlus: () => this.setState({ target: s.target + 1 }),
+      styles: [
+        { key: 'collab', label: 'Team up (recommended)', sub: 'One shared total. Cheer each other on.' },
+        { key: 'compete', label: 'Friendly race', sub: 'Weekly rounds, scored on how well each keeps their own target.' }
+      ].map((o) => ({ ...o, ...radio(s.style === o.key), border: s.style === o.key ? '#17181C' : '#EDEBE5', pick: () => this.setState({ style: o.key }) })),
+      who: [
+        { key: 'any', label: 'Anyone (usual)', sub: 'Whoever gets to it first. Both get the reminder; it clears when one of you is done.' },
+        { key: 'turns', label: 'Take turns', sub: 'It alternates. Only the person whose turn it is gets reminded.' },
+        { key: 'all', label: 'Both of us', sub: 'Each does their part: “1 of 2 done”.' }
+      ].map((o) => ({ ...o, ...radio(s.who === o.key), pick: () => this.setState({ who: o.key }) })),
+      signIn: () => this.setState({ step: 4 }),
+      inviteLine: s.mode === 'each' ? 'Invite someone to do Gym with you' : 'Invite someone to share Gym',
+      share: () => this.setState({ shared: true }),
+      shareLabel: s.shared ? 'Sent · waiting for them to join' : 'Share the invite',
+      showNext: s.step < 3,
+      next: () => this.setState({ step: s.step + 1 }),
+      back: () => this.setState({ step: Math.max(1, s.step - 1), shared: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

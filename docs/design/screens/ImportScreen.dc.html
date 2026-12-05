@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend bring in a backup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{transition:background-color .15s ease, transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pick:active{transform:scale(.97)}
+textarea::placeholder{color:#7C7D83}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px">
+    <a href="YouTab.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="font-size:15px;font-weight:800">Bring in a backup</div>
+    <div style="width:44px"></div>
+  </div>
+
+  <div style="flex:1;padding:8px 20px 40px;display:flex;flex-direction:column;gap:16px">
+    <sc-if value="{{start}}" hint-placeholder-val="{{ true }}">
+      <div style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.5;padding:0 4px">Adds what is new and skips what is already here. Nothing you have now is removed or changed.</div>
+      <button class="pick" onClick="{{chooseFile}}" style="border:2px dashed #C9C6BD;background:#FFFFFF;border-radius:20px;padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;font:inherit;color:#17181C">
+        <span style="width:52px;height:52px;border-radius:16px;background:#D4462A1A;display:flex;align-items:center;justify-content:center">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B83C22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6 M9 14l3 3 3-3"></path></svg></span>
+        <span style="font-size:17px;font-weight:800">Choose a backup file</span>
+        <span style="font-size:13px;font-weight:600;color:#5F6068">tend-backup-….json</span>
+      </button>
+      <div style="display:flex;align-items:center;gap:12px;color:#5F6068;font-size:13px;font-weight:700"><span style="flex:1;height:1px;background:#E6E4DE"></span>or paste it<span style="flex:1;height:1px;background:#E6E4DE"></span></div>
+      <label style="display:flex;flex-direction:column;gap:8px">
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Backup text</span>
+        <textarea placeholder="Paste the text from “Copy backup as text”" style="height:120px;border:0;border-radius:16px;background:#FFFFFF;padding:14px;font:600 14px Manrope, sans-serif;color:#17181C;resize:none;outline:none"></textarea>
+      </label>
+      <div style="display:flex;gap:8px">
+        <button onClick="{{pasteBad}}" style="flex:1;height:52px;border:0;border-radius:16px;background:#E6E4DE;color:#17181C;font:800 15px Manrope, sans-serif;cursor:pointer">Try a damaged one</button>
+        <button onClick="{{chooseFile}}" style="flex:1;height:52px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 15px Manrope, sans-serif;cursor:pointer">Bring it in</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ok}}" hint-placeholder-val="{{ false }}">
+      <div style="background:#FFFFFF;border-radius:20px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+        <span style="width:56px;height:56px;border-radius:50%;background:#18805A;display:flex;align-items:center;justify-content:center">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+        <div style="font-size:22px;font-weight:800">Backup brought in</div>
+        <div style="font-size:14px;font-weight:600;color:#5F6068">From Tue 17 Nov 2026</div>
+      </div>
+      <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+        <sc-for list="{{report}}" as="r" hint-placeholder-count="3">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #F1F0EC">
+            <span style="font-size:15px;font-weight:700">{{r.k}}</span><span style="font-size:15px;font-weight:800">{{r.v}}</span>
+          </div>
+        </sc-for>
+        <div style="padding:14px 16px;font-size:13px;font-weight:600;color:#5F6068">The rest was already here.</div>
+      </div>
+      <a href="TodayRefined.dc.html" style="height:56px;border-radius:16px;background:#17181C;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;text-decoration:none">See Today</a>
+    </sc-if>
+
+    <sc-if value="{{bad}}" hint-placeholder-val="{{ false }}">
+      <div style="background:#FFFFFF;border-radius:20px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+        <span style="width:56px;height:56px;border-radius:50%;background:#FFE9D6;display:flex;align-items:center;justify-content:center">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#9A4A00" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6 M12 17v.01"></path></svg></span>
+        <div style="font-size:22px;font-weight:800">That backup can't be read</div>
+        <div style="font-size:14px;font-weight:600;color:#5F6068;line-height:1.5">It looks changed or cut short, so nothing was brought in. Your data is exactly as it was. Try saving the backup again on the other phone.</div>
+      </div>
+      <button onClick="{{reset}}" style="height:56px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">Try another</button>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 'start' }; }
+  renderVals() {
+    const s = this.state;
+    return {
+      start: s.step === 'start',
+      ok: s.step === 'ok',
+      bad: s.step === 'bad',
+      chooseFile: () => this.setState({ step: 'ok' }),
+      pasteBad: () => this.setState({ step: 'bad' }),
+      reset: () => this.setState({ step: 'start' }),
+      report: [{ k: 'New things', v: '2' }, { k: 'Times done', v: '57' }, { k: 'Pauses', v: '1' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

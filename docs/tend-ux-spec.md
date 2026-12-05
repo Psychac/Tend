@@ -1,14 +1,17 @@
 # Tend UX specification
 
-What people see and do: principles, navigation, screens, plain-words copy and style.
+What people see and do: principles, navigation, screens, plain-words copy, the visual identity and the design files.
 
 - **What the numbers and states mean** is in [tend-domain-spec.md](tend-domain-spec.md). This document decides how they are shown, never what they are.
-- **Visual craft** (tokens, motion, components, accessibility, the done checklist) is the general standard in [reference/design-standard.md](reference/design-standard.md). It is binding for quality; this document says what Tend's screens are.
+- **Visual craft** (motion, components, accessibility, the done checklist) is the general standard in [reference/design-standard.md](reference/design-standard.md). It is binding for quality. Tend's own look (colours, type, spacing, shapes) is section 8 of this document, and it wins where the two differ.
+- **The design files** in [design/screens/](design/screens/) show every screen in this look, clickable. Section 9 lists them and says how to change them. This document and the design files must agree; when they don't, fix one of them before building.
 - Scope is in [tend-product.md](tend-product.md); stages are in [tend-delivery.md](tend-delivery.md).
 
 Items marked **ASSUMED** are defaults the owner has not confirmed; build them as written and keep them easy to change.
 
 Items marked **(after v1)** are specified here but not built in v1; the list is section 3 of [tend-delivery.md](tend-delivery.md).
+
+**Version 2, 5 December 2026:** the redesign. The owner chose the "tiles" look (look A, refined) on 4 Dec 2026 and approved all screens on 5 Dec 2026. Version 1 (paper, moss green, serif titles, list rows) is replaced.
 
 ---
 
@@ -21,123 +24,209 @@ Items marked **(after v1)** are specified here but not built in v1; the list is 
 3. **Three or fewer visible choices** for any main decision; the rest go behind "More options".
 4. **Defaults over options.** If most people would never change a setting, don't show it by default. The model is highly configurable (domain spec X8, X10); the interface reveals that in layers.
 5. **Plain words.** Show "Every 2 weeks" and "From when I last did it". Never show internal terms (section 7).
-6. **Undo instead of confirm.** Marking done shows an undo toast for about 5 seconds. Never show "Are you sure?" for done, skip or pause.
+6. **Undo instead of confirm.** Marking done, skip and pause show an Undo message for about 5 seconds. Never show "Are you sure?" for done, skip or pause.
 7. **No guilt.** Missed items are shown calmly. Skip and pause are always one tap away. No red alarm styling, no shaming copy.
 8. **Empty states teach.** A new user sees presets, not a blank list.
 9. **Private by default.** Nothing is visible to another person unless that item was explicitly shared.
 10. **Offline-first.** Solo items need no network or account, ever.
 11. **No forced classification.** People never choose between task, chore and habit (domain spec X9).
+12. **Every tap answers.** A tap that changes something gives feedback at once: a pop on the tile, a haptic, and an Undo message that says what happened ("Gym done · Sam will see it").
 
 **Targets the UI must meet:** add an item from a preset or one line of text in under 10 seconds; mark done in 1 tap from Today, from the notification and from the widget; new users need Settings in their first week close to never; no more than 3 visible choices on a main step; items done on time rising from week 1 to week 4.
 
 ## 2. Navigation
 
-Bottom tabs: **Today · Everything · You**. **People** arrives in v0.2 (shared and together items, partners, invites, nudges, cheers). The "+" add button sits on Today and Everything; it is not a tab.
+Bottom tabs: **Today · Everything · You**. A **People** tab appears between Everything and You once the person shares anything or receives an invite (v0.2), so the bar has three tabs or four, never more.
 
-| Tab           | Purpose                                                                  | Primary action    |
-| ------------- | ------------------------------------------------------------------------ | ----------------- |
-| Today         | What needs doing now: Overdue, then Morning, Afternoon, Evening, Anytime | Tap to mark done  |
-| Everything    | All items by next due; search and simple filters                         | Open an item      |
-| People (v0.2) | Shared and Together items, partners, invites, nudges, cheers             | Invite or respond |
-| You           | Progress, weekly review (after v1), settings, export                     | Read the review   |
+The **add button** is a floating rounded square (56 px, accent colour) at the bottom right of Today and Everything, above the tab bar. It is not a tab. When an Undo message is showing it moves up above the message so the two never overlap.
+
+| Tab           | Purpose                                                                         | Primary action    |
+| ------------- | ------------------------------------------------------------------------------- | ----------------- |
+| Today         | What needs doing now: Waiting for you, then Morning, Afternoon, Evening, Anytime | Tap a tile: done  |
+| Everything    | All items in sections by when they are due; search                              | Open an item      |
+| People (v0.2) | Invites, Together and Shared items, recent activity, your people                | Invite or respond |
+| You           | This week at a glance, backups, settings                                        | Save a backup     |
 
 ## 3. Screens
 
-### 3.1 Today
+Each screen names its design file in [design/screens/](design/screens/) (section 9).
 
-- Groups: **Overdue** on top, then **Morning** (slot before 12:00), **Afternoon** (12:00 to 16:59), **Evening** (17:00 or later), **Anytime** (no slot). The grouping rule is domain spec DV1.
-- Each row shows the name and one plain status line (3.5). Tapping the row's check marks it done, with a small tick animation, a haptic and an undo toast.
-- A count item increments by 1 per tap and shows "3 of 8". Long-press opens an amount entry.
+### 3.1 Today (`TodayRefined.dc.html`)
+
+- **Header:** the date, the title "Today", one line "5 things left", and a small ring on the right that fills as things are done ("3/8"). When everything is done the title becomes "All done" and the line "Nothing left. Enjoy the evening."
+- **Groups:** **Waiting for you** on top (overdue items), then **Morning** (slot before 12:00), **Afternoon** (12:00 to 16:59), **Evening** (17:00 or later) and **Anytime** (no slot). The grouping rule is domain spec DV1. A group header shows its name and "2 left".
+- **Tiles:** two columns of equal tiles (124 px tall). Each tile has the item's icon in a tinted square, an empty tick circle top right (so it reads as tappable), the name (two lines at most) and one plain line (3.5). Tapping the tile marks it done: the tile fills with the item's colour, the tick fills, a short pop and a haptic, and an Undo message. Tapping a done tile undoes it.
+- **Counts:** a count item adds one per tap and shows a thin progress bar and "3 of 8 glasses". It fills with colour when the target is reached.
+- **A finished group folds** into one white line: a filled tick, the group's name and "3 done · Show". Tapping it opens the group again. Today gets shorter as the day goes on.
+- **Waiting for you** uses ordinary tiles with a calm line ("Since Tue, no rush"). Severity (domain spec S4a) shows only through order. A collapsed task row reads "Overdue ×N, since Tue". Never red, never alarm copy.
+- **Long-press a tile** opens the actions sheet (3.2).
+- **Paused items** leave Today; a quiet line at the bottom reads "Paused: Gym · Resume".
 - A limit habit shows an **allowance counting down** ("2 left") with a minus control and a "Done for today" action (domain spec 7.3; after v1). An unconfirmed day is shown calmly (section 7).
-- Swipe or a row menu offers Skip, Pause and Edit. There is one primary action per row: done. On count, amount and duration items that have a minimum (after v1), long-press or the row menu also offers **Just the minimum**; it never competes with the check.
-- Overdue rows show their severity (domain spec S4a) through calm visual weight and ordering, never alarm colours or shaming copy. A collapsed row reads "Overdue ×N, since Tue".
-- When everything is done, show a clear "All done for today" state.
-- Empty first run: show presets (3.4), not a blank list.
+- **Shared and Together tiles** (v0.2) show the other person's initials where the tick would be, and the Undo message says what happened ("done for you both", "Sam will see it") (`TodaySocial.dc.html`).
 
-### 3.2 Everything
+### 3.2 Today: actions and other states
 
-All items sorted by next due, with search. Tapping opens the item detail: the schedule sentence, the next 4 to 5 dates, streak or last done, a recent 4-week grid (a year grid for habits), and Edit, Pause, Archive and Export. One-offs that are done or skipped leave the list and appear under a Done filter, a skipped one marked "Skipped".
+**Actions sheet** (`TodayActions.dc.html`), from a long-press. A bottom sheet with the item's icon, name and schedule. For count, amount and duration items the amount entry sits on top: a big number with − and +, shortcuts ("+2", "+5", "Fill to 8"), a progress bar, and Save. A number over the E4 bound shows a calm line asking to check it. Below are, in order: **Skip today**, **I did it on another day**, **Pause**, **Edit**, **Open**. On items with a minimum (after v1) the sheet also offers **Just the minimum**.
 
-### 3.3 Add an item (under 10 seconds)
+**I did it on another day** (`LogDay.dc.html`). A month calendar of the last 60 days. Done days are filled with the item's colour, missed days are grey and tappable, today and future days are not available. A line explains the result before saving ("It counts for Tue 1 Dec, the day it was due. Today stays as it is."). Counted items ask how many. After saving, an Undo message.
 
-1. **What?** One text field plus a preset list below it (3.4). Typing filters presets.
-2. **When?** Pre-filled from the preset or name, with exactly **3 quick picks** plus "Custom".
-   - Custom is a tappable sentence: Every **[2] [weeks]** on **[Sun]**, counting from **[fixed dates | when I last did it]**. Tapping a bold part changes only that part.
-   - Custom also offers **Each month**, on chosen dates (1 to 31 and "Last day"; a date a short month lacks falls on its last day) or on a weekday ("the **[last] [Fri]**", first to fourth or last), and **Each year**, on a month and day (29 February falls on the 28th in other years). These are the domain spec's `MonthDays`, `NthWeekday` and `YearDates`.
-   - Typing works for the same kinds: "last day of the month", "15th of each month", "first Monday", "every year on 4 March".
-   - Show a live preview of the next 4 to 5 dates.
-3. **Time of day** (visible, not under More options): **Anytime** (default), **Morning**, **Afternoon**, **Evening**, and **+ Specific time**. On daily and weekday schedules more than one can be chosen ("Morning and evening", or 8:00 am and 8:30 pm).
-4. **Save.** Everything else goes under **More options**: count target and unit, grace days, **If you miss one** ("It counts as missed", which keeps a streak, or "It waits until you do it", which shows as overdue until done; it starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log"), **While paused** ("Waits for me", the default: days in a pause are not counted as late; or "Keeps its deadline": lateness counts from the real due date; shown only when the item waits until done, domain spec L2b), minimum version (after v1), reminders, and any other setting from domain spec section 4.6.
+**Pause** (`PauseSheet.dc.html`). A bottom sheet: one line on what pausing does ("leaves Today, no reminders, nothing counts as missed, your streak waits"), then **Until a day** (with quick dates and "Pick a date…") or **Until I resume**. The button says what will happen ("Pause until Mon 14 Dec"). There is no confirmation screen: it returns to Today with an Undo message and the quiet paused line. Resume ends either kind early (domain spec L4).
 
-"Just once" is a quick pick for a one-off, with an optional due date. For shared items, "Who's it for?" is not asked for solo items.
+**First run** (`TodayFirstRun.dc.html`). Title "What do you want to keep up with?", one line on how Tend works, then preset tiles grouped **Health**, **Home** and **People** (3.6). Tapping a tile selects it (it fills with its colour); "Start with 3 things" adds them all. "Something else? Type your own" opens Add.
 
-**Typed schedules (Should):** parse only simple patterns ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily"). Echo the result back as the tappable sentence. If parsing fails, keep the quick picks. Never block saving.
+**All done.** The header says "All done", every group is folded, and the ring is full.
 
-### 3.4 Presets (ASSUMED list; easy to edit in one file)
+### 3.3 Everything (`EverythingPage.dc.html`)
 
-A preset is data (domain spec PR1). Starter list:
+- Title, a line "14 things, sorted by when they are due", and a search box. Search filters as you type; with no match it offers "Add it".
+- **Sections**, each collapsible with a count: **Waiting for you**, **This week**, **Later**, **Paused**, **Done and archived** (folded by default). Done or skipped one-offs and archived items are in the last; a skipped one-off is marked "Skipped" (domain spec DV2).
+- Each row: icon, name, the schedule in plain words, and on the right when it is next due ("Today", "By Sun", "Fri 11", "3 of 8", "Until 2 Jan").
+- Tapping a row opens the item page (3.4).
 
-| Preset                | Default schedule                        | Measure          |
-| --------------------- | --------------------------------------- | ---------------- |
-| Change bedsheets      | Every 2 weeks, from when last done      | check            |
-| Clean the fridge      | Every month, from when last done        | check            |
-| Descale the kettle    | Every 2 months, from when last done     | check            |
-| Water plants          | Every 3 days, from when last done       | check            |
-| Take out the trash    | Weekdays: user picks (default Mon, Thu) | check            |
-| Vacuum                | Every week                              | check            |
-| Clean the bathroom    | Every week                              | check            |
-| Clean the AC filter   | Every 3 months                          | check            |
-| Water purifier filter | Every 6 months                          | check            |
-| Wash the car          | Every 2 weeks                           | check            |
-| Car service           | Every 12 months, fixed                  | check            |
-| Pay electricity bill  | Every month, fixed date                 | check            |
-| Renew insurance       | Every year, fixed date                  | check            |
-| Renew a domain        | Every year, fixed date                  | check            |
-| Back up the phone     | Every month                             | check            |
-| Drink water           | Daily                                   | count, 8 glasses |
-| Read                  | Daily                                   | check            |
-| Go to the gym         | 3 times a week                          | check            |
-| Walk                  | Daily                                   | check            |
-| Stretch               | Daily                                   | check            |
+### 3.4 Item page
 
-### 3.5 Display adapts automatically
+**Habit** (`ItemPage.dc.html`):
+
+- Back, and a ⋯ menu with **Edit**, **Pause** (or Resume), **Log another day**, **Export** and **Archive**.
+- The icon, the name, and the schedule with its reminder ("Every evening · reminder at 9:30 pm").
+- Three numbers: current streak (on the item's colour), best streak, and this month's rate.
+- A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day. A year grid (after v1).
+- **Coming up:** the next five dates.
+- One big button at the bottom: **Done for today**, which turns to "Done today · tap to undo".
+
+**Chore, task or one-off** (`ItemChore.dc.html`): no streak and no grid. A status card ("Waiting since Tue" on a soft tint, or "Done today · next one by Thu 4 Mar" on the item's colour), a **Done before** list with how late each one was, a line explaining that chores never count as missed, and **Done**.
+
+**Archived:** the page dims, the bottom shows "Archived. It is off Today and Everything; its history is kept." and **Bring it back**.
+
+What the status line and numbers show depends on the item (3.7).
+
+### 3.5 Add an item (under 10 seconds)
+
+**Main screen** (`AddFlow.dc.html`). One screen, read as one sentence.
+
+1. **What?** One text field ("What do you want to keep up with?"). Below it, preset tiles that filter as you type (3.6). Picking one fills everything.
+2. **The sentence.** Once there is a name, a card reads it back: "Water the plants **every 3 days** **in the evening**". Each highlighted part is a button. Tapping the schedule part shows **exactly 3 quick picks** plus **Just once** and **Custom…**; tapping the time part shows Anytime, Morning, Afternoon, Evening and **Specific times…**. A **Coming up** row previews the next 4 dates, live.
+3. **More options**, folded, as rows that summarise the current choice (reminder, how much, if you miss one, while paused). Tapping a row opens the More options screen.
+4. **Save:** one wide button that names the item ("Add "Water the plants"").
+
+**How often** (`AddCustom.dc.html`, from "Custom…"). Six kinds as tabs: **Every few**, **On days**, **Times per**, **Monthly**, **Yearly**, **Once**. Each kind is a sentence with tappable parts, and tapping a part opens its own picker below:
+
+- Every few: "Every **[2] [weeks]** counting from **[fixed dates | when I last did it]**", with a one-line explanation of the difference ("Stays on its dates even if you are late. Good for bins, rent, pills." or "Moves with you … Good for haircuts, filters, plants.").
+- On days: tap the days of the week.
+- Times per: "**[3]** times a **[week | month]**".
+- Monthly: "Each month on the **[1st, last day]**" with a 1 to 31 date grid plus "Last day" (a date a short month lacks falls on its last day), or "the **[last] [Fri]**" (first to fourth or last). These are the domain spec's `MonthDays` and `NthWeekday`.
+- Yearly: "Every year on **[14] [Mar]**" (29 February falls on the 28th in other years; `YearDates`).
+- Once: "Just once, by **[date]**", optional, with a line that it shows on Today a few days before and never fails.
+
+Numbers use − and + steppers; choices use chips. **Coming up** previews the dates. One button: **Use this**.
+
+**When in the day** (`AddTime.dc.html`, from "Specific times…"). Morning, Afternoon and Evening as cards that can be chosen together on daily and weekday schedules ("Morning and evening"), or Anytime. **Specific times** replace the part of day; add several, each adjusted in 15-minute steps. **Remind me** is a switch with **When** (at the time, 15 min before, 1 hour before, the day before) and **If I don't do it** (just once, again in 1 hour, every 30 min 3 times), and a preview of the notification with its Done button. The button names the result ("Use evening").
+
+**More options** (`AddMore.dc.html`):
+
+- **Colour and icon** (domain spec AP1): seven colour dots and a row of icons, with a live preview.
+- **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
+- **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
+- **Give me extra days:** none, 1 or 3 (grace).
+- **While paused** ("Waits for me", the default, or "Keeps its deadline"; domain spec L2b), shown only when the item waits until done.
+- A row to **Time of day and reminder**.
+- Minimum version (after v1) and any other setting from domain spec section 4.6 go here too, folded.
+
+Every detail screen ends with one button that returns to the sentence.
+
+**Typed schedules (Should):** parse only simple patterns ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily", "last day of the month", "15th of each month", "first Monday", "every year on 4 March"). Echo the result back as the sentence. If parsing fails, keep the quick picks. Never block saving.
+
+**Edit** uses the same screens, filled in.
+
+### 3.6 Presets (ASSUMED list; easy to edit in one file)
+
+A preset is data (domain spec PR1) and carries a colour and an icon (AP2). First run groups them as shown.
+
+| Preset                | Default schedule                        | Measure          | Colour | Icon   | First run |
+| --------------------- | --------------------------------------- | ---------------- | ------ | ------ | --------- |
+| Vitamins              | Daily, morning                          | check            | rose   | pill   | Health    |
+| Drink water           | Daily                                   | count, 8 glasses | blue   | drop   | Health    |
+| Read                  | Daily, evening                          | check            | green  | book   | Health    |
+| Go to the gym         | 3 times a week                          | check            | violet | gym    | Health    |
+| Walk                  | Daily                                   | check            | amber  | walk   |           |
+| Stretch               | Daily                                   | check            | teal   | heart  |           |
+| Water plants          | Every 3 days, from when last done       | check            | teal   | plant  | Home      |
+| Change bedsheets      | Every 2 weeks, from when last done      | check            | amber  | bed    | Home      |
+| Take out the trash    | Weekdays: user picks (default Mon, Thu) | check            | teal   | bin    | Home      |
+| Pay electricity bill  | Every month, fixed date                 | check            | coral  | home   | Home      |
+| Clean the fridge      | Every month, from when last done        | check            | blue   | home   |           |
+| Descale the kettle    | Every 2 months, from when last done     | check            | amber  | drop   |           |
+| Vacuum                | Every week                              | check            | violet | home   |           |
+| Clean the bathroom    | Every week                              | check            | blue   | drop   |           |
+| Clean the AC filter   | Every 3 months                          | check            | amber  | filter |           |
+| Water purifier filter | Every 6 months                          | check            | teal   | filter |           |
+| Wash the car          | Every 2 weeks                           | check            | blue   | car    |           |
+| Car service           | Every 12 months, fixed                  | check            | teal   | car    |           |
+| Renew insurance       | Every year, fixed date                  | check            | coral  | star   |           |
+| Renew a domain        | Every year, fixed date                  | check            | violet | star   |           |
+| Back up the phone     | Every month                             | check            | blue   | phone  |           |
+| Call a parent         | Once a week                             | check            | coral  | phone  | People    |
+| Birthdays             | Every year, fixed date                  | check            | rose   | gift   | People    |
+
+### 3.7 Display adapts automatically
 
 The rule is domain spec DV3. In plain words:
 
-| Item is                          | Status line and detail show           |
-| -------------------------------- | ------------------------------------- |
-| Frequent (daily, several a week) | Current and best streak, 4-week grid  |
-| Infrequent (monthly, yearly)     | "Next: Sun 23 Nov · last done 12 Oct" |
-| Usage-based                      | Distance or hours until due           |
-| Count                            | "3 of 8 glasses today"                |
-| Times in a period                | "2 of 3 this week"                    |
-| Rating (after v1)                | Today's rating and a trend            |
-| To avoid (after v1)              | Days since the last slip              |
-| No schedule                      | "Last: 4 days ago"                    |
-| Together (v0.2)                  | Adds the partner's progress           |
-| Shared (v0.3)                    | Adds "Done by Asha, Tue"              |
+| Item is                          | Tile line and item page show                       |
+| -------------------------------- | -------------------------------------------------- |
+| Frequent (daily, several a week) | Current and best streak, this month, 5-week calendar |
+| Infrequent (monthly, yearly)     | "Next: Sun 23 Nov · last done 12 Oct"              |
+| Waits until done (chore, task)   | "Due soon, Sat 30 May", "Waiting since Tue"; done-before list |
+| Usage-based                      | Distance or hours until due                        |
+| Count                            | "3 of 8 glasses" and a progress bar                |
+| Times in a period                | "1 of 3 this week"                                 |
+| Rating (after v1)                | Today's rating and a trend                         |
+| To avoid (after v1)              | Days since the last slip                           |
+| No schedule                      | "Last: 4 days ago"                                 |
+| Together (v0.2)                  | "14 of 24 with Sam"; the pair's progress           |
+| Shared (v0.3)                    | "Sam's turn", "Done by Sam"; who did it            |
 
 Schedule sentences: "Every 2 weeks on Sunday · next: Sun 23 Nov", "3 times a week · 2 of 3 done this week".
 
-### 3.6 You
+### 3.8 You
 
-Settings (notifications, default grace, week start, day start, and the user-level settings in domain spec 4.6), **Export** (all sources as JSON; a valid file even with zero items), the weekly review (domain spec DV6; after v1) and About. Nothing here is needed to start using the app.
+**You** (`YouTab.dc.html`):
 
-### 3.7 People (v0.2 and later)
+- **This week:** a bar per day (green when the day was complete, the accent for today), then three numbers: done, on time, best streak, and one encouraging line ("Back on track after a quiet Tuesday."). The full weekly review (domain spec DV6) comes after v1 and replaces this card.
+- **Your data:** **Save a backup** (export; the line says when the last one was saved), **Bring in a backup** (import), **Copy backup as text** (the fallback when saving a file does not work).
+- **App:** Settings, and About (version, how many things, works offline).
+
+Nothing here is needed to start using the app.
+
+**Settings** (`SettingsScreen.dc.html`). One line on top: "Most people never need these. Changes apply from now on; past days keep how they were judged." Then each choice as a card with a one-line explanation and chips: **Week starts on** (Monday, Sunday, Saturday), **My day ends at** (Midnight, 2 am, 4 am), **One-off things show up** (on the day, 3 days before, a week before), and **Reminders** (a switch, and the time used for things with no set time). Other user-level settings in domain spec 4.6 stay hidden unless the spec says to show them (for example the E4 bounds).
+
+**Bring in a backup** (`ImportScreen.dc.html`). One line: it adds what is new and changes nothing that is here. A large **Choose a backup file** button, or paste the text. After it: "Backup brought in", the date of the backup, and a plain report ("New things 2, Times done 57, Pauses 1. The rest was already here."), then **See Today**. A damaged, newer or non-Tend file gets a calm refusal: "That backup can't be read … Your data is exactly as it was."
+
+### 3.9 People (v0.2 and later)
 
 The user-facing wording when adding someone is **"We each do it"** (Together) and **"One of us does it"** (Shared). The words Together and Shared may appear in the People tab and on the item once set up, never during creation. "Who does it?" for shared items appears only after choosing it and defaults to Anyone.
 
-**Together flow:** item detail, "+ Add someone", sign in (if not already), choose "We each do it", set a monthly target for the pair (for example "24 sessions between us"), share the invite.
+**People tab** (`PeopleTab.dc.html`): invites waiting for an answer (with **Not now**, which tells the other person nothing, and **Look**), **Doing it together** items with a two-colour progress bar, **Shared** items with their state ("Done by Sam", "Your turn", "1 of 2"), a short **Lately** list ("Sam went to the gym"), and **Your people** with **Invite**. The tab shows a dot when something new arrives.
 
-- Shown on the item: your progress, the partner's progress, the pair's total against the target, and a **Cheer** button that sends a push.
+**+ Add someone** (`AddSomeone.dc.html`), from the item page, in four steps with a step indicator:
+
+1. **How do you want to share it?** "We each do it" or "One of us does it", each with a one-line description and examples.
+2. For "We each do it": the **monthly goal** for the pair (a stepper, suggested from both schedules; "changes start next month"), and **How to play it**: **Team up** (default; one shared total, cheers) or **Friendly race** (weekly rounds scored on how well each keeps their own target). For "One of us does it": **Who does it?** **Anyone** (usual), **Take turns**, **Both of us**, each with what it means for reminders.
+3. **Sign in to share** (skipped if signed in), with one line that the person's other things stay on the phone and private.
+4. **Invite them:** a link that works for 7 days, with "Only what you share here is visible to them", and **Share the invite**.
+
+**Together item** (`TogetherItem.dc.html`): a "Together with Sam" label, each person's schedule, the pair's total against the goal ("14 of 24 sessions") with a two-colour bar, each person's count, the days left, a pace line ("Ahead of pace"), this week side by side, and a note that the other person sees counts and the total, never notes. At the bottom a **Cheer** button (sends a push) beside the main button ("I went today").
+
 - Push goes out when the partner logs the habit or sends a cheer. It never announces a broken streak.
 - A target change applies from the next month. Either person can leave quietly; the other sees "left", not a failure.
 
-**Shared:** any member can mark done and it is done for everyone; history shows who did it. Reminders go to all members and clear by push when one marks done.
+**Shared item** (`SharedItem.dc.html`): a "Shared with Sam · take turns" label, whose turn it is (the person's card is outlined in the accent), what happens to reminders, a **Who did it** history with the split ("You 2 · Sam 3"), and **Done**, which says whose turn is next. Any member can mark done and it is done for everyone. Reminders go to all members (or the person whose turn it is) and clear by push when one marks done.
+
+**Invite, the other person's view** (`InviteAccept.dc.html`): who is inviting, the item, what "one of you does it" or "we each do it" means, a short list (how often, who does it, reminders, needs an account), that only completions are visible, then **Join** or **Not now**. After joining: both faces, "You and Priya share it now", and **See Today**.
 
 ## 4. Reminders (UX)
 
-- A reminder's notification has a **Done** action plus a tap target that opens the item.
+- A reminder's notification shows the item's name and schedule, a **Done** action and a snooze action ("In 1 hour"), plus a tap target that opens the item. The **When in the day** screen previews it.
 - The first reminder asks for notification permission, with a plain sentence explaining why.
 - Reminders and ignored notifications never create a failure (domain spec X6).
 
@@ -146,7 +235,9 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 - Friendly, calm and short. Celebrate completions and comebacks ("Back on track").
 - Never guilt-trip, and never announce broken streaks to anyone.
 - Dates are relative when close ("today", "tomorrow", "Tue") and absolute otherwise ("Sun 23 Nov").
-- Tend has its own calm visual identity: generous spacing and a Today that feels finished when done. Borrow patterns from other apps, not their looks.
+- Buttons say what will happen ("Pause until Mon 14 Dec", "Add "Gym"", "Start with 3 things"), not "OK" or "Confirm".
+- Backups are "Save a backup" and "Bring in a backup", never export or import.
+- Tend has its own colourful, calm identity (section 8): one-tap tiles that fill with colour, and a Today that feels finished when done. Borrow patterns from other apps, not their looks.
 
 | App                 | Take                                                                  |
 | ------------------- | --------------------------------------------------------------------- |
@@ -158,7 +249,7 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 | Finch               | Warmth for self-care                                                  |
 | HabitKit            | Year grid                                                             |
 
-Avoid guilt notifications, currencies, shops, lives, room-by-room setup and paywalled widgets.
+Avoid guilt notifications, currencies, shops, lives, room-by-room setup and paywalled widgets. Avoid a dark, neon "fitness tracker" feel (rejected in the redesign).
 
 ## 6. Off the phone (later)
 
@@ -173,6 +264,9 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 | Occurrence, period, cycle                | yes             | "today", "this week", "this month"           |
 | Entry, fact, void                        | yes             | "done", "undo"                               |
 | Activity, item profile, behaviour policy | yes             | the item's name; nothing                     |
+| Overdue                                  | yes             | "Waiting for you", "Waiting since Tue"       |
+| Grace                                    | yes             | "extra days"                                 |
+| Export, import                           | yes             | "Save a backup", "Bring in a backup"         |
 | `avoidLimit`, allowance                  | yes             | "2 left today"                               |
 | `unconfirmed`                            | yes             | "Not confirmed" (neutral, no colour alarm)   |
 | `partial`                                | yes             | "2 of 3"                                     |
@@ -180,3 +274,80 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 | Habit strength                           | partly          | "Strength 72%", shown only on frequent items |
 | Mode: just me, shared, together          | during creation | "We each do it", "One of us does it"         |
 | Overdue severity                         | yes             | order and visual weight only                 |
+
+## 8. Visual identity
+
+These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes.
+
+**Colour**
+
+| Token        | Value     | Use                                                        |
+| ------------ | --------- | ---------------------------------------------------------- |
+| paper        | `#F4F3EF` | screen background, tab bar                                 |
+| card         | `#FFFFFF` | tiles, cards, sheets                                       |
+| ink          | `#17181C` | text, main buttons, the Undo message                       |
+| secondary    | `#5F6068` | secondary text, inactive tabs, icons in lists              |
+| hairline     | `#E6E4DE` | dividers, empty ring and bars                              |
+| field        | `#F4F3EF` | chips, steppers and fields that sit on a card              |
+| accent       | `#D4462A` | the add button, the day ring, today in charts, key actions |
+| accent text  | `#B83C22` | highlighted words and links on light backgrounds           |
+| accent tint  | `#FFF1EC` | behind highlighted words; the waiting status card uses `#FFF1E2` |
+| undo action  | `#FFB59F` | "Undo" on the dark message                                 |
+| on           | `#18805A` | switches that are on                                       |
+
+**Item colours** (domain spec AP1). All seven are equally deep, so white text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it.
+
+| Key    | Value     |
+| ------ | --------- |
+| rose   | `#C2366B` |
+| blue   | `#2463D1` |
+| amber  | `#A35700` |
+| violet | `#6B48D1` |
+| green  | `#18805A` |
+| teal   | `#0F7385` |
+| coral  | `#C9452B` |
+
+**Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. Keys: `pill`, `drop`, `walk`, `gym`, `book`, `plant`, `phone`, `bed`, `bin`, `home`, `filter`, `car`, `gift`, `heart`, `star`, `run`, and `dot` (the fallback). The paths are in the design files.
+
+**Type:** Manrope only, weights 600, 700 and 800. Sizes: 30 (screen titles, 800), 22 to 26 (sheet and step titles, 800), 17 (main buttons, 800), 15 (body, names, group headers), 13 (secondary lines), 11 (tab labels). Big numbers (counts, streaks) are 26 to 44, weight 800.
+
+**Spacing:** 4, 8, 12, 16, 20, 24. Screen side padding 20; gaps between groups 24, inside groups 12.
+
+**Shape:** radius 20 for cards and tiles, 16 for inputs and main buttons, 12 for icon squares and small buttons, 28 for the top of bottom sheets, fully round for chips. Tiles are 124 px tall.
+
+**Elevation:** flat. Only the add button (a soft shadow) and floating menus have shadows; no glows.
+
+**Motion:** tap on a tile scales to 96%; done fills the colour in 250 ms and pops the tick with a slight overshoot; the Undo message slides up; folding groups and the ring animate. Respect Reduce Motion (design standard 5.6).
+
+**Touch targets:** 44 px or more.
+
+## 9. Design files
+
+Every screen in this document has a design file in [design/screens/](design/screens/): one `.dc.html` file per screen (HTML with a small script for the clickable parts) and `canvas.json`, the layout of the board they sit on. They were drawn on a Claude design canvas, "Tend redesign directions" (`https://claude.ai/artifact/MfQNR2TGqikRKjzqc8Q8A6`, private to the owner's account).
+
+| File                     | Screen                                           |
+| ------------------------ | ------------------------------------------------ |
+| `TodayRefined.dc.html`   | Today (3.1)                                      |
+| `TodayActions.dc.html`   | Long-press actions sheet and amount entry (3.2)  |
+| `LogDay.dc.html`         | I did it on another day (3.2)                    |
+| `PauseSheet.dc.html`     | Pause (3.2)                                      |
+| `TodayFirstRun.dc.html`  | First run (3.2)                                  |
+| `EverythingPage.dc.html` | Everything (3.3)                                 |
+| `ItemPage.dc.html`       | Item page, habit (3.4)                           |
+| `ItemChore.dc.html`      | Item page, chore, and archived (3.4)             |
+| `AddFlow.dc.html`        | Add, the sentence (3.5)                          |
+| `AddCustom.dc.html`      | Add › How often (3.5)                            |
+| `AddTime.dc.html`        | Add › When in the day and reminder (3.5)         |
+| `AddMore.dc.html`        | Add › More options (3.5)                         |
+| `YouTab.dc.html`         | You (3.8)                                        |
+| `SettingsScreen.dc.html` | Settings (3.8)                                   |
+| `ImportScreen.dc.html`   | Bring in a backup (3.8)                          |
+| `PeopleTab.dc.html`      | People (3.9)                                     |
+| `AddSomeone.dc.html`     | + Add someone (3.9)                              |
+| `TogetherItem.dc.html`   | Together item (3.9)                              |
+| `SharedItem.dc.html`     | Shared item (3.9)                                |
+| `InviteAccept.dc.html`   | Invite, the other person's view (3.9)            |
+| `TodaySocial.dc.html`    | Today with shared items, four tabs (3.1, 3.9)    |
+| `Main.dc.html`           | The first draft of Today, kept for comparison    |
+
+How to use and change them is in [design/README.md](design/README.md).

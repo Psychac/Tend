@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.7, 1 December 2026 (3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.8, 5 December 2026 (3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -111,6 +111,7 @@ Item {
   id
   structure       // simple | routine | goal; fixed at creation (U1)
   name, notes?, categoryId?, tags[]
+  colour, icon    // how it looks (AP1)
   timezone        // IANA zone, fixed at creation (T5)
   mode            // just_me | shared | together (12.1)
   members[]       // for shared items
@@ -123,6 +124,10 @@ profile           // derived: habit | task | chore | routine | goal (4.3)
 ```
 
 `structure` never changes. `profile` is derived from the current version and may change when a new version changes the schedule; history is not rewritten.
+
+- **[AP1]** Every item has a **colour** and an **icon**, which the person picks. `colour` is a key from a fixed palette (`rose`, `blue`, `amber`, `violet`, `green`, `teal`, `coral`) and `icon` is a key from a fixed icon set. Both are keys, not raw values, so a palette or icon redesign changes how every item looks without touching data. The keys and how they are drawn are in [tend-ux-spec.md](tend-ux-spec.md) section 8.
+- **[AP2]** A new item takes its colour and icon from its preset (PR1). With no preset, the icon comes from the closest matching preset name, falling back to a plain dot, and the colour is the palette key used least among the person's active items. The person can change either at any time.
+- **[AP3]** An unknown key (for example from a newer app's export) is kept as it is and drawn with the fallback (`teal`, the plain dot). It is never rewritten or refused.
 
 ### 4.2 Versions
 
@@ -142,7 +147,7 @@ ItemVersion {
 - **[V3a]** When the new schedule has longer, calendar-fixed periods (a week or month quota, or `Every` with an anchor) and its period around the default start began earlier, the new version starts at the end of that period instead, and the old schedule runs until then. Example: daily edited to "3 times a week" on Wednesday 25 Nov keeps the daily expectation through Sunday 29 Nov; the weekly quota starts Monday 30 Nov. No day is left without an expectation.
 - **[V4]** Entries store the unit they were recorded in. A unit change mid-history is a new track; amounts are never silently converted.
 
-Presentational data (name, notes, category, tags, reminders) is not versioned. Changing it never changes a past result.
+Presentational data (name, notes, colour, icon, category, tags, reminders) is not versioned. Changing it never changes a past result.
 
 ### 4.3 Profiles
 
@@ -744,7 +749,7 @@ Everything here is computed, never stored (X1).
 
 ### 11.2 Presets
 
-- **[PR1]** A **preset** is a bundle of defaults (name, schedule, measurement, the switches from U3, slots) selected by `presetId`. It is data, not code, and the add flow can fill a whole item from one line of text or one preset. Editing the item afterwards never changes the preset.
+- **[PR1]** A **preset** is a bundle of defaults (name, schedule, measurement, the switches from U3, slots, colour and icon) selected by `presetId`. It is data, not code, and the add flow can fill a whole item from one line of text or one preset. Editing the item afterwards never changes the preset.
 
 ### 11.3 Small wins, suggestions, grid and review
 
@@ -1023,6 +1028,7 @@ Rule IDs are stable; section numbers are not. Use this table to find a rule.
 | X      | Principles                                   | 2            |
 | A      | Layers                                       | 3.1          |
 | SP     | Scope boundaries                             | 3.2          |
+| AP     | Appearance: colour and icon                  | 4.1          |
 | V      | Versions                                     | 4.2          |
 | U      | Profile derivation                           | 4.3          |
 | L      | Lifecycle, pause, purge, events              | 4.4          |

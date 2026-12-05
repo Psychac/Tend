@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend shared item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.turn{transition:transform .35s cubic-bezier(.3,1.5,.5,1), opacity .2s}
+.cta{transition:background-color .2s ease, transform .2s ease}
+.cta:active{transform:scale(.97)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 0">
+    <a href="PeopleTab.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <button aria-label="More actions" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;color:#17181C;display:flex;align-items:center;justify-content:center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="width:52px;height:52px;border-radius:16px;background:#0F73851A;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0F7385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8 M12 13c0-4 3-7 7-7 0 4-3 7-7 7z M12 15c0-3-2-5-6-5 0 3 2 5 6 5z"></path></svg></span>
+        <span style="font-size:12px;font-weight:800;color:#0F7385;background:#0F73851A;border-radius:999px;padding:4px 10px">Shared with Sam · take turns</span>
+      </div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Water the plants</h1>
+      <div style="font-size:15px;font-weight:600;color:#5F6068">Every 3 days</div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:13px;font-weight:700;color:#5F6068">{{dueLine}}</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <sc-for list="{{members}}" as="m" hint-placeholder-count="2">
+          <div class="turn" style="flex:1;border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;background:{{m.bg}};border:2px solid {{m.border}};transform:{{m.scale}};box-sizing:border-box">
+            <span style="width:36px;height:36px;border-radius:50%;background:{{m.c}};color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">{{m.i}}</span>
+            <span style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:800">{{m.name}}</span><span style="font-size:12px;font-weight:700;color:{{m.subColor}}">{{m.sub}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.45">Only the person whose turn it is gets the reminder. If the other does it instead, that counts, and the turn moves on.</div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 16px 8px">
+        <div style="font-size:15px;font-weight:800">Who did it</div>
+        <div style="font-size:13px;font-weight:700;color:#5F6068">{{split}}</div>
+      </div>
+      <sc-for list="{{history}}" as="h" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #F1F0EC">
+          <span style="width:28px;height:28px;border-radius:50%;background:{{h.c}};color:#FFFFFF;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center">{{h.i}}</span>
+          <span style="flex:1;font-size:15px;font-weight:700">{{h.date}}</span>
+          <span style="font-size:13px;font-weight:600;color:#5F6068">{{h.note}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%)">
+    <button class="cta" onClick="{{toggle}}" style="width:100%;height:56px;border:0;border-radius:16px;background:{{ctaBg}};color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">{{ctaLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const ME = { name: 'You', i: 'ME', c: '#C9452B' };
+const SAM = { name: 'Sam', i: 'SA', c: '#2463D1' };
+const PAST = [['Tue 1 Dec', SAM, 'Sam’s turn'], ['Sat 28 Nov', ME, 'your turn'], ['Wed 25 Nov', SAM, 'did your turn'], ['Sun 22 Nov', SAM, 'Sam’s turn']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: false }; }
+  renderVals() {
+    const s = this.state;
+    const turn = s.done ? SAM : ME;
+    const member = (m) => {
+      const on = m === turn;
+      return { ...m, bg: on ? '#FFF1EC' : '#F4F3EF', border: on ? '#D4462A' : '#F4F3EF', scale: on ? 'scale(1)' : 'scale(.97)', sub: on ? (m === ME ? 'Your turn' : 'Their turn next') : (s.done && m === ME ? 'Done today' : 'Waiting'), subColor: on ? '#B83C22' : '#5F6068' };
+    };
+    const history = PAST.map((h) => ({ date: h[0], i: h[1].i, c: h[1].c, note: h[2] }));
+    if (s.done) history.unshift({ date: 'Today, Fri 4 Dec', i: 'ME', c: '#C9452B', note: 'your turn' });
+    return {
+      dueLine: s.done ? 'Done for both of you · next by Mon 7 Dec' : 'Due today',
+      members: [member(ME), member(SAM)],
+      split: s.done ? 'You 2 · Sam 3' : 'You 1 · Sam 3',
+      history,
+      toggle: () => this.setState({ done: !s.done }),
+      ctaLabel: s.done ? 'Done · Sam’s turn next · undo' : 'Done',
+      ctaBg: s.done ? '#0F7385' : '#17181C'
+    };
+  }
+}
+</script>
+</body>
+</html>

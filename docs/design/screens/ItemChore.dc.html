@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend chore item page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cta{transition:background-color .2s ease, transform .2s ease}
+.cta:active{transform:scale(.97)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 0">
+    <a href="EverythingPage.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <button onClick="{{toggleMenu}}" aria-label="More actions" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;color:#17181C;display:flex;align-items:center;justify-content:center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:18px;opacity:{{bodyOp}}">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="width:52px;height:52px;border-radius:16px;background:#A357001A;display:flex;align-items:center;justify-content:center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#A35700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z M4 10h16 M4 14h16"></path></svg>
+      </div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Change the air filter</h1>
+      <div style="font-size:15px;font-weight:600;color:#5F6068">Every 90 days, from when you last did it</div>
+    </div>
+
+    <div style="background:{{statusBg}};border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:22px;font-weight:800;color:{{statusInk}}">{{statusTitle}}</div>
+      <div style="font-size:14px;font-weight:600;color:{{statusSub}}">{{statusLine}}</div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <div style="padding:16px 16px 8px;font-size:15px;font-weight:800">Done before</div>
+      <sc-for list="{{history}}" as="h" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #F1F0EC">
+          <span style="width:24px;height:24px;border-radius:50%;background:#A35700;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+          <span style="flex:1;font-size:15px;font-weight:700">{{h.date}}</span>
+          <span style="font-size:13px;font-weight:600;color:#5F6068">{{h.note}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.5;padding:0 4px">Chores never count as missed and have no streak. Late is fine; the next one is set from the day you actually do it.</div>
+  </div>
+
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;top:62px;right:16px;width:230px;background:#FFFFFF;border-radius:20px;box-shadow:0 12px 40px rgba(23,24,28,.18);padding:6px;display:flex;flex-direction:column">
+      <sc-for list="{{menu}}" as="m" hint-placeholder-count="5">
+        <button onClick="{{m.tap}}" style="border:0;background:transparent;text-align:left;font:700 15px Manrope, sans-serif;color:{{m.color}};padding:0 12px;height:46px;border-radius:12px;cursor:pointer">{{m.label}}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%)">
+    <sc-if value="{{active}}" hint-placeholder-val="{{ true }}">
+      <button class="cta" onClick="{{toggleDone}}" style="width:100%;height:56px;border:0;border-radius:16px;background:{{ctaBg}};color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">{{ctaLabel}}</button>
+    </sc-if>
+    <sc-if value="{{archived}}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:14px;font-weight:700;color:#5F6068;text-align:center">Archived. It is off Today and Everything; its history is kept.</div>
+        <button class="cta" onClick="{{restore}}" style="width:100%;height:56px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">Bring it back</button>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: false, archived: false, menu: false }; }
+  renderVals() {
+    const s = this.state;
+    const close = (patch) => () => this.setState({ menu: false, ...(patch || {}) });
+    const history = [['Tue 1 Sep', '2 days late'], ['Tue 2 Jun', 'on time'], ['Sat 28 Feb', 'on time'], ['Fri 28 Nov 2025', 'first time']].map((h) => ({ date: h[0], note: h[1] }));
+    if (s.done) history.unshift({ date: 'Today, Fri 4 Dec', note: '3 days late' });
+    return {
+      statusBg: s.done ? '#A35700' : '#FFF1E2',
+      statusInk: s.done ? '#FFFFFF' : '#17181C',
+      statusSub: s.done ? 'rgba(255,255,255,.9)' : '#7A4300',
+      statusTitle: s.done ? 'Done today' : 'Waiting since Tue',
+      statusLine: s.done ? 'Next one by Thu 4 Mar' : 'Due Tue 1 Dec · last done Tue 1 Sep',
+      history,
+      ctaLabel: s.done ? 'Done today · tap to undo' : 'Done',
+      ctaBg: s.done ? '#A35700' : '#17181C',
+      toggleDone: () => this.setState({ done: !s.done }),
+      active: !s.archived,
+      archived: s.archived,
+      bodyOp: s.archived ? 0.6 : 1,
+      restore: () => this.setState({ archived: false }),
+      menuOpen: s.menu,
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      menu: [
+        { label: 'Edit', color: '#17181C', tap: close() },
+        { label: 'Pause', color: '#17181C', tap: close() },
+        { label: 'Log another day', color: '#17181C', tap: close() },
+        { label: 'Export', color: '#17181C', tap: close() },
+        { label: s.archived ? 'Bring it back' : 'Archive', color: s.archived ? '#17181C' : '#B3261E', tap: close({ archived: !s.archived }) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{transition:background-color .15s ease, color .15s ease, transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pick:active{transform:scale(.95)}
+.knob{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px">
+    <a href="YouTab.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="font-size:15px;font-weight:800">Settings</div>
+    <div style="width:44px"></div>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:8px 20px 40px;display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.45;padding:0 4px">Most people never need these. Changes apply from now on; past days keep how they were judged.</div>
+
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+      <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <div style="font-size:15px;font-weight:800">{{r.title}}</div>
+          <div style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.45">{{r.explain}}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3">
+            <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:0;height:40px;padding:0 14px;border-radius:999px;background:{{o.bg}};color:{{o.fg}};font:700 14px Manrope, sans-serif;cursor:pointer">{{o.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <button onClick="{{toggleNotif}}" role="switch" aria-checked="{{notif}}" style="border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:12px;padding:16px;text-align:left">
+        <span style="flex:1;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:15px;font-weight:800">Reminders</span>
+          <span style="font-size:13px;font-weight:600;color:#5F6068">{{notifSub}}</span>
+        </span>
+        <span style="width:52px;height:32px;border-radius:999px;background:{{switchBg}};display:flex;align-items:center;padding:3px;box-sizing:border-box">
+          <span class="knob" style="width:26px;height:26px;border-radius:50%;background:#FFFFFF;transform:{{knobX}}"></span></span>
+      </button>
+      <sc-if value="{{notif}}" hint-placeholder-val="{{ true }}">
+        <div style="border-top:1px solid #F1F0EC;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:13px;font-weight:600;color:#5F6068">For things with no set time, remind me at</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{remindAt}}" as="o" hint-placeholder-count="4">
+              <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:0;height:40px;padding:0 14px;border-radius:999px;background:{{o.bg}};color:{{o.fg}};font:700 14px Manrope, sans-serif;cursor:pointer">{{o.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const ROWS = [
+  ['week', 'Week starts on', 'For “3 times a week” and the week grids.', ['Monday', 'Sunday', 'Saturday']],
+  ['day', 'My day ends at', 'Up late? Things done before this still count for the day before.', ['Midnight', '2 am', '4 am']],
+  ['lead', 'One-off things show up', 'How early a “just once” thing appears on Today before its date.', ['On the day', '3 days before', 'A week before']]
+];
+const TIMES = ['8:00 am', '9:00 am', '12:00 pm', '6:00 pm'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { week: 0, day: 0, lead: 1, notif: true, at: 1 }; }
+  renderVals() {
+    const s = this.state;
+    const sel = (on) => ({ on, bg: on ? '#17181C' : '#F4F3EF', fg: on ? '#FFFFFF' : '#17181C' });
+    return {
+      rows: ROWS.map((r) => ({ title: r[1], explain: r[2], opts: r[3].map((o, i) => ({ label: o, ...sel(s[r[0]] === i), pick: () => this.setState({ [r[0]]: i }) })) })),
+      notif: s.notif,
+      toggleNotif: () => this.setState({ notif: !s.notif }),
+      notifSub: s.notif ? 'On. Each thing sets its own in More options.' : 'Off for everything. Today still shows what is due.',
+      switchBg: s.notif ? '#18805A' : '#D9D7D0',
+      knobX: s.notif ? 'translateX(20px)' : 'translateX(0)',
+      remindAt: TIMES.map((t, i) => ({ label: t, ...sel(s.at === i), pick: () => this.setState({ at: i }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

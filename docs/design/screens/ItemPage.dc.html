@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend item page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cell{transition:background-color .3s ease, transform .35s cubic-bezier(.3,1.7,.5,1)}
+.cta{transition:background-color .2s ease, transform .2s ease}
+.cta:active{transform:scale(.97)}
+.menu{transition:opacity .15s ease, transform .2s cubic-bezier(.3,1.3,.5,1)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 0">
+    <a href="TodayRefined.dc.html" aria-label="Back to Today" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <button onClick="{{toggleMenu}}" aria-label="More actions" style="width:44px;height:44px;border:0;background:transparent;border-radius:50%;cursor:pointer;color:#17181C;display:flex;align-items:center;justify-content:center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="width:52px;height:52px;border-radius:16px;background:#18805A1F;display:flex;align-items:center;justify-content:center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#18805A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M19 19v2H6"></path></svg>
+      </div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Read 20 minutes</h1>
+      <div style="font-size:15px;font-weight:600;color:#5F6068">Every evening · reminder at 9:30 pm</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px">
+      <div style="background:#18805A;color:#FFFFFF;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:26px;font-weight:800">{{streak}}</span><span style="font-size:12px;font-weight:700;opacity:.9">day streak</span></div>
+      <div style="background:#FFFFFF;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:26px;font-weight:800">21</span><span style="font-size:12px;font-weight:700;color:#5F6068">best streak</span></div>
+      <div style="background:#FFFFFF;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:26px;font-weight:800">{{monthPct}}</span><span style="font-size:12px;font-weight:700;color:#5F6068">this month</span></div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-size:15px;font-weight:800">November – December</div>
+        <div style="font-size:12px;font-weight:700;color:#5F6068">Tap a day to fix it</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7, minmax(0, 1fr));gap:6px">
+        <sc-for list="{{dows}}" as="d" hint-placeholder-count="7">
+          <div style="text-align:center;font-size:11px;font-weight:700;color:#5F6068">{{d}}</div>
+        </sc-for>
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="35">
+          <button class="cell" onClick="{{c.tap}}" aria-label="{{c.label}}" style="aspect-ratio:1;border:{{c.border}};border-radius:9px;background:{{c.bg}};color:{{c.fg}};font:700 11px Manrope, sans-serif;cursor:pointer;padding:0">{{c.n}}</button>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:14px;font-size:12px;font-weight:600;color:#5F6068">
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#18805A"></span>Done</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#E7E5DF"></span>Missed</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#FFFFFF;border:1px dashed #B8B6AE"></span>Paused</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:800;padding-left:4px">Coming up</div>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{next}}" as="d" hint-placeholder-count="5">
+          <div style="flex:1;background:#FFFFFF;border-radius:12px;padding:8px 0;display:flex;flex-direction:column;align-items:center">
+            <span style="font-size:11px;font-weight:700;color:#5F6068">{{d.a}}</span><span style="font-size:17px;font-weight:800">{{d.b}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="menu" style="position:absolute;top:62px;right:16px;width:230px;background:#FFFFFF;border-radius:16px;box-shadow:0 12px 40px rgba(23,24,28,.18);padding:6px;display:flex;flex-direction:column">
+      <sc-for list="{{menu}}" as="m" hint-placeholder-count="5">
+        <button onClick="{{m.tap}}" style="border:0;background:transparent;text-align:left;font:700 15px Manrope, sans-serif;color:{{m.color}};padding:0 12px;height:46px;border-radius:12px;cursor:pointer">{{m.label}}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%)">
+    <button class="cta" onClick="{{toggleToday}}" style="width:100%;height:56px;border:0;border-radius:16px;background:{{ctaBg}};color:{{ctaFg}};font:800 17px Manrope, sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{ctaLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// 5 weeks: Mon 2 Nov to Sun 6 Dec. 'd' done, 'm' missed, 'p' paused, 'f' future, 't' today.
+const PATTERN = 'ddmdddd' + 'ddppppd' + 'dddmddd' + 'mdddddd' + 'dddtfff';
+const FIRST = [2, 11];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { today: false, fixed: {}, menu: false }; }
+  renderVals() {
+    const s = this.state;
+    const cells = PATTERN.split('').map((k, i) => {
+      const date = new Date(2026, 10, 2 + i);
+      const n = date.getDate();
+      let kind = s.fixed[i] || k;
+      if (k === 't') kind = s.today ? 'd' : 't';
+      const style = {
+        d: ['0', '#18805A', '#FFFFFF'],
+        m: ['0', '#E7E5DF', '#5F6068'],
+        p: ['1px dashed #B8B6AE', '#FFFFFF', '#5F6068'],
+        f: ['0', 'transparent', '#B8B6AE'],
+        t: ['2px solid #18805A', '#FFFFFF', '#18805A']
+      }[kind];
+      return {
+        n,
+        border: style[0], bg: style[1], fg: style[2],
+        label: n + (date.getMonth() === 10 ? ' November' : ' December') + ', ' + ({ d: 'done', m: 'missed', p: 'paused', f: 'coming', t: 'today' }[kind]),
+        tap: () => {
+          if (k === 't') return this.setState({ today: !s.today });
+          if (k === 'm' || s.fixed[i]) this.setState({ fixed: { ...s.fixed, [i]: s.fixed[i] ? undefined : 'd' } });
+        }
+      };
+    });
+    const fixedCount = Object.values(s.fixed).filter(Boolean).length;
+    const decDone = 3 + (s.today ? 1 : 0);
+    const close = () => this.setState({ menu: false });
+    return {
+      dows: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+      cells,
+      streak: 12 + (s.today ? 1 : 0) + (s.fixed[21] ? 4 : 0),
+      monthPct: Math.round(((22 + fixedCount) / 26) * 100) + '%',
+      next: [['Today', '4'], ['Sat', '5'], ['Sun', '6'], ['Mon', '7'], ['Tue', '8']].map((d) => ({ a: d[0], b: d[1] })),
+      toggleToday: () => this.setState({ today: !s.today }),
+      ctaLabel: s.today ? 'Done today · tap to undo' : 'Done for today',
+      ctaBg: s.today ? '#18805A' : '#17181C',
+      ctaFg: '#FFFFFF',
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      menuOpen: s.menu,
+      menu: [
+        { label: 'Edit', color: '#17181C', tap: close },
+        { label: 'Pause', color: '#17181C', tap: close },
+        { label: 'Log another day', color: '#17181C', tap: close },
+        { label: 'Export', color: '#17181C', tap: close },
+        { label: 'Archive', color: '#B3261E', tap: close }
+      ],
+      decDone
+    };
+  }
+}
+</script>
+</body>
+</html>

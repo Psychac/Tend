@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend Today, refined</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tile{transition:background-color .25s ease, transform .15s ease}
+.tile:active{transform:scale(.96)}
+.tick{transition:background-color .2s ease, border-color .2s ease, transform .35s cubic-bezier(.3,1.6,.5,1)}
+.done .tick{transform:scale(1.1)}
+.ring{transition:stroke-dashoffset .6s cubic-bezier(.3,1.2,.5,1)}
+.bar{transition:width .4s ease}
+.toast{transition:transform .3s cubic-bezier(.3,1.3,.5,1), opacity .2s}
+.nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:24px 20px 112px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:13px;font-weight:600;color:#5F6068">Friday 4 December</div>
+        <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1">{{headline}}</h1>
+        <div style="font-size:15px;font-weight:600;color:#5F6068">{{subline}}</div>
+      </div>
+      <div style="position:relative;width:72px;height:72px;flex-shrink:0">
+        <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+          <circle cx="36" cy="36" r="30" fill="none" stroke="#E6E4DE" stroke-width="8"></circle>
+          <circle class="ring" cx="36" cy="36" r="30" fill="none" stroke="#D4462A" stroke-width="8" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 36 36)"></circle>
+        </svg>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800">{{doneCount}}<span style="font-size:13px;color:#5F6068">/{{total}}</span></div>
+      </div>
+    </div>
+
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <sc-if value="{{g.expanded}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;align-items:center;justify-content:space-between;min-height:24px">
+            <div style="font-size:15px;font-weight:800">{{g.name}}</div>
+            <div style="font-size:13px;font-weight:600;color:#5F6068">{{g.note}}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+            <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+              <button class="{{it.cls}}" onClick="{{it.tap}}" aria-label="{{it.label}}" style="border:0;font:inherit;text-align:left;box-sizing:border-box;cursor:pointer;border-radius:20px;padding:16px;height:124px;display:flex;flex-direction:column;justify-content:space-between;background:{{it.bg}};color:{{it.fg}}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%">
+                  <div style="width:36px;height:36px;border-radius:12px;background:{{it.chipBg}};display:flex;align-items:center;justify-content:center">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{it.iconColor}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg>
+                  </div>
+                  <div class="tick" style="width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2px solid {{it.tickBorder}};background:{{it.tickBg}};display:flex;align-items:center;justify-content:center">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{it.tickColor}}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;width:100%">
+                  <div class="nm" style="font-size:15px;font-weight:700;line-height:1.25">{{it.name}}</div>
+                  <sc-if value="{{it.isCount}}" hint-placeholder-val="{{ false }}">
+                    <div style="height:4px;border-radius:2px;background:{{it.trackBg}};overflow:hidden"><div class="bar" style="height:100%;width:{{it.pct}};background:{{it.barColor}}"></div></div>
+                  </sc-if>
+                  <div style="font-size:13px;font-weight:600;color:{{it.metaColor}}">{{it.meta}}</div>
+                </div>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{g.collapsed}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{g.expand}}" style="border:0;font:inherit;cursor:pointer;background:#FFFFFF;border-radius:20px;height:52px;padding:0 16px;display:flex;align-items:center;gap:12px;color:#17181C">
+            <span style="width:24px;height:24px;border-radius:50%;background:#17181C;display:flex;align-items:center;justify-content:center">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+            <span style="flex:1;text-align:left;font-size:15px;font-weight:700">{{g.name}}</span>
+            <span style="font-size:13px;font-weight:600;color:#5F6068">{{g.doneLine}}</span>
+          </button>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+
+  <div class="toast" role="status" style="position:absolute;left:20px;right:20px;bottom:100px;background:#17181C;color:#FFFFFF;border-radius:16px;padding:0 8px 0 16px;height:52px;display:flex;align-items:center;justify-content:space-between;transform:{{toastY}};opacity:{{toastOpacity}};pointer-events:{{toastPe}}">
+    <div style="font-size:15px;font-weight:700">{{toastText}}</div>
+    <button onClick="{{undo}}" style="border:0;background:transparent;color:#FFB59F;font:800 15px Manrope, sans-serif;height:44px;padding:0 12px;cursor:pointer">Undo</button>
+  </div>
+
+  <nav style="position:absolute;left:0;right:0;bottom:0;height:84px;background:#F4F3EF;border-top:1px solid #E6E4DE;display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;box-sizing:border-box">
+    <a href="#" aria-current="page" style="text-decoration:none;color:#17181C;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:800;min-width:64px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M8.5 12.5l2.5 2.5 4.5-5"></path></svg>Today</a>
+    <a href="EverythingPage.dc.html" style="text-decoration:none;color:#5F6068;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;min-width:64px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14 M5 12h14 M5 17h9"></path></svg>Everything</a>
+    <a href="YouTab.dc.html" style="text-decoration:none;color:#5F6068;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;min-width:64px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="4"></circle><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"></path></svg>You</a>
+  </nav>
+  <a href="AddFlow.dc.html" aria-label="Add something" style="position:absolute;right:20px;bottom:{{fabBottom}};width:56px;height:56px;border-radius:20px;background:#D4462A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 12px rgba(23,24,28,.16);transition:bottom .3s cubic-bezier(.3,1.3,.5,1)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"></path></svg></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// Seven item colours, all the same depth so white text passes 4.5:1 on each.
+const HUE = { rose: '#C2366B', blue: '#2463D1', amber: '#A35700', violet: '#6B48D1', green: '#18805A', teal: '#0F7385', coral: '#C9452B' };
+const ICONS = {
+  filter: 'M4 6h16v12H4z M4 10h16 M4 14h16',
+  pill: 'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M7 7l10 10',
+  drop: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+  walk: 'M13 3.5a1.8 1.8 0 1 0 .01 0 M9 21l3-7 3 3v4 M12 14l-1.2-5L15 11l2 3 M10.8 9L7 11',
+  gym: 'M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M19 19v2H6',
+  plant: 'M12 21v-8 M12 13c0-4 3-7 7-7 0 4-3 7-7 7z M12 15c0-3-2-5-6-5 0 3 2 5 6 5z',
+  phone: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2'
+};
+const START = [
+  { id: 'air', g: 'Waiting for you', name: 'Change the air filter', icon: 'filter', hue: 'amber', meta: 'Since Tue, no rush', target: 1, n: 0 },
+  { id: 'vit', g: 'Morning', name: 'Vitamins', icon: 'pill', hue: 'rose', meta: 'Every day', target: 1, n: 1 },
+  { id: 'wat', g: 'Morning', name: 'Drink water', icon: 'drop', hue: 'blue', unit: 'glasses', target: 8, n: 3 },
+  { id: 'dog', g: 'Morning', name: 'Walk the dog', icon: 'walk', hue: 'amber', meta: 'Every day', target: 1, n: 0 },
+  { id: 'gym', g: 'Afternoon', name: 'Gym', icon: 'gym', hue: 'violet', meta: '1 of 3 this week', target: 1, n: 0 },
+  { id: 'rd', g: 'Evening', name: 'Read 20 minutes', icon: 'book', hue: 'green', meta: '12-day streak', target: 1, n: 0 },
+  { id: 'pl', g: 'Evening', name: 'Water the plants', icon: 'plant', hue: 'teal', meta: 'Every 3 days', target: 1, n: 0 },
+  { id: 'mum', g: 'Anytime', name: 'Call Mum', icon: 'phone', hue: 'coral', meta: 'Once a week', target: 1, n: 0 }
+];
+const GROUPS = ['Waiting for you', 'Morning', 'Afternoon', 'Evening', 'Anytime'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { items: START.map((x) => ({ ...x })), open: {}, toast: null, prev: null }; }
+  tap(id) {
+    clearTimeout(this.t);
+    const prev = this.state.items;
+    let text = '';
+    const items = prev.map((x) => {
+      if (x.id !== id) return x;
+      if (x.n >= x.target) { text = x.name + ' not done'; return { ...x, n: 0 }; }
+      const n = x.n + 1;
+      text = x.target > 1 ? x.name + ', ' + n + ' of ' + x.target : x.name + ' done';
+      return { ...x, n };
+    });
+    this.setState({ items, toast: text, prev });
+    this.t = setTimeout(() => this.setState({ toast: null }), 4000);
+  }
+  renderVals() {
+    const s = this.state;
+    const isDone = (x) => x.n >= x.target;
+    const total = s.items.length;
+    const done = s.items.filter(isDone).length;
+    const left = total - done;
+    const groups = GROUPS.map((g) => {
+      const its = s.items.filter((x) => x.g === g);
+      const allDone = its.every(isDone);
+      const expanded = !allDone || !!s.open[g];
+      const leftHere = its.filter((x) => !isDone(x)).length;
+      return {
+        name: g,
+        expanded,
+        collapsed: !expanded,
+        note: allDone ? 'All done' : (g === 'Waiting for you' ? '' : leftHere + ' left'),
+        doneLine: its.length + ' done · Show',
+        expand: () => this.setState({ open: { ...s.open, [g]: true } }),
+        items: its.map((x) => {
+          const d = isDone(x);
+          const c = HUE[x.hue];
+          const count = x.target > 1;
+          return {
+            name: x.name,
+            label: (count && !d ? 'Add one to ' : (d ? 'Undo ' : 'Mark done: ')) + x.name,
+            cls: 'tile' + (d ? ' done' : ''),
+            bg: d ? c : '#FFFFFF',
+            fg: d ? '#FFFFFF' : '#17181C',
+            chipBg: d ? 'rgba(255,255,255,.2)' : c + '1A',
+            iconColor: d ? '#FFFFFF' : c,
+            icon: ICONS[x.icon],
+            tickBorder: d ? '#FFFFFF' : '#D9D7D0',
+            tickBg: d ? '#FFFFFF' : 'transparent',
+            tickColor: d ? c : 'transparent',
+            isCount: count,
+            pct: Math.round((x.n / x.target) * 100) + '%',
+            trackBg: d ? 'rgba(255,255,255,.3)' : '#EDEBE5',
+            barColor: d ? '#FFFFFF' : c,
+            meta: d ? 'Done' : (count ? x.n + ' of ' + x.target + ' ' + x.unit : x.meta),
+            metaColor: d ? 'rgba(255,255,255,.9)' : '#5F6068',
+            tap: () => this.tap(x.id)
+          };
+        })
+      };
+    }).filter((g) => g.items.length > 0);
+    return {
+      groups,
+      doneCount: done,
+      total,
+      ringOffset: 188.5 * (1 - done / total),
+      headline: left === 0 ? 'All done' : 'Today',
+      subline: left === 0 ? 'Nothing left. Enjoy the evening.' : (left === 1 ? '1 thing left' : left + ' things left'),
+      toastText: s.toast || '',
+      toastY: s.toast ? 'translateY(0)' : 'translateY(16px)',
+      toastOpacity: s.toast ? 1 : 0,
+      toastPe: s.toast ? 'auto' : 'none',
+      fabBottom: s.toast ? '164px' : '100px',
+      undo: () => { if (s.prev) { clearTimeout(this.t); this.setState({ items: s.prev, toast: null, prev: null }); } }
+    };
+  }
+}
+</script>
+</body>
+</html>

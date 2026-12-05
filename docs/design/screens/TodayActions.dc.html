@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend item actions sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{transition:background-color .15s ease, transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pick:active{transform:scale(.94)}
+.num{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden">
+  <div aria-hidden="true" style="padding:24px 20px;display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:30px;font-weight:800">Today</div>
+    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+      <div style="height:124px;border-radius:20px;background:#C2366B"></div>
+      <div style="height:124px;border-radius:20px;background:#FFFFFF"></div>
+      <div style="height:124px;border-radius:20px;background:#FFFFFF"></div>
+      <div style="height:124px;border-radius:20px;background:#FFFFFF"></div>
+    </div>
+  </div>
+  <div style="position:absolute;inset:0;background:rgba(23,24,28,.4)"></div>
+
+  <div role="dialog" aria-label="Drink water" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;padding:8px 20px 28px;display:flex;flex-direction:column;gap:16px">
+    <div style="width:40px;height:4px;border-radius:2px;background:#D9D7D0;align-self:center"></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:44px;height:44px;border-radius:12px;background:#2463D11A;display:flex;align-items:center;justify-content:center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2463D1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+        <div style="font-size:17px;font-weight:800">Drink water</div>
+        <div style="font-size:13px;font-weight:600;color:#5F6068">8 glasses a day · Morning</div>
+      </div>
+    </div>
+
+    <div style="background:#F4F3EF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <button onClick="{{minus}}" aria-label="One less" style="width:52px;height:52px;border-radius:16px;border:0;background:#FFFFFF;font:800 24px Manrope, sans-serif;cursor:pointer;color:#17181C">−</button>
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <div class="num" style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1">{{n}}</div>
+          <div style="font-size:13px;font-weight:700;color:#5F6068">of 8 glasses today</div>
+        </div>
+        <button onClick="{{plus}}" aria-label="One more" style="width:52px;height:52px;border-radius:16px;border:0;background:#FFFFFF;font:800 24px Manrope, sans-serif;cursor:pointer;color:#17181C">+</button>
+      </div>
+      <div style="height:6px;border-radius:3px;background:#E6E4DE;overflow:hidden"><div style="height:100%;width:{{pct}};background:#2463D1;transition:width .3s ease"></div></div>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{quick}}" as="q" hint-placeholder-count="3">
+          <button class="pick" onClick="{{q.tap}}" style="flex:1;height:40px;border:0;border-radius:999px;background:#FFFFFF;font:700 14px Manrope, sans-serif;cursor:pointer;color:#17181C">{{q.label}}</button>
+        </sc-for>
+      </div>
+      <sc-if value="{{tooMany}}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;font-weight:700;color:#9A4A00">That is more than 10,000. Check the number?</div>
+      </sc-if>
+      <button onClick="{{save}}" style="height:52px;border:0;border-radius:16px;background:#17181C;color:#FFFFFF;font:800 16px Manrope, sans-serif;cursor:pointer">{{saveLabel}}</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column">
+      <sc-for list="{{actions}}" as="a" hint-placeholder-count="5">
+        <a href="{{a.href}}" style="display:flex;align-items:center;gap:14px;min-height:52px;text-decoration:none;color:#17181C;border-bottom:1px solid #F1F0EC">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F6068" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg>
+          <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:700">{{a.label}}</span><span style="font-size:13px;font-weight:600;color:#5F6068">{{a.sub}}</span></span>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const ACTIONS = [
+  ['Skip today', 'It will not count against you', 'TodayRefined.dc.html', 'M5 12h11 M12 7l5 5-5 5 M20 5v14'],
+  ['I did it on another day', 'Log a past day', 'LogDay.dc.html', 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4'],
+  ['Pause', 'Away, ill, or taking a break', 'PauseSheet.dc.html', 'M9 5v14 M15 5v14'],
+  ['Edit', 'Name, schedule, options', 'AddFlow.dc.html', 'M4 20h4L19 9l-4-4L4 16z'],
+  ['Open', 'History and streak', 'ItemPage.dc.html', 'M9 5l7 7-7 7']
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { n: 3, saved: false }; }
+  renderVals() {
+    const s = this.state;
+    const set = (n) => this.setState({ n: Math.max(0, n), saved: false });
+    return {
+      n: s.n,
+      pct: Math.min(100, Math.round((s.n / 8) * 100)) + '%',
+      minus: () => set(s.n - 1),
+      plus: () => set(s.n + 1),
+      quick: [['+2', 2], ['+5', 5], ['Fill to 8', 0]].map((q) => ({ label: q[0], tap: () => set(q[1] ? s.n + q[1] : 8) })),
+      tooMany: s.n > 10000,
+      save: () => this.setState({ saved: true }),
+      saveLabel: s.saved ? 'Saved' : (s.n >= 8 ? 'Save · done for today' : 'Save ' + s.n + ' of 8'),
+      actions: ACTIONS.map((a) => ({ label: a[0], sub: a[1], href: a[2], icon: a[3] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

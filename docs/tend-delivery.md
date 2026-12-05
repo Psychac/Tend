@@ -171,11 +171,22 @@ How the spec was filled where it was silent (change any of these in one place):
 **Docs and repo**
 
 - Old web-app docs live in `docs/archive/web-pwa/`, marked superseded.
-- The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), fix list, plus `reference/` and `archive/`.
+- The docs set is now: product, domain spec, tech spec, UX spec, delivery (this file), fix list, plus `design/`, `reference/` and `archive/`.
 - Fix list from the 26 Nov review ([tend-fix-list.md](tend-fix-list.md)): all 20 bugs, 7 gaps, 8 smaller issues and 3 doc conflicts are fixed or decided, including the planner items (F9 to F11) that notifications depend on. The rules found with no test (sections 7 and 8) are tested or exempt with a reason. Only ST1 (category-level default settings) is open; the owner decided on 1 Dec 2026 that it waits.
 - `tool/check.sh` runs from the pre-push hook (`.githooks/pre-push`; install it in each clone with `sh tool/install_hooks.sh`).
+- **Redesign (4 to 5 Dec 2026).** The owner found the built app ugly and hard to follow. Three looks were drawn; the owner chose the "tiles" look (A, refined) and approved designs for every screen, People included. The specs now describe it: UX spec version 2 (screens, visual identity in section 8, design files in section 9), domain spec 3.8 (each item has a colour and an icon the person picks, AP1 to AP3), and tech spec TX67 plus the `colour` and `icon` columns. The design files are in `docs/design/screens/`, with a README on viewing, changing and building from them.
 
 ### Pending for v0.1
+
+**Rebuild the app in the new look (can be done here; next)**
+
+1. Domain and data: add `colour` and `icon` to the item (model, codecs, schema, export, import), defaults from presets (AP2), unknown keys kept (AP3); give the presets their colour and icon (UX spec 3.6). Replace the AP1 to AP3 exemptions with tests.
+2. `tokens.dart` and the theme from UX spec section 8: Manrope (replaces Fraunces and Figtree), the colours, type scale, spacing and radii.
+3. Shared widgets: tile, group header and folded group, bottom sheet, stepper, chips, Undo message, the floating add button, the four-tab bar.
+4. Screens, each against its design file: Today (tiles, folding groups, ring, first run, all done), the actions sheet with amount entry, log another day, pause, Everything (sections), item pages (habit with the 5-week calendar, chore, archived), Add (the sentence, How often, When in the day, More options with colour and icon), You, Settings, Bring in a backup.
+5. Run it in the browser (`flutter run -d web-server`) for the owner to look at.
+
+The People screens are designed but wait for v0.2.
 
 **Needs Android (do on the home PC)**
 
@@ -188,11 +199,8 @@ How the spec was filled where it was silent (change any of these in one place):
 **Can be done here (not started)**
 
 - Settings still to add: notifications (needs Android). Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
-- The Custom editor is stepper and chip controls, not the "tappable sentence". Decide whether to change it.
-- Recent 4-week grid is shown only for items with a streak and not for count progress. Check after real use.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
 - The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
-- Open these screens in a browser and look at them (tested, not seen): Settings, Import (file and paste), file export, log-for-another-day, pause, Just once, the Everything filters with Restore, item Export, "If you miss one" and "While paused", and amount entry messages.
 - The E4 amount bounds are user settings but the Settings screen does not show them. Add them if the defaults turn out to be wrong.
 
 **Process**

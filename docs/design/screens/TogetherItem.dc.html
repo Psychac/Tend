@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend together item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.seg{transition:width .5s cubic-bezier(.3,1.1,.5,1)}
+.cheer{transition:transform .35s cubic-bezier(.3,1.8,.5,1), background-color .2s}
+.cheer:active{transform:scale(.9)}
+.toast{transition:transform .3s cubic-bezier(.3,1.3,.5,1), opacity .2s}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 0">
+    <a href="PeopleTab.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <button aria-label="More actions" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;color:#17181C;display:flex;align-items:center;justify-content:center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="width:52px;height:52px;border-radius:16px;background:#6B48D11A;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6B48D1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12"></path></svg></span>
+        <span style="font-size:12px;font-weight:800;color:#6B48D1;background:#6B48D11A;border-radius:999px;padding:4px 10px">Together with Sam</span>
+      </div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Gym</h1>
+      <div style="font-size:15px;font-weight:600;color:#5F6068">You: 3 times a week · Sam: 2 times a week</div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-size:15px;font-weight:800">December, together</div>
+        <div style="font-size:13px;font-weight:700;color:#5F6068">27 days left</div>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1">{{total}}</span><span style="font-size:17px;font-weight:800;color:#5F6068">of 24 sessions</span></div>
+      <div style="height:12px;border-radius:6px;background:#EDEBE5;overflow:hidden;display:flex">
+        <div class="seg" style="width:{{meW}};background:#C9452B"></div><div class="seg" style="width:{{samW}};background:#2463D1"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px">
+        <div style="background:#F4F3EF;border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px">
+          <span style="width:32px;height:32px;border-radius:50%;background:#C9452B;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">ME</span>
+          <span style="display:flex;flex-direction:column"><span style="font-size:20px;font-weight:800">{{me}}</span><span style="font-size:12px;font-weight:700;color:#5F6068">you</span></span>
+        </div>
+        <div style="background:#F4F3EF;border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px">
+          <span style="width:32px;height:32px;border-radius:50%;background:#2463D1;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">SA</span>
+          <span style="display:flex;flex-direction:column"><span style="font-size:20px;font-weight:800">6</span><span style="font-size:12px;font-weight:700;color:#5F6068">Sam</span></span>
+        </div>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:#18805A">{{paceLine}}</div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <div style="padding:16px 16px 8px;font-size:15px;font-weight:800">This week</div>
+      <sc-for list="{{week}}" as="w" hint-placeholder-count="2">
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #F1F0EC">
+          <span style="width:28px;height:28px;border-radius:50%;background:{{w.c}};color:#FFFFFF;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center">{{w.who}}</span>
+          <span style="flex:1;display:flex;gap:6px">
+            <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7"><span style="flex:1;height:28px;border-radius:8px;background:{{d.bg}};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:{{d.fg}}">{{d.l}}</span></sc-for>
+          </span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="font-size:13px;font-weight:600;color:#5F6068;line-height:1.5;padding:0 4px">Sam sees your count and the total, never your notes. Either of you can leave quietly; each keeps their own history.</div>
+  </div>
+
+  <div class="toast" role="status" style="position:absolute;left:20px;right:20px;bottom:100px;background:#17181C;color:#FFFFFF;border-radius:16px;padding:0 16px;height:52px;display:flex;align-items:center;transform:{{toastY}};opacity:{{toastOp}}">
+    <div style="font-size:15px;font-weight:700">{{toastText}}</div>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%);display:flex;gap:8px">
+    <button class="cheer" onClick="{{cheer}}" aria-label="Cheer Sam on" style="width:56px;height:56px;border:0;border-radius:16px;background:{{cheerBg}};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{cheerFg}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11l3-7c1.5 0 2.5 1 2.5 2.5V9h4.5a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 16 19H7z M3 11h4v8H3z"></path></svg></button>
+    <button onClick="{{done}}" style="flex:1;height:56px;border:0;border-radius:16px;background:{{doneBg}};color:#FFFFFF;font:800 17px Manrope, sans-serif;cursor:pointer">{{doneLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { today: false, cheered: false, toast: null }; }
+  flash(t) { clearTimeout(this.t); this.setState({ toast: t }); this.t = setTimeout(() => this.setState({ toast: null }), 3000); }
+  renderVals() {
+    const s = this.state;
+    const me = 8 + (s.today ? 1 : 0);
+    const total = me + 6;
+    const mine = [1, 0, 1, 0, s.today ? 1 : 2, 0, 0];
+    const sam = [0, 1, 0, 1, 2, 0, 0];
+    const row = (arr, c) => arr.map((v, i) => ({ l: DAYS[i], bg: v === 1 ? c : v === 2 ? '#FFFFFF' : '#F4F3EF', fg: v === 1 ? '#FFFFFF' : '#5F6068' }));
+    return {
+      me, total,
+      meW: (me / 24) * 100 + '%',
+      samW: (6 / 24) * 100 + '%',
+      paceLine: total >= 14 ? 'Ahead of pace. On track for 24 by the 31st.' : 'Right on pace.',
+      week: [{ who: 'ME', c: '#C9452B', days: row(mine, '#C9452B') }, { who: 'SA', c: '#2463D1', days: row(sam, '#2463D1') }],
+      cheer: () => { if (!s.cheered) { this.setState({ cheered: true }); this.flash('Cheer sent to Sam'); } },
+      cheerBg: s.cheered ? '#2463D1' : '#FFFFFF',
+      cheerFg: s.cheered ? '#FFFFFF' : '#2463D1',
+      done: () => { this.setState({ today: !s.today }); if (!s.today) this.flash('Done. Sam will see 15 of 24.'); },
+      doneLabel: s.today ? 'Done today · tap to undo' : 'I went today',
+      doneBg: s.today ? '#6B48D1' : '#17181C',
+      toastText: s.toast || '',
+      toastY: s.toast ? 'translateY(0)' : 'translateY(16px)',
+      toastOp: s.toast ? 1 : 0
+    };
+  }
+}
+</script>
+</body>
+</html>

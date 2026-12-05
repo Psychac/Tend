@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend time of day and reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{transition:background-color .15s ease, color .15s ease, transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pick:active{transform:scale(.95)}
+.knob{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px">
+    <a href="AddFlow.dc.html" aria-label="Back" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#17181C">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="font-size:15px;font-weight:800">When in the day?</div>
+    <div style="width:44px"></div>
+  </div>
+
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:8px 20px 120px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:13px;font-weight:600;color:#5F6068;padding-left:4px">Pick one, or more for things you do twice a day</div>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+        <sc-for list="{{parts}}" as="p" hint-placeholder-count="4">
+          <button class="pick" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="border:2px solid {{p.border}};background:{{p.bg}};color:#17181C;border-radius:20px;padding:14px;min-height:76px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;cursor:pointer;font:inherit;text-align:left;box-sizing:border-box">
+            <span style="font-size:15px;font-weight:700">{{p.label}}</span>
+            <span style="font-size:13px;font-weight:600;color:#5F6068">{{p.sub}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px">
+        <div style="font-size:15px;font-weight:800">Specific times</div>
+        <button onClick="{{addTime}}" style="border:0;background:transparent;color:#B83C22;font:800 15px Manrope, sans-serif;height:44px;padding:0 4px;cursor:pointer">+ Add a time</button>
+      </div>
+      <sc-for list="{{times}}" as="t" hint-placeholder-count="2">
+        <div style="display:flex;align-items:center;gap:12px;padding:8px 16px;border-top:1px solid #F1F0EC">
+          <button onClick="{{t.earlier}}" aria-label="Earlier" style="width:44px;height:44px;border:0;border-radius:12px;background:#F4F3EF;font:800 18px Manrope, sans-serif;cursor:pointer;color:#17181C">−</button>
+          <div style="flex:1;text-align:center;font-size:24px;font-weight:800;letter-spacing:-.01em">{{t.label}}</div>
+          <button onClick="{{t.later}}" aria-label="Later" style="width:44px;height:44px;border:0;border-radius:12px;background:#F4F3EF;font:800 18px Manrope, sans-serif;cursor:pointer;color:#17181C">+</button>
+          <button onClick="{{t.remove}}" aria-label="Remove this time" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;color:#5F6068;display:flex;align-items:center;justify-content:center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"></path></svg></button>
+        </div>
+      </sc-for>
+      <sc-if value="{{noTimes}}" hint-placeholder-val="{{ false }}">
+        <div style="padding:0 16px 16px;font-size:13px;font-weight:600;color:#5F6068">None. A specific time replaces the part of day.</div>
+      </sc-if>
+    </div>
+
+    <div style="background:#FFFFFF;border-radius:20px;display:flex;flex-direction:column">
+      <button onClick="{{toggleRemind}}" role="switch" aria-checked="{{remind}}" style="border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:12px;padding:16px;text-align:left">
+        <span style="flex:1;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:15px;font-weight:800">Remind me</span>
+          <span style="font-size:13px;font-weight:600;color:#5F6068">{{remindSub}}</span>
+        </span>
+        <span style="width:52px;height:32px;border-radius:999px;background:{{switchBg}};display:flex;align-items:center;padding:3px;box-sizing:border-box">
+          <span class="knob" style="width:26px;height:26px;border-radius:50%;background:#FFFFFF;transform:{{knobX}}"></span></span>
+      </button>
+      <sc-if value="{{remind}}" hint-placeholder-val="{{ true }}">
+        <div style="border-top:1px solid #F1F0EC;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:13px;font-weight:600;color:#5F6068">When</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{offsets}}" as="o" hint-placeholder-count="3">
+              <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:0;height:40px;padding:0 14px;border-radius:999px;background:{{o.bg}};color:{{o.fg}};font:700 14px Manrope, sans-serif;cursor:pointer">{{o.label}}</button>
+            </sc-for>
+          </div>
+          <div style="font-size:13px;font-weight:600;color:#5F6068;padding-top:4px">If I don't do it</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{repeats}}" as="o" hint-placeholder-count="3">
+              <button class="pick" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="border:0;height:40px;padding:0 14px;border-radius:999px;background:{{o.bg}};color:{{o.fg}};font:700 14px Manrope, sans-serif;cursor:pointer">{{o.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="border-top:1px solid #F1F0EC;padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:13px;font-weight:600;color:#5F6068">It will look like this</div>
+          <div style="background:#F4F3EF;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="width:28px;height:28px;border-radius:8px;background:#D4462A;flex-shrink:0"></span>
+              <span style="flex:1;display:flex;flex-direction:column;gap:1px">
+                <span style="font-size:14px;font-weight:800">Water the plants</span>
+                <span style="font-size:13px;font-weight:600;color:#5F6068">{{previewLine}}</span>
+              </span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <span style="flex:1;height:36px;border-radius:12px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800">Done</span>
+              <span style="flex:1;height:36px;border-radius:12px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#5F6068">In 1 hour</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 20px 26px;background:linear-gradient(rgba(244,243,239,0), #F4F3EF 30%)">
+    <a href="AddFlow.dc.html" style="height:56px;border-radius:16px;background:#17181C;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;text-decoration:none">{{useLabel}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const PARTS = [['any', 'Anytime', 'No set time'], ['am', 'Morning', 'Before 12'], ['pm', 'Afternoon', '12 to 5'], ['eve', 'Evening', 'After 5']];
+const OFFS = ['At the time', '15 min before', '1 hour before', 'The day before'];
+const REPS = ['Just once', 'Again in 1 hour', 'Every 30 min, 3 times'];
+const fmt = (m) => { const h = Math.floor(m / 60); const mm = m % 60; const h12 = ((h + 11) % 12) + 1; return h12 + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { parts: ['eve'], times: [], remind: true, off: 0, rep: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const sel = (on) => ({ bg: on ? '#17181C' : '#F4F3EF', fg: on ? '#FFFFFF' : '#17181C', on });
+    const pickPart = (k) => {
+      if (k === 'any') return this.setState({ parts: ['any'], times: [] });
+      const cur = s.parts.filter((x) => x !== 'any');
+      const next = cur.indexOf(k) >= 0 ? cur.filter((x) => x !== k) : [...cur, k];
+      this.setState({ parts: next.length ? next : ['any'], times: [] });
+    };
+    const useTimes = s.times.length > 0;
+    const slotNames = useTimes ? s.times.map(fmt).join(' and ') : s.parts.map((k) => PARTS.find((p) => p[0] === k)[1].toLowerCase()).join(' and ');
+    const anytime = !useTimes && s.parts[0] === 'any';
+    return {
+      parts: PARTS.map((p) => {
+        const on = !useTimes && s.parts.indexOf(p[0]) >= 0;
+        return { label: p[1], sub: p[2], on, border: on ? '#17181C' : '#FFFFFF', bg: '#FFFFFF', pick: () => pickPart(p[0]) };
+      }),
+      times: s.times.map((m, i) => ({
+        label: fmt(m),
+        earlier: () => this.setState({ times: s.times.map((x, j) => (j === i ? (x + 1440 - 15) % 1440 : x)) }),
+        later: () => this.setState({ times: s.times.map((x, j) => (j === i ? (x + 15) % 1440 : x)) }),
+        remove: () => this.setState({ times: s.times.filter((x, j) => j !== i) })
+      })),
+      noTimes: !useTimes,
+      addTime: () => this.setState({ times: [...s.times, s.times.length ? 20 * 60 + 30 : 8 * 60] }),
+      remind: s.remind,
+      toggleRemind: () => this.setState({ remind: !s.remind }),
+      switchBg: s.remind ? '#18805A' : '#D9D7D0',
+      knobX: s.remind ? 'translateX(20px)' : 'translateX(0)',
+      remindSub: !s.remind ? 'Off. It still shows on Today.' : (anytime ? 'At 9:00 am (your default in Settings)' : 'For ' + slotNames),
+      offsets: OFFS.map((o, i) => ({ label: o, ...sel(i === s.off), pick: () => this.setState({ off: i }) })),
+      repeats: REPS.map((o, i) => ({ label: o, ...sel(i === s.rep), pick: () => this.setState({ rep: i }) })),
+      previewLine: s.off === 3 ? 'Tomorrow, every 3 days' : 'Every 3 days · ' + (useTimes ? fmt(s.times[0]) : (anytime ? '9:00 am' : '6:00 pm')),
+      useLabel: anytime ? 'Use anytime' : 'Use ' + slotNames
+    };
+  }
+}
+</script>
+</body>
+</html>

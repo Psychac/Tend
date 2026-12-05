@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tend Today with shared items</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tile{transition:background-color .25s ease, transform .15s ease}
+.tile:active{transform:scale(.96)}
+.toast{transition:transform .3s cubic-bezier(.3,1.3,.5,1), opacity .2s}
+.nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F3EF;font-family:Manrope, system-ui, sans-serif;color:#17181C;position:relative;overflow:hidden;display:flex;flex-direction:column">
+  <div class="scroll" style="flex:1;overflow-y:auto;padding:24px 20px 112px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:13px;font-weight:600;color:#5F6068">Tuesday 8 December</div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Today</h1>
+      <div style="font-size:15px;font-weight:600;color:#5F6068">{{left}}</div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:15px;font-weight:800">Evening</div>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+        <sc-for list="{{tiles}}" as="it" hint-placeholder-count="4">
+          <button class="tile" onClick="{{it.tap}}" aria-label="{{it.label}}" style="border:0;font:inherit;text-align:left;box-sizing:border-box;cursor:pointer;border-radius:20px;padding:16px;height:124px;display:flex;flex-direction:column;justify-content:space-between;background:{{it.bg}};color:{{it.fg}}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%">
+              <div style="width:36px;height:36px;border-radius:12px;background:{{it.chipBg}};display:flex;align-items:center;justify-content:center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{it.iconColor}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg>
+              </div>
+              <sc-if value="{{it.social}}" hint-placeholder-val="{{ false }}">
+                <span style="width:26px;height:26px;border-radius:50%;background:{{it.avatarBg}};color:#FFFFFF;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid {{it.avatarRing}};box-sizing:border-box">{{it.avatar}}</span>
+              </sc-if>
+              <sc-if value="{{it.solo}}" hint-placeholder-val="{{ true }}">
+                <span style="width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2px solid {{it.tickBorder}};background:{{it.tickBg}};display:flex;align-items:center;justify-content:center">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{it.tickColor}}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+              </sc-if>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;width:100%">
+              <div class="nm" style="font-size:15px;font-weight:700;line-height:1.25">{{it.name}}</div>
+              <div style="font-size:13px;font-weight:600;color:{{it.metaColor}}">{{it.meta}}</div>
+            </div>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" role="status" style="position:absolute;left:20px;right:20px;bottom:100px;background:#17181C;color:#FFFFFF;border-radius:16px;padding:0 8px 0 16px;height:52px;display:flex;align-items:center;justify-content:space-between;transform:{{toastY}};opacity:{{toastOp}};pointer-events:{{toastPe}}">
+    <div style="font-size:15px;font-weight:700">{{toastText}}</div>
+    <button onClick="{{undo}}" style="border:0;background:transparent;color:#FFB59F;font:800 15px Manrope, sans-serif;height:44px;padding:0 12px;cursor:pointer">Undo</button>
+  </div>
+
+  <nav style="position:absolute;left:0;right:0;bottom:0;height:84px;background:#F4F3EF;border-top:1px solid #E6E4DE;display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;box-sizing:border-box">
+    <a href="#" aria-current="page" style="text-decoration:none;color:#17181C;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:800;min-width:60px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M8.5 12.5l2.5 2.5 4.5-5"></path></svg>Today</a>
+    <a href="EverythingPage.dc.html" style="text-decoration:none;color:#5F6068;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;min-width:60px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14 M5 12h14 M5 17h9"></path></svg>Everything</a>
+    <a href="PeopleTab.dc.html" style="text-decoration:none;color:#5F6068;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;min-width:60px;min-height:44px;position:relative">
+      <span style="position:absolute;top:-2px;right:14px;width:8px;height:8px;border-radius:50%;background:#D4462A"></span>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"></circle><path d="M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5 M15.5 5.5a3.5 3.5 0 0 1 0 7 M17.5 14.8c1.7.6 3 2 3.5 4.2"></path></svg>People</a>
+    <a href="YouTab.dc.html" style="text-decoration:none;color:#5F6068;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;min-width:60px;min-height:44px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="4"></circle><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"></path></svg>You</a>
+  </nav>
+  <a href="AddFlow.dc.html" aria-label="Add something" style="position:absolute;right:20px;bottom:{{fabBottom}};width:56px;height:56px;border-radius:20px;background:#D4462A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 12px rgba(23,24,28,.16);transition:bottom .3s cubic-bezier(.3,1.3,.5,1)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"></path></svg></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const I = {
+  bin: 'M5 7h14 M9 7V4h6v3 M6 7l1 13h10l1-13',
+  gym: 'M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12',
+  plant: 'M12 21v-8 M12 13c0-4 3-7 7-7 0 4-3 7-7 7z M12 15c0-3-2-5-6-5 0 3 2 5 6 5z',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M19 19v2H6'
+};
+const START = [
+  { id: 'bin', name: 'Take out the bins', icon: 'bin', c: '#A35700', kind: 'shared', who: 'PR', whoC: '#0F7385', meta: 'With Priya · anyone', doneMeta: 'Done for both' },
+  { id: 'gym', name: 'Gym', icon: 'gym', c: '#6B48D1', kind: 'together', who: 'SA', whoC: '#2463D1', meta: '14 of 24 with Sam', doneMeta: '15 of 24 with Sam' },
+  { id: 'pl', name: 'Water the plants', icon: 'plant', c: '#0F7385', kind: 'shared', who: 'SA', whoC: '#2463D1', meta: 'Sam’s turn', doneMeta: 'You did Sam’s turn' },
+  { id: 'rd', name: 'Read 20 minutes', icon: 'book', c: '#18805A', kind: 'solo', meta: '12-day streak', doneMeta: 'Done' }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: {}, toast: null, prev: null }; }
+  tap(x) {
+    clearTimeout(this.t);
+    const was = !!this.state.done[x.id];
+    const msg = was ? x.name + ' not done' : x.kind === 'shared' ? x.name + ' done for you both' : x.kind === 'together' ? 'Gym done · Sam will see it' : x.name + ' done';
+    this.setState({ done: { ...this.state.done, [x.id]: !was }, toast: msg, prev: this.state.done });
+    this.t = setTimeout(() => this.setState({ toast: null }), 4000);
+  }
+  renderVals() {
+    const s = this.state;
+    const n = START.filter((x) => !s.done[x.id]).length;
+    return {
+      left: n ? n + (n === 1 ? ' thing left' : ' things left') : 'All done',
+      tiles: START.map((x) => {
+        const d = !!s.done[x.id];
+        return {
+          name: x.name, icon: I[x.icon], label: (d ? 'Undo ' : 'Mark done: ') + x.name,
+          bg: d ? x.c : '#FFFFFF', fg: d ? '#FFFFFF' : '#17181C',
+          chipBg: d ? 'rgba(255,255,255,.2)' : x.c + '1A', iconColor: d ? '#FFFFFF' : x.c,
+          social: x.kind !== 'solo', solo: x.kind === 'solo',
+          avatar: x.who, avatarBg: x.whoC, avatarRing: d ? '#FFFFFF' : '#FFFFFF',
+          tickBorder: d ? '#FFFFFF' : '#D9D7D0', tickBg: d ? '#FFFFFF' : 'transparent', tickColor: d ? x.c : 'transparent',
+          meta: d ? x.doneMeta : x.meta, metaColor: d ? 'rgba(255,255,255,.9)' : '#5F6068',
+          tap: () => this.tap(x)
+        };
+      }),
+      toastText: s.toast || '',
+      toastY: s.toast ? 'translateY(0)' : 'translateY(16px)',
+      toastOp: s.toast ? 1 : 0,
+      toastPe: s.toast ? 'auto' : 'none',
+      fabBottom: s.toast ? '164px' : '100px',
+      undo: () => { if (s.prev) { clearTimeout(this.t); this.setState({ done: s.prev, toast: null, prev: null }); } }
+    };
+  }
+}
+</script>
+</body>
+</html>

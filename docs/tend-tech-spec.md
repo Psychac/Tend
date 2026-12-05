@@ -8,7 +8,7 @@ The target technical design for Tend: constraints, stack, architecture, data mod
 
 Rules in this document have IDs (`[TX1]`) so they can be tested and cited. Domain rule IDs (`[E3]`, `[SY2]`) are cited, not restated. Decisions carry a status: **Decided**, **Assumed** (build it, keep it easy to change) or **Open**. All decisions are listed in section 15.
 
-Last updated: 19 Nov 2026.
+Last updated: 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in one tokens file following the design files).
 
 ---
 
@@ -81,6 +81,7 @@ packages/tend_engagement/  (later) optional gamification; reads entries only
 - [TX1] Dependencies point **inward only**. `tend_domain` imports nothing from Flutter, the database, the network or the platform. Its tests run with plain `dart test`.
 - [TX2] The domain defines the repository **interfaces** it needs (read definitions and entries, append entries); `tend_data` implements them. The app talks to repositories and use cases, never to SQL.
 - [TX3] `tend_engagement` is a separate package so layers 1 to 3 build without it (domain A1). It subscribes to entry events and derived results and never writes entries or definitions.
+- [TX67] **The look lives in one place.** Every colour, type size, spacing step, radius and duration the app uses comes from `app/lib/ui/tokens.dart`, which mirrors UX spec section 8. The palette keys and icon keys (domain AP1) map to drawn values only there. Screens follow the design files in `docs/design/screens/` (UX spec section 9); when a design file and a screen disagree, change the screen, or change the design file first and then the screen.
 
 ### 3.2 `tend_domain` modules
 
@@ -190,6 +191,8 @@ Types are shown as Postgres types on the server; on the client every id, date, i
 | `structure`     | text        | `simple`, `routine`, `goal`; fixed at creation (U1) |
 | `name`, `notes` | text        | metadata                                            |
 | `category_id`   | uuid null   |                                                     |
+| `colour`        | text        | palette key (domain AP1); unknown keys kept (AP3)   |
+| `icon`          | text        | icon key (domain AP1); unknown keys kept (AP3)      |
 | `timezone`      | text        | IANA name, fixed at creation (T5)                   |
 | `mode`          | text        | `just_me`, `shared`, `together` (12.1)              |
 | `created_by`    | uuid        | user id                                             |
