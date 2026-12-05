@@ -2,13 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import 'kit.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
-/// The user-level settings from domain spec 4.6 that the app reads today.
-/// They change the future only: days already recorded are never re-sorted
-/// (T2).
+/// Settings (UX spec 3.8, SettingsScreen.dc.html): the user-level settings
+/// from domain spec 4.6 that the spec shows. They change the future only:
+/// days already recorded are never re-sorted (T2).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -18,135 +19,144 @@ class SettingsScreen extends StatelessWidget {
     final t = context.type;
     final s = c.settings;
 
-    Widget chips<T>({
+    /// Chips for [values], plus the stored value if it is not one of them
+    /// (set before the list changed), so the current choice always shows.
+    Widget chips<T extends Comparable<dynamic>>({
       required String keyPrefix,
       required List<T> values,
       required T selected,
       required String Function(T) label,
       required void Function(T) onSelect,
-    }) => Wrap(
-      spacing: Space.x8,
-      runSpacing: Space.x4,
-      children: [
-        for (final v in values)
-          TendChip(
-            key: ValueKey('$keyPrefix-$v'),
-            label: label(v),
-            selected: v == selected,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onSelect(v);
-            },
-          ),
-      ],
+      bool sort = false,
+    }) {
+      final shown = [...values, if (!values.contains(selected)) selected];
+      if (sort) shown.sort();
+      return Wrap(
+        spacing: Space.x8,
+        runSpacing: Space.x8,
+        children: [
+          for (final v in shown)
+            TendChip(
+              key: ValueKey('$keyPrefix-$v'),
+              label: label(v),
+              selected: v == selected,
+              onCard: true,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onSelect(v);
+              },
+            ),
+        ],
+      );
+    }
+
+    Widget card(String title, String explain, Widget body) => Padding(
+      padding: const EdgeInsets.only(top: Space.x16),
+      child: TendCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(header: true, child: Text(title, style: t.headline)),
+            const SizedBox(height: 2),
+            Text(explain, style: t.subhead.copyWith(height: 1.45)),
+            const SizedBox(height: Space.x12),
+            body,
+          ],
+        ),
+      ),
     );
 
-    Widget section(String title, String help, Widget body) => Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.margin,
-        Space.x24,
-        Space.margin,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: t.headline),
-          const SizedBox(height: Space.x2),
-          Text(help, style: t.subhead),
-          const SizedBox(height: Space.x12),
-          body,
-        ],
-      ),
-    );
+    const weekNames = {
+      DateTime.monday: 'Monday',
+      DateTime.sunday: 'Sunday',
+      DateTime.saturday: 'Saturday',
+    };
 
     return Scaffold(
-      appBar: AppBar(title: Text('Settings', style: t.headline)),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).pop(),
+          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+        ),
+        centerTitle: true,
+        title: Text('Settings', style: t.headline),
+      ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: Space.x48),
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x8,
+          Space.margin,
+          Space.x40,
+        ),
         children: [
-          section(
-            'The week starts on',
-            'Used for “times a week” items. This week runs on until the new start, '
-                'so past weeks stay as they were.',
-            chips<int>(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+            child: Text(
+              'Most people never need these. Changes apply from now on; '
+              'past days keep how they were judged.',
+              style: t.subhead.copyWith(height: 1.45),
+            ),
+          ),
+          card(
+            'Week starts on',
+            'For “3 times a week” and the week grids.',
+            chips<num>(
               keyPrefix: 'week',
               values: const [
                 DateTime.monday,
-                DateTime.saturday,
                 DateTime.sunday,
+                DateTime.saturday,
               ],
               selected: s.weekStart,
-              label: (d) => const {
-                DateTime.monday: 'Monday',
-                DateTime.saturday: 'Saturday',
-                DateTime.sunday: 'Sunday',
-              }[d]!,
-              onSelect: (d) => c.saveSettings(s.copyWith(weekStart: d)),
+              label: (d) => weekNames[d] ?? '$d',
+              onSelect: (d) => c.saveSettings(s.copyWith(weekStart: d.toInt())),
             ),
           ),
-          section(
-            'The day starts at',
-            'If you stay up late, a later start keeps the small hours '
-                'on the day before.',
-            chips<int>(
+          card(
+            'My day ends at',
+            'Up late? Things done before this still count for the day '
+                'before.',
+            chips<num>(
               keyPrefix: 'daystart',
-              values: const [0, 3, 4, 5, 6],
+              values: const [0, 2, 4],
               selected: s.dayStartHour,
+              sort: true,
               label: (h) => h == 0 ? 'Midnight' : '$h am',
-              onSelect: (h) => c.saveSettings(s.copyWith(dayStartHour: h)),
+              onSelect: (h) =>
+                  c.saveSettings(s.copyWith(dayStartHour: h.toInt())),
             ),
           ),
-          section(
+          card(
             'One-off things show up',
-            'How long before the due date a one-off appears on Today.',
-            chips<int>(
+            'How early a “just once” thing appears on Today before its '
+                'date.',
+            chips<num>(
               keyPrefix: 'lead',
-              values: const [1, 3, 7, 14],
+              values: const [0, 3, 7],
               selected: s.oneOffLeadDays,
-              label: (d) => d == 1 ? '1 day before' : '$d days before',
-              onSelect: (d) => c.saveSettings(s.copyWith(oneOffLeadDays: d)),
+              sort: true,
+              label: (d) => switch (d) {
+                0 => 'On the day',
+                1 => 'A day before',
+                7 => 'A week before',
+                _ => '$d days before',
+              },
+              onSelect: (d) =>
+                  c.saveSettings(s.copyWith(oneOffLeadDays: d.toInt())),
             ),
           ),
-          section(
-            'Default reminder time',
-            'Used when a reminder needs a time and the item has none.',
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TendChip(
-                key: const ValueKey('reminder-time'),
-                icon: Icons.schedule,
-                label: slotLabel(s.defaultReminderTime),
-                onTap: () async {
-                  final parts = s.defaultReminderTime.split(':');
-                  final picked = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay(
-                      hour: int.parse(parts[0]),
-                      minute: int.parse(parts[1]),
-                    ),
-                  );
-                  if (picked == null) return;
-                  final hh = picked.hour.toString().padLeft(2, '0');
-                  final mm = picked.minute.toString().padLeft(2, '0');
-                  await c.saveSettings(
-                    s.copyWith(defaultReminderTime: '$hh:$mm'),
-                  );
-                },
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.margin,
-              Space.x32,
-              Space.margin,
-              0,
-            ),
-            child: Text(
-              'Changes apply from now on. Days you have already recorded '
-              'are never moved.',
-              style: t.subhead,
+          card(
+            'Reminders',
+            'For things with no set time, remind me at',
+            chips<String>(
+              keyPrefix: 'remind',
+              values: const ['08:00', '09:00', '12:00', '18:00'],
+              selected: s.defaultReminderTime,
+              sort: true,
+              label: slotLabel,
+              onSelect: (v) =>
+                  c.saveSettings(s.copyWith(defaultReminderTime: v)),
             ),
           ),
         ],

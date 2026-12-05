@@ -238,6 +238,18 @@ class TendController extends ChangeNotifier {
     settings: _settings,
   );
 
+  /// Today's tiles: everything due now, plus what was done today, shown
+  /// done in its part of the day (DV1, DV1a).
+  List<TodayRow> get todayTiles => buildToday(
+    items,
+    entries: entries,
+    today: today,
+    pauses: pauses,
+    overrides: _data.overrides,
+    settings: _settings,
+    includeDoneToday: true,
+  );
+
   /// Active items by next due, for Everything.
   List<ItemView> get everything => buildEverything(
     items,
@@ -656,6 +668,21 @@ class TendController extends ChangeNotifier {
     await _append(entries: [r.require]);
     return r.require;
   }
+
+  /// The entry that makes [item] done today, the one "tap to undo" takes
+  /// back (DV1a); null if it is not done today.
+  Entry? doneToday(Item item) => doneTodayEntry(_entriesOf(item), today);
+
+  /// Days in the last [days] on which a pause covered [item].
+  Set<LocalDate> pausedDays(Item item, {int days = 35}) => {
+    for (var i = 0; i < days; i++)
+      if (pauses.any(
+        (p) =>
+            (p.itemId == null || p.itemId == item.id) &&
+            p.covers(today.addDays(-i)),
+      ))
+        today.addDays(-i),
+  };
 
   /// Undo: retracts [entry] with a `void` entry. Nothing is deleted (E5).
   Future<void> undo(Entry entry) async {

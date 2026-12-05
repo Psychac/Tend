@@ -3,6 +3,8 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../state/controller.dart';
 import 'counting.dart';
+import 'kit.dart';
+import 'log_day_screen.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
@@ -134,7 +136,11 @@ class _AmountSheetState extends State<AmountSheet> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: Space.x16),
-            TendButton(label: 'Add', onPressed: _submit),
+            TendButton(
+              label: 'Add',
+              tone: TendButtonTone.ink,
+              onPressed: _submit,
+            ),
           ],
         ),
       ),
@@ -146,104 +152,157 @@ DateTime _asDateTime(LocalDate d) => DateTime(d.year, d.month, d.day);
 
 LocalDate _asLocalDate(DateTime d) => LocalDate(d.year, d.month, d.day);
 
-/// "I did it yesterday": asks for a day, then logs the item as done for the
-/// period that day falls in (FP1), so today's is untouched. Offers undo.
-Future<void> logEarlier(BuildContext context, ItemView view) async {
-  final c = TendScope.of(context);
-  final today = c.today;
-  final picked = await showDatePicker(
-    context: context,
-    helpText: 'Which day?',
-    initialDate: _asDateTime(today.addDays(-1)),
-    firstDate: _asDateTime(today.addDays(-60)),
-    lastDate: _asDateTime(today),
-  );
-  if (picked == null || !context.mounted) return;
-  final date = _asLocalDate(picked);
+/// "I did it on another day": opens the calendar of past days (UX 3.2,
+/// LogDay.dc.html). Logging counts for the period that day falls in (FP1),
+/// so today's is untouched.
+Future<void> logEarlier(BuildContext context, ItemView view) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LogDayScreen(itemId: view.item.id),
+      ),
+    );
 
-  num? amount;
-  if (countedTrack(view) != null) {
-    amount = await askAmount(context, view);
-    if (amount == null || amount <= 0 || !context.mounted) return;
-  }
-  final entry = await c.markDoneOn(view, date, amount: amount);
+/// Pause (UX 3.2, PauseSheet.dc.html): until a day or until the person
+/// resumes. No confirmation screen: it pauses and offers Undo. Either kind
+/// can be ended early with Resume (L4: an end only moves earlier).
+Future<void> pauseFlow(BuildContext context, Item item) async {
+  final c = TendScope.read(context);
+  final result = await showTendSheet<_PauseChoice>(
+    context,
+    builder: (_) => _PauseSheet(item: item, today: c.today),
+  );
+  if (result == null || !context.mounted) return;
+  final today = c.today;
+  await c.pause(item, until: result.until);
   if (!context.mounted) return;
-  if (entry == null) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(c.whyNotLoggedOn(view, date))));
-    return;
-  }
   showUndo(
     context,
-    'Logged ${view.item.name} for ${formatDate(date, today)}',
-    () => c.undo(entry),
+    result.until == null
+        ? '${item.name} paused'
+        : '${item.name} paused until ${formatDate(result.until!, today)}',
+    () => c.resume(item),
   );
 }
 
-/// Pause: until the person resumes, or until a day. Either can be ended
-/// early with Resume (spec L4: an end only moves earlier).
-Future<void> pauseFlow(BuildContext context, Item item) async {
-  final c = TendScope.of(context);
-  final choice = await showModalBottomSheet<String>(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: Space.x8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.margin,
-                Space.x4,
-                Space.margin,
-                Space.x8,
-              ),
-              child: Text('Pause ${item.name}', style: ctx.type.title2),
-            ),
-            ActionRow(
-              key: const ValueKey('pause-open'),
-              icon: Icons.pause_outlined,
-              title: 'Until I resume',
-              onTap: () => Navigator.pop(ctx, 'open'),
-            ),
-            ActionRow(
-              key: const ValueKey('pause-until'),
-              icon: Icons.event_outlined,
-              title: 'Until a day',
-              subtitle: 'Ends by itself, or resume sooner',
-              onTap: () => Navigator.pop(ctx, 'until'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (choice == null || !context.mounted) return;
-  final today = c.today;
-  if (choice == 'open') {
-    await c.pause(item);
-    if (context.mounted) {
-      showUndo(context, 'Paused ${item.name}', () => c.resume(item));
+class _PauseChoice {
+  const _PauseChoice(this.until);
+  final LocalDate? until;
+}
+
+class _PauseSheet extends StatefulWidget {
+  const _PauseSheet({required this.item, required this.today});
+  final Item item;
+  final LocalDate today;
+
+  @override
+  State<_PauseSheet> createState() => _PauseSheetState();
+}
+
+class _PauseSheetState extends State<_PauseSheet> {
+  bool _untilDay = true;
+  late final List<LocalDate> _quick = _quickDates(widget.today);
+  late LocalDate _end = _quick[1];
+
+  /// Next Monday, the Monday after, and the first Monday of next month.
+  static List<LocalDate> _quickDates(LocalDate today) {
+    LocalDate nextMonday(LocalDate from) {
+      var d = from.addDays(1);
+      while (d.weekday0 != 1) {
+        d = d.addDays(1);
+      }
+      return d;
     }
-    return;
+
+    final a = nextMonday(today);
+    final b = a.addDays(7);
+    final firstOfNext = today.month == 12
+        ? LocalDate(today.year + 1, 1, 1)
+        : LocalDate(today.year, today.month + 1, 1);
+    var c = firstOfNext;
+    while (c.weekday0 != 1) {
+      c = c.addDays(1);
+    }
+    return [a, b, if (c != a && c != b) c];
   }
-  final picked = await showDatePicker(
-    context: context,
-    helpText: 'Pause until',
-    initialDate: _asDateTime(today.addDays(7)),
-    firstDate: _asDateTime(today),
-    lastDate: _asDateTime(today.addDays(365)),
-  );
-  if (picked == null || !context.mounted) return;
-  final until = _asLocalDate(picked);
-  await c.pause(item, until: until);
-  if (!context.mounted) return;
-  showUndo(
-    context,
-    'Paused ${item.name} until ${formatDate(until, today)}',
-    () => c.resume(item),
-  );
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      helpText: 'Back on',
+      initialDate: _asDateTime(widget.today.addDays(7)),
+      firstDate: _asDateTime(widget.today),
+      lastDate: _asDateTime(widget.today.addDays(365)),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _end = _asLocalDate(picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final today = widget.today;
+    final custom = !_quick.contains(_end);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Pause ${widget.item.name}', style: t.title2),
+        ),
+        const SizedBox(height: Space.x4),
+        Text(
+          'While paused it leaves Today, sends no reminders, and nothing '
+          'counts as missed. Your streak waits.',
+          style: t.subhead.copyWith(fontSize: 14),
+        ),
+        const SizedBox(height: Space.x16),
+        RadioCard(
+          key: const ValueKey('pause-until'),
+          label: 'Until a day',
+          subtitle: 'It comes back on its own',
+          selected: _untilDay,
+          onTap: () => setState(() => _untilDay = true),
+        ),
+        const SizedBox(height: Space.x8),
+        RadioCard(
+          key: const ValueKey('pause-open'),
+          label: 'Until I resume',
+          subtitle: 'Stays paused until you tap Resume',
+          selected: !_untilDay,
+          onTap: () => setState(() => _untilDay = false),
+        ),
+        if (_untilDay) ...[
+          const SizedBox(height: Space.x16),
+          Text('Back on', style: t.subhead),
+          const SizedBox(height: Space.x8),
+          Wrap(
+            spacing: Space.x8,
+            children: [
+              for (final d in _quick)
+                TendChip(
+                  label: formatDate(d, today),
+                  selected: d == _end,
+                  onTap: () => setState(() => _end = d),
+                ),
+              TendChip(
+                key: const ValueKey('pause-pick'),
+                label: custom ? formatDate(_end, today) : 'Pick a date…',
+                selected: custom,
+                dashed: !custom,
+                onTap: _pickDate,
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: Space.x16),
+        TendButton(
+          key: const ValueKey('pause-confirm'),
+          tone: TendButtonTone.ink,
+          label: _untilDay ? 'Pause until ${formatDate(_end, today)}' : 'Pause',
+          onPressed: () =>
+              Navigator.pop(context, _PauseChoice(_untilDay ? _end : null)),
+        ),
+      ],
+    );
+  }
 }

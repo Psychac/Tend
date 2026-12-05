@@ -244,6 +244,12 @@ enum UiIcon {
   tick('M5 12.5l4.5 4.5L19 7.5'),
   skip('M5 12h11 M12 7l5 5-5 5 M20 5v14'),
   calendar('M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4'),
+  pause('M9 5v14 M15 5v14'),
+  edit('M4 20h4L19 9l-4-4L4 16z'),
+  open('M9 5l7 7-7 7'),
+  back('M15 5l-7 7 7 7'),
+  search('M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0 M16 16l4 4'),
+  down('M6 9l6 6 6-6'),
   chevron('M9 6l6 6-6 6'),
   close('M6 6l12 12 M18 6L6 18');
 

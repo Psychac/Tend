@@ -15,6 +15,11 @@ import 'you_screen.dart';
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
+  /// Moves to tab [index] (0 Today, 1 Everything, 2 You) from a screen
+  /// inside the shell.
+  static void selectTab(BuildContext context, int index) =>
+      context.findAncestorStateOfType<_ShellState>()?._select(index);
+
   @override
   State<Shell> createState() => _ShellState();
 }

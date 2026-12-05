@@ -184,7 +184,7 @@ How the spec was filled where it was silent (change any of these in one place):
    - The model, codecs, schema, export and reference vectors carry both keys.
    - Presets set the defaults (AP2), and unknown keys are kept (AP3).
    - All 23 presets have a colour and an icon. Three are new: Vitamins, Call a parent and Birthdays.
-   - The controller's add and edit take a colour and an icon; the screens do not offer the picker yet (step 4).
+   - The controller's add and edit take a colour and an icon; More options offers the picker (step 4).
    - The AP1 to AP3 exemptions are now tests (`appearance_test.dart`).
 2. ~~`tokens.dart` and the theme from UX spec section 8.~~ **Done 5 Dec 2026.**
    - Manrope replaces Fraunces and Figtree. The colours, type scale, spacing, radii and motion values are in place.
@@ -196,7 +196,17 @@ How the spec was filled where it was silent (change any of these in one place):
    - Restyled in `widgets.dart`: main button, chip (with the dashed "Custom…" kind), screen title, group label and row line. The Undo message is restyled through the theme.
    - The shell already uses the new tab bar and add button.
    - `kit_test.dart` covers them.
-4. Screens, each against its design file: Today (tiles, folding groups, ring, first run, all done), the actions sheet with amount entry, log another day, pause, Everything (sections), item pages (habit with the 5-week calendar, chore, archived), Add (the sentence, How often, When in the day, More options with colour and icon), You, Settings, Bring in a backup.
+4. ~~Screens, each against its design file.~~ **Done 5 Dec 2026.**
+   - Today: tiles in folding groups with the day ring, first run, all done, and a paused line. Tapping a done tile undoes it. A long press opens the actions sheet, which has amount entry, skip, log another day, pause, edit and open.
+   - Log another day is its own screen (a 60-day calendar), and pause is a sheet with quick dates.
+   - Everything has sections and search; "Add it" appears when a search finds nothing.
+   - Item pages: habit (streak numbers and the 5-week calendar), chore (status, done before), and archived. Edit, pause, log another day, export and archive are in the ⋯ menu.
+   - Add reads as one sentence with tappable words. How often has six kinds. More options has colour and icon, how it is counted (just done, count, amount or time), if you miss one, extra days, and while paused.
+   - You (with This week), Settings and Bring in a backup. Backup files are now named `tend-backup-<date>.json`.
+   - Domain spec 3.9 adds DV1a: a thing done today stays on Today as a done tile, as the UX spec and designs show. It is tested in `views_test.dart`.
+   - Left out or changed, to match the specs: swipe on Today rows (in neither the spec nor the designs); the "Just log" kind in How often (not one of the spec's six kinds); and the old 3, 5 and 6 am day starts and 14-day one-off lead (the spec lists midnight, 2 am and 4 am, and on the day, 3 days or a week). A value saved earlier still shows as its own chip.
+   - Not built yet: the When in the day screen (`AddTime.dc.html`) and the Reminders switch need notifications (Android), so time of day stays as chips with a time picker for specific times. "Last saved" on Save a backup needs the app to record when a backup was saved; nothing stores that yet.
+   - "This month" on the item page and the This week numbers on You are worked out in the app. The domain has no rule for them, and the weekly review (DV6) replaces This week after v1.
 5. Run it in the browser (`flutter run -d web-server`) for the owner to look at.
 
 The People screens are designed but wait for v0.2.

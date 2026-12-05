@@ -17,6 +17,14 @@ class TendScope extends InheritedNotifier<TendController> {
 
   static TendController of(BuildContext context) => _scope(context).notifier!;
 
+  /// The controller without rebuilding on its changes: for callbacks and
+  /// initState.
+  static TendController read(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<TendScope>();
+    assert(scope != null, 'No TendScope above this widget');
+    return scope!.notifier!;
+  }
+
   static TendFiles filesOf(BuildContext context) => _scope(context).files;
 
   static TendScope _scope(BuildContext context) {

@@ -169,7 +169,8 @@ class ItemTile extends StatelessWidget {
       child: AnimatedContainer(
         duration: fill,
         curve: Curves.easeOut,
-        height: Dim.tile,
+        // At least 124; grows with large text instead of clipping.
+        constraints: const BoxConstraints(minHeight: Dim.tile),
         padding: const EdgeInsets.all(Space.x16),
         decoration: BoxDecoration(
           color: done ? hue : c.card,
@@ -179,6 +180,7 @@ class ItemTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,15 +277,28 @@ class TileGrid extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final w = (box.maxWidth - Space.inGroup) / 2;
-      return Wrap(
-        spacing: Space.inGroup,
-        runSpacing: Space.inGroup,
-        children: [for (final c in children) SizedBox(width: w, child: c)],
-      );
-    },
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: Space.inGroup),
+        // A pair shares one height, the taller of the two.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: children[i]),
+              const SizedBox(width: Space.inGroup),
+              Expanded(
+                child: i + 1 < children.length
+                    ? children[i + 1]
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
   );
 }
 
@@ -681,6 +696,84 @@ class SheetRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One choice of a few (PauseSheet.dc.html): a white card with a radio dot,
+/// a label and a line under it; the picked one has an ink border.
+class RadioCard extends StatelessWidget {
+  const RadioCard({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final String label;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.type;
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: AnimatedContainer(
+          duration: Fade.state,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: Corner.radius(Corner.md),
+            border: Border.all(color: selected ? c.ink : c.track, width: 2),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.ink : c.dashed,
+                    width: 2,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: AnimatedContainer(
+                  duration: Fade.state,
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? c.ink : Colors.transparent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.x12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: t.headline),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!, style: t.subhead),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

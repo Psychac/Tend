@@ -446,6 +446,90 @@ void main() {
       expect(rows.map((r) => r.view.item.name), ['A']);
     });
 
+    group('done today stays (DV1a)', () {
+      List<TodayRow> withDone(List<Item> items, List<Entry> entries) =>
+          buildToday(
+            items,
+            entries: entries,
+            today: d('2026-11-16'),
+            includeDoneToday: true,
+          );
+
+      test('DV1a a thing done today comes back as a done row', () {
+        final a = item(daily(), name: 'A');
+        final b = item(daily(), name: 'B');
+        final done = en(b, EntryOp.complete);
+        final rows = withDone([a, b], [done]);
+        expect(rows.map((r) => (r.view.item.name, r.isDone)), [
+          ('A', false),
+          ('B', true),
+        ]);
+        expect(rows.last.doneEntry?.id, done.id);
+      });
+
+      test('DV1a the done row sits in its part of the day', () {
+        final m = item(
+          Schedule(
+            Every(1, EveryUnit.day, d('2026-11-01')),
+            slots: ['evening'],
+          ),
+        );
+        final rows = withDone([m], [en(m, EntryOp.complete)]);
+        expect(rows.single.group, TodayGroup.evening);
+      });
+
+      test('DV1a undone, logged for another day, or off: no done row', () {
+        final a = item(daily(), name: 'A');
+        final b = item(daily(), name: 'B');
+        final c = item(daily(), name: 'C');
+        final undone = en(a, EntryOp.complete);
+        final voiding = Entry(
+          id: 'void-1',
+          userId: 'u',
+          deviceId: 'd',
+          itemId: a.id,
+          op: EntryOp.void_,
+          voids: undone.id,
+          occurredOn: d('2026-11-16'),
+          recordedAt: t0.add(const Duration(days: 30)),
+          tz: 'UTC',
+          idempotencyKey: 'kv1',
+        );
+        final rows = withDone(
+          [a, b, c],
+          [
+            undone,
+            voiding,
+            en(b, EntryOp.complete, on: '2026-11-15'),
+            en(b, EntryOp.complete),
+            en(c, EntryOp.skip),
+          ],
+        );
+        expect(rows.map((r) => (r.view.item.name, r.isDone)), [
+          ('A', false),
+          ('B', true),
+        ]);
+      });
+
+      test('DV1a a count still under target is a row to do, not done', () {
+        final w = item(daily(), tracks: [count(8)]);
+        final rows = withDone([w], [en(w, EntryOp.add, amount: 3)]);
+        expect(rows.single.isDone, isFalse);
+      });
+
+      test('DV1a off by default, so DV1 is unchanged', () {
+        final a = item(daily());
+        expect(
+          buildToday(
+            [a],
+            entries: [en(a, EntryOp.complete)],
+            today: d('2026-11-16'),
+          ),
+          isEmpty,
+        );
+      });
+    });
+
     test('DV1 an empty list means all done for today', () {
       final a = item(daily());
       expect(

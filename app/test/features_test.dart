@@ -357,7 +357,7 @@ void main() {
       await openYou(tester);
       await tester.tap(find.byKey(const ValueKey('settings')));
       await tester.pumpAndSettle();
-      expect(find.text('The week starts on'), findsOneWidget);
+      expect(find.text('Week starts on'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('week-7')));
       await tester.pumpAndSettle();
@@ -370,6 +370,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('lead-3')));
       await tester.pumpAndSettle();
       expect(c.settings.oneOffLeadDays, 3);
+    });
+
+    testWidgets('You: this week shows what was done', (tester) async {
+      final c = await pumpApp(tester);
+      final walk = await c.addFromPreset(preset('walk'));
+      await c.markDone(c.viewFor(walk));
+      await openYou(tester);
+      expect(find.byKey(const ValueKey('this-week')), findsOneWidget);
+      expect(find.text('Today is done.'), findsOneWidget);
     });
 
     testWidgets('Import: paste an export and see what was added', (
@@ -388,10 +397,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-go')));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Added 1 thing and 1 time done.'),
-        findsOneWidget,
-      );
+      expect(find.text('New things'), findsOneWidget);
+      expect(find.text('Times done'), findsOneWidget);
+      expect(find.text('1'), findsNWidgets(2));
       expect(
         find.textContaining('1 entry'),
         findsNothing,
@@ -399,6 +407,12 @@ void main() {
       expect(c.items.single.name, 'Go to the gym');
 
       // Again: nothing new.
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('import')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('import-field')), text);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-go')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Nothing new'), findsOneWidget);
@@ -411,8 +425,8 @@ void main() {
       await openYou(tester);
       await tester.tap(find.byKey(const ValueKey('export')));
       await tester.pumpAndSettle();
-      expect(files.saved.keys.single, 'tend-export-2026-11-17.json');
-      expect(find.text('Saved tend-export-2026-11-17.json'), findsOneWidget);
+      expect(files.saved.keys.single, 'tend-backup-2026-11-17.json');
+      expect(find.text('Saved tend-backup-2026-11-17.json'), findsOneWidget);
 
       final other = await make();
       final r = await other.importText(files.saved.values.single);
@@ -448,8 +462,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-file')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Added 1 thing'), findsOneWidget);
+      expect(find.text('New things'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
       expect(c.items.single.name, 'Go to the gym');
+
+      // See Today goes back to the Today tab.
+      await tester.tap(find.byKey(const ValueKey('see-today')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('this-week')), findsNothing);
+      expect(find.text('Go to the gym'), findsOneWidget);
     });
 
     testWidgets('Import: an unreadable or wrong file changes nothing', (
@@ -467,6 +488,8 @@ void main() {
       files
         ..failWith = null
         ..toPick = '{"hello": 1}';
+      await tester.tap(find.byKey(const ValueKey('import-retry')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-file')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('import-result')), findsOneWidget);
@@ -500,11 +523,15 @@ void main() {
       await tester.pumpAndSettle();
 
       await openDetail(tester, item);
-      await tester.ensureVisible(find.byKey(const ValueKey('log-earlier')));
-      await tester.tap(find.byKey(const ValueKey('log-earlier')));
+      await tester.tap(find.byKey(const ValueKey('item-menu')));
       await tester.pumpAndSettle();
-      // The picker opens on yesterday; accept it.
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.byKey(const ValueKey('menu-earlier')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a day'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('log-day-2026-11-17')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('It counts for yesterday'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('log-save')));
       await tester.pumpAndSettle();
       expect(c.entries.single.occurredOn, d('2026-11-17'));
       expect(find.textContaining('Logged Walk for yesterday'), findsOneWidget);
@@ -520,7 +547,7 @@ void main() {
       final c = await pumpApp(tester);
       await c.addFromPreset(preset('walk'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('More'));
+      await tester.longPress(find.text('Walk'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('action-earlier')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('action-edit')));
@@ -538,12 +565,17 @@ void main() {
       await tester.pumpAndSettle();
 
       await openDetail(tester, item);
-      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
-      await tester.tap(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.byKey(const ValueKey('item-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu-pause')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pause-until')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pause-pick')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('OK')); // a week from today
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pause-confirm')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Paused until'), findsWidgets);
       expect(find.text('Resume'), findsOneWidget); // can end early (L4)
@@ -554,7 +586,7 @@ void main() {
       await tester.tap(find.text('Today').last);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('paused-line')), findsOneWidget);
-      expect(find.textContaining('1 paused: Walk'), findsOneWidget);
+      expect(find.textContaining('Paused: Walk'), findsOneWidget);
     });
 
     testWidgets('pause until a day: Resume ends it early', (tester) async {
@@ -563,8 +595,7 @@ void main() {
       await c.pause(item, until: d('2026-11-24'));
       await tester.pumpAndSettle();
       await openDetail(tester, item);
-      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
-      await tester.tap(find.text('Resume'));
+      await tester.tap(find.byKey(const ValueKey('resume')));
       await tester.pumpAndSettle();
       expect(c.isPaused(item), isFalse);
       // Started today and ended today: it covers no days at all.
@@ -576,14 +607,16 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       await tester.pumpAndSettle();
       await openDetail(tester, item);
-      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
-      await tester.tap(find.byKey(const ValueKey('pause-button')));
+      await tester.tap(find.byKey(const ValueKey('item-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu-pause')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pause-open')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pause-confirm')));
+      await tester.pumpAndSettle();
       expect(c.isPaused(item), isTrue);
-      await tester.ensureVisible(find.byKey(const ValueKey('pause-button')));
-      await tester.tap(find.text('Resume'));
+      await tester.tap(find.byKey(const ValueKey('resume')));
       await tester.pumpAndSettle();
       expect(c.isPaused(item), isFalse);
     });
@@ -595,8 +628,8 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       await c.pause(item);
       await tester.pumpAndSettle();
-      expect(find.text('All done for today'), findsOneWidget);
-      expect(find.textContaining('1 paused: Walk'), findsOneWidget);
+      expect(find.text('All done'), findsOneWidget);
+      expect(find.textContaining('Paused: Walk'), findsOneWidget);
     });
   });
 }

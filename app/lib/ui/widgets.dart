@@ -65,7 +65,9 @@ class _PressableState extends State<Pressable>
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null || widget.onLongPress != null;
+    // Its own node, so a tap target never merges with its neighbours.
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       label: widget.semanticLabel,
@@ -589,7 +591,7 @@ class EmptyState extends StatelessWidget {
     this.action,
   });
 
-  final IconData icon;
+  final UiIcon icon;
   final String title;
   final String body;
   final Widget? action;
@@ -605,9 +607,18 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: c.muted),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: Corner.radius(Corner.lg),
+              ),
+              alignment: Alignment.center,
+              child: LineIcon.ui(icon, size: 32, color: c.muted),
+            ),
             const SizedBox(height: Space.x20),
-            Text(title, style: t.title1, textAlign: TextAlign.center),
+            Text(title, style: t.title2, textAlign: TextAlign.center),
             const SizedBox(height: Space.x8),
             Text(
               body,
@@ -622,55 +633,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A single-line settings-style row used on You and in sheets.
-class ActionRow extends StatelessWidget {
-  const ActionRow({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.type;
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 1,
-      dim: 0.5,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.margin,
-          vertical: Space.x12,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: c.ink),
-            const SizedBox(width: Space.x16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: t.body),
-                  if (subtitle != null) Text(subtitle!, style: t.subhead),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Placeholder rows shaped like Today's rows. Appears only after 300 ms so a
+/// Placeholder tiles shaped like Today's tiles. Appears only after 300 ms so a
 /// fast load never flashes it; pulses slowly (still when Reduce Motion is on).
 class TodaySkeleton extends StatefulWidget {
   const TodaySkeleton({super.key});
@@ -711,9 +674,34 @@ class _TodaySkeletonState extends State<TodaySkeleton>
     Widget bar(double w, double h) => Container(
       width: w,
       height: h,
-      decoration: ShapeDecoration(
-        color: c.surface,
-        shape: Corner.shape(Corner.xs),
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: Corner.radius(Corner.xs),
+      ),
+    );
+    Widget tile(int i) => Container(
+      height: Dim.tile,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: Corner.radius(Corner.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: Dim.iconSquare,
+            height: Dim.iconSquare,
+            decoration: BoxDecoration(
+              color: c.paper,
+              borderRadius: Corner.radius(Corner.sm),
+            ),
+          ),
+          const Spacer(),
+          bar(90.0 - (i % 3) * 14, 14),
+          const SizedBox(height: Space.x8),
+          bar(60, 10),
+        ],
       ),
     );
     return ExcludeSemantics(
@@ -724,39 +712,27 @@ class _TodaySkeletonState extends State<TodaySkeleton>
           animation: _pulse,
           builder: (_, child) =>
               Opacity(opacity: 1 - 0.4 * _pulse.value, child: child),
-          child: Column(
-            children: [
-              for (var i = 0; i < 5; i++)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.margin,
-                    Space.x12,
-                    Space.margin,
-                    Space.x12,
-                  ),
-                  child: Row(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x16,
+              Space.margin,
+              0,
+            ),
+            child: Column(
+              children: [
+                for (var r = 0; r < 3; r++) ...[
+                  if (r > 0) const SizedBox(height: Space.inGroup),
+                  Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: ShapeDecoration(
-                          color: c.surface,
-                          shape: const CircleBorder(),
-                        ),
-                      ),
-                      const SizedBox(width: Space.x16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          bar(160 - i * 12, 16),
-                          const SizedBox(height: Space.x8),
-                          bar(110, 12),
-                        ],
-                      ),
+                      Expanded(child: tile(r * 2)),
+                      const SizedBox(width: Space.inGroup),
+                      Expanded(child: tile(r * 2 + 1)),
                     ],
                   ),
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
         ),
       ),

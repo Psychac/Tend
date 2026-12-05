@@ -488,10 +488,18 @@ class TodayRow {
     required this.overdueCount,
     this.overdueSince,
     required this.severity,
+    this.doneEntry,
   });
 
   final ItemView view;
   final TodayGroup group;
+
+  /// For a row of something already done today (DV1a): the entry a tap on
+  /// it undoes, the latest that counts. Null for a row still to do.
+  final Entry? doneEntry;
+
+  /// Whether this row is something already done today (DV1a).
+  bool get isDone => doneEntry != null;
 
   /// The slot this row is for; null for an item with one window a day.
   final String? slot;
@@ -505,7 +513,7 @@ class TodayRow {
   /// per slot.
   String get key {
     final o = view.current?.occurrence.key.toIso() ?? '';
-    return '${view.item.id}|$o|${slot ?? ''}';
+    return '${view.item.id}|$o|${slot ?? ''}${isDone ? '|done' : ''}';
   }
 }
 
@@ -521,6 +529,10 @@ bool _oneOffVisible(ItemView v, int leadDays) {
 /// Everything due now: overdue first (by severity, then oldest), then
 /// Morning, Afternoon, Evening and Anytime. An empty list means "All done for
 /// today" (DV1).
+///
+/// With [includeDoneToday], things done today with nothing left open also
+/// come back, as done rows in their part of the day, so Today can show them
+/// filled and fold a finished group (DV1a).
 List<TodayRow> buildToday(
   Iterable<Item> items, {
   required Iterable<Entry> entries,
@@ -528,6 +540,7 @@ List<TodayRow> buildToday(
   Iterable<Pause> pauses = const [],
   Iterable<OccurrenceOverride> overrides = const [],
   UserSettings? settings,
+  bool includeDoneToday = false,
 }) {
   final s = settings ?? UserSettings();
   final byItem = <String, List<Entry>>{};
@@ -545,7 +558,28 @@ List<TodayRow> buildToday(
       overrides: overrides,
       settings: s,
     );
-    if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) continue;
+    if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
+      if (includeDoneToday) {
+        final done = _doneToday(byItem[item.id] ?? const [], today);
+        if (done != null) {
+          final slots = v.version.schedule.slots;
+          final slot =
+              done.slot ??
+              _firstSlot(v) ??
+              (slots.isEmpty ? null : slots.first);
+          rows.add(
+            TodayRow(
+              view: v,
+              group: slot == null ? TodayGroup.anytime : groupOfSlot(slot),
+              overdueCount: 0,
+              severity: Severity.none,
+              doneEntry: done,
+            ),
+          );
+        }
+      }
+      continue;
+    }
 
     // DV1: a row per open period. TK6: when a miss only goes overdue (a
     // task, a chore, or onMiss: overdue), all of the item is one row, and
@@ -675,6 +709,22 @@ List<TodayRow> buildToday(
     );
   });
   return rows;
+}
+
+/// The latest entry that counts and marks the item done or adds to it, with
+/// [today] as its tracking date (DV1a); null if there is none. Undoing it is
+/// what "tap to undo" on a done item does.
+Entry? doneTodayEntry(Iterable<Entry> itemEntries, LocalDate today) =>
+    _doneToday(itemEntries, today);
+
+Entry? _doneToday(Iterable<Entry> itemEntries, LocalDate today) {
+  Entry? last;
+  for (final e in EntryLog(itemEntries).effective) {
+    final doing =
+        e.op == EntryOp.complete || e.op == EntryOp.add || e.op == EntryOp.set;
+    if (doing && e.occurredOn == today) last = e;
+  }
+  return last;
 }
 
 String? _firstSlot(ItemView v) {

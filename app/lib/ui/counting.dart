@@ -47,3 +47,15 @@ Track perSlotTrack(int slots) => Track(
   target: Target(Comparator.atLeast, slots),
   inputMethod: InputMethod.increment,
 );
+
+/// How far a counted row is, 0 to 1, for its bar; null for a row that is
+/// only ticked.
+double? progressOf(ItemView view, {String? slot}) {
+  if (!countsEachTap(view, slot: slot)) return null;
+  final track = countedTrack(view)!;
+  final cur = view.current;
+  final target = cur?.occurrence.targets[track.id] ?? track.target;
+  if (target == null || target.value <= 0) return null;
+  final done = cur?.result.progress ?? 0;
+  return (done / target.value).clamp(0.0, 1.0).toDouble();
+}
