@@ -509,7 +509,7 @@ void main() {
         newId: () => 'w${++_n}',
       );
       final created = createItem(c, name: 'x', schedule: daily()).require;
-      final it = created.item.copyWith(created.version);
+      final it = created.item.copyWith(versions: [created.version]);
       final view = buildItemView(it, entries: const [], today: d('2026-11-16'));
       final e = snoozeOccurrence(
         c,
@@ -781,15 +781,4 @@ void main() {
       expect(back.occurrenceKey, a.occurrenceKey);
     });
   });
-}
-
-extension on Item {
-  Item copyWith(ItemVersion v) => Item(
-    id: id,
-    name: name,
-    timezone: timezone,
-    createdBy: createdBy,
-    createdAt: createdAt,
-    versions: [v],
-  );
 }

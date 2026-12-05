@@ -126,6 +126,3 @@ GM3   Extension (SP4): engagement
 GM4   Extension (SP4): engagement
 GM5   Extension (SP4): engagement
 GM6   Extension (SP4): engagement
-AP1   Item colour and icon: not built yet (redesign, 5 Dec 2026)
-AP2   Item colour and icon: not built yet (redesign, 5 Dec 2026)
-AP3   Item colour and icon: not built yet (redesign, 5 Dec 2026)

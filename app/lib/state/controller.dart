@@ -398,20 +398,12 @@ class TendController extends ChangeNotifier {
 
   // ---- Items ------------------------------------------------------------
 
-  static Item _withVersions(Item i, List<ItemVersion> versions) => Item(
-    id: i.id,
-    structure: i.structure,
-    name: i.name,
-    notes: i.notes,
-    categoryId: i.categoryId,
-    tags: i.tags,
-    timezone: i.timezone,
-    mode: i.mode,
-    createdBy: i.createdBy,
-    createdAt: i.createdAt,
-    presetId: i.presetId,
-    versions: versions,
-  );
+  static Item _withVersions(Item i, List<ItemVersion> versions) =>
+      i.copyWith(versions: versions);
+
+  /// The colours of the active items, so a new item without a preset takes
+  /// the least-used one (AP2).
+  Iterable<String> get _coloursInUse => activeItems.map((i) => i.colour);
 
   /// Adds a ready-made item (11.2) in one tap.
   Future<Item> addFromPreset(Preset preset) async {
@@ -428,6 +420,8 @@ class TendController extends ChangeNotifier {
     List<Track>? tracks,
     Policy policy = const Policy(),
     String? presetId,
+    String? colour,
+    String? icon,
   }) async {
     final r = createItem(
       _ctx,
@@ -436,6 +430,9 @@ class TendController extends ChangeNotifier {
       tracks: tracks,
       policy: policy,
       presetId: presetId,
+      colour: colour,
+      icon: icon,
+      coloursInUse: _coloursInUse,
     );
     if (!r.ok) return null;
     await _saveNew(r.require);
@@ -463,6 +460,8 @@ class TendController extends ChangeNotifier {
     required Schedule schedule,
     List<Track>? tracks,
     Policy? policy,
+    String? colour,
+    String? icon,
   }) async {
     final item = itemById(given.id) ?? given;
     final current = currentVersion(item, today);
@@ -509,18 +508,14 @@ class TendController extends ChangeNotifier {
       version = r.require;
     }
 
-    final renamed = Item(
-      id: item.id,
-      structure: item.structure,
+    // The row without its versions and events, as the store keeps it;
+    // colour and icon are presentational, so they replace the row (AP1).
+    final renamed = item.copyWith(
       name: name.trim().isEmpty ? item.name : name.trim(),
-      notes: item.notes,
-      categoryId: item.categoryId,
-      tags: item.tags,
-      timezone: item.timezone,
-      mode: item.mode,
-      createdBy: item.createdBy,
-      createdAt: item.createdAt,
-      presetId: item.presetId,
+      colour: colour,
+      icon: icon,
+      versions: const [],
+      events: const [],
     );
     final newReminders = version == null
         ? const <Reminder>[]

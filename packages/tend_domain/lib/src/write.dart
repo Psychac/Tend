@@ -1,3 +1,4 @@
+import 'appearance.dart';
 import 'local_date.dart';
 import 'core.dart';
 import 'entry.dart';
@@ -513,6 +514,10 @@ class NewItem {
 /// Creates an item with its first version. Refused when the name is empty or
 /// the version is invalid (6, 4.6). The zone defaults to the home zone, then
 /// the device zone, and is fixed for life (T5).
+///
+/// [colour] and [icon] default to the preset's; with no preset, the icon is
+/// matched from the name and the colour is the one used least in
+/// [coloursInUse], the colours of the person's active items (AP2).
 WriteResult<NewItem> createItem(
   WriteContext ctx, {
   required String name,
@@ -524,9 +529,13 @@ WriteResult<NewItem> createItem(
   String? notes,
   String? categoryId,
   String? presetId,
+  String? colour,
+  String? icon,
+  Iterable<String> coloursInUse = const [],
   String? timezone,
   Map<String, Object?>? extra,
 }) {
+  final preset = presetById(presetId);
   final zone = timezone ?? ctx.settings.homeTimezone ?? ctx.deviceZone;
   final today = ctx.todayFor(zone);
   final itemId = ctx.newId();
@@ -566,6 +575,8 @@ WriteResult<NewItem> createItem(
         createdBy: ctx.userId,
         createdAt: ctx.now,
         presetId: presetId,
+        colour: colour ?? preset?.colour ?? leastUsedColour(coloursInUse),
+        icon: icon ?? preset?.icon ?? iconForName(name),
       ),
       frozen(version),
     ),

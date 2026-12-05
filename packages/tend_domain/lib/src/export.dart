@@ -111,18 +111,7 @@ class TendBackup {
 
   List<Item> get assembledItems => [
     for (final i in items)
-      Item(
-        id: i.id,
-        structure: i.structure,
-        name: i.name,
-        notes: i.notes,
-        categoryId: i.categoryId,
-        tags: i.tags,
-        timezone: i.timezone,
-        mode: i.mode,
-        createdBy: i.createdBy,
-        createdAt: i.createdAt,
-        presetId: i.presetId,
+      i.copyWith(
         versions: [
           for (final v in versions)
             if (v.itemId == i.id) v,
@@ -151,19 +140,7 @@ class TendBackup {
       settings.isEmpty;
 }
 
-Item _bare(Item i) => Item(
-  id: i.id,
-  structure: i.structure,
-  name: i.name,
-  notes: i.notes,
-  categoryId: i.categoryId,
-  tags: i.tags,
-  timezone: i.timezone,
-  mode: i.mode,
-  createdBy: i.createdBy,
-  createdAt: i.createdAt,
-  presetId: i.presetId,
-);
+Item _bare(Item i) => i.copyWith(versions: const [], events: const []);
 
 // ---------------------------------------------------------------------------
 // Writing

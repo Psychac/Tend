@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'appearance.dart';
 import 'local_date.dart';
 import 'core.dart';
 import 'policy.dart';
+import 'presets.dart';
 import 'schedule.dart';
 import 'track.dart';
 
@@ -41,9 +43,12 @@ class Item {
     required this.createdBy,
     required this.createdAt,
     this.presetId,
+    String? colour,
+    String? icon,
     this.versions = const [],
     this.events = const [],
-  });
+  }) : colour = colour ?? presetById(presetId)?.colour ?? colourForOldItem(id),
+       icon = icon ?? presetById(presetId)?.icon ?? iconForName(name);
 
   final String id;
   final Structure structure;
@@ -60,6 +65,15 @@ class Item {
   final String createdBy;
   final DateTime createdAt;
   final String? presetId;
+
+  /// Palette key (AP1). An unknown key is kept as it is and drawn with the
+  /// fallback (AP3). An item saved before items had one gets its preset's
+  /// colour, or one picked from its id, the same every time.
+  final String colour;
+
+  /// Icon key (AP1, AP3). Missing on older items: the preset's icon, or one
+  /// matched from the name (AP2).
+  final String icon;
 
   /// Append-only, ordered by `effectiveFrom` (4.2). Stored in `item_versions`.
   final List<ItemVersion> versions;
@@ -79,7 +93,37 @@ class Item {
     'created_by': createdBy,
     'created_at': formatInstant(createdAt),
     'preset_id': presetId,
+    'colour': colour,
+    'icon': icon,
   };
+
+  /// This item with some fields changed. Versions, events and tags are kept
+  /// unless given.
+  Item copyWith({
+    String? name,
+    String? notes,
+    String? colour,
+    String? icon,
+    List<String>? tags,
+    List<ItemVersion>? versions,
+    List<ItemEvent>? events,
+  }) => Item(
+    id: id,
+    structure: structure,
+    name: name ?? this.name,
+    notes: notes ?? this.notes,
+    categoryId: categoryId,
+    tags: tags ?? this.tags,
+    timezone: timezone,
+    mode: mode,
+    createdBy: createdBy,
+    createdAt: createdAt,
+    presetId: presetId,
+    colour: colour ?? this.colour,
+    icon: icon ?? this.icon,
+    versions: versions ?? this.versions,
+    events: events ?? this.events,
+  );
 
   factory Item.fromRow(
     Map<String, Object?> row, {
@@ -98,6 +142,8 @@ class Item {
     createdBy: field<String>(row, 'created_by'),
     createdAt: parseInstant(field<String>(row, 'created_at')),
     presetId: row['preset_id'] as String?,
+    colour: row['colour'] as String?,
+    icon: row['icon'] as String?,
     versions: versions,
     events: events,
   );

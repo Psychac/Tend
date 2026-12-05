@@ -31,6 +31,8 @@ final Schema tendSchema = Schema([
       Column.text('created_by'),
       Column.text('created_at'),
       Column.text('preset_id'),
+      Column.text('colour'),
+      Column.text('icon'),
     ],
     indexes: [
       Index.ascending('created_by', ['created_by']),

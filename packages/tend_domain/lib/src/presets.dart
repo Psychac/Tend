@@ -19,10 +19,20 @@ class PresetDefinition {
 
 /// A ready-made item. Data, kept in one file so the list is easy to edit.
 class Preset {
-  const Preset(this.id, this.name, this._make);
+  const Preset(
+    this.id,
+    this.name,
+    this._make, {
+    required this.colour,
+    required this.icon,
+  });
 
   final String id;
   final String name;
+
+  /// The colour and icon a new item from this preset starts with (AP2).
+  final String colour;
+  final String icon;
   final PresetDefinition Function(LocalDate today) _make;
 
   PresetDefinition definition(LocalDate today) => _make(today);
@@ -56,10 +66,34 @@ PresetDefinition _daily(LocalDate today) => PresetDefinition(
 const _choreLike = Policy(onMiss: OnMiss.overdue, trackStreak: false);
 
 final presets = <Preset>[
-  Preset('bedsheets', 'Change bedsheets', _afterDone(2, EveryUnit.week)),
-  Preset('fridge', 'Clean the fridge', _afterDone(1, EveryUnit.month)),
-  Preset('kettle', 'Descale the kettle', _afterDone(2, EveryUnit.month)),
-  Preset('plants', 'Water plants', _afterDone(3, EveryUnit.day)),
+  Preset(
+    'bedsheets',
+    'Change bedsheets',
+    _afterDone(2, EveryUnit.week),
+    colour: 'amber',
+    icon: 'bed',
+  ),
+  Preset(
+    'fridge',
+    'Clean the fridge',
+    _afterDone(1, EveryUnit.month),
+    colour: 'blue',
+    icon: 'home',
+  ),
+  Preset(
+    'kettle',
+    'Descale the kettle',
+    _afterDone(2, EveryUnit.month),
+    colour: 'amber',
+    icon: 'drop',
+  ),
+  Preset(
+    'plants',
+    'Water plants',
+    _afterDone(3, EveryUnit.day),
+    colour: 'teal',
+    icon: 'plant',
+  ),
   Preset(
     'trash',
     'Take out the trash',
@@ -68,21 +102,79 @@ final presets = <Preset>[
       tracks: [Track.check()],
       policy: _choreLike,
     ),
+    colour: 'teal',
+    icon: 'bin',
   ),
-  Preset('vacuum', 'Vacuum', _every(1, EveryUnit.week, policy: _choreLike)),
+  Preset(
+    'vacuum',
+    'Vacuum',
+    _every(1, EveryUnit.week, policy: _choreLike),
+    colour: 'violet',
+    icon: 'home',
+  ),
   Preset(
     'bathroom',
     'Clean the bathroom',
     _every(1, EveryUnit.week, policy: _choreLike),
+    colour: 'blue',
+    icon: 'drop',
   ),
-  Preset('ac-filter', 'Clean the AC filter', _every(3, EveryUnit.month)),
-  Preset('purifier', 'Water purifier filter', _every(6, EveryUnit.month)),
-  Preset('wash-car', 'Wash the car', _every(2, EveryUnit.week)),
-  Preset('car-service', 'Car service', _every(12, EveryUnit.month)),
-  Preset('electricity', 'Pay electricity bill', _every(1, EveryUnit.month)),
-  Preset('insurance', 'Renew insurance', _every(1, EveryUnit.year)),
-  Preset('domain', 'Renew a domain', _every(1, EveryUnit.year)),
-  Preset('backup', 'Back up the phone', _every(1, EveryUnit.month)),
+  Preset(
+    'ac-filter',
+    'Clean the AC filter',
+    _every(3, EveryUnit.month),
+    colour: 'amber',
+    icon: 'filter',
+  ),
+  Preset(
+    'purifier',
+    'Water purifier filter',
+    _every(6, EveryUnit.month),
+    colour: 'teal',
+    icon: 'filter',
+  ),
+  Preset(
+    'wash-car',
+    'Wash the car',
+    _every(2, EveryUnit.week),
+    colour: 'blue',
+    icon: 'car',
+  ),
+  Preset(
+    'car-service',
+    'Car service',
+    _every(12, EveryUnit.month),
+    colour: 'teal',
+    icon: 'car',
+  ),
+  Preset(
+    'electricity',
+    'Pay electricity bill',
+    _every(1, EveryUnit.month),
+    colour: 'coral',
+    icon: 'home',
+  ),
+  Preset(
+    'insurance',
+    'Renew insurance',
+    _every(1, EveryUnit.year),
+    colour: 'coral',
+    icon: 'star',
+  ),
+  Preset(
+    'domain',
+    'Renew a domain',
+    _every(1, EveryUnit.year),
+    colour: 'violet',
+    icon: 'star',
+  ),
+  Preset(
+    'backup',
+    'Back up the phone',
+    _every(1, EveryUnit.month),
+    colour: 'blue',
+    icon: 'phone',
+  ),
   Preset(
     'water',
     'Drink water',
@@ -101,8 +193,10 @@ final presets = <Preset>[
         ),
       ],
     ),
+    colour: 'blue',
+    icon: 'drop',
   ),
-  Preset('read', 'Read', _daily),
+  Preset('read', 'Read', _daily, colour: 'green', icon: 'book'),
   Preset(
     'gym',
     'Go to the gym',
@@ -123,10 +217,76 @@ final presets = <Preset>[
         ),
       ],
     ),
+    colour: 'violet',
+    icon: 'gym',
   ),
-  Preset('walk', 'Walk', _daily),
-  Preset('stretch', 'Stretch', _daily),
+  Preset('walk', 'Walk', _daily, colour: 'amber', icon: 'walk'),
+  Preset('stretch', 'Stretch', _daily, colour: 'teal', icon: 'heart'),
+  Preset('vitamins', 'Vitamins', _daily, colour: 'rose', icon: 'pill'),
+  Preset(
+    'call-parent',
+    'Call a parent',
+    (_) => PresetDefinition(
+      schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+      tracks: [Track.check()],
+    ),
+    colour: 'coral',
+    icon: 'phone',
+  ),
+  Preset(
+    'birthday',
+    'Birthdays',
+    _every(1, EveryUnit.year),
+    colour: 'rose',
+    icon: 'gift',
+  ),
 ];
+
+/// The preset with [id], or null for none or an unknown id.
+Preset? presetById(String? id) {
+  if (id == null) return null;
+  for (final p in presets) {
+    if (p.id == id) return p;
+  }
+  return null;
+}
+
+/// The icon for an item with no preset (AP2): the icon of the preset whose
+/// name shares the most words with [name] (a word of four letters or more
+/// matches its plural or a longer form), else `dot`. Ties go to the earlier
+/// preset.
+String iconForName(String name) {
+  final words = _words(name);
+  if (words.isEmpty) return 'dot';
+  var best = 0;
+  var icon = 'dot';
+  for (final p in presets) {
+    var score = 0;
+    for (final w in _words(p.name)) {
+      if (words.any((v) => _sameWord(v, w))) score++;
+    }
+    if (score > best) {
+      best = score;
+      icon = p.icon;
+    }
+  }
+  return icon;
+}
+
+const _filler = {'the', 'and', 'for', 'with', 'my'};
+
+List<String> _words(String s) => s
+    .toLowerCase()
+    .split(RegExp(r'[^a-z]+'))
+    .where((w) => w.length >= 3 && !_filler.contains(w))
+    .toList();
+
+bool _sameWord(String a, String b) {
+  if (a == b) return true;
+  final short = a.length <= b.length ? a : b;
+  final long = a.length <= b.length ? b : a;
+  return short.length >= 4 && long.startsWith(short);
+}
 
 /// Presets whose name contains [query], case-insensitive. All if empty.
 List<Preset> filterPresets(String query) {

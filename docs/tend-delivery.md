@@ -180,7 +180,12 @@ How the spec was filled where it was silent (change any of these in one place):
 
 **Rebuild the app in the new look (can be done here; next)**
 
-1. Domain and data: add `colour` and `icon` to the item (model, codecs, schema, export, import), defaults from presets (AP2), unknown keys kept (AP3); give the presets their colour and icon (UX spec 3.6). Replace the AP1 to AP3 exemptions with tests.
+1. ~~Domain and data: add `colour` and `icon` to the item.~~ **Done 5 Dec 2026.**
+   - The model, codecs, schema, export and reference vectors carry both keys.
+   - Presets set the defaults (AP2), and unknown keys are kept (AP3).
+   - All 23 presets have a colour and an icon. Three are new: Vitamins, Call a parent and Birthdays.
+   - The controller's add and edit take a colour and an icon; the screens do not offer the picker yet (step 4).
+   - The AP1 to AP3 exemptions are now tests (`appearance_test.dart`).
 2. `tokens.dart` and the theme from UX spec section 8: Manrope (replaces Fraunces and Figtree), the colours, type scale, spacing and radii.
 3. Shared widgets: tile, group header and folded group, bottom sheet, stepper, chips, Undo message, the floating add button, the four-tab bar.
 4. Screens, each against its design file: Today (tiles, folding groups, ring, first run, all done), the actions sheet with amount entry, log another day, pause, Everything (sections), item pages (habit with the 5-week calendar, chore, archived), Add (the sentence, How often, When in the day, More options with colour and icon), You, Settings, Bring in a backup.

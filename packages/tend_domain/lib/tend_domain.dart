@@ -3,6 +3,7 @@
 /// `ZoneResolver`, so the same inputs give the same results on any device.
 library;
 
+export 'src/appearance.dart';
 export 'src/local_date.dart';
 export 'src/core.dart';
 export 'src/entry.dart';

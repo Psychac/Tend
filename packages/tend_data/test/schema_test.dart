@@ -45,7 +45,7 @@ const laterTables = {
 const specColumns = {
   'items': [
     'structure', 'name', 'notes', 'category_id', 'timezone', 'mode',
-    'created_by', 'created_at', 'preset_id', //
+    'created_by', 'created_at', 'preset_id', 'colour', 'icon', //
   ],
   'item_versions': [
     'item_id', 'effective_from', 'schedule', 'tracks', 'policy', 'extra',

@@ -210,9 +210,9 @@ void main() {
       }
     });
 
-    test('PR1 11.2 preset ids are unique and the list is the starter 20', () {
+    test('PR1 11.2 preset ids are unique and the list is the starter 23', () {
       expect(presets.map((p) => p.id).toSet().length, presets.length);
-      expect(presets.length, 20);
+      expect(presets.length, 23);
     });
 
     test('11.2 typing filters the presets', () {
