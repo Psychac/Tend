@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accent (TendColors.accent). -->
+    <color name="ic_launcher_background">#FFD4462A</color>
+</resources>
