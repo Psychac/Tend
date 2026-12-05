@@ -591,8 +591,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Walk'), findsOneWidget);
     expect(find.text('best streak'), findsOneWidget);
-    expect(find.text('LAST 4 WEEKS'), findsOneWidget);
-    expect(find.text('COMING UP'), findsOneWidget);
+    expect(find.text('Last 4 weeks'), findsOneWidget);
+    expect(find.text('Coming up'), findsOneWidget);
   });
 
   testWidgets('editing an item keeps its history and saves the new name', (

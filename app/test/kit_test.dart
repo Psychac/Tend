@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tend/ui/kit.dart';
+import 'package:tend/ui/theme.dart';
+import 'package:tend/ui/tokens.dart';
+import 'package:tend/ui/widgets.dart';
+
+Widget _host(Widget child) => MaterialApp(
+  theme: tendTheme(),
+  home: Scaffold(
+    body: Center(child: SizedBox(width: 390, child: child)),
+  ),
+);
+
+BoxDecoration _tileBox(WidgetTester tester) =>
+    tester
+            .widget<AnimatedContainer>(
+              find
+                  .descendant(
+                    of: find.byType(ItemTile),
+                    matching: find.byType(AnimatedContainer),
+                  )
+                  .first,
+            )
+            .decoration!
+        as BoxDecoration;
+
+void main() {
+  group('shared widgets (UX spec 8, design files)', () {
+    testWidgets('a tile is 124 tall, white until done, then its colour', (
+      tester,
+    ) async {
+      var taps = 0;
+      Widget tile(bool done) => _host(
+        SizedBox(
+          width: 170,
+          child: ItemTile(
+            name: 'Vitamins',
+            iconKey: 'pill',
+            colourKey: 'rose',
+            meta: done ? 'Done' : 'Every day',
+            done: done,
+            semanticLabel: 'Mark done: Vitamins',
+            onTap: () => taps++,
+          ),
+        ),
+      );
+      await tester.pumpWidget(tile(false));
+      expect(tester.getSize(find.byType(ItemTile)).height, Dim.tile);
+      expect(find.text('Vitamins'), findsOneWidget);
+      expect(find.text('Every day'), findsOneWidget);
+      expect(_tileBox(tester).color, TendColors.light.card);
+      expect(find.bySemanticsLabel('Mark done: Vitamins'), findsOneWidget);
+
+      await tester.tap(find.byType(ItemTile));
+      expect(taps, 1);
+
+      await tester.pumpWidget(tile(true));
+      await tester.pumpAndSettle();
+      expect(_tileBox(tester).color, ItemPalette.of('rose'));
+      expect(find.text('Done'), findsOneWidget);
+    });
+
+    testWidgets('a counted tile shows its bar', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          const SizedBox(
+            width: 170,
+            child: ItemTile(
+              name: 'Drink water',
+              iconKey: 'drop',
+              colourKey: 'blue',
+              meta: '3 of 8 glasses',
+              done: false,
+              progress: 3 / 8,
+              semanticLabel: 'Add one to Drink water',
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(ProgressBar), findsOneWidget);
+    });
+
+    testWidgets('tiles sit two to a row, 12 apart', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          TileGrid(
+            children: [
+              for (final n in ['A', 'B', 'C'])
+                ItemTile(
+                  name: n,
+                  iconKey: 'dot',
+                  colourKey: 'teal',
+                  meta: '',
+                  done: false,
+                  semanticLabel: n,
+                ),
+            ],
+          ),
+        ),
+      );
+      final a = tester.getTopLeft(find.text('A'));
+      final b = tester.getTopLeft(find.text('B'));
+      final c = tester.getTopLeft(find.text('C'));
+      expect(a.dy, b.dy);
+      expect(c.dy, greaterThan(a.dy));
+      expect(c.dx, a.dx);
+    });
+
+    testWidgets('a folded group opens on tap', (tester) async {
+      var opened = false;
+      await tester.pumpWidget(
+        _host(
+          FoldedGroup(
+            name: 'Morning',
+            doneLine: '3 done · Show',
+            onTap: () => opened = true,
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(FoldedGroup)).height, Dim.folded);
+      await tester.tap(find.byType(FoldedGroup));
+      expect(opened, isTrue);
+    });
+
+    testWidgets('the stepper steps, and a missing step is disabled', (
+      tester,
+    ) async {
+      var n = 3;
+      await tester.pumpWidget(
+        _host(
+          CountStepper(
+            value: '$n',
+            unitLine: 'of 8 glasses today',
+            onMinus: null,
+            onPlus: () => n++,
+          ),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('One more'));
+      expect(n, 4);
+      await tester.tap(find.bySemanticsLabel('One less'));
+      expect(n, 4);
+    });
+
+    testWidgets('the tab bar marks the current tab and selects others', (
+      tester,
+    ) async {
+      var picked = -1;
+      await tester.pumpWidget(
+        _host(
+          TendTabBar(
+            tabs: const [
+              TabSpec('Today', UiIcon.today),
+              TabSpec('Everything', UiIcon.everything),
+              TabSpec('You', UiIcon.you),
+            ],
+            index: 0,
+            onSelect: (i) => picked = i,
+          ),
+        ),
+      );
+      final today = tester.widget<Text>(find.text('Today'));
+      final you = tester.widget<Text>(find.text('You'));
+      expect(today.style?.color, TendColors.light.ink);
+      expect(you.style?.color, TendColors.light.inkSecondary);
+      await tester.tap(find.text('You'));
+      expect(picked, 2);
+    });
+
+    testWidgets('the add button is 56 and in the accent', (tester) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        _host(Center(child: AddButton(onTap: () => tapped = true))),
+      );
+      expect(tester.getSize(find.byType(AddButton)), const Size(56, 56));
+      await tester.tap(find.byType(AddButton));
+      expect(tapped, isTrue);
+    });
+
+    testWidgets('chips keep a 44 tap target', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          Wrap(
+            children: [
+              TendChip(label: 'Every day', onTap: () {}, selected: true),
+              TendChip(label: 'Custom…', onTap: () {}, dashed: true),
+            ],
+          ),
+        ),
+      );
+      for (final e in find.byType(TendChip).evaluate()) {
+        expect(tester.getSize(find.byWidget(e.widget)).height, greaterThan(43));
+      }
+    });
+
+    testWidgets('a sheet opens with its handle and header', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showTendSheet<void>(
+                context,
+                builder: (_) => const SheetHeader(
+                  title: 'Drink water',
+                  subtitle: '8 glasses a day',
+                  iconKey: 'drop',
+                  colourKey: 'blue',
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TendSheet), findsOneWidget);
+      expect(find.text('Drink water'), findsOneWidget);
+      expect(find.byType(IconSquare), findsOneWidget);
+    });
+
+    testWidgets('a disabled main button shows grey', (tester) async {
+      await tester.pumpWidget(
+        _host(const TendButton(label: 'Save', onPressed: null)),
+      );
+      final box =
+          tester
+                  .widget<AnimatedContainer>(
+                    find.descendant(
+                      of: find.byType(TendButton),
+                      matching: find.byType(AnimatedContainer),
+                    ),
+                  )
+                  .decoration!
+              as BoxDecoration;
+      expect(box.color, TendColors.light.hairline);
+      expect(tester.getSize(find.byType(TendButton)).height, Dim.button);
+    });
+  });
+}

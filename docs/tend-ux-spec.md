@@ -295,6 +295,18 @@ These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing el
 | undo action  | `#FFB59F` | "Undo" on the dark message                                 |
 | on           | `#18805A` | switches that are on                                       |
 
+**Supporting colours**, used by the design files for small parts:
+
+| Token    | Value     | Use                                                       |
+| -------- | --------- | --------------------------------------------------------- |
+| row line | `#F1F0EC` | lines between rows inside a card or sheet                 |
+| control  | `#D9D7D0` | the sheet handle, the empty tick ring on a tile           |
+| track    | `#EDEBE5` | a progress track on a tile, the border of an unpicked option |
+| dashed   | `#C9C6BD` | dashed outlines ("Custom…", choose a file), an empty radio dot |
+| muted    | `#B8B6AE` | paused and unavailable marks                              |
+| warning  | `#9A4A00` | a gentle warning ("Check the number?")                    |
+| danger   | `#B3261E` | Archive and other actions that take something away        |
+
 **Item colours** (domain spec AP1). All seven are equally deep, so white text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it.
 
 | Key    | Value     |

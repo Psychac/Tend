@@ -59,7 +59,11 @@ ThemeData tendTheme({bool reduceMotion = false}) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.ink,
-      contentTextStyle: t.bodyMedium?.copyWith(color: c.card),
+      contentTextStyle: t.titleSmall?.copyWith(
+        color: c.card,
+        fontWeight: FontWeight.w700,
+        fontVariations: const [FontVariation('wght', 700)],
+      ),
       actionTextColor: c.undo,
       shape: Corner.shape(Corner.md),
       elevation: 0,

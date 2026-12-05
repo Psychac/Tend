@@ -112,7 +112,10 @@ class _PressableState extends State<Pressable>
   }
 }
 
-/// The one primary button of a screen. Filled accent, squircle, 50 tall.
+/// A main button (AddFlow.dc.html): 56 tall, radius 16, 17 px at 800.
+/// [TendButtonTone.primary] is the accent (Save, key actions); `ink` is the
+/// dark button inside cards and sheets; `secondary` is the accent tint;
+/// `quiet` sits on the field colour. Disabled shows hairline grey.
 class TendButton extends StatelessWidget {
   const TendButton({
     super.key,
@@ -133,55 +136,58 @@ class TendButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final enabled = onPressed != null;
-    final (bg, fg) = switch (tone) {
-      TendButtonTone.primary => (c.accent, c.onAccent),
-      TendButtonTone.secondary => (c.accentTint, c.accent),
-      TendButtonTone.quiet => (c.surface, c.ink),
-    };
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Pressable(
-        onTap: onPressed,
-        haptic: true,
-        pressedScale: 0.97,
-        dim: 0.08,
-        minSize: 50,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.x20,
-            vertical: Space.x12,
-          ),
-          decoration: ShapeDecoration(
-            color: bg,
-            shape: Corner.shape(Corner.md),
-          ),
-          child: Row(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: Space.x8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  style: context.type.headline.copyWith(color: fg),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+    final (bg, fg) = !enabled
+        ? (c.hairline, c.inkSecondary)
+        : switch (tone) {
+            TendButtonTone.primary => (c.accent, c.onAccent),
+            TendButtonTone.ink => (c.ink, c.card),
+            TendButtonTone.secondary => (c.accentTint, c.accentText),
+            TendButtonTone.quiet => (c.field, c.ink),
+          };
+    return Pressable(
+      onTap: onPressed,
+      haptic: true,
+      pressedScale: 0.97,
+      minSize: Dim.button,
+      child: AnimatedContainer(
+        duration: Fade.state,
+        constraints: const BoxConstraints(minHeight: Dim.button),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x20,
+          vertical: Space.x12,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: Corner.radius(Corner.md),
+        ),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: fg),
+              const SizedBox(width: Space.x8),
             ],
-          ),
+            Flexible(
+              child: Text(
+                label,
+                style: context.type.button.copyWith(color: fg),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-enum TendButtonTone { primary, secondary, quiet }
+enum TendButtonTone { primary, ink, secondary, quiet }
 
-/// A selectable pill. Used for presets, quick picks and day chips.
+/// A round chip (AddFlow.dc.html): 40 tall inside a 44 tap target, 14 px
+/// at 700. Picked is ink with white text; otherwise the field colour, or
+/// white when [onCard] is false. [dashed] is the "Custom…" kind that opens
+/// more choices.
 class TendChip extends StatelessWidget {
   const TendChip({
     super.key,
@@ -189,55 +195,93 @@ class TendChip extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.icon,
+    this.dashed = false,
+    this.onCard = true,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool selected;
   final IconData? icon;
+  final bool dashed;
+
+  /// Chips on a white card use the field colour; on paper they are white.
+  final bool onCard;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final fg = selected ? c.card : c.ink;
+    final bg = selected
+        ? c.ink
+        : (dashed || !onCard)
+        ? c.card
+        : c.field;
+    Widget body = AnimatedContainer(
+      duration: Fade.state,
+      curve: Curves.easeInOut,
+      height: Dim.chip,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: Corner.radius(Corner.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: Space.x8),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.chip.copyWith(color: fg),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (dashed) {
+      body = CustomPaint(foregroundPainter: _DashedPill(c.dashed), child: body);
+    }
     return Pressable(
       onTap: onTap,
       pressedScale: 0.96,
       minSize: Space.hit,
       child: Semantics(
         selected: selected,
-        child: AnimatedContainer(
-          duration: Fade.state,
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.x16,
-            vertical: Space.x8 + Space.x2,
-          ),
-          decoration: ShapeDecoration(
-            color: selected ? c.accent : c.surface,
-            shape: const StadiumBorder(),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: selected ? c.onAccent : c.ink),
-                const SizedBox(width: Space.x8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  style: context.type.callout.copyWith(
-                    color: selected ? c.onAccent : c.ink,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: Center(widthFactor: 1, child: body),
       ),
     );
   }
+}
+
+class _DashedPill extends CustomPainter {
+  _DashedPill(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(0.75),
+      Radius.circular(size.height / 2),
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color;
+    for (final m in (Path()..addRRect(r)).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 7) {
+        canvas.drawPath(m.extractPath(d, d + 4), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPill old) => old.color != color;
 }
 
 /// Icon-only button: scales to 0.88 and dims on touch-down, 44 × 44 target.
@@ -449,8 +493,8 @@ class _CheckPainter extends CustomPainter {
       old.progress != progress || old.ring != ring || old.fill != fill;
 }
 
-/// Large serif title at the top of a root screen, with an optional small
-/// label above it and a subtitle below.
+/// The title at the top of a root screen (TodayRefined.dc.html): an
+/// optional small line above (the date), 30 px at 800, a line below.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
     super.key,
@@ -475,7 +519,7 @@ class ScreenHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Space.margin,
-        Space.x32,
+        Space.x24,
         Space.margin,
         Space.x8,
       ),
@@ -483,13 +527,13 @@ class ScreenHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (eyebrow != null) ...[
-            Text(eyebrow!.toUpperCase(), style: t.caption),
+            Text(eyebrow!, style: t.subhead),
             const SizedBox(height: Space.x4),
           ],
           Semantics(header: true, child: Text(title, style: t.largeTitle)),
           if (subtitle != null) ...[
-            const SizedBox(height: Space.x8),
-            Text(subtitle!, style: t.subhead),
+            const SizedBox(height: Space.x4),
+            Text(subtitle!, style: t.body.copyWith(color: t.subhead.color)),
           ],
           if (count != null) ...[
             const SizedBox(height: Space.x8),
@@ -506,23 +550,23 @@ class ScreenHeader extends StatelessWidget {
   }
 }
 
-/// Small tracked label above a group. No box, just space.
+/// A group's name above its rows: 15 px at 800, no box.
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.top = Space.x32});
+  const SectionLabel(this.text, {super.key, this.top = Space.group});
   final String text;
   final double top;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(Space.margin, top, Space.margin, Space.x4),
+    padding: EdgeInsets.fromLTRB(Space.margin, top, Space.margin, Space.x8),
     child: Semantics(
       header: true,
-      child: Text(text.toUpperCase(), style: context.type.caption),
+      child: Text(text, style: context.type.headline),
     ),
   );
 }
 
-/// A hairline inset to line up with the row text.
+/// A faint line between rows, inset to line up with the row text.
 class Hairline extends StatelessWidget {
   const Hairline({super.key, this.indent = Space.margin});
   final double indent;
@@ -530,12 +574,12 @@ class Hairline extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(left: indent, right: Space.margin),
-    child: Divider(color: context.colors.hairline, thickness: 0.5, height: 0.5),
+    child: Divider(color: context.colors.rowLine, thickness: 1, height: 1),
   );
 }
 
-/// Empty and finished states: a large mark, a serif headline, one line, one
-/// optional action. Sits slightly above the middle.
+/// Empty and finished states: a large mark, a title, one line, one optional
+/// action. Sits slightly above the middle.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -561,13 +605,13 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: c.inkTertiary),
+            Icon(icon, size: 56, color: c.muted),
             const SizedBox(height: Space.x20),
             Text(title, style: t.title1, textAlign: TextAlign.center),
             const SizedBox(height: Space.x8),
             Text(
               body,
-              style: t.subhead.copyWith(fontSize: 16),
+              style: t.body.copyWith(color: c.inkSecondary),
               textAlign: TextAlign.center,
             ),
             if (action != null) ...[const SizedBox(height: Space.x24), action!],

@@ -31,6 +31,13 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.on,
     required this.scrim,
     required this.shadow,
+    required this.rowLine,
+    required this.control,
+    required this.track,
+    required this.dashed,
+    required this.muted,
+    required this.warning,
+    required this.danger,
   });
 
   /// Screen background and tab bar.
@@ -76,6 +83,27 @@ class TendColors extends ThemeExtension<TendColors> {
   /// The add button's soft shadow (the only shadow, with floating menus).
   final Color shadow;
 
+  /// Dividers between rows inside a card or sheet.
+  final Color rowLine;
+
+  /// The sheet handle and the empty tick ring on a tile.
+  final Color control;
+
+  /// A progress track on a tile; the border of an unpicked option.
+  final Color track;
+
+  /// Dashed outlines ("Custom…", choose a file) and an empty radio dot.
+  final Color dashed;
+
+  /// Paused and unavailable marks.
+  final Color muted;
+
+  /// A gentle warning ("Check the number?").
+  final Color warning;
+
+  /// Archive and other actions that take something away.
+  final Color danger;
+
   // Older names the current screens still use. The screens move to the
   // names above as they are rebuilt (delivery doc, rebuild step 4).
   Color get surface => field;
@@ -101,6 +129,13 @@ class TendColors extends ThemeExtension<TendColors> {
     on: Color(0xFF18805A),
     scrim: Color(0x6617181C), // ink at 40%
     shadow: Color(0x2917181C), // ink at 16%
+    rowLine: Color(0xFFF1F0EC),
+    control: Color(0xFFD9D7D0),
+    track: Color(0xFFEDEBE5),
+    dashed: Color(0xFFC9C6BD),
+    muted: Color(0xFFB8B6AE),
+    warning: Color(0xFF9A4A00),
+    danger: Color(0xFFB3261E),
   );
 
   @override
@@ -195,18 +230,53 @@ abstract final class ItemIcons {
   static List<String> get keys => itemIcons;
 }
 
+/// The app's own line icons (tabs, add, tick, rows), same style as the item
+/// icons. Paths from the design files.
+enum UiIcon {
+  today('M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M8.5 12.5l2.5 2.5 4.5-5'),
+  everything('M5 7h14 M5 12h14 M5 17h9'),
+  you('M8 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5'),
+  people(
+    'M5.5 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M3 19c1-3 3.5-4.5 6-4.5'
+    's5 1.5 6 4.5 M15.5 5.5a3.5 3.5 0 0 1 0 7 M17.5 14.8c1.7.6 3 2 3.5 4.2',
+  ),
+  add('M12 5v14 M5 12h14'),
+  tick('M5 12.5l4.5 4.5L19 7.5'),
+  skip('M5 12h11 M12 7l5 5-5 5 M20 5v14'),
+  calendar('M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4'),
+  chevron('M9 6l6 6-6 6'),
+  close('M6 6l12 12 M18 6L6 18');
+
+  const UiIcon(this.data);
+  final String data;
+
+  static final _parsed = <UiIcon, Path>{};
+  Path get path => _parsed[this] ??= parseSvgPathData(data);
+}
+
 /// Draws an item icon (or any 24-grid line path) at [size] in [color].
 class LineIcon extends StatelessWidget {
   const LineIcon(
-    this.iconKey, {
+    String this.iconKey, {
     super.key,
     this.size = 24,
     this.color,
     this.strokeWidth = 2,
     this.semanticLabel,
-  });
+  }) : ui = null;
 
-  final String iconKey;
+  /// One of the app's own icons.
+  const LineIcon.ui(
+    UiIcon this.ui, {
+    super.key,
+    this.size = 24,
+    this.color,
+    this.strokeWidth = 2,
+    this.semanticLabel,
+  }) : iconKey = null;
+
+  final String? iconKey;
+  final UiIcon? ui;
   final double size;
   final Color? color;
   final double strokeWidth;
@@ -217,7 +287,7 @@ class LineIcon extends StatelessWidget {
     final icon = CustomPaint(
       size: Size.square(size),
       painter: _LinePainter(
-        ItemIcons.of(iconKey),
+        ui?.path ?? ItemIcons.of(iconKey!),
         color ?? IconTheme.of(context).color ?? context.colors.ink,
         strokeWidth,
       ),
@@ -341,6 +411,15 @@ class TendType {
   ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }
 
+/// Sets a weight on Manrope's variable axis as well as the plain weight, so
+/// the change shows. Use this instead of `copyWith(fontWeight: ...)`.
+extension TendWeight on TextStyle {
+  TextStyle weight(FontWeight w) => copyWith(
+    fontWeight: w,
+    fontVariations: [FontVariation('wght', w.value.toDouble())],
+  );
+}
+
 // ───────────────────────── Spacing & shape ───────────────────────
 
 /// Spacing steps (UX spec 8): 4, 8, 12, 16, 20, 24. The larger and the 2 px
@@ -380,8 +459,30 @@ abstract final class Dim {
   /// The floating add button.
   static const double addButton = 56;
 
-  /// The square behind an item icon on a tile or row.
-  static const double iconSquare = 40;
+  /// The square behind an item icon on a tile.
+  static const double iconSquare = 36;
+
+  /// The square behind an item icon at the top of a sheet.
+  static const double iconSquareLarge = 44;
+
+  /// Chips: 40 tall, inside a 44 tap target.
+  static const double chip = 40;
+
+  /// Main buttons and the Undo message.
+  static const double button = 56;
+  static const double undo = 52;
+
+  /// Stepper buttons.
+  static const double stepper = 52;
+
+  /// A folded group's row.
+  static const double folded = 52;
+
+  /// The tab bar, without the bottom safe area.
+  static const double tabBar = 64;
+
+  /// The day ring on Today.
+  static const double ring = 72;
 }
 
 /// Corner radii (UX spec 8).

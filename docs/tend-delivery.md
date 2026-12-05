@@ -191,7 +191,11 @@ How the spec was filled where it was silent (change any of these in one place):
    - The item palette and the 17 line icons are drawn from their keys (`LineIcon`).
    - The look is light only, so the dark theme is gone.
    - The screens still use the old layouts, now in the new colours and type, until step 4. Older token names stay as aliases until then.
-3. Shared widgets: tile, group header and folded group, bottom sheet, stepper, chips, Undo message, the floating add button, the four-tab bar.
+3. ~~Shared widgets.~~ **Done 5 Dec 2026.**
+   - New in `app/lib/ui/kit.dart`: tile and tile grid, icon square, group header and folded group, day ring, progress bar, bottom sheet with its header and rows, stepper, floating add button, and the tab bar (it takes a list of tabs, so People can join in v0.2).
+   - Restyled in `widgets.dart`: main button, chip (with the dashed "Custom…" kind), screen title, group label and row line. The Undo message is restyled through the theme.
+   - The shell already uses the new tab bar and add button.
+   - `kit_test.dart` covers them.
 4. Screens, each against its design file: Today (tiles, folding groups, ring, first run, all done), the actions sheet with amount entry, log another day, pause, Everything (sections), item pages (habit with the 5-week calendar, chore, archived), Add (the sentence, How often, When in the day, More options with colour and icon), You, Settings, Bring in a backup.
 5. Run it in the browser (`flutter run -d web-server`) for the owner to look at.
 
