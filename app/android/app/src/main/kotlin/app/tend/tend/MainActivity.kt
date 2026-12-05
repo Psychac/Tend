@@ -51,6 +51,18 @@ class MainActivity : FlutterActivity() {
                 ),
             )
             "battery" -> listOf(
+                // HyperOS: Battery details for the app, with Battery saver's
+                // "No restrictions" (found on the owner's phone, Android 16).
+                Intent()
+                    .setComponent(
+                        ComponentName(
+                            "com.miui.securitycenter",
+                            "com.miui.powercenter.legacypowerrank.PowerDetailActivity",
+                        ),
+                    )
+                    .putExtra("package_name", packageName)
+                    .putExtra("package_label", "Tend"),
+                // Older MIUI.
                 Intent("miui.intent.action.HIDDENAPPS_CONFIG_ACTIVITY")
                     .setComponent(
                         ComponentName(

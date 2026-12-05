@@ -243,7 +243,7 @@ What the phone taught us:
 Still to do on Android:
 
 - Confirm the top-up task runs with the app closed, now that Autostart is on.
-- Try on the phone: When in the day, the checklist's settings pages on HyperOS (the Autostart and battery pages are Xiaomi's own and may have moved), and the Settings switch.
+- Try on the phone: When in the day, the checklist's settings pages on HyperOS (Autostart and Battery details are Xiaomi's own pages; the battery one moved in HyperOS to `com.miui.powercenter.legacypowerrank.PowerDetailActivity` with `package_name`), and the Settings switch.
 - Spike items 4 to 7 above.
 - Build and install the APK, plus the one-page install guide.
 - Check export and import files on the phone. They use `file_picker`, which works in the web build; the Android save dialog and picker have not been tried.
