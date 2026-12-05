@@ -188,4 +188,54 @@ void main() {
       expect(c.entries, isEmpty);
     });
   });
+
+  group('after changes to an item that was already done today', () {
+    test('Done then undo plans today\'s reminder again (E5)', () async {
+      final (c, store) = await setUp();
+      final item = await addMorningItem(c);
+      final port = FakePort();
+      final e = (await c.markDone(c.viewFor(item)))!;
+      await run(c, store, port);
+      await c.undo(e);
+      await run(c, store, port);
+
+      expect(
+        port.scheduled.values.single.scheduledFor,
+        DateTime.utc(2026, 11, 17, 8),
+      );
+    });
+
+    test('moving the time keeps today\'s reminder at the new time', () async {
+      // The edit comes a moment after the item was made, as it would on a
+      // phone. With a frozen clock the two versions would tie on time and the
+      // random id would pick the winner (versionInEffect).
+      var clock = _t0;
+      final store = MemoryStore();
+      final c = TendController(
+        store: store,
+        timezone: 'UTC',
+        clock: () => clock,
+      );
+      await c.load();
+      final item = await addMorningItem(c);
+      clock = _t0.add(const Duration(seconds: 5));
+      final port = FakePort();
+      await run(c, store, port);
+
+      await c.updateItem(
+        item,
+        name: 'Meds',
+        schedule: Schedule(
+          const Weekdays({1, 2, 3, 4, 5, 6, 7}),
+          slots: const ['08:30'],
+        ),
+      );
+      await run(c, store, port);
+
+      expect(
+        port.scheduled.values.single.scheduledFor,
+        DateTime.utc(2026, 11, 17, 8, 30),
+      );
+    });
+  });
 }

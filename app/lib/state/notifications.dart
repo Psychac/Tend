@@ -1,14 +1,11 @@
-import 'dart:ui';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'background.dart';
 import 'controller.dart';
-import 'powersync_store.dart';
 import 'reminders.dart';
-import 'zones.dart';
 
 /// The id of the Done button on a reminder.
 const doneActionId = 'done';
@@ -131,8 +128,7 @@ Future<void> handleResponseInApp(
 
 /// A Done press with the app not running (TX44). Android starts a background
 /// isolate for this; it opens the database itself, writes the same entry the
-/// screens would, plans again, and closes the database so the app finds it
-/// free when it next opens.
+/// screens would, plans again, and closes the database.
 @pragma('vm:entry-point')
 Future<void> onBackgroundNotificationResponse(
   NotificationResponse response,
@@ -141,37 +137,17 @@ Future<void> onBackgroundNotificationResponse(
   final payload = ReminderPayload.decode(response.payload);
   if (payload == null) return;
 
-  // Short trace lines with no content, to tell where a failure is: this runs
-  // where nobody can see it. Read them with `adb logcat -s flutter`.
-  void trace(String step) => debugPrint('tend/reminder-done: $step');
-  trace('started');
-  try {
-    WidgetsFlutterBinding.ensureInitialized();
-    DartPluginRegistrant.ensureInitialized();
-    final store = await PowerSyncStore.open();
-    trace('database open');
-    try {
-      final controller = TendController(
-        store: store,
-        timezone: await deviceTimezone(),
-      );
-      await controller.load();
-      trace('loaded ${controller.items.length} items');
-      final wrote = await recordDone(controller, payload);
-      trace(wrote ? 'entry written' : 'nothing written');
-      await reconcileReminders(
-        store: store,
-        port: LocalNotificationsPort(canAsk: false),
-        data: controller.data,
-        now: controller.now,
-        zones: controller.zones,
-      );
-      trace('planned again');
-    } finally {
-      await store.close();
-      trace('database closed');
-    }
-  } catch (e, s) {
-    trace('FAILED ${e.runtimeType}: $e\n$s');
-  }
+  await runInBackground('reminder-done', (controller, store, trace) async {
+    final wrote = await recordDone(controller, payload);
+    trace(wrote ? 'entry written' : 'nothing written');
+    await reconcileReminders(
+      store: store,
+      port: LocalNotificationsPort(canAsk: false),
+      data: controller.data,
+      now: controller.now,
+      zones: controller.zones,
+      userId: controller.userId,
+    );
+    trace('planned again');
+  });
 }

@@ -49,6 +49,7 @@ dependencies:
   path_provider: ^2.1.6
   path: ^1.9.1
   flutter_local_notifications: ^18.0.1
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:

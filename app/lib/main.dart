@@ -7,6 +7,7 @@ import 'state/notifications.dart';
 import 'state/powersync_store.dart';
 import 'state/reminders.dart';
 import 'state/store.dart';
+import 'state/top_up.dart';
 import 'state/zones.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -40,6 +41,7 @@ Future<void> _startReminders(TendController controller) async {
     onBackgroundResponse: onBackgroundNotificationResponse,
   );
   ReminderSync(controller: controller, port: port).start();
+  await scheduleTopUp();
 }
 
 class TendApp extends StatefulWidget {
