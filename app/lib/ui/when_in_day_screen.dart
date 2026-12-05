@@ -288,12 +288,14 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                   pressedScale: 1,
                   dim: 0.5,
                   onTap: () => _changeTime(time),
-                  child: Text(
-                    slotLabel(time),
-                    textAlign: TextAlign.center,
-                    style: t.title3.copyWith(
-                      decoration: TextDecoration.underline,
-                      decorationStyle: TextDecorationStyle.dotted,
+                  child: Center(
+                    child: Text(
+                      slotLabel(time),
+                      textAlign: TextAlign.center,
+                      style: t.title3.copyWith(
+                        decoration: TextDecoration.underline,
+                        decorationStyle: TextDecorationStyle.dotted,
+                      ),
                     ),
                   ),
                 ),
