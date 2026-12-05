@@ -9,6 +9,12 @@ abstract class TendStore {
   Future<TendBackup> load();
   Future<void> save(TendBackup data);
 
+  /// Adds [entries], which [next] is the data with. A store that can add
+  /// rows on their own does, which is much faster than saving everything
+  /// (tech spec section 1); otherwise it saves [next].
+  Future<void> appendEntries(List<Entry> entries, TendBackup next) =>
+      save(next);
+
   /// What the OS was last told to schedule (TX40), which the next reminder
   /// plan is compared with. A store that cannot remember says none.
   Future<List<ScheduledNotification>> scheduled() async => const [];
@@ -30,6 +36,10 @@ class MemoryStore implements TendStore {
 
   @override
   Future<void> save(TendBackup data) async => _data = data;
+
+  @override
+  Future<void> appendEntries(List<Entry> entries, TendBackup next) async =>
+      _data = next;
 
   @override
   Future<List<ScheduledNotification>> scheduled() async => [

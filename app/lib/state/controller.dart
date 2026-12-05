@@ -133,9 +133,17 @@ class TendController extends ChangeNotifier {
     if (canWrite) await _write(_data);
   }
 
-  Future<void> _write(TendBackup data) async {
+  /// Writes [data]; with [onlyEntries], just those new entries. After a
+  /// failed save the store may lack earlier rows, so it saves everything.
+  Future<void> _write(TendBackup data, {List<Entry>? onlyEntries}) async {
     try {
-      await store.save(data);
+      if (onlyEntries != null && !saveFailed) {
+        if (onlyEntries.isNotEmpty) {
+          await store.appendEntries(onlyEntries, data);
+        }
+      } else {
+        await store.save(data);
+      }
       if (saveFailed) {
         saveFailed = false;
         notifyListeners();
@@ -186,7 +194,7 @@ class TendController extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> _commit(TendBackup next) async {
+  Future<void> _commit(TendBackup next, {List<Entry>? onlyEntries}) async {
     if (!canWrite) {
       throw StateError(
         'Storage was not read yet, or reading it failed; nothing was written.',
@@ -194,30 +202,40 @@ class TendController extends ChangeNotifier {
     }
     _setData(next);
     notifyListeners();
-    await _write(next);
+    await _write(next, onlyEntries: onlyEntries);
   }
 
-  /// Appends rows to the data and saves.
+  /// Appends rows to the data and saves. When only entries are added (a tap
+  /// on done, skip, undo or a reminder's button), only they are written.
   Future<void> _append({
     List<Item> items = const [],
     List<ItemVersion> versions = const [],
     List<ItemEvent> events = const [],
     List<Entry> entries = const [],
     List<Reminder> reminders = const [],
-  }) => _commit(
-    TendBackup(
-      categories: _data.categories,
-      tags: _data.tags,
-      items: [..._data.items, ...items],
-      versions: [..._data.versions, ...versions],
-      events: [..._data.events, ...events],
-      entries: [..._data.entries, ..._newEntries(entries)],
-      pauses: _data.pauses,
-      overrides: _data.overrides,
-      reminders: [..._data.reminders, ...reminders],
-      settings: _data.settings,
-    ),
-  );
+  }) {
+    final added = _newEntries(entries);
+    final onlyEntries =
+        items.isEmpty &&
+        versions.isEmpty &&
+        events.isEmpty &&
+        reminders.isEmpty;
+    return _commit(
+      TendBackup(
+        categories: _data.categories,
+        tags: _data.tags,
+        items: [..._data.items, ...items],
+        versions: [..._data.versions, ...versions],
+        events: [..._data.events, ...events],
+        entries: [..._data.entries, ...added],
+        pauses: _data.pauses,
+        overrides: _data.overrides,
+        reminders: [..._data.reminders, ...reminders],
+        settings: _data.settings,
+      ),
+      onlyEntries: onlyEntries ? added : null,
+    );
+  }
 
   /// [entries] without any whose idempotency key is already stored (E8,
   /// TX32): writing the same thing twice, such as a retried notification
@@ -240,6 +258,7 @@ class TendController extends ChangeNotifier {
     pauses: pauses,
     overrides: _data.overrides,
     settings: _settings,
+    viewOf: _viewOf,
   );
 
   /// Today's tiles: everything due now, plus what was done today, shown
@@ -251,6 +270,7 @@ class TendController extends ChangeNotifier {
     pauses: pauses,
     overrides: _data.overrides,
     settings: _settings,
+    viewOf: _viewOf,
     includeDoneToday: true,
   );
 
@@ -262,6 +282,7 @@ class TendController extends ChangeNotifier {
     pauses: pauses,
     overrides: _data.overrides,
     settings: _settings,
+    viewOf: _viewOf,
   );
 
   /// Finished one-offs, for Everything's Done filter (UX 3.2).
@@ -272,6 +293,7 @@ class TendController extends ChangeNotifier {
     pauses: pauses,
     overrides: _data.overrides,
     settings: _settings,
+    viewOf: _viewOf,
     done: true,
   );
 
@@ -285,13 +307,19 @@ class TendController extends ChangeNotifier {
             a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()),
       );
 
-  ItemView viewFor(Item item) => buildItemView(
+  ItemView viewFor(Item item) => _viewOf(item, _entriesOf(item));
+
+  final _views = _ViewCache();
+
+  /// An item's view, reused while nothing it is made from changed (TX9).
+  ItemView _viewOf(Item item, List<Entry> itemEntries) => _views.get(
     item,
-    entries: _entriesOf(item),
+    itemEntries,
     today: today,
+    settingRows: _data.settings,
+    settings: _settings,
     pauses: pauses,
     overrides: _data.overrides,
-    settings: _settings,
   );
 
   /// The next dates [view]'s item is due, as evaluation sees them (DV2).
@@ -917,3 +945,72 @@ WriteResult<Entry> markDoneCore(
   slot: slot,
   amount: amount,
 );
+
+/// Item views kept between recomputes (TX9). A write touches one item, so
+/// Today and Everything rebuild only the views whose item or entries changed;
+/// the rest are reused. Everything is dropped when the day, settings, pauses
+/// or overrides change, since those reach every item.
+class _ViewCache {
+  final _views = <String, (String, ItemView)>{};
+  Object? _context;
+
+  ItemView get(
+    Item item,
+    List<Entry> itemEntries, {
+    required LocalDate today,
+    required List<SettingRow> settingRows,
+    required UserSettings settings,
+    required List<Pause> pauses,
+    required List<OccurrenceOverride> overrides,
+  }) {
+    final context = _Context(today, settingRows, pauses, overrides);
+    if (context != _context) {
+      _views.clear();
+      _context = context;
+    }
+    final key = _fingerprint(item, itemEntries);
+    final kept = _views[item.id];
+    if (kept != null && kept.$1 == key) return kept.$2;
+    final view = buildItemView(
+      item,
+      entries: itemEntries,
+      today: today,
+      pauses: pauses,
+      overrides: overrides,
+      settings: settings,
+    );
+    _views[item.id] = (key, view);
+    return view;
+  }
+
+  /// Changes whenever anything the view is made from changes. Entries are
+  /// append-only, so their count and last id are enough.
+  static String _fingerprint(Item item, List<Entry> entries) => [
+    jsonEncode(item.toRow()),
+    item.tags.join(","),
+    for (final v in item.versions) v.id,
+    for (final e in item.events) e.id,
+    entries.length,
+    entries.isEmpty ? '' : entries.last.id,
+  ].join('|');
+}
+
+/// What every view depends on: the same lists (by identity) and day.
+class _Context {
+  _Context(this.today, this.settingRows, this.pauses, this.overrides);
+  final LocalDate today;
+  final List<SettingRow> settingRows;
+  final List<Pause> pauses;
+  final List<OccurrenceOverride> overrides;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Context &&
+      other.today == today &&
+      identical(other.settingRows, settingRows) &&
+      identical(other.pauses, pauses) &&
+      identical(other.overrides, overrides);
+
+  @override
+  int get hashCode => today.hashCode;
+}

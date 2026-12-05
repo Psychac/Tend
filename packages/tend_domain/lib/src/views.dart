@@ -61,6 +61,7 @@ class ItemView {
     this.dropped = false,
     this.choreStatus,
     this.unmatchedLogs = 0,
+    this.log,
   });
 
   final Item item;
@@ -110,6 +111,10 @@ class ItemView {
   /// out of results, and shown as a quiet note on the item.
   final int unmatchedLogs;
 
+  /// The item's entries, folded (null when made by hand). Kept so Today
+  /// can reuse it instead of folding them again (TX9).
+  final EntryLog? log;
+
   /// This view acting on [period]: a Today row for one open period (DV1).
   /// Done, skip and the status line then apply to that period.
   ItemView withCurrent(
@@ -138,6 +143,7 @@ class ItemView {
     dropped: dropped,
     choreStatus: choreStatus,
     unmatchedLogs: unmatchedLogs,
+    log: log,
   );
 
   bool get isDue => current != null;
@@ -273,6 +279,7 @@ ItemView buildItemView(
     dropped: droppedOneOff && !completedOneOff,
     choreStatus: choreStatus,
     unmatchedLogs: unmatched,
+    log: log,
   );
 }
 
@@ -541,6 +548,7 @@ List<TodayRow> buildToday(
   Iterable<OccurrenceOverride> overrides = const [],
   UserSettings? settings,
   bool includeDoneToday = false,
+  ItemViewOf? viewOf,
 }) {
   final s = settings ?? UserSettings();
   final byItem = <String, List<Entry>>{};
@@ -550,17 +558,23 @@ List<TodayRow> buildToday(
   final rows = <TodayRow>[];
   for (final item in items) {
     if (item.versions.isEmpty || isArchived(item.events)) continue;
-    final v = buildItemView(
-      item,
-      entries: byItem[item.id] ?? const [],
-      today: today,
-      pauses: pauses,
-      overrides: overrides,
-      settings: s,
-    );
+    final itemEntries = byItem[item.id] ?? const <Entry>[];
+    final v =
+        viewOf?.call(item, itemEntries) ??
+        buildItemView(
+          item,
+          entries: itemEntries,
+          today: today,
+          pauses: pauses,
+          overrides: overrides,
+          settings: s,
+        );
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
       if (includeDoneToday) {
-        final done = _doneToday(byItem[item.id] ?? const [], today);
+        final done = _doneToday(
+          v.log ?? EntryLog(byItem[item.id] ?? const []),
+          today,
+        );
         if (done != null) {
           final slots = v.version.schedule.slots;
           final slot =
@@ -585,7 +599,7 @@ List<TodayRow> buildToday(
     // task, a chore, or onMiss: overdue), all of the item is one row, and
     // its Done goes to the oldest overdue period. A habit's period still
     // open in its grace days keeps its own row next to the current one.
-    final log = EntryLog(byItem[item.id] ?? const []);
+    final log = v.log ?? EntryLog(byItem[item.id] ?? const []);
     final open = [
       for (final p in v.periods)
         if (p.result.state == PeriodState.open) p,
@@ -715,11 +729,11 @@ List<TodayRow> buildToday(
 /// [today] as its tracking date (DV1a); null if there is none. Undoing it is
 /// what "tap to undo" on a done item does.
 Entry? doneTodayEntry(Iterable<Entry> itemEntries, LocalDate today) =>
-    _doneToday(itemEntries, today);
+    _doneToday(EntryLog(itemEntries), today);
 
-Entry? _doneToday(Iterable<Entry> itemEntries, LocalDate today) {
+Entry? _doneToday(EntryLog log, LocalDate today) {
   Entry? last;
-  for (final e in EntryLog(itemEntries).effective) {
+  for (final e in log.effective) {
     final doing =
         e.op == EntryOp.complete || e.op == EntryOp.add || e.op == EntryOp.set;
     if (doing && e.occurredOn == today) last = e;
@@ -746,6 +760,7 @@ List<ItemView> buildEverything(
   Iterable<OccurrenceOverride> overrides = const [],
   UserSettings? settings,
   bool done = false,
+  ItemViewOf? viewOf,
 }) {
   final byItem = <String, List<Entry>>{};
   for (final e in entries) {
@@ -754,14 +769,15 @@ List<ItemView> buildEverything(
   final views = [
     for (final item in items)
       if (item.versions.isNotEmpty && !isArchived(item.events))
-        buildItemView(
-          item,
-          entries: byItem[item.id] ?? const [],
-          today: today,
-          pauses: pauses,
-          overrides: overrides,
-          settings: settings,
-        ),
+        viewOf?.call(item, byItem[item.id] ?? const <Entry>[]) ??
+            buildItemView(
+              item,
+              entries: byItem[item.id] ?? const [],
+              today: today,
+              pauses: pauses,
+              overrides: overrides,
+              settings: settings,
+            ),
   ].where((v) => v.done == done).toList();
 
   // Overdue items sort by their oldest overdue date (F20).
@@ -918,3 +934,8 @@ String _statusLine(ItemView v) {
 
 num _latestProgress(ItemView v) =>
     v.periods.isEmpty ? 0 : v.periods.last.result.progress;
+
+/// Gives the view of [item] from its own [itemEntries], in place of
+/// [buildItemView] with the same day, settings, pauses and overrides: lets
+/// the app reuse views of items that did not change (TX9).
+typedef ItemViewOf = ItemView Function(Item item, List<Entry> itemEntries);

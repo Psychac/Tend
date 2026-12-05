@@ -187,6 +187,126 @@ class TendDataStore {
     await _apply(tx, current, next);
   });
 
+  /// Adds [entries] without reading the rest of the data back: the fast path
+  /// for a tap (tech spec section 1, under 100 ms). The same rules as [save]
+  /// apply to the new rows (TX12, TX17, E4 to E8 and the domain's check),
+  /// read from the database only for what they touch. All or none are
+  /// written. An entry already stored with the same id and content is
+  /// skipped, so a retry is harmless.
+  Future<void> appendEntries(Iterable<Entry> entries) => db.transaction((
+    tx,
+  ) async {
+    final batch = entries.toList();
+    final inBatch = {for (final e in batch) e.id: e};
+    final keys = <String, String>{};
+    final versionsByItem = <String, List<ItemVersion>>{};
+
+    Future<Entry?> stored(String id) async {
+      final rows = await tx.getAll('SELECT * FROM entries WHERE id = ?', [id]);
+      return rows.isEmpty ? null : Entry.fromRow(rows.single);
+    }
+
+    for (final e in batch) {
+      final was = await stored(e.id);
+      if (was != null) {
+        if (!_same(was.toRow(), e.toRow())) {
+          _violate(
+            'TX12',
+            'A row in entries was changed; entries is '
+                'append-only.',
+          );
+        }
+        continue;
+      }
+
+      var versions = versionsByItem[e.itemId];
+      if (versions == null) {
+        final items = await tx.getAll('SELECT id FROM items WHERE id = ?', [
+          e.itemId,
+        ]);
+        if (items.isEmpty) {
+          _violate(
+            'TX17',
+            'A row in entries refers to an item that does not exist.',
+          );
+        }
+        versions = versionsByItem[e.itemId] = [
+          for (final row in await tx.getAll(
+            'SELECT * FROM item_versions WHERE item_id = ?',
+            [e.itemId],
+          ))
+            ItemVersion.fromRow(row),
+        ];
+      }
+
+      if (e.amount != null && (e.amount!.isNaN || e.amount!.isNegative)) {
+        _violate('E4', 'An entry has a negative amount.');
+      }
+      final sameKey = await tx.getAll(
+        'SELECT id FROM entries WHERE idempotency_key = ? AND id != ?',
+        [e.idempotencyKey, e.id],
+      );
+      final other = keys[e.idempotencyKey];
+      if (sameKey.isNotEmpty || (other != null && other != e.id)) {
+        _violate(
+          'E8',
+          'Two entries share the idempotency key "${e.idempotencyKey}".',
+        );
+      }
+      keys[e.idempotencyKey] = e.id;
+      if (e.op == EntryOp.void_) {
+        final target = inBatch[e.voids] ?? await stored(e.voids!);
+        if (target == null) {
+          _violate('E5', 'A void refers to an entry that does not exist.');
+        } else if (target.op == EntryOp.void_) {
+          _violate('E5', 'A void cannot itself be voided.');
+        }
+      }
+      if (e.supersedes != null &&
+          !inBatch.containsKey(e.supersedes) &&
+          await stored(e.supersedes!) == null) {
+        _violate('E6', 'An entry replaces one that does not exist.');
+      }
+      _checkNewEntry(e, versions);
+      await _insert(tx, 'entries', e.toRow());
+    }
+  });
+
+  /// The domain's check of a new entry against the version in effect on its
+  /// day (TX17, E4, E7, RT1, MV6, 5.3). Void targets and duplicate keys are
+  /// checked by the caller; two undos of one entry are allowed, since two
+  /// phones can each undo offline once sync exists. The store has no zone
+  /// database, so "today" is the date in the zone furthest ahead (UTC+14):
+  /// no real zone's date is refused as being in the future.
+  void _checkNewEntry(Entry e, List<ItemVersion>? versions) {
+    if (versions == null || versions.isEmpty) return;
+    final now = _clock().toUtc();
+    final ahead = now.add(const Duration(hours: 14));
+    final latestToday = LocalDate(ahead.year, ahead.month, ahead.day);
+    final version =
+        versionInEffect(versions, e.forPeriod ?? e.occurredOn) ??
+        (versions.toList()
+              ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
+            .first;
+    final issues = [
+      for (final i in validateEntry(
+        e,
+        version: version,
+        log: EntryLog(const []),
+        now: now,
+        today: latestToday,
+        settings: UserSettings(),
+      ))
+        if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
+    ];
+    if (issues.isNotEmpty) {
+      _violate(
+        issues.first.rule,
+        'An entry is not valid: ${issues.first.message}.',
+      );
+    }
+  }
+
   void _violate(String rule, String message) =>
       throw StorageViolation(rule, message);
 
@@ -269,42 +389,14 @@ class TendDataStore {
     // offline once sync exists. The store has no zone database, so "today"
     // is the date in the zone furthest ahead (UTC+14): no real zone's date
     // is refused as being in the future.
-    final now = _clock().toUtc();
-    final ahead = now.add(const Duration(hours: 14));
-    final latestToday = LocalDate(ahead.year, ahead.month, ahead.day);
-    final knownEntries = {for (final e in cur.entries) e.id};
     final versionsByItem = <String, List<ItemVersion>>{};
     for (final v in next.versions) {
       versionsByItem.putIfAbsent(v.itemId, () => []).add(v);
     }
-    final noLog = EntryLog(const []);
-    final defaults = UserSettings();
+    final knownEntries = {for (final e in cur.entries) e.id};
     for (final e in next.entries) {
       if (knownEntries.contains(e.id)) continue;
-      final versions = versionsByItem[e.itemId];
-      if (versions == null || versions.isEmpty) continue;
-      final version =
-          versionInEffect(versions, e.forPeriod ?? e.occurredOn) ??
-          (versions.toList()
-                ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
-              .first;
-      final issues = [
-        for (final i in validateEntry(
-          e,
-          version: version,
-          log: noLog,
-          now: now,
-          today: latestToday,
-          settings: defaults,
-        ))
-          if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
-      ];
-      if (issues.isNotEmpty) {
-        _violate(
-          issues.first.rule,
-          'An entry is not valid: ${issues.first.message}.',
-        );
-      }
+      _checkNewEntry(e, versionsByItem[e.itemId]);
     }
 
     // New definitions must be valid (TX17): the domain checks them.

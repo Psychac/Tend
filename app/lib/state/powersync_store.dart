@@ -40,6 +40,10 @@ class PowerSyncStore implements TendStore {
   Future<void> save(TendBackup data) => _store.save(data);
 
   @override
+  Future<void> appendEntries(List<Entry> entries, TendBackup next) =>
+      _store.appendEntries(entries);
+
+  @override
   Future<List<ScheduledNotification>> scheduled() =>
       _store.scheduledNotifications();
 

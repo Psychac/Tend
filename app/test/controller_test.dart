@@ -27,6 +27,8 @@ Future<TendController> make({
 Preset preset(String id) => presets.firstWhere((p) => p.id == id);
 
 void main() {
+  _writePathTests();
+  _viewCacheTests();
   group('time zones (TX35)', () {
     test('old zone names resolve and unknown ones fall back to UTC', () {
       expect(canonicalZone('Asia/Calcutta'), 'Asia/Kolkata');
@@ -665,4 +667,112 @@ class _Flaky extends MemoryStore {
     if (fail) throw StateError('disk full');
     return super.save(data);
   }
+}
+
+/// Records which write path each write took.
+class _CountingStore extends MemoryStore {
+  final calls = <String>[];
+  bool fail = false;
+
+  @override
+  Future<void> save(TendBackup data) async {
+    calls.add('save');
+    if (fail) throw StateError('disk full');
+    await super.save(data);
+  }
+
+  @override
+  Future<void> appendEntries(List<Entry> entries, TendBackup next) async {
+    calls.add('append ${entries.length}');
+    if (fail) throw StateError('disk full');
+    await super.appendEntries(entries, next);
+  }
+}
+
+void _writePathTests() {
+  group('fast writes (tech spec section 1)', () {
+    test('a tap writes only its entry; a new item saves everything', () async {
+      final store = _CountingStore();
+      final c = await make(store: store);
+      final item = await c.addFromPreset(presets.first);
+      expect(store.calls, ['save']);
+      await c.markDone(c.viewFor(item));
+      expect(store.calls, ['save', 'append 1']);
+      expect((await store.load()).entries, hasLength(1));
+    });
+
+    test('after a failed save, the next tap saves everything', () async {
+      final store = _CountingStore();
+      final c = await make(store: store);
+      store.fail = true;
+      final item = await c.addFromPreset(presets.first);
+      expect(c.saveFailed, isTrue);
+      store.fail = false;
+      store.calls.clear();
+      await c.markDone(c.viewFor(item));
+      expect(store.calls, ['save']);
+      expect(c.saveFailed, isFalse);
+      final saved = await store.load();
+      expect(saved.items, hasLength(1));
+      expect(saved.entries, hasLength(1));
+    });
+  });
+}
+
+void _viewCacheTests() {
+  group('reused item views (TX9)', () {
+    test('a tap rebuilds only its item; others are reused', () async {
+      final c = await make();
+      final a = await c.addFromPreset(preset('water'));
+      final b = await c.addFromPreset(preset('read'));
+      final before = {for (final v in c.everything) v.item.id: v};
+      await c.markDone(c.viewFor(a));
+      final after = {for (final v in c.everything) v.item.id: v};
+      expect(identical(before[b.id], after[b.id]), isTrue);
+      expect(identical(before[a.id], after[a.id]), isFalse);
+    });
+
+    test(
+      'a cached view matches a fresh one after every kind of change',
+      () async {
+        var now = _t0;
+        final c = await make(clock: () => now);
+        final a = await c.addFromPreset(preset('water'));
+        await c.addFromPreset(preset('read'));
+        void same() {
+          for (final item in c.activeItems) {
+            final fresh = buildItemView(
+              item,
+              entries: [
+                for (final e in c.entries)
+                  if (e.itemId == item.id) e,
+              ],
+              today: c.today,
+              pauses: c.pauses,
+              overrides: c.data.overrides,
+              settings: c.settings,
+            );
+            final cached = c.viewFor(item);
+            expect(cached.isDue, fresh.isDue);
+            expect(cached.done, fresh.done);
+            expect(cached.streak.current, fresh.streak.current);
+            expect(cached.item.name, fresh.item.name);
+          }
+        }
+
+        same();
+        final e = await c.markDone(c.viewFor(a));
+        same();
+        await c.undo(e!);
+        same();
+        await c.pause(a);
+        same();
+        await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
+        same();
+        now = now.add(const Duration(days: 1));
+        c.refresh();
+        same();
+      },
+    );
+  });
 }

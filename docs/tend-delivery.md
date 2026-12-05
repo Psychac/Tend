@@ -10,7 +10,7 @@ As of 5 Dec 2026, branch `feat/tend-v1-mobile`.
 
 ## 1. Stages
 
-v1 is for two people, the owner and one friend, both on Android, installed as an APK. It ships in three stages, and **each stage must work before the next begins**. Sync is the heavy part, so it waits, and the easy sync case (Together) comes before the hard one (Shared).
+v1 is for two people, the owner and one friend, both on Android, installed as an APK. It ships in three stages, and **each stage must pass its gate before the next ships to the phones**. Work on the next stage starts as soon as the current one is finalized (built and installed); it does not wait for the trial (decided 5 Dec 2026, see "Branches" below). Sync is the heavy part, so it waits, and the easy sync case (Together) comes before the hard one (Shared).
 
 | Stage             | Ships                                                                                                       | Backend                         | Tests bet |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------- | --------- |
@@ -27,11 +27,13 @@ Do not add v0.2 code paths to v0.1 screens, except the groundwork in tech spec 7
 - **B3:** Sharing removes "did you do X?" coordination.
 - **B4:** Doing a habit together makes us more consistent.
 
-**Build order:** 1. Stack spike. 2. v0.1. 3. Sync spike (two-phone sync, push, local-to-account move). 4. v0.2. 5. v0.3 (including the offline double-completion test). 6. Review. Spike definitions are in tech spec section 8.
+**Build order:** 1. Stack spike. 2. v0.1. 3. Sync spike (two-phone sync, push, local-to-account move). 4. v0.2. 5. v0.3 (including the offline double-completion test). 6. Review. Spike definitions are in tech spec section 8. Building overlaps the trials: the sync spike and v0.2 are built while the v0.1 trial runs, and v0.3 while the v0.2 trial runs.
+
+**Branches:** each stage has its own branch. When a stage is finalized, the next stage's branch is cut from it and new work goes there. A bug fix for an earlier stage is made on that stage's branch, released to the phones from there, and then merged forward into every later stage's branch (v0.1 → v0.2 → v0.3), never the other way. Merge forward soon after each fix, so the branches do not drift apart.
 
 ## 2. Stage gates
 
-Pass or fail per stage.
+Pass or fail per stage. A gate decides when the next stage is installed on the phones, not when work on it starts. If a trial fails a gate or hits the stop rule, work on the next stage pauses until the cause is understood.
 
 | Stage | Done when                                                                                                                             |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -223,7 +225,7 @@ Stack spike (tech spec section 13), on that phone:
 | 2 | PowerSync local-only | Done: `tend.db` in private storage, data kept between launches, opened from background isolates while the app is open without a lock error |
 | 3 | Reminder fires with the app killed; Done records an entry | Done, in a release build: on the minute, Done written in about 0.4 s, tomorrow's reminder planned again |
 | 4 | Exact alarms, reboot, 48-alarm horizon, two OEMs | Exact alarms and reboot done. 32 alarms seen scheduled on the phone, under the 48 cap. One OEM so far |
-| 5 | Budgets measured | Measured 5 Dec (below). APK, battery and typical cold start pass; Today recompute and mark done miss with heavy data, and mark done misses even with typical data |
+| 5 | Budgets measured | Measured 5 Dec (below). All pass with typical data; with 300 items and 50,000 entries everything passes except reading the data at start (1.9 s against 1.5 s) |
 | 6 | Home-screen widget (Should) | Built 5 Dec: `TodayWidget` (home_widget), up to five due rows with a Done each, written in the background. To try on the phone |
 | 7 | Minimum Android version | Android 8.0 (API 26), set in `build.gradle.kts` (tech spec 15, item 17) |
 
@@ -238,10 +240,20 @@ Budgets (spike item 5), measured 5 Dec 2026 on the owner's Xiaomi (POCO 24069PC2
 | Battery | Only the planned reminder alarms (32) and one WorkManager job | | Passes |
 | APK size, under 40 MB | 20.9 MB for arm64 (`--split-per-abi`); 53 MB for the all-ABI APK | | Passes with split APKs |
 
-Why, and the fixes (not done yet):
+Fixed the same day, and measured again on the phone:
 
-- **Mark done** is slow because `TendDataStore.save` reads the whole database back and compares it on every write. Fix: an append path that inserts only the new rows (checking the same rules on them), used for entries, which are most writes.
-- **Today** re-evaluates every item's whole history on every change, about 1.6 ms per item. Fix: keep each item's view and recompute only items whose rows changed (a write touches one item), then `period_cache` if needed. TX9's 8 ms threshold stays; a single-item recompute is well under it, so evaluation can stay on the main isolate once views are cached. The first Today after a cold start (0.5 s heavy) can run in `Isolate.run`.
+| Measure | Heavy, before → after | Typical, before → after |
+| ------- | --------------------- | ----------------------- |
+| Today recompute (budget 50 ms) | 484 → 15 ms | 37 → 0.6 ms |
+| Today after a write | 487 → 18 ms | 38 → 4.8 ms |
+| Mark done to persisted (budget 100 ms) | 2,167 → 17 ms | 221 → 6.6 ms |
+| Everything | 441 → 10 ms | 34 → 0.5 ms |
+
+- **Writes.** `TendDataStore.appendEntries` adds entries without reading the data back, checking the same rules on the new rows only. The controller uses it whenever a write adds only entries (done, skip, snooze, undo, and the notification and widget buttons); anything else, and the first write after a failed save, still saves everything.
+- **Today.** The controller keeps each item's view and rebuilds only items whose row, versions, events or entries changed; a new day, settings, pauses or overrides clear them all. A view keeps its folded entry log, so Today does not fold it again.
+- **TX9.** With typical data a recompute is well under 8 ms, so evaluation stays on the main isolate. With 300 items it is 15 to 18 ms; move the first build to `Isolate.run` only if that ever shows as jank.
+- **Still slow with heavy data: reading at start** (1.4 s for 50,000 entries, so about 1.9 s before Today shows, against 1.5 s). Typical data reads in 0.14 s. Fix when someone has that much history: read only recent entries first, or use `period_cache`.
+
 
 Built:
 
@@ -263,14 +275,13 @@ Still to do on Android:
 - Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
 - Spike item 4: a second phone maker. Item 6: place the widget on the phone and try Done with the app closed.
 - Build and install the APK, plus the one-page install guide.
-- Fix the two budgets that miss: an append path for writes and per-item cached views (see Budgets above).
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
 **Can be done here (not started)**
 
 - Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
 - Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
-- The app does not yet use `period_cache`; Today recomputes each item's whole history on every change. Fine at this size; revisit if it feels slow with months of data.
+- The app does not yet use `period_cache`. Item views are now cached between changes, but a cold start still evaluates every item; revisit with a large history (see Budgets).
 - The E4 amount bounds are user settings but the Settings screen does not show them. Add them if the defaults turn out to be wrong.
 
 **Process**

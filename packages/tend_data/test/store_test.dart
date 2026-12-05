@@ -529,6 +529,122 @@ void main() {
     });
   });
 
+  group('appending entries without a full save (tech spec section 1)', () {
+    test('a new entry is stored and loads like a saved one', () async {
+      final (db, s) = await open();
+      await s.save(base());
+      await s.appendEntries([entry('e2', 'i1')]);
+      expect(await count(db, 'entries'), 2);
+      final viaSave = await open();
+      await viaSave.$2.save(
+        base(entries: [entry('e1', 'i1'), entry('e2', 'i1')]),
+      );
+      expect(
+        [for (final e in (await s.load()).entries) e.toRow()],
+        [for (final e in (await viaSave.$2.load()).entries) e.toRow()],
+      );
+    });
+
+    test('the same entry again is a no-op; changed, it is refused', () async {
+      final (db, s) = await open();
+      await s.save(base());
+      await s.appendEntries([entry('e1', 'i1')]);
+      expect(await count(db, 'entries'), 1);
+      final changed = entry('e1', 'i1', amount: 2);
+      expect((await refused(() => s.appendEntries([changed]))).rule, 'TX12');
+    });
+
+    test('TX17 an entry for a missing item is refused', () async {
+      final (db, s) = await open();
+      await s.save(base());
+      expect(
+        (await refused(() => s.appendEntries([entry('e2', 'nope')]))).rule,
+        'TX17',
+      );
+      expect(await count(db, 'entries'), 1);
+    });
+
+    test(
+      'E8 a stored or repeated key is refused, and nothing is written',
+      () async {
+        final (db, s) = await open();
+        await s.save(base());
+        expect(
+          (await refused(
+            () => s.appendEntries([entry('e2', 'i1', key: 'key-e1')]),
+          )).rule,
+          'E8',
+        );
+        expect(
+          (await refused(
+            () => s.appendEntries([
+              entry('e3', 'i1', key: 'k'),
+              entry('e4', 'i1', key: 'k'),
+            ]),
+          )).rule,
+          'E8',
+        );
+        expect(await count(db, 'entries'), 1);
+      },
+    );
+
+    test('E4 a negative amount is refused', () async {
+      final (_, s) = await open();
+      await s.save(base());
+      expect(
+        (await refused(() => s.appendEntries([entry('e2', 'i1', amount: -1)])))
+            .rule,
+        'E4',
+      );
+    });
+
+    test(
+      'E5 an undo needs its target; an undo of an undo is refused',
+      () async {
+        final (db, s) = await open();
+        await s.save(base());
+        await s.appendEntries([
+          entry('u1', 'i1', op: EntryOp.void_, voids: 'e1'),
+        ]);
+        expect(await count(db, 'entries'), 2);
+        expect(
+          (await refused(
+            () => s.appendEntries([
+              entry('u2', 'i1', op: EntryOp.void_, voids: 'gone'),
+            ]),
+          )).rule,
+          'E5',
+        );
+        expect(
+          (await refused(
+            () => s.appendEntries([
+              entry('u3', 'i1', op: EntryOp.void_, voids: 'u1'),
+            ]),
+          )).rule,
+          'E5',
+        );
+        // The target may come in the same batch.
+        await s.appendEntries([
+          entry('e9', 'i1'),
+          entry('u9', 'i1', op: EntryOp.void_, voids: 'e9'),
+        ]);
+        expect(await count(db, 'entries'), 4);
+      },
+    );
+
+    test('E6 a replacement needs what it replaces', () async {
+      final (_, s) = await open();
+      await s.save(base());
+      expect(
+        (await refused(
+          () => s.appendEntries([entry('e2', 'i1', supersedes: 'gone')]),
+        )).rule,
+        'E6',
+      );
+      await s.appendEntries([entry('e3', 'i1', supersedes: 'e1')]);
+    });
+  });
+
   group('pauses (L4)', () {
     Pause pause({LocalDate? to, String? itemId = 'i1'}) => Pause(
       id: 'p1',
