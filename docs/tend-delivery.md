@@ -261,6 +261,7 @@ Built:
 - **When in the day.** Its own screen (AddTime.dc.html), opened from Specific times and the Reminder rows: parts of the day, specific times picked on the clock (tap a time to change it, − and + nudge by 15 minutes), and Remind me with When (at the time, 15 min or 1 hour before, the day before) and If I don't do it, with a preview. A new item with a time is reminded at it; an anytime item only when asked.
 - **First-run checklist.** "Make sure reminders arrive", offered once the first time a reminder is scheduled, and from Settings. On Xiaomi: Autostart, Battery saver No restrictions, Floating notifications; elsewhere battery and pop on screen; plus exact alarms. Each step opens its settings page (a `MainActivity` channel, falling back to App info). What the phone reports ticks itself; the rest are ticked by hand.
 - **Export and import on the phone.** Checked by the owner on 5 Dec: the Android save dialog and file picker work.
+- **Hourly top-up, app closed.** Confirmed 6 Dec with Autostart on: it ran at 12:56 with Tend closed, in about 0.3 s (21 reminders already in place), and rescheduled itself for the next hour.
 - **Real storage.** `PowerSyncStore` wraps `TendDataStore`. Note `save` takes the whole next state, so for a large history it should pass only a changed slice; measure on the phone (spike item 5).
 - **Reminders.** The plan is reconciled with the OS after every change (TX40, TX42), a week ahead (TX41, changed 5 Dec: every occurrence in 7 days, not only the next). Notification permission is asked when the first reminder is due to be scheduled. Exact alarms through `USE_EXACT_ALARM`. A Done button that works with the app closed (TX44). An hourly WorkManager top-up. Each reminder line names the schedule and time; it has Done and "In 1 hour" buttons, and a tap opens the item. One plain sentence before Android asks to notify. A Reminders switch in Settings turns them all off.
 
@@ -283,7 +284,6 @@ What the phone taught us:
 
 Still to do on Android:
 
-- Confirm the top-up task runs with the app closed, now that Autostart is on.
 - Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
 - Spike item 4: a second phone maker. Item 6: place the widget on the phone and try Done with the app closed.
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
