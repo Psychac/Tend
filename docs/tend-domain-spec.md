@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.9, 5 December 2026 (3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.10, 6 December 2026 (3.10: a cheer is its own record, never an entry, SO11. 3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
 
@@ -815,6 +815,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 - **[SO8]** **Collaborate** (default): a shared goal ("24 sessions between us this month") derived from both members' entries, with cheers and nudges.
 - **[SO9]** **Compete** (opt-in): rounds that reset weekly, scored on each person's **completion rate against their own target**, not raw totals. Targets lock at round start, which V2 already guarantees.
 - **[SO10]** **Leaving** turns each copy into a `just_me` item; everyone keeps their history and sync stops.
+- **[SO11]** **A cheer** is a message from one member of a pairing to another: `Cheer { id, pairingId, fromUserId, toUserId, sentAt }`. It is its own record, never an entry, so it never changes a result, a streak or the pair's total. Both members see it (in recent activity), it starts a push to the receiver, and there is no reply or count of cheers. Leaving a pairing (SO10) keeps past cheers but no new ones can be sent.
 
 ### 12.4 Merging and conflict rules
 
@@ -993,6 +994,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | 33  | Only a shared item's creator may purge it                                                                                | L3       |
 | 34  | Entries on shared items are shared by default; notes and rating amounts always stay private; what members see is defined | PV1, PV2 |
 | 35  | A small clock tolerance (default 5 minutes) is allowed for future dates                                                  | E7       |
+| 36  | A cheer is its own record, never an entry, and never changes a result (6 Dec 2026)                                       | SO11     |
 
 **Standing rule from the owner:** anything that can reasonably be configurable should be (X8).
 

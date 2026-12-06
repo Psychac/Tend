@@ -8,7 +8,7 @@ The target technical design for Tend: constraints, stack, architecture, data mod
 
 Rules in this document have IDs (`[TX1]`) so they can be tested and cited. Domain rule IDs (`[E3]`, `[SY2]`) are cited, not restated. Decisions carry a status: **Decided**, **Assumed** (build it, keep it easy to change) or **Open**. All decisions are listed in section 15.
 
-Last updated: 18 Dec 2026 (sync without a sync service: section 9 rewritten, TX68 to TX87; local database on `sqlite_async`).
+Last updated: 18 Dec 2026 (sync without a sync service: section 9 rewritten, TX68 to TX87; local database on `sqlite_async`). Before that, 6 Dec 2026 (`cheers` table, SO11; the push function is the one server exception, TX45a) and 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in one tokens file following the design files).
 
 ---
 
@@ -176,6 +176,7 @@ local DB watch query fires  <─────────────────
 | `calendar_blocks`                     | Planned time blocks                                    | 10.2          | LWW                     | v2        |
 | `profiles`, `item_members`, `invites` | People and membership                                  | 12            | LWW                     | v0.2      |
 | `pairings`, `pairing_members`         | Together links                                         | 12.3          | LWW                     | v0.2      |
+| `cheers`                              | Cheers between pairing members                         | SO11          | append                  | v0.2      |
 | `metric_cache`                        | Analytics snapshots                                    | AN1           | cache                   | v2        |
 | `ledger`, `rewards`, `achievements`   | Engagement                                             | 14            | append / LWW            | extension |
 
@@ -285,7 +286,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 
 ## 5. Server schema (Postgres, v0.2+)
 
-The server holds the same tables with Postgres types, plus membership and pairing tables, plus the sync columns and tables of 9.4 (`sync_xid`, `sync_removals`). Server logic stays in **plain Postgres** (tables, RLS, functions, triggers, and the `push` and `pull` functions); nothing that exists only on hosted Supabase except `auth.uid()`, which self-hosted Supabase also has.
+The server holds the same tables with Postgres types, plus membership and pairing tables, plus the sync columns and tables of 9.4 (`sync_xid`, `sync_removals`). Server logic stays in **plain Postgres** (tables, RLS, functions, triggers, and the `push` and `pull` functions); nothing that exists only on hosted Supabase except `auth.uid()`, which self-hosted Supabase also has. The one exception is sending push (TX45a).
 
 **Membership and social tables**
 
@@ -296,6 +297,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 | `pairings`        | `id`, `style` (`collaborate`, `compete`), `goal` json, `round` json, `created_at`                 |
 | `pairing_members` | `pairing_id`, `user_id`, `item_id`, `joined_at`, `left_at`                                        |
 | `invites`         | `token`, `kind` (`together`, `shared`), `item_id`, `created_by`, `expires_at` (7 days), `used_by` |
+| `cheers`          | `id`, `pairing_id`, `from_user_id`, `to_user_id`, `sent_at`                                       |
 
 **Server-side rules**
 
@@ -304,6 +306,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 - [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, `cost` (CH3), rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2). The server never reads a version's tracks, so it cannot tell a rating; a rating is kept from others by the phone writing it `private` unless the person shares it (RT4, v2).
 - [TX28] The server never computes outcomes. `received_at` is stored for diagnostics only and is not an input to any domain result (TX6).
 - [TX29] Pauses: a trigger enforces that `to_date` only moves earlier (L4).
+- [TX29a] Cheers: insert only, `from_user_id = auth.uid()`, both users are current members of the pairing; read by those two users only. In the `pull` scope (9.4) of each of the two.
 
 **What each person may read** is decided in one place, the `pull` function (9.4), not in a sync service's rules. RLS still guards every direct API call (`push` runs as the caller, so RLS applies to it).
 
@@ -344,6 +347,7 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 
 - [TX44] The Done action runs in a **background isolate**, opens the database itself, calls the same domain write function as the UI, appends the entry, re-plans, and cancels the notification. It must work with the app killed.
 - [TX45] Server push (v0.2+) is a **hint to sync**, never data. On receipt the app syncs; a newly arrived completion entry causes the next plan to cancel the matching reminder (v0.3: clearing another member's reminder).
+- [TX45a] Push is sent by one small server function (a Supabase Edge Function calling FCM, **Decided** 21 Dec 2026, section 15 decision 12), called by a database trigger when a partner's entry on a Together item or a cheer is inserted. It holds the FCM credentials, which is why it cannot be plain Postgres. It never sends for a missed period or broken streak. A self-hosted server needs its own copy of it, or goes without push (section 14).
 
 ## 9. Sync (v0.2 and later)
 

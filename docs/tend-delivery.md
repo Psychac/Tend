@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 5 Dec 2026, branch `feat/tend-v1-mobile`.
+As of 6 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate is still to run. v0.2 Together is being planned and built on `feat/tend-v0.2` (section 8).
 
 ---
 
@@ -18,7 +18,7 @@ v1 is for two people, the owner and one friend, both on Android, installed as an
 | **v0.2 Together** | Sign-in, invites, People tab, one habit kept together (each person's own copy, linked), cheers, server push | Hosted Supabase (own sync)      | B4        |
 | **v0.3 Shared**   | "One of us does it": one item, any member marks it done (Anyone only)                                       | Same                            | B3        |
 
-Do not add v0.2 code paths to v0.1 screens, except the groundwork in tech spec 7.1.
+Do not add v0.2 code paths to v0.1 screens, except the groundwork (ids made on the device, `createdBy` on every item, the tab bar taking a list of tabs).
 
 **Bets:**
 
@@ -39,7 +39,7 @@ Pass or fail per stage. A gate decides when the next stage is installed on the p
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | v0.1  | Both people use it daily for 2 weeks (**ASSUMED** duration). No lost completions. Each has 10 or more items                           |
 | v0.2  | The friend joins in under 5 minutes unaided. The Together habit syncs both ways. Push arrives. 2 weeks of use                         |
-| v0.3  | An offline double completion reconciles to one. All sync conflict tests pass (tech spec 7.5). Reminders clear by push. 2 weeks of use |
+| v0.3  | An offline double completion reconciles to one. All sync conflict tests pass (tech spec 9.2, TX62). Reminders clear by push. 2 weeks of use |
 
 **Success criteria across stages:** daily use on at least 5 days a week; at least 10 items each with no other reminder app; add in under 10 seconds; 1-tap done; the friend joins in under 5 minutes unaided; no "did you do X?" messages; Together on-time rate at least the solo rate; recovery after a miss; no lost or duplicated completions.
 
@@ -110,7 +110,11 @@ The order is indicative; trial results decide it.
 | Push transport                                 | Firebase Cloud Messaging                         |
 | Rank the four goals when they conflict         | Unranked (tend-product.md)                       |
 
-## 7. Status: v0.1 Solo
+## 7. Status: v0.1 Solo (done)
+
+**Done: finalized 5 Dec 2026 as Tend 0.1.0** (tag `v0.1.0` on `feat/tend-v1-mobile`). Everything v0.1 ships is built, the stack spike passed on the owner's phone, and the APKs are released. `feat/tend-v0.2` was cut from it, so new work goes there; v0.1 fixes go on `feat/tend-v1-mobile` and are merged forward (section 1). What is left for v0.1 is the trial (see "Stage gate for v0.1") and a few small checks that do not block it (see "Still to do on Android").
+
+The rest of this section is the record of how v0.1 was built.
 
 **Stack:** Flutter (Dart), chosen 17 Nov 2026.
 
@@ -179,9 +183,9 @@ How the spec was filled where it was silent (change any of these in one place):
 - `tool/check.sh` runs from the pre-push hook (`.githooks/pre-push`; install it in each clone with `sh tool/install_hooks.sh`).
 - **Redesign (4 to 5 Dec 2026).** The owner found the built app ugly and hard to follow. Three looks were drawn; the owner chose the "tiles" look (A, refined) and approved designs for every screen, People included. The specs now describe it: UX spec version 2 (screens, visual identity in section 8, design files in section 9), domain spec 3.8 (each item has a colour and an icon the person picks, AP1 to AP3), and tech spec TX67 plus the `colour` and `icon` columns. The design files are in `docs/design/screens/`, with a README on viewing, changing and building from them.
 
-### Pending for v0.1
+### Finishing v0.1 (5 to 6 Dec 2026)
 
-**Rebuild the app in the new look (can be done here; next)**
+**Rebuild the app in the new look (done)**
 
 1. ~~Domain and data: add `colour` and `icon` to the item.~~ **Done 5 Dec 2026.**
    - The model, codecs, schema, export and reference vectors carry both keys.
@@ -210,7 +214,7 @@ How the spec was filled where it was silent (change any of these in one place):
    - Left out or changed, to match the specs: swipe on Today rows (in neither the spec nor the designs); the "Just log" kind in How often (not one of the spec's six kinds); and the old 3, 5 and 6 am day starts and 14-day one-off lead (the spec lists midnight, 2 am and 4 am, and on the day, 3 days or a week). A value saved earlier still shows as its own chip.
    - Not built yet: the When in the day screen (`AddTime.dc.html`) and the Reminders switch need notifications (Android), so time of day stays as chips with a time picker for specific times. "Last saved" on Save a backup needs the app to record when a backup was saved; nothing stores that yet.
    - "This month" on the item page and the This week numbers on You are worked out in the app. The domain has no rule for them, and the weekly review (DV6) replaces This week after v1.
-5. Run it in the browser (`flutter run -d web-server`) for the owner to look at.
+5. ~~Run it in the browser for the owner to look at.~~ Replaced by running the release build on the owner's phone (Android, below).
 
 The People screens are designed but wait for v0.2.
 
@@ -282,16 +286,16 @@ What the phone taught us:
 - Release builds shrink resources and code, so the status icon and the notifications plugin need keep rules (`res/raw/keep.xml`, `proguard-rules.pro`).
 - On HyperOS, background work needs **Autostart** on for Tend. Without it the top-up task never ran and was dropped; alarms and the Done button still worked. **Floating notifications** are off until turned on. Both go in the first-run checklist and the install guide.
 
-Still to do on Android:
+Still to do on Android (small checks; none blocks the trial or v0.2):
 
 - Try on the phone: the Settings Reminders switch (When in the day and the checklist pages are checked).
 - Spike item 4: a second phone maker. Item 6: place the widget on the phone and try Done with the app closed.
 - Data saved by older test builds in shared preferences is not carried into the PowerSync database. Nobody relies on it yet; add a one-time move only if the owner wants it.
 
-**Can be done here (not started)**
+**Left for later (not started, not needed for v0.1)**
 
 - Default grace is not a user setting in domain spec 4.6 (grace is derived per period, or set per item under More options), so it is left out unless the spec adds it.
-- Single config value for the Supabase and PowerSync addresses (not needed until v0.2).
+- Single config value for the Supabase and PowerSync addresses: moved to the v0.2 plan and done there without PowerSync (section 8, step 14).
 - The app does not yet use `period_cache`. Item views are now cached between changes, but a cold start still evaluates every item; revisit with a large history (see Budgets).
 - The E4 amount bounds are user settings but the Settings screen does not show them. Add them if the defaults turn out to be wrong.
 
@@ -313,15 +317,13 @@ Still to do on Android:
 
 ### Stage gate for v0.1
 
-Not started. See section 2. Reminders and real storage now work on a phone; the trial can begin once the APK, the install guide and the first-run checklist are ready.
+The 2-week trial (section 2) starts on the day both phones have 0.1.0 installed; write that date here. The APK and the first-run checklist are ready. Still needed before the friend installs: the one-page install guide (Autostart, battery and floating notifications on HyperOS; "install unknown apps" for the browser it is downloaded with).
 
-### Suggested order from here
+- Trial started: _not yet_.
+- Each person's item count, days used, any lost completion and any 3-day gap (stop rule): record here as the trial runs.
+- v0.2 is installed on the phones only after this gate passes.
 
-1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (Custom editor).
-2. Home PC: finish the stack spike (the top-up check, budgets, minimum Android version), then the first-run checklist, the rest of reminders, and the APK with its install guide.
-3. First install on the friend's phone; start the 2-week trial.
-
-**7 Dec 2026: the owner moved on to v0.2.** Still open for v0.1 and not blocking v0.2 work: the install guide, the top-up check with the app closed, the Reminders switch on the phone, a second phone maker (spike item 4), the widget on the phone (spike item 6), and the 2-week trial. Fixes found there are made on `feat/tend-v1-mobile` and merged forward.
+**7 Dec 2026: the owner moved on to v0.2.** Still open for v0.1 and not blocking v0.2 work: the install guide, the Reminders switch on the phone, a second phone maker (spike item 4), the widget on the phone (spike item 6), and the 2-week trial. Fixes found there are made on `feat/tend-v1-mobile` and merged forward.
 
 ## 8. Status: v0.2 Together
 
@@ -330,6 +332,7 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 **Decided 7 Dec 2026**
 
 - Sign-in by email one-time code (tech spec 9.3).
+- A cheer is its own record, never an entry, so it never changes a result; it reaches both members and starts a push to the receiver (decided 6 Dec 2026; domain SO11, tech spec `cheers` table and TX29a). Not built yet: step 21. SO11 stays exempt from rule tests until then.
 - Add someone shows Friendly race, Take turns and Both of us as **Coming later**; only Team up (v0.2) and Anyone (v0.3) can be chosen (UX spec 3.9).
 - The server sends push from a Supabase Edge Function calling FCM (decided 21 Dec 2026). Free-plan limits checked: 500,000 calls a month, 2 s CPU per call, well above Tend's need. A free Edge Function cannot serve HTML, so the invite page needs a static host; which one is decided in step 21.
 - Two tracks in parallel: here, the People screens (against a fake store) and the server schema as SQL migrations; the owner sets up the Supabase and Firebase projects; the sync spike runs on two phones at the home PC.
