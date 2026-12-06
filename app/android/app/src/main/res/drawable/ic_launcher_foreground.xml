@@ -1,43 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tend's mark: the day ring from Today, three-quarters closed, around the
-     app's plant icon (tending something each day). White, on the accent
-     background; also the themed (monochrome) icon. 108dp adaptive canvas,
-     drawn inside the 66dp safe zone. -->
+<!-- Tend's mark, "orbit": the day ring from Today, open where the day comes
+     round again, with a dot riding the gap. The accent (lifted a touch to
+     hold on dark) on the graphite background; also the themed (monochrome)
+     icon, which Android tints by alpha. 108dp adaptive canvas, drawn inside
+     the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- The ring's track. -->
+    <!-- The ring: from 12 o'clock clockwise round to about 10. -->
     <path
-        android:pathData="M54,28 A26,26 0 1,1 53.99,28"
-        android:strokeColor="#4DFFFFFF"
-        android:strokeWidth="6.5"
-        android:fillColor="#00000000" />
-    <!-- The day so far. -->
-    <path
-        android:pathData="M54,28 A26,26 0 1,1 28,54"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="6.5"
+        android:pathData="M54,31 A23,23 0 1,1 33.6,43.4"
+        android:strokeColor="#FFE8553A"
+        android:strokeWidth="7"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
-    <!-- The plant (ItemIcons.plant), leaves filled so it reads when small. -->
-    <group
-        android:scaleX="1.7"
-        android:scaleY="1.7"
-        android:translateX="32.75"
-        android:translateY="31.05">
-        <path
-            android:pathData="M12,21v-8"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2.4"
-            android:strokeLineCap="round"
-            android:fillColor="#00000000" />
-        <path
-            android:pathData="M12,13c0,-4 3,-7 7,-7 0,4 -3,7 -7,7z M12,15c0,-3 -2,-5 -6,-5 0,3 2,5 6,5z"
-            android:fillColor="#FFFFFFFF"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="1.2"
-            android:strokeLineJoin="round" />
-    </group>
+    <!-- The dot in the gap. -->
+    <path
+        android:pathData="M40.5,35.5 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"
+        android:fillColor="#FFE8553A" />
 </vector>
