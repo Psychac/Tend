@@ -17,6 +17,18 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 
 The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only.
 
+## Tests
+
+`tests/` runs the migrations on real Postgres in [PGlite](https://pglite.dev) (Postgres compiled to WebAssembly, in Node) and tests them as signed-in users (tech spec TX88). It needs Node 20 or later and nothing else: no Docker, no Supabase.
+
+```sh
+cd supabase/tests
+npm ci      # once
+npm test
+```
+
+`tool/check.sh` runs them too. Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction as that user, through the `authenticated` role, so RLS and the grants apply. `db.mjs` stands in for what Supabase adds (its roles and `auth.uid()`).
+
 ## Setting up a project (dev first)
 
 1. Create a Supabase project. Turn on email sign-in with a one-time code (Authentication, then Email: send a code rather than a link).
