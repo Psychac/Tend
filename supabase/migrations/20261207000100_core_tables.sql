@@ -4,7 +4,8 @@
 --
 -- Conventions:
 -- * Ids are uuid, generated on the device (TX15). Every table has an `id`
---   column because PowerSync syncs rows by a single id.
+--   column because sync moves rows by a single id (tech spec 9).
+-- * Every synced table also gets `sync_xid`, in 20261207000400_sync.sql.
 -- * Dates are `date`, instants are `timestamptz` (TX14).
 -- * JSON the domain owns (schedule, tracks, policy, extra, rule) is jsonb and
 --   never queried inside here (4.3).

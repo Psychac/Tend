@@ -1,21 +1,20 @@
 -- Tend server schema, part 3: server-side rules (tech spec 5, TX25 to TX29),
--- derived access, invite and leave functions, row-level security, and the
--- publication PowerSync replicates from.
+-- derived access, invite and leave functions, and row-level security.
 --
 -- Who can do what is decided by RLS, which the service role bypasses. Data
 -- rules (append-only, void, pause end, idempotency, fixed identity) are
 -- triggers, which apply to everyone.
 --
--- PowerSync reads through logical replication, so RLS does not filter what it
--- syncs; the sync rules in powersync/sync-rules.yaml do. RLS guards the
--- Supabase API, which the app uses to upload and to call the functions here.
+-- `push` runs as the caller, so RLS and the triggers here judge every
+-- upload. `pull` runs as its owner and applies the privacy rules itself
+-- (tech spec 9.4); RLS also guards the rest of the Supabase API.
 
 ------------------------------------------------------------------------------
 -- Derived access: item_access and person_links
 ------------------------------------------------------------------------------
 
 -- Who may see whom: one row per (user, other person) who share an item or an
--- active pairing. The sync rules use it to send profile names.
+-- active pairing. pull uses it to send profile names (`people`).
 create table person_links (
   id        text primary key,  -- "<user_id>:<person_id>"
   user_id   uuid not null,
@@ -23,20 +22,59 @@ create table person_links (
 );
 create index person_links_user on person_links (user_id);
 
-create function refresh_person_links(p_users uuid[])
-returns void language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  delete from person_links where user_id = any(p_users) or person_id = any(p_users);
-  insert into person_links (id, user_id, person_id)
+-- Both refreshes change only the rows that differ (TX77): a row deleted and
+-- inserted again would reach every phone as a revoke and a grant, and the
+-- phone would forget the item and pull its whole history again.
+
+-- The person links that should exist for anyone in p_users.
+create function wanted_person_links(p_users uuid[])
+returns table (id text, user_id uuid, person_id uuid)
+language sql stable security definer set search_path = public, pg_temp as $$
   select distinct a.user_id::text || ':' || b.user_id::text, a.user_id, b.user_id
   from item_access a
   join item_access b on b.item_id = a.item_id and b.user_id <> a.user_id
-  where a.user_id = any(p_users) or b.user_id = any(p_users)
+  where a.user_id = any(p_users) or b.user_id = any(p_users);
+$$;
+
+create function refresh_person_links(p_users uuid[])
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  delete from person_links l
+  where (l.user_id = any(p_users) or l.person_id = any(p_users))
+    and l.id not in (select w.id from wanted_person_links(p_users) w);
+  insert into person_links (id, user_id, person_id)
+  select w.id, w.user_id, w.person_id from wanted_person_links(p_users) w
   on conflict (id) do nothing;
 end $$;
 
--- Rebuild item_access for one item from items, item_members and
--- pairing_members, then the person links of everyone it touches.
+-- Who should have which access to one item: its creator, the active members
+-- of a Shared item, and the other people in an active pairing it is part
+-- of. One row per person; the strongest access wins.
+create function wanted_item_access(p_item_id uuid)
+returns table (user_id uuid, access text)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select distinct on (w.user_id) w.user_id, w.access
+  from (
+    select i.created_by as user_id, 'own' as access, 1 as rank
+    from items i where i.id = p_item_id
+    union all
+    select m.user_id, 'member', 2
+    from item_members m
+    where m.item_id = p_item_id and m.left_at is null
+    union all
+    select other.user_id, 'partner', 3
+    from pairing_members mine
+    join pairing_members other
+      on other.pairing_id = mine.pairing_id
+     and other.user_id <> mine.user_id
+     and other.left_at is null
+    where mine.item_id = p_item_id and mine.left_at is null
+  ) w
+  order by w.user_id, w.rank;
+$$;
+
+-- Brings item_access for one item in line with wanted_item_access, then the
+-- person links of everyone it touches.
 create function refresh_item_access(p_item_id uuid)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -45,30 +83,15 @@ begin
   select coalesce(array_agg(user_id), '{}') into touched
   from item_access where item_id = p_item_id;
 
-  delete from item_access where item_id = p_item_id;
+  delete from item_access a
+  where a.item_id = p_item_id
+    and a.user_id not in (select w.user_id from wanted_item_access(p_item_id) w);
 
-  -- The creator.
   insert into item_access (id, item_id, user_id, access)
-  select i.id::text || ':' || i.created_by::text, i.id, i.created_by, 'own'
-  from items i where i.id = p_item_id;
-
-  -- Active members of a Shared item.
-  insert into item_access (id, item_id, user_id, access)
-  select m.item_id::text || ':' || m.user_id::text, m.item_id, m.user_id, 'member'
-  from item_members m
-  where m.item_id = p_item_id and m.left_at is null
-  on conflict (item_id, user_id) do nothing;
-
-  -- The other people in an active pairing that this item is part of.
-  insert into item_access (id, item_id, user_id, access)
-  select p_item_id::text || ':' || other.user_id::text, p_item_id, other.user_id, 'partner'
-  from pairing_members mine
-  join pairing_members other
-    on other.pairing_id = mine.pairing_id
-   and other.user_id <> mine.user_id
-   and other.left_at is null
-  where mine.item_id = p_item_id and mine.left_at is null
-  on conflict (item_id, user_id) do nothing;
+  select p_item_id::text || ':' || w.user_id::text, p_item_id, w.user_id, w.access
+  from wanted_item_access(p_item_id) w
+  on conflict (id) do update set access = excluded.access
+  where item_access.access is distinct from excluded.access;
 
   select touched || coalesce(array_agg(user_id), '{}') into touched
   from item_access where item_id = p_item_id;
@@ -273,6 +296,14 @@ begin
   loop
     perform end_pairing(r.pairing_id);
   end loop;
+
+  -- One removal tells every phone that holds the item to delete it and all
+  -- its rows (TX76); the deletes below record nothing more for its rows.
+  -- Their access rows go when the item does, and record their own removals.
+  insert into sync_removals (table_name, row_id, item_id, audience)
+  select 'item_purged', p_item_id::text, p_item_id, array_agg(user_id)
+  from item_access where item_id = p_item_id
+  having count(*) > 0;
 
   perform set_config('tend.purging', 'on', true);
   delete from entries where item_id = p_item_id;
@@ -481,7 +512,7 @@ alter table item_access          enable row level security;
 alter table person_links         enable row level security;
 
 -- Items: the creator and Shared members read and write through the API.
--- Partners read a partner's copy only through sync (without notes) or the
+-- Partners read a partner's copy only through pull (without notes) or the
 -- partner_items view below.
 create policy items_read on items for select using (can_write_item(id));
 create policy items_insert on items for insert with check (created_by = auth.uid());
@@ -585,13 +616,3 @@ grant execute on function
   leave_pairing(uuid), leave_item(uuid)
   to authenticated;
 grant execute on function invite_preview(text) to anon, authenticated;
-
-------------------------------------------------------------------------------
--- Replication for PowerSync. Invites are not synced; the app reads them
--- through the functions.
-------------------------------------------------------------------------------
-
-create publication powersync for table
-  items, item_versions, entries, item_events, pauses, occurrence_overrides,
-  settings, categories, tags, item_tags, reminders,
-  profiles, item_members, pairings, pairing_members, item_access, person_links;

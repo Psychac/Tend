@@ -62,9 +62,9 @@ create table invites (
 create index invites_item on invites (item_id);
 
 -- Derived, kept by triggers, never written by a device: who may read which
--- item, and how. PowerSync parameter queries read one table at a time, so the
--- sync rules and the RLS policies both use this instead of joining
--- items, item_members and pairing_members.
+-- item, and how. pull and the RLS policies both use it instead of joining
+-- items, item_members and pairing_members, and a change to a person's row is
+-- what grants or revokes (tech spec 9.4, TX80).
 --
 -- access:
 -- * 'own'     the item's creator

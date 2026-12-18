@@ -362,9 +362,9 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 9 | Schema, RLS and triggers (tech spec 5) | Here | Drafted 7 Dec in `supabase/` | Drafted; not yet run against a Postgres |
-| 10 | Sync migration: `sync_xid` columns and stamping triggers, `sync_removals` and its triggers, `refresh_item_access` and `refresh_person_links` changing only what differs (TX75 to TX77); drop the `powersync` publication and `sync-rules.yaml` | Here | Reviewed | Not started |
-| 11 | `push` (9.3) and `pull` (9.4): scopes, privacy columns, grants and revokes, pages, TX14 text, `reset` | Here | Reviewed; contract scenarios written for them | Not started |
+| 9 | Schema, RLS and triggers (tech spec 5) | Here | Drafted 7 Dec in `supabase/` | Drafted 7 Dec. 18 Dec: all four files apply on Postgres 17 (PGlite, in Node); RLS not yet tried as a signed-in user |
+| 10 | Sync in the draft schema, edited in place (no database has run the files, so no new migration file until the dev project exists): `sync_xid` columns and stamping triggers, `sync_removals` and its triggers, `refresh_item_access` and `refresh_person_links` changing only what differs (TX75 to TX77); remove the `powersync` publication and `sync-rules.yaml` | Here | Applies on a Postgres; the triggers behave | Built 18 Dec: `20261207000400_sync.sql` (stamping on insert and update whatever the writer sends; removals with their audience; one `item_purged` per purge, as the contract scenario expects; `sync_retention` so `pull` knows which cursors need a reset), diff-only refreshes in the rules file, PowerSync leftovers gone. Checked on PGlite: stamps, unchanged access rows left alone on a refresh, removals on delete, leave and purge, pruning |
+| 11 | `push` (9.3) and `pull` (9.4) in the same draft files: scopes, privacy columns, grants and revokes, pages, TX14 text, `reset` | Here | Reviewed; contract scenarios written for them | Not started |
 | 12 | Server tests (TX88) and the contract scenarios against the real functions (TX89) | Home PC (local Supabase in Docker), or the dev project | All pass as two different users | Not started |
 | 13 | Removal retention job (90 days) | Home PC | Runs on the dev project | Not started; may follow 0.2.0 |
 
@@ -388,4 +388,4 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 | 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started |
 | 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Not started |
 
-Suggested order here: 1, 2, 3 (small, unblock everything), then 5 to 8 (the core of the risk), then 10 and 11, then 14 to 19. Step 4 can wait until the phone is at hand. In v0.3, 0.3.0 removes the `powersync` package and the old `tend.db.v01` file (TX87).
+Suggested order here: 1, 2, 3 (small, unblock everything), then 5 to 8 (the core of the risk), then 10 and 11 (both edits to the draft schema), then 14 to 19. Step 4 can wait until the phone is at hand. In v0.3, 0.3.0 removes the `powersync` package and the old `tend.db.v01` file (TX87).

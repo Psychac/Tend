@@ -2,7 +2,9 @@
 
 The server side of Tend: Postgres tables, rules and functions for Supabase.
 
-> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9). Until the sync migration lands (delivery section 8, steps 10 and 11), `powersync/sync-rules.yaml` and the `powersync` publication below are leftovers of the earlier design: don't set up PowerSync. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the build status is in [delivery](../docs/tend-delivery.md) section 8.
+> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9); there is nothing else to host. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the build status is in [delivery](../docs/tend-delivery.md) section 8.
+>
+> **No database has run these files yet**, so they are edited in place rather than followed by new migration files. That changes once the dev project exists (delivery step 20): from then on, every change is a new file.
 
 ## Files
 
@@ -10,15 +12,15 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | ---- | ------------- |
 | `migrations/20261207000100_core_tables.sql` | The v0.1 tables with Postgres types (tech spec 4.3) |
 | `migrations/20261207000200_social_tables.sql` | Profiles, item members, pairings, pairing members, invites, and the derived `item_access` table |
-| `migrations/20261207000300_rules.sql` | Triggers (append-only, void, pause end, idempotency, fixed identity), derived access, the functions the app calls, row-level security, grants, and the `powersync` publication |
-| `powersync/sync-rules.yaml` | What each person's phone receives |
+| `migrations/20261207000300_rules.sql` | Triggers (append-only, void, pause end, idempotency, fixed identity), derived access (refreshed by changing only what differs), the functions the app calls, row-level security and grants |
+| `migrations/20261207000400_sync.sql` | Change tracking for sync: `sync_xid` on every synced table, `sync_removals` and its triggers, and the 90-day pruning with `sync_retention` (tech spec 9.4) |
 
 The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only.
 
 ## Setting up a project (dev first)
 
 1. Create a Supabase project. Turn on email sign-in with a one-time code (Authentication, then Email: send a code rather than a link).
-2. Run the three migrations in order, in the SQL editor or with `supabase db push`.
+2. Run the migrations in order, in the SQL editor or with `supabase db push`.
 3. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
 
 ## Rules for the app's upload code
