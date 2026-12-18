@@ -1,0 +1,47 @@
+# Tend server (v0.2 and later)
+
+The server side of Tend: Postgres tables, rules and functions for Supabase.
+
+> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9). Until the sync migration lands (delivery section 8, steps 10 and 11), `powersync/sync-rules.yaml` and the `powersync` publication below are leftovers of the earlier design: don't set up PowerSync. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the build status is in [delivery](../docs/tend-delivery.md) section 8.
+
+## Files
+
+| File | What it holds |
+| ---- | ------------- |
+| `migrations/20261207000100_core_tables.sql` | The v0.1 tables with Postgres types (tech spec 4.3) |
+| `migrations/20261207000200_social_tables.sql` | Profiles, item members, pairings, pairing members, invites, and the derived `item_access` table |
+| `migrations/20261207000300_rules.sql` | Triggers (append-only, void, pause end, idempotency, fixed identity), derived access, the functions the app calls, row-level security, grants, and the `powersync` publication |
+| `powersync/sync-rules.yaml` | What each person's phone receives |
+
+The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only.
+
+## Setting up a project (dev first)
+
+1. Create a Supabase project. Turn on email sign-in with a one-time code (Authentication, then Email: send a code rather than a link).
+2. Run the three migrations in order, in the SQL editor or with `supabase db push`.
+3. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
+
+## Rules for the app's upload code
+
+The app's outbox uploads local changes through `push`, one local transaction per call (tech spec 9.3). The server expects:
+
+- **Append-only tables** (`entries`, `item_versions`, `item_events`, `occurrence_overrides`): upload a PUT as a plain insert. Never upsert; an update is refused. A repeated entry (same `id` or `idempotency_key`) is silently skipped.
+- **An item before anything that refers to it.** Rows on an item are accepted only once the item is on the server. The queue keeps the order of local writes, so this holds as long as an item is saved before its version.
+- **Purge** calls `purge_item(item_id)` rather than uploading each delete.
+- **Leaving, invites and joining** go through `create_invite`, `invite_preview`, `accept_invite`, `leave_pairing` and `leave_item`, never by writing the membership tables.
+- **Together join order:** the invited person's app creates its own copy of the item, waits for it to upload, then calls `accept_invite(token, copy_id)`.
+
+## Functions
+
+| Function | Who | Does |
+| -------- | --- | ---- |
+| `create_invite(item_id, kind, goal)` | The item's creator | Makes a 7-day invite; for `together`, starts the pairing with the goal; sets the item's mode. Returns the token |
+| `invite_preview(token)` | Anyone with the token, signed in or not | State (`open`, `used`, `expired`, `own`, `unknown`), inviter's name, the item, its schedule and the goal |
+| `accept_invite(token, item_id)` | The invited person | Joins the pairing with their copy, or the Shared item |
+| `leave_pairing(pairing_id)` | A member | Ends the pairing; both copies become just-me and keep their history (SO10) |
+| `leave_item(item_id)` | A Shared member | Leaves; the creator purges instead (L3) |
+| `purge_item(item_id)` | The creator | Deletes the item and all its rows (L3, TX23) |
+
+## Not tested yet
+
+No Postgres is available on the office PC, so these files have not been run. Run them first against a local Postgres or a dev project, before the sync spike.

@@ -212,6 +212,7 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 1. **How do you want to share it?** "We each do it" or "One of us does it", each with a one-line description and examples.
 2. For "We each do it": the **monthly goal** for the pair (a stepper, suggested from both schedules; "changes start next month"), and **How to play it**: **Team up** (default; one shared total, cheers) or **Friendly race** (weekly rounds scored on how well each keeps their own target). For "One of us does it": **Who does it?** **Anyone** (usual), **Take turns**, **Both of us**, each with what it means for reminders.
+   - **In v1 (decided 7 Dec 2026):** only **Team up** and **Anyone** can be chosen. **Friendly race**, **Take turns** and **Both of us** stay visible with their description, greyed, with a small **Coming later** label; tapping one does nothing and selects nothing (delivery section 3).
 3. **Sign in to share** (skipped if signed in), with one line that the person's other things stay on the phone and private.
 4. **Invite them:** a link that works for 7 days, with "Only what you share here is visible to them", and **Share the invite**.
 

@@ -15,7 +15,7 @@ v1 is for two people, the owner and one friend, both on Android, installed as an
 | Stage             | Ships                                                                                                       | Backend                         | Tests bet |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------- | --------- |
 | **v0.1 Solo**     | Items, schedules, presets, Today, Everything, reminders with Done, streaks, export                          | None. Fully offline, no account | B1, B2    |
-| **v0.2 Together** | Sign-in, invites, People tab, one habit kept together (each person's own copy, linked), cheers, server push | Hosted Supabase + PowerSync     | B4        |
+| **v0.2 Together** | Sign-in, invites, People tab, one habit kept together (each person's own copy, linked), cheers, server push | Hosted Supabase (own sync)      | B4        |
 | **v0.3 Shared**   | "One of us does it": one item, any member marks it done (Anyone only)                                       | Same                            | B3        |
 
 Do not add v0.2 code paths to v0.1 screens, except the groundwork in tech spec 7.1.
@@ -83,6 +83,7 @@ The order is indicative; trial results decide it.
 | Risk                                                                | Mitigation                                                                                                         |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Offline sync conflicts lose or duplicate completions                | Derived occurrences; conflict rules as tests; Shared last                                                          |
+| Our own sync engine has a bug that loses or leaks data              | Outbox rows kept until acknowledged; the simulation harness and contract scenarios (tech spec TX62, TX89); `pull` privacy tested column by column (TX88); export before the first sync |
 | APK install friction blocks the friend                              | One-page guide; first install on a call                                                                            |
 | Widgets need native code                                            | Widget is a Should                                                                                                 |
 | Hosted backend limits or pausing                                    | Check free-tier terms in the sync spike                                                                            |
@@ -101,7 +102,7 @@ The order is indicative; trial results decide it.
 | Days of use per stage                          | 2 weeks                                          |
 | Minimum version in v1                          | Not in v1 (domain spec MV5)                      |
 | Take turns                                     | Not in v1                                        |
-| Sign-in method                                 | Email one-time code                              |
+| Sign-in method                                 | Email one-time code (decided 7 Dec 2026)         |
 | Import data from the old Tend                  | Not in v1; start fresh, keep the old export      |
 | App name                                       | "Tend"                                           |
 | Week start                                     | Monday                                           |
@@ -319,3 +320,72 @@ Not started. See section 2. Reminders and real storage now work on a phone; the 
 1. Here: look at the new screens in Chrome (including file export and import), then decide the open items above (Custom editor).
 2. Home PC: finish the stack spike (the top-up check, budgets, minimum Android version), then the first-run checklist, the rest of reminders, and the APK with its install guide.
 3. First install on the friend's phone; start the 2-week trial.
+
+**7 Dec 2026: the owner moved on to v0.2.** Still open for v0.1 and not blocking v0.2 work: the install guide, the top-up check with the app closed, the Reminders switch on the phone, a second phone maker (spike item 4), the widget on the phone (spike item 6), and the 2-week trial. Fixes found there are made on `feat/tend-v1-mobile` and merged forward.
+
+## 8. Status: v0.2 Together
+
+Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
+
+**Decided 7 Dec 2026**
+
+- Sign-in by email one-time code (tech spec 9.3).
+- Add someone shows Friendly race, Take turns and Both of us as **Coming later**; only Team up (v0.2) and Anyone (v0.3) can be chosen (UX spec 3.9).
+- How the server sends push (a Postgres trigger with `pg_net`, or a Supabase Edge Function) is decided in the sync spike, item 2.
+- Two tracks in parallel: here, the People screens (against a fake store) and the server schema as SQL migrations; the owner sets up the Supabase and Firebase projects; the sync spike runs on two phones at the home PC.
+
+**Decided 18 Dec 2026: no PowerSync.** The owner does not want a separate sync service to host. Sync is Tend's own: an outbox and a `push` function for uploads, a `pull` function with a transaction-id cursor for downloads, all in Supabase (tech spec section 9). The local database moves from PowerSync to `sqlite_async`, with a one-time move of v0.1 data (TX87). The drafted `supabase/powersync/sync-rules.yaml` is replaced by `pull`, and the `powersync` publication is dropped.
+
+**Plan** (rewritten 18 Dec 2026 for sync without PowerSync; tech spec section 9)
+
+"Here" is the office PC: no Postgres and no phone, so everything here is tested with `dart test` over SQLite and the fake server. "Home PC" has the phones. Steps in one group can mostly run in parallel; the groups are in order.
+
+*A. Phone storage without PowerSync* (first: everything else builds on it, and it needs no server)
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 1 | Replace PowerSync's schema types with Tend's own `Table` and `Column`; add the schema step (create missing tables and indexes, add missing columns) (TX21) | Here | The existing store tests pass on the new types; a test adds a column to an old database | Done 18 Dec: real tables, STRICT, NOT NULL where the domain requires a value, unique idempotency key (TX16) |
+| 2 | `SqliteTendDatabase` over `sqlite_async`; `PowerSyncStore` becomes `SqliteStore`, opening `tend.sqlite` | Here | `tend_data` no longer imports `powersync`; app tests pass | Done 18 Dec: neither `tend_data` nor the app depends on `powersync` (step 4 adds it back to the app only if the move is wanted). 147 `tend_data` tests, 174 app tests. Not yet run on a phone |
+| 3 | Saves apply only the screen's own change, from `base` to `next` (TX82); the store emits change events and the controller reloads on them (TX83) | Here | A test saves from a stale state after rows were added underneath and keeps them | TX82 done 18 Dec: store rebases the change column by column; controller writes one at a time with the state each change came from. It also fixes a v0.1 bug: a Done pressed on a reminder while the app was open made the app's next full save fail. TX83 moves to step 7, since only a pull in the same isolate can raise those events (another isolate's writes are picked up on resume, as before) |
+| 4 | One-time move of v0.1 data (TX87), the only code that still uses the `powersync` package. Until it exists, a phone upgraded from 0.1.0 starts empty (its `tend.db` is left untouched); export first | Here, then Home PC | A phone on 0.1.0 with real data upgrades with every row, the device id and the scheduled reminders kept | Not started; owner to say whether it is needed or an export and import will do |
+
+*B. Sync engine in `tend_data`* (pure Dart, against a fake server)
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 5 | Local sync tables (9.2) and outbox capture in the store, off while signed out (TX70, TX81) | Here | Each write kind produces the right outbox rows in its own transaction; pulled rows produce none | Not started |
+| 6 | `SyncServer` interface (`push`, `pull`) and `FakeSyncServer` with the server's rules and the privacy columns; contract scenario format (TX89) | Here | Scenarios run against the fake | Not started |
+| 7 | Uploader (TX46, TX72 to TX74, TX85), downloader (TX68, TX69, TX78 to TX80, purge, reset), rounds with the lease (TX84), sync status (TX48) | Here | Unit tests per rule | Not started |
+| 8 | Simulation harness (TX62): every conflict row of 9.8 and every case listed in TX62 | Here | All pass, with reorder, duplicate, drop and kill turned on | Not started |
+
+*C. Server*
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 9 | Schema, RLS and triggers (tech spec 5) | Here | Drafted 7 Dec in `supabase/` | Drafted; not yet run against a Postgres |
+| 10 | Sync migration: `sync_xid` columns and stamping triggers, `sync_removals` and its triggers, `refresh_item_access` and `refresh_person_links` changing only what differs (TX75 to TX77); drop the `powersync` publication and `sync-rules.yaml` | Here | Reviewed | Not started |
+| 11 | `push` (9.3) and `pull` (9.4): scopes, privacy columns, grants and revokes, pages, TX14 text, `reset` | Here | Reviewed; contract scenarios written for them | Not started |
+| 12 | Server tests (TX88) and the contract scenarios against the real functions (TX89) | Home PC (local Supabase in Docker), or the dev project | All pass as two different users | Not started |
+| 13 | Removal retention job (90 days) | Home PC | Runs on the dev project | Not started; may follow 0.2.0 |
+
+*D. App*
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 14 | `TendConfig` with the dev and prod Supabase address and anon key from an env file (TX63) | Here | Read at startup; nothing in the repo | Not started |
+| 15 | `SupabaseSyncServer` (the two calls, SQLSTATE to transient or permanent) and sign-in by email code with the session in secure storage, refreshed only under the lease (9.9) | Here, then Home PC | Signs in on a phone; a round runs | Not started |
+| 16 | Local-to-account move (TX49) and one phone, one account (TX86) | Here | Harness tests: no duplicates, second phone pulls, other account refused | Not started |
+| 17 | Sync triggers (9.6): start, resume, after writes, network back, while open, the WorkManager task | Here, then Home PC | Seen in the trace log on a phone | Not started |
+| 18 | Social model in the app (profiles, members, pairings, invites) over the received tables, with a fake for tests and Chrome | Here | Tests over the fake | Not started |
+| 19 | Screens from the design files: People tab, Add someone, Invite accept, Together item, Together tiles on Today, sign-in, and the sync status and "couldn't be shared" line in Settings (TX85) | Here | Widget tests per state | Not started |
+
+*E. Phones and release*
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Not started |
+| 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Not started |
+| 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started |
+| 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Not started |
+
+Suggested order here: 1, 2, 3 (small, unblock everything), then 5 to 8 (the core of the risk), then 10 and 11, then 14 to 19. Step 4 can wait until the phone is at hand. In v0.3, 0.3.0 removes the `powersync` package and the old `tend.db.v01` file (TX87).

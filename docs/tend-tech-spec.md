@@ -8,7 +8,7 @@ The target technical design for Tend: constraints, stack, architecture, data mod
 
 Rules in this document have IDs (`[TX1]`) so they can be tested and cited. Domain rule IDs (`[E3]`, `[SY2]`) are cited, not restated. Decisions carry a status: **Decided**, **Assumed** (build it, keep it easy to change) or **Open**. All decisions are listed in section 15.
 
-Last updated: 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in one tokens file following the design files).
+Last updated: 18 Dec 2026 (sync without a sync service: section 9 rewritten, TX68 to TX87; local database on `sqlite_async`).
 
 ---
 
@@ -43,8 +43,8 @@ Last updated: 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in on
 | ------------------ | ------------------------------------------------------------------------ | ---------------------------------------------- |
 | App                | **Flutter (Dart)**, Android only in v1                                   | Decided                                        |
 | Domain             | Pure Dart package, no Flutter imports                                    | Decided                                        |
-| Local database     | SQLite through **PowerSync's Flutter SDK**, local-only in v0.1           | Decided (verify in the spike)                  |
-| Backend (v0.2+)    | **Supabase** (Postgres, Auth) plus **PowerSync** service                 | Assumed; re-evaluate with self-hosting in mind |
+| Local database     | SQLite through **`sqlite_async`** (with the `sqlite3` package's bundled SQLite), from v0.2. v0.1 used PowerSync's Flutter SDK local-only; its data is moved once (TX87) | Decided 18 Dec 2026 |
+| Backend (v0.2+)    | **Supabase** only (Postgres, Auth). Sync is our own push and pull (section 9); no sync service | Decided 18 Dec 2026 |
 | Local reminders    | `flutter_local_notifications` with a Done action                         | Assumed                                        |
 | Background work    | Android WorkManager (via `workmanager`) for the periodic top-up and sync | Assumed                                        |
 | Server push        | Firebase Cloud Messaging (`firebase_messaging`)                          | Assumed                                        |
@@ -54,7 +54,7 @@ Last updated: 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in on
 | Secure storage     | `flutter_secure_storage` (Android Keystore) for tokens                   | Assumed                                        |
 | IDs                | UUID v4 generated on device                                              | Decided                                        |
 
-**Why Flutter.** One codebase for Android now and iOS and PC later; strong local-notification and PowerSync support. Expo was dropped because the model rewrite makes reuse of the old TypeScript domain worthless.
+**Why Flutter.** One codebase for Android now and iOS and PC later; strong local-notification and SQLite support. Expo was dropped because the model rewrite makes reuse of the old TypeScript domain worthless.
 
 | Option considered   | Why not chosen (for now)                                                     |
 | ------------------- | ---------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ The earlier TypeScript web app (`packages/domain`, `application`, `contracts`, `
 ```
 app/                       Flutter app: screens, state, notifications, widget
   └── depends on
-packages/tend_data/        Flutter package: schema, repositories, sync, caches
+packages/tend_data/        Dart package: schema, repositories, outbox, sync engine, caches
   └── depends on
 packages/tend_domain/      Pure Dart: model, scheduling, evaluation, views, planning
 packages/tend_engagement/  (later) optional gamification; reads entries only
@@ -148,9 +148,9 @@ local DB watch query fires  <─────────────────
 - [TX13] **Derived data is never source of truth.** Caches are local-only, keyed by a content watermark, and may be dropped and rebuilt at any time (domain AN1, AN2).
 - [TX14] **Dates and instants.** A date is text `YYYY-MM-DD` (a `LocalDate`, never converted by zone). An instant is ISO-8601 UTC text with millisecond precision and a `Z` suffix (`2026-11-19T08:30:00.123Z`), so text order equals time order. Postgres stores `date` and `timestamptz`; the round trip is checked in the sync spike.
 - [TX15] **IDs** are UUID v4 text generated on the device. Rows never need server-assigned ids.
-- [TX16] **Booleans** are integer 0 or 1; **JSON** is text; **amounts** are real. PowerSync client schemas allow only text, integer and real columns.
-- [TX17] **Integrity is enforced in code, not by foreign keys** (PowerSync tables are views over JSON rows and do not enforce them). `tend_domain.validate` runs before every write; repositories reject writes that fail it; the server re-checks the rules that matter (section 9.4).
-- [TX18] **Reserved tables** (features not yet shipped) are named here but not created until their stage. Adding a column never needs a SQL migration; semantic changes use the data-migration step in 4.5.
+- [TX16] **Booleans** are integer 0 or 1; **JSON** is text; **amounts** are real. Client columns are only text, integer and real, so a row travels as JSON without conversion. Local tables are **STRICT** (SQLite refuses a value of the wrong type), and columns are **NOT NULL** unless the domain leaves them empty, as on the server. `entries.idempotency_key` has a real unique index, behind the store's own check (TX32).
+- [TX17] **Integrity is enforced in code, not by foreign keys**, because pulled rows from other people can arrive before what they point at, and a purge removes rows on several phones at different times. `tend_domain.validate` runs before every write; repositories reject writes that fail it; the server re-checks the rules that matter (section 5).
+- [TX18] **Reserved tables** (features not yet shipped) are named here but not created until their stage. Adding a column or table never needs a hand-written migration (TX21); semantic changes use the data-migration step in 4.5.
 
 ### 4.2 Table inventory
 
@@ -273,8 +273,9 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 
 **Migrations**
 
-- [TX21] The PowerSync client schema is declarative, so adding a column or table needs no SQL migration. `local_state.schema_version` records the app's data version; a **data migration** (an ordered list of Dart functions, run once at startup inside a transaction) handles renames and semantic changes. Each migration is tested against a fixture of the previous version's data.
+- [TX21] The client schema is declared once in Dart (`tendSchema`, in `tend_data`'s own table and column types). At open, a **schema step** creates missing tables and indexes and adds missing columns (`ALTER TABLE ... ADD COLUMN`), comparing the declaration with `PRAGMA table_info`; it never drops or renames. `local_state.schema_version` records the app's data version; a **data migration** (an ordered list of Dart functions, run once at startup inside a transaction) handles renames and semantic changes. Each migration is tested against a fixture of the previous version's data.
 - [TX22] Entries and versions written by older app versions must remain readable by newer ones. New optional columns default sensibly; unknown enum values are preserved and shown as "unsupported" rather than dropped.
+- [TX87] **The one-time move from v0.1.** v0.1 kept its data in a PowerSync database (`tend.db`); v0.2 uses a plain SQLite file (`tend.sqlite`). Every entry point (the app, a reminder's Done, the top-up task, a push) opens the database through one function. If `tend.sqlite` has no `moved_from_v01` mark and `tend.db` exists, it takes an exclusive lock on the new file, opens the old one with the PowerSync library (read through PowerSync's own views, never its internal tables), copies every table, `local_state` included (so the device id is kept), checks the row counts, sets the mark and renames the old file to `tend.db.v01`, all before anything else runs. If any step fails, nothing is deleted, the app says so, and the move runs again at the next start. The PowerSync package stays in the app for 0.2.x only, for this; 0.3.0 removes it and the old file.
 
 ### 4.6 Delete and purge
 
@@ -283,7 +284,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 
 ## 5. Server schema (Postgres, v0.2+)
 
-The server holds the same tables with Postgres types, plus membership and pairing tables. Server logic stays in **plain Postgres** (tables, RLS, functions, triggers) and PowerSync sync rules; nothing that exists only on hosted Supabase.
+The server holds the same tables with Postgres types, plus membership and pairing tables, plus the sync columns and tables of 9.4 (`sync_xid`, `sync_removals`). Server logic stays in **plain Postgres** (tables, RLS, functions, triggers, and the `push` and `pull` functions); nothing that exists only on hosted Supabase except `auth.uid()`, which self-hosted Supabase also has.
 
 **Membership and social tables**
 
@@ -303,17 +304,11 @@ The server holds the same tables with Postgres types, plus membership and pairin
 - [TX28] The server never computes outcomes. `received_at` is stored for diagnostics only and is not an input to any domain result (TX6).
 - [TX29] Pauses: a trigger enforces that `to_date` only moves earlier (L4).
 
-**PowerSync sync rules (sketch; finalize in the sync spike).** Three buckets per user:
-
-| Bucket           | Contents                                                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `own`            | The user's own rows in every table: all columns, all entries, settings                                                                                          |
-| `member_items`   | Items, versions, events, pauses, overrides and `item_members` of items the user belongs to                                                                      |
-| `member_entries` | Entries of those items, selecting only columns safe to share (no `note`; rating and private entries excluded); and a partner's linked-item entries for pairings |
+**What each person may read** is decided in one place, the `pull` function (9.4), not in a sync service's rules. RLS still guards every direct API call (`push` runs as the caller, so RLS applies to it).
 
 ## 6. Repository and use-case layer (`tend_data`)
 
-- [TX30] Repository interfaces (defined in `tend_domain`): `ItemRepository`, `EntryRepository` (append, watch, effective log), `SettingsRepository`, `PauseRepository`, `ReminderRepository`. Implementations use PowerSync's SQLite API.
+- [TX30] Repository interfaces (defined in `tend_domain`): `ItemRepository`, `EntryRepository` (append, watch, effective log), `SettingsRepository`, `PauseRepository`, `ReminderRepository`. Implementations use the small `TendDatabase` interface, over `sqlite_async` on the phone and plain SQLite in tests.
 - [TX31] **Writes are transactions.** A use case that writes more than one row (for example "undo" is one `void` entry; "edit schedule" is one new version; "purge" is many deletes) is one SQLite transaction.
 - [TX32] Writes are idempotent by `idempotency_key`. The key for a notification Done is derived from the notification id and the occurrence key, so a double tap or a retry writes one entry.
 - [TX33] Watch queries return **raw rows**; mapping to domain objects happens once, in the repository, so no screen touches JSON columns.
@@ -351,15 +346,112 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 
 ## 9. Sync (v0.2 and later)
 
+**Decided 18 Dec 2026: no sync service.** The app talks to Supabase (Postgres through its API, and Auth) and nothing else. There is no PowerSync service to host or pay for. All sync logic is plain Postgres functions on the server and Dart in `tend_data` on the phone, and both are tested in the repo (section 12). The cost is that the sync engine is ours: this section is its design.
+
 ### 9.1 Model
 
-Local-first. The device database is the working copy; PowerSync streams the sync-rule buckets down and uploads the local write queue through a connector.
+Local-first. The phone's database is the working copy. Every change to a synced table is also written to a local **outbox**, which an uploader sends to the server in order (**push**). A downloader asks the server for everything the person may read that changed since its last cursor (**pull**). Solo use never touches either.
 
-- [TX46] The upload connector sends rows to Supabase by table. Inserts to append-only tables are plain inserts (idempotent by `id`). LWW tables upsert by primary key. A failed upload is retried with exponential backoff; a row that fails validation permanently is quarantined locally and surfaced, never silently dropped.
-- [TX47] Offline writes are durable: they are in the SQLite write queue until acknowledged, across app restarts.
-- [TX48] Sync status (offline, syncing, up to date, error) is a value the UI can show; solo use never depends on it.
+```
+local write ──> table row + outbox row (one transaction)
+                              │
+                     push(changes) ──> Postgres: RLS + triggers (TX25 to TX29)
+                                              │ every row stamped with its transaction (sync_xid)
+local tables <── apply page ── pull(cursor) <──┘
+   (skips rows with unsent changes)
+```
 
-### 9.2 Conflict rules
+- [TX46] **Uploads.** A change to a synced table writes an outbox row in the same local transaction (TX81). The uploader sends one local transaction per `push` call, in outbox order, so what the person did together arrives together. A failed push is retried with backoff. A change the server refuses for good is quarantined and shown, never silently dropped (TX85).
+- [TX47] **Offline writes are durable.** An outbox row stays until the server acknowledges it, across app restarts, crashes and days offline.
+- [TX48] **Sync status** (off, offline, syncing, up to date, needs attention) is a value the UI can show. Solo use never depends on it.
+- [TX68] **Downloads.** `pull(cursor)` returns every row the person may read that changed since `cursor`, and every removal they must apply, in pages. The phone applies each page in one transaction and saves the next cursor in that same transaction, so a crash mid-pull repeats a page and never skips one.
+- [TX69] **Unsent local changes win.** A pulled row never overwrites a local row that has an unsent outbox change. Once the change is acknowledged, the next pull brings the server's copy, which replaces the local one. That copy can differ, for example a pause end the server kept earlier (L4) or an item mode set by `create_invite`.
+- [TX70] **Sync runs only when signed in.** While signed out, no outbox rows are written. Signing in starts sync with an upload of everything (TX49).
+
+### 9.2 Local tables for sync
+
+Synced tables are the v0.1 tables in 4.2 (except the local-only ones), plus received-only tables that hold other people's rows. Keeping those apart means Today, Everything, reminders and export see only the person's own items, as in v0.1.
+
+| Table                   | Holds                                                                                                          | Written by                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `sync_outbox`           | Unsent changes: `seq` (integer, increasing), `tx_id`, `table_name`, `row_id`, `op`, `data` (JSON), `created_at`, `attempts`, `last_error`, `state` (`pending`, `quarantined`) | The store, in the write's transaction |
+| `partner_items`         | A partner's Together copy, without `notes`                                                                    | Pull only                         |
+| `partner_item_versions` | Its versions: `schedule` and `tracks`, without `policy` and `extra`                                            | Pull only                         |
+| `shared_entries`        | Other people's shared entries on items the person can read, with the TX27 columns only                         | Pull only                         |
+| `people`                | `id` and `display_name` of the person and of everyone they share something with                                 | Pull only                         |
+| `item_access`, `item_members`, `pairings`, `pairing_members` | Membership as the server derives it (section 5)                            | Pull only                         |
+
+`op` is `put` (a new row, every column), `patch` (only the columns that changed), `delete`, or `call` (a server function with arguments, used for `purge_item`). `local_state` gains `account_id`, `sync_cursor`, `sync_lease` and `sync_requested`.
+
+- [TX71] `shared_entries` never holds the person's own entries. A pair's total is the person's own entries plus `shared_entries`, so a completion made offline counts at once, before any upload.
+
+### 9.3 Upload: `push`
+
+`push(changes jsonb)` is one Postgres function, **security invoker**, so RLS and the triggers of section 5 apply exactly as for a direct API write. It takes the changes of one local transaction, in order, and applies them in one server transaction: all or none.
+
+| Change                                    | On the server                                                                                                                      |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `put` on an append-only table             | Insert. A repeat (same `id`, or same `idempotency_key` for entries) is skipped, not an error (TX26), so a replayed push is harmless |
+| `put` on an LWW table                     | Insert, or on an existing `id` update every column                                                                                 |
+| `patch`                                   | Update only the named columns (field-level last write wins, SY4). A `pauses` patch goes through the end-only-earlier trigger (TX29) |
+| `delete`                                  | Delete by `id` (LWW tables only; append-only tables refuse it)                                                                     |
+| `call purge_item`                         | `purge_item(item_id)` (TX23)                                                                                                       |
+
+- [TX72] **Order.** The uploader sends transactions strictly in outbox order and never sends one while an earlier one is waiting for a retry. Parents therefore always reach the server before what points at them (an item before its versions and entries; an entry before its `void`).
+- [TX73] **Size.** At most 500 changes per call. A larger local transaction (the first upload after sign-in, an import) is split into several calls in order. Each part is idempotent, so a part that is retried after the server had applied it does no harm.
+- [TX74] **Acknowledgement.** When `push` succeeds, its outbox rows are deleted in one local transaction. When the phone does not know whether a push landed (timeout, lost connection), it sends it again. Idempotency (the table above, TX26) makes that safe.
+
+### 9.4 Download: `pull`
+
+**Change tracking on the server**
+
+- [TX75] Every synced server table has a `sync_xid xid8` column, set by a trigger to `pg_current_xact_id()` on every insert and update, with an index. A value from the phone is ignored.
+- [TX76] **Removals** are recorded in `sync_removals (id, sync_xid, table_name, row_id, item_id, audience uuid[])`: by a delete trigger on each LWW table, on `item_access` and on `person_links`, and as one `item_purged` row written by `purge_item`. `audience` is everyone who could read the row when it was removed, because after a purge their access is gone too.
+- [TX77] `refresh_item_access` and `refresh_person_links` change only the rows that differ. Deleting and re-inserting every row, as the draft does, would look like a revoke and a grant on every refresh.
+
+**The cursor**
+
+- [TX78] The cursor is a transaction id. A pull reads `horizon = pg_snapshot_xmin(pg_current_snapshot())`: every transaction below it has finished. It returns the rows and removals with `cursor <= sync_xid < horizon`, and the next cursor is `horizon`. Rows of transactions still running at that moment have `sync_xid >= horizon` and come with a later pull. So no row is ever skipped, no clock is involved, and repeats never happen except after a crash (TX68). A transaction left open on the server delays sync but never loses rows; the server sets `idle_in_transaction_session_timeout` to keep that short.
+- [TX79] **Pages.** At most 1,000 rows per page, ordered by `(sync_xid, table, id)`. The page cursor is `{from, horizon, after}`. The stored cursor becomes `horizon` only with the last page.
+- Instants in a pull are written as TX14 text (`to_char(... at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`) and dates as `YYYY-MM-DD`, never Postgres's default output.
+
+**What each person receives.** `pull` is **security definer**: it is the one read path for other people's rows, so it applies the privacy rules itself (TX27, TX53) and is tested column by column (section 12).
+
+| Local table                                                                    | Rows                                                                 | Columns                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `items`                                                                        | Access `own` or `member`                                             | All                                                           |
+| `item_versions`, `item_events`, `occurrence_overrides`, `reminders`, `item_tags` | Of those items                                                       | All                                                           |
+| `entries`                                                                      | `user_id` is the person                                              | All                                                           |
+| `pauses`, `settings`, `categories`, `tags`                                     | The person's own                                                     | All                                                           |
+| `shared_entries`                                                               | Any readable item, `visibility = 'shared'`, `user_id` not the person | TX27's shared columns (no `note`, `cost`, `device_id`, `performed_by`, `duration_seconds`) |
+| `partner_items`, `partner_item_versions`                                       | Access `partner`                                                     | Without `notes`; versions without `policy` and `extra`        |
+| `item_access`                                                                  | The person's own rows                                                | All                                                           |
+| `item_members`                                                                 | Of readable items                                                    | All                                                           |
+| `pairings`, `pairing_members`                                                  | Pairings the person is or was in                                     | All                                                           |
+| `people`                                                                       | The person and their `person_links`                                  | `id`, `display_name` (never `push_token`)                     |
+
+- [TX80] **Access changes.** A change to one of the person's own `item_access` rows changes what they may read. A **grant** (a new row, or a changed `access`) makes the same pull return every row of that item for the new scope, whatever the cursor, so joining fills in history. A **revoke** (a removal of the row) makes the phone delete everything it holds for that item from the received-only tables. `person_links` works the same way for `people`.
+- **Applying a page** (one local transaction): upsert each row by `id` unless it has an unsent outbox change (TX69). Apply each removal. For `item_purged`, delete the item and all its rows from every table, drop its unsent outbox rows (the server would refuse them), and write the purge audit line (TX24). Then save the cursor. The store's write rules are not re-run on pulled rows, because the server already enforced them. A pulled row that conflicts with a local append-only row is logged as a diagnostic, and the server's copy is kept.
+- **Retention and reset.** Removals older than 90 days are deleted by a scheduled job. A cursor older than the oldest kept removal gets `reset` back. The phone then pulls everything from zero and deletes local synced rows that did not come back and have no unsent change (mark and sweep). Only a phone offline for 90 days ever sees this.
+
+### 9.5 The store and the screens
+
+- [TX81] **Capture in the store.** Outbox rows are written by `TendDataStore` in the same transaction as the change: a `put` for each insert, a `patch` with only the changed columns for each update, a `delete` for each removal, and a `call` for a purge. Never by SQLite triggers, so rows written by the pull are never echoed back.
+- [TX82] **Saves apply the screen's own change.** `save` applies the difference between the state the screen loaded (`base`) and the state it wants (`next`), checked against the database as it is now. It no longer compares the database with `next`. Rows that a pull added in between are kept. Before this rule a save tried to delete them, and on append-only tables it was refused (TX12). In a changed row only the changed columns are written. The controller sends each change with the state it was made from, one write at a time, in order; after a failed save, the next one sends the whole change since the last good one.
+- [TX83] **Arrivals refresh the screens.** After a pull page changes anything, the store emits a change event naming the tables touched. The controller reloads, and reminders are re-planned (TX42, TX45). State stays derived from the database (TX8).
+
+### 9.6 When sync runs
+
+- **Triggers:** app start and resume; 2 s after the last local write; an FCM data message (TX45), in a background isolate if the app is closed; the periodic WorkManager task (TX41); the network coming back; and every 2 minutes while the app is open, as a backstop for a lost push.
+- A sync **round** first pushes every pending transaction, then pulls until done. Pushing first means the pull already carries the server's answer to the person's own changes.
+- [TX84] **One round at a time per phone.** The UI isolate and background isolates share the database (TX34), so a round first takes a lease in `local_state` (owner and expiry, 60 s, renewed every page) in a write transaction. An isolate that finds a live lease sets `sync_requested` and stops. The holder runs another round while `sync_requested` is set.
+
+### 9.7 Failures
+
+- [TX85] **Transient** failures (no network, timeout, HTTP 5xx, SQLSTATE `40001`, `40P01`, `57014`, an expired session that a refresh fixes) are retried after 2 s, doubling to 5 minutes, with the outbox order kept (TX72). **Permanent** refusals (SQLSTATE classes `22` and `23`, `42501`, `P0001`) are retried once on the next round. If refused again, the transaction's outbox rows become `quarantined` and later transactions go ahead (anything that needed the refused rows is then refused and quarantined too). Settings shows "Some changes couldn't be shared", with what they were in plain words, **Try again** and **Keep on this phone only**. The local data is never rolled back.
+- A pull that fails changes nothing (TX68) and is retried with the same backoff.
+
+### 9.8 Conflict rules
 
 The rules are domain spec 12.4, tested as in section 12.
 
@@ -372,17 +464,30 @@ The rules are domain spec 12.4, tested as in section 12.
 | Clock skew                                             | Order `(recorded_at, device_id, id)` (SY6, TX6)                              |
 | Period boundaries                                      | Item zone (SY5, T5)                                                          |
 | Pause end set twice                                    | L4: the end only moves earlier; the earliest wins (TX29)                     |
+| Item metadata edited on two phones                     | Only changed columns are sent (`patch`); per column, the later upload wins   |
+| Server changes a row the phone also changed            | The phone's change wins until it is uploaded; then the server's row returns on the next pull (TX69) |
+| Item purged while another phone has unsent rows for it | Those rows are dropped on arrival of the purge (9.4); history of a purged item is gone by design (L3) |
 
-### 9.3 Accounts and the local-to-account move
+### 9.9 Accounts and the local-to-account move
 
 - Sign-in is not needed for solo use and is never asked at first launch. It starts at the first "+ Add someone" or when an invite is opened.
-- **Method (Assumed): email one-time code**, avoiding deep-link dependence on a sideloaded APK. The owner may choose Google sign-in instead.
+- **Method (decided 7 Dec 2026): email one-time code**, avoiding deep-link dependence on a sideloaded APK.
 - [TX49] On first sign-in the local user id is **replaced by the account id** in one local transaction: every `user_id` and `created_by` on local rows is rewritten (the one allowed mutation of append-only rows, TX12), then sync is enabled. There must be no duplicates and no merging of two accounts. A second device signing in to an account that already has data simply pulls; its own local rows, if any, are uploaded by id so duplicates cannot occur.
-- Auth tokens live in secure storage, never in the database or logs.
+- **The move, step by step** (one local transaction from step 3 on):
+  1. Verify the code; Supabase returns the session.
+  2. Create or update `profiles` (display name) through the API.
+  3. Rewrite `user_id` and `created_by` on every local row, and `settings` ids (`<user_id>:<key>`), to the account id. Set `local_state.account_id`.
+  4. Write one outbox `put` for every synced row, parents first: categories, tags, items, item tags, versions, events, overrides, pauses, reminders, settings, then entries by `recorded_at` with every `void` after the entry it names.
+  5. Start a sync round (9.6).
+- [TX86] **One phone, one account.** Signing out stops sync and keeps the data and any unsent changes; signing back in to the same account carries on. Signing in to a **different** account while the phone holds another account's data is refused, with a way out: export, then erase this phone's data. Two accounts are never merged.
+- Auth tokens live in secure storage, never in the database or logs. `supabase_flutter` is given a storage adapter over `flutter_secure_storage`. Background isolates read the same session; only the holder of the sync lease (TX84) refreshes it, so two isolates never spend the same refresh token.
 
-### 9.4 Invites (Assumed)
+### 9.10 Invites and other server calls (Assumed)
 
 An invite is a row in `invites`. The owner shares a link to a static page with the APK download, a one-page install guide and the invite code; the app accepts the code pasted or by opening the link. Target: a friend joins in under 5 minutes, unaided.
+
+- `create_invite`, `invite_preview`, `accept_invite`, `leave_pairing` and `leave_item` are called directly and need the network. The screen says so when there is none; they never go through the outbox.
+- Before `accept_invite` for Together, the app creates its own copy, runs a sync round until the copy's outbox rows are acknowledged, then calls `accept_invite(token, copy_id)` (as the server expects, `supabase/README.md`).
 
 ## 10. Export and import
 
@@ -393,12 +498,12 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 ## 11. Security and privacy
 
-- [TX53] Privacy fields are enforced twice: by the repository on device (a private entry is never put in a shared export or shared bucket) and by RLS and sync rules on the server (TX27).
+- [TX53] Privacy fields are enforced twice: by the repository on device (a private entry is never put in a shared export or shared bucket) and by RLS and the `pull` function on the server (TX27, 9.4).
 - [TX54] The local database is in the app's private storage. **Cloud auto-backup is disabled** for the database (Assumed), because export and sync already cover recovery and the data is personal. Revisit if users expect restore-on-new-phone.
 - [TX55] No analytics or advertising SDKs in v1. Diagnostics are a local error log with no content; crash reporting, if added, is opt-in and strips payloads.
 - [TX56] Secrets (Supabase keys, FCM config, signing keystore) are not in the repository. The build reads them from a local env file via `--dart-define-from-file`; the anon key is public by design and protected by RLS.
 - The hosted operator can read synced data until encryption exists (later). Partners are told.
-- Database encryption at rest (for example SQLCipher) is planned for later, not v1; whether PowerSync supports it is checked then.
+- Database encryption at rest (for example SQLCipher, which `sqlite3` can bundle instead of plain SQLite) is planned for later, not v1.
 
 ## 12. Testing
 
@@ -413,7 +518,9 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 **Data and sync tests**
 
 - Repository tests against a real SQLite database: transactions, idempotency, append-only enforcement, watermarks and cache invalidation.
-- [TX62] **Sync simulation harness:** two in-memory device databases and a fake server that can partition, reorder, duplicate and delay messages. Every row of 9.2 is a test, plus: offline double completion, replayed upload, id rewrite on sign-in with no duplicates, and a purge on one device.
+- [TX62] **Sync simulation harness:** two or more device databases (real SQLite, as the store tests use) and `FakeSyncServer`, an in-memory server with the same contract as `push` and `pull`, that can partition, reorder, duplicate, delay and drop calls, and kill a phone mid-round. Every row of 9.8 is a test, plus: offline double completion, replayed and half-applied pushes, a crash between applying a page and saving the cursor, unsent changes winning over pulled rows (TX69), a save from a stale screen (TX82), grant and revoke (TX80), purge on one phone, quarantine (TX85), reset after the retention window, and the id rewrite on sign-in with no duplicates.
+- [TX88] **Server tests** run the migrations on a local Supabase (`supabase start`, Docker) and check, as different users: RLS, every trigger of section 5, `push` (each change kind, replay, refusal codes) and `pull` (each row of the table in 9.4, **column by column for privacy**, grant and revoke, purge, paging, a transaction still open at the horizon). They use pgTAP (`supabase test db`).
+- [TX89] **Contract scenarios.** A set of JSON scenarios (`sync-vectors/`: users, pushes, expected pulls) runs against both `FakeSyncServer` and the real functions, so the fake cannot drift from the server (like TX61).
 - Migration tests per TX21; server migrations and RLS tested against a local Postgres with policies exercised as different users.
 
 **App tests**
@@ -439,11 +546,13 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 **Sync spike, before v0.2**
 
-1. Two phones sync a Together item; the finalized sync rules (section 5) hide private columns from the partner.
-2. A server push reaches the other phone and triggers a sync (TX45).
+1. Two phones sync a Together item through `push` and `pull`; the partner's phone holds no private column (check the database file, not the screen).
+2. A server push reaches the other phone and triggers a sync round, with the app open and with it closed (TX45).
 3. Items created with no account move into a new account on sign-in with no duplicates (TX49).
-4. Postgres `timestamptz` and `date` round-trip through PowerSync as the text formats in TX14.
-5. Free-tier limits and pausing of the hosted backend are checked; self-hosting realism is assessed (section 14).
+4. Postgres `timestamptz` and `date` round-trip through `push` and `pull` as the text formats in TX14.
+5. Free-tier limits and pausing of the hosted backend are checked (a free Supabase project pauses after a week without use).
+6. The v0.1 data on a phone moves to the new database on upgrade, with nothing lost (TX87), on the friend's phone's data shape.
+7. A phone offline for a week, with completions on both sides, syncs to the same totals on both phones; killing the app mid-round loses nothing.
 
 ## 14. Build, environments and release
 
@@ -454,7 +563,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 **Later (designed, not built)**
 
-- **Self-hosting:** a "Use your own server" link at sign-in; invite links carry the server address. Android push needs the app's Firebase credentials, so a self-hosted server needs a push relay run by the owner or goes without push. Google sign-in needs an OAuth client per server, so email codes are the easier path. Supabase's Docker stack plus PowerSync's open edition is realistic for technical users only.
+- **Self-hosting:** a "Use your own server" link at sign-in; invite links carry the server address. Android push needs the app's Firebase credentials, so a self-hosted server needs a push relay run by the owner or goes without push. Google sign-in needs an OAuth client per server, so email codes are the easier path. With no sync service, a self-hosted server is Supabase's Docker stack alone (or plain Postgres plus GoTrue and PostgREST); realistic for technical users only.
 - **Encryption at rest and end-to-end**, **iOS**, **PC and web builds**, **Health Connect**, **location reminders**, and the **engagement** package.
 
 ## 15. Decisions and open questions
@@ -463,16 +572,16 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 | --- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | 1   | Flutter (Dart), Android only in v1                                                               | Decided                                                                                                 |
 | 2   | Pure Dart domain package; evaluation is a pure function (TX1, TX4, TX5)                          | Decided                                                                                                 |
-| 3   | PowerSync SQLite as the local store from v0.1                                                    | Decided; verify in the stack spike                                                                      |
-| 4   | Supabase + PowerSync for sync                                                                    | Assumed; re-evaluate with self-hosting                                                                  |
+| 3   | Local store: PowerSync SQLite in v0.1; `sqlite_async` from v0.2, with a one-time move (TX87)       | Decided 18 Dec 2026                                                                                     |
+| 4   | Sync: Supabase only, with our own outbox, `push` and `pull` (section 9); no PowerSync service      | Decided 18 Dec 2026 (the owner does not want a separate sync service to host)                           |
 | 5   | Append-only entries, versions, overrides and events, enforced on device and server (TX12, TX25)  | Decided                                                                                                 |
 | 6   | Instants as ISO UTC text, dates as `YYYY-MM-DD` (TX14)                                           | Decided; verify round trip                                                                              |
 | 7   | Integrity in code, not foreign keys (TX17)                                                       | Decided                                                                                                 |
 | 8   | Archive state derived from `item_events`                                                         | Decided                                                                                                 |
 | 9   | `pauses.to_date` only moves earlier (L4)                                                         | Decided                                                                                                 |
 | 10  | Notifications: plan in the domain, reconcile in an adapter, rolling horizon of 48 (TX39 to TX41) | Assumed                                                                                                 |
-| 11  | Sign-in by email one-time code                                                                   | Assumed                                                                                                 |
-| 12  | Push via Firebase Cloud Messaging as a sync hint                                                 | Assumed                                                                                                 |
+| 11  | Sign-in by email one-time code                                                                   | Decided 7 Dec 2026                                                                                      |
+| 12  | Push via Firebase Cloud Messaging as a sync hint                                                 | Assumed. How the server sends it (a Postgres trigger with `pg_net`, or a Supabase Edge Function) is decided in the sync spike, item 2 (7 Dec 2026) |
 | 13  | State management: Riverpod                                                                       | Assumed                                                                                                 |
 | 14  | Cloud auto-backup disabled for the database                                                      | Assumed                                                                                                 |
 | 15  | No analytics SDKs in v1                                                                          | Decided                                                                                                 |
@@ -480,7 +589,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 | 17  | **Minimum Android version**                                                                      | **Decided 5 Dec 2026: Android 8.0 (API 26).** Notification channels, where reminder importance and floating notifications live, start there; Flutter needs 24, WorkManager 23. Exact alarms (31) and the notification permission (33) are asked for only where they exist. |
 | 18  | **Evaluation isolate threshold** (TX9)                                                           | Open: set from spike measurements                                                                       |
 | 19  | **Server-side validation depth** (how much of the domain rules the server re-checks beyond TX26) | Open: start with TX26 only                                                                              |
-| 20  | **Backend for self-hosting** (confirm Supabase + PowerSync vs alternatives)                      | Open                                                                                                    |
+| 20  | **Backend for self-hosting**                                                                     | Decided 18 Dec 2026: Supabase alone; nothing else to host (section 14)                                  |
 
 ## 16. Domain-spec clarifications (applied)
 

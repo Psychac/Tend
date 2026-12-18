@@ -205,7 +205,7 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 | Finances                      | Separate app                                                                                                     | Decided                     |
 | UX rule                       | Minimal cognitive load; Hick's law                                                                               | Decided                     |
 | Primary device                | Phone; PC secondary                                                                                              | Decided                     |
-| Tech stack                    | Flutter (Dart), PowerSync; replaces the earlier Expo choice                                                      | Provisional (spike)         |
+| Tech stack                    | Flutter (Dart), SQLite on the phone; replaces the earlier Expo choice                                            | Decided 18 Dec 2026         |
 | Occurrences                   | Derived from facts, not stored                                                                                   | Provisional                 |
 | Domain model                  | `tend-domain-spec.md` replaces the old tend-model proposal; built from the research                              | Decided                     |
 | Docs structure                | Six live docs: product, domain spec, tech spec, UX spec, delivery, plus README; reference and archive folders    | Decided                     |
@@ -216,7 +216,7 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 | Heavy optional features       | Dependencies, priority and calendar blocks exist but are off and hidden by default                               | Decided                     |
 | Account split                 | Solo works offline without an account; account turns on sync                                                     | Decided                     |
 | Encryption                    | Later, not v1                                                                                                    | Decided                     |
-| Backend                       | Hosted Supabase + PowerSync for v1; re-evaluate with self-hosting in mind                                        | Open                        |
+| Backend                       | Hosted Supabase only, with Tend's own sync (no PowerSync service to host)                                        | Decided 18 Dec 2026         |
 | Phones                        | Android for owner and first partner                                                                              | Decided                     |
 | Distribution                  | APK first; stores much later                                                                                     | Decided                     |
 | iOS                           | Delayed                                                                                                          | Decided                     |
@@ -236,7 +236,7 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 **Architecture:**
 
 - [ ] Validate the sync design in the sync spike. The data model, occurrences and Together pairing are specified in `tend-domain-spec.md`.
-- [ ] Backend: confirm Supabase + PowerSync; free-tier limits.
+- [x] Backend: Supabase only, own sync (18 Dec 2026). Free-tier limits still checked in the sync spike.
 - [ ] Sign-in method for v0.2 (email code vs Google).
 - [ ] Push transport (Firebase Cloud Messaging proposed).
 
