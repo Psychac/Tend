@@ -455,6 +455,17 @@ class FakeSyncServer {
     }
   });
 
+  /// `leave_item`: a member leaves a Shared item (SO2); the creator purges
+  /// instead (L3).
+  void leaveItem(String uid, String itemId) => _tx((xid) {
+    final m = _get('item_members', '$itemId:$uid');
+    if (m == null || m.data['role'] != 'member' || m.data['left_at'] != null) {
+      _refuse('42501', 'not a member of this item', 0);
+    }
+    _put('item_members', {...m.data, 'left_at': _now}, xid);
+    _refreshItemAccess(itemId, xid);
+  });
+
   /// `leave_pairing`: ends the pairing for everyone in it (SO10).
   void leavePairing(String uid, String pairingId) => _tx((xid) {
     final mine = _all('pairing_members').any(
@@ -708,7 +719,11 @@ class FakeSyncServer {
     }
     for (final r in _all('entries')) {
       if (r.data['user_id'] == uid) {
-        yield _Out('entries', r.data, r.xid, null);
+        // Only with access: a member who left has their entries kept for
+        // the others, not sent to them (TX80).
+        if (own(r.data['item_id'])) {
+          yield _Out('entries', r.data, r.xid, access[r.data['item_id']]!.xid);
+        }
       } else if (r.data['visibility'] == 'shared') {
         final a = access[r.data['item_id']];
         if (a != null) {
@@ -722,8 +737,12 @@ class FakeSyncServer {
       }
     }
     for (final r in _all('pauses')) {
-      if (r.data['created_by'] == uid) {
+      if (r.data['created_by'] != uid) continue;
+      final item = r.data['item_id'];
+      if (item == null) {
         yield _Out('pauses', r.data, r.xid, null);
+      } else if (own(item)) {
+        yield _Out('pauses', r.data, r.xid, access[item]!.xid);
       }
     }
     for (final r in _all('settings')) {
@@ -785,7 +804,8 @@ class FakeSyncServer {
       from = c['from'] as int;
       horizon = (c['horizon'] as int?) ?? _horizon;
       after = c['after'] as List?;
-      if (from < _keptFrom) return const PullPage.reset();
+      // A pull from zero, its later pages included, has missed nothing.
+      if (from > 0 && from < _keptFrom) return const PullPage.reset();
     }
     bool inRange(int? x) => x != null && x >= from && x < horizon;
 

@@ -1,0 +1,642 @@
+import 'dart:io';
+
+import 'package:tend_data/tend_data.dart';
+import 'package:tend_domain/tend_domain.dart';
+import 'package:test/test.dart';
+
+import 'store_test.dart' show d, nid, t0;
+import 'sync_sim.dart';
+
+/// The sync simulation (TX62): every row of tech spec 9.8 and every case
+/// TX62 lists, each without faults and then on several seeds with dropped,
+/// duplicated, delayed and reordered calls; and random runs with killed
+/// phones, after which every phone must hold what a new phone pulls.
+
+Item simItem(String id, String uid) => Item(
+  id: id,
+  name: 'Item $id',
+  timezone: 'Asia/Kolkata',
+  mode: ItemMode.justMe,
+  createdBy: uid,
+  createdAt: t0,
+  presetId: 'water',
+);
+
+ItemVersion simVersion(String itemId, String uid) => ItemVersion(
+  id: 'v-$itemId',
+  itemId: itemId,
+  effectiveFrom: d('2026-11-01'),
+  tracks: [Track.check()],
+  schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
+  createdAt: t0,
+  createdBy: uid,
+);
+
+/// What a person does on a phone, through the store as the screens do.
+extension Acts on SimPhone {
+  Future<void> edit(TendBackup Function(TendBackup b) change) async {
+    final b = await store.load();
+    await store.save(change(b), base: b);
+  }
+
+  Future<void> create(String itemId) => edit(
+    (b) => TendBackup(
+      categories: b.categories,
+      tags: b.tags,
+      items: [...b.items, simItem(itemId, uid)],
+      versions: [...b.versions, simVersion(itemId, uid)],
+      events: b.events,
+      entries: b.entries,
+      pauses: b.pauses,
+      overrides: b.overrides,
+      reminders: b.reminders,
+      settings: b.settings,
+    ),
+  );
+
+  Future<void> rename(String itemId, {String? name, String? notes}) => edit(
+    (b) => _with(
+      b,
+      items: [
+        for (final i in b.items)
+          i.id == itemId ? i.copyWith(name: name, notes: notes) : i,
+      ],
+    ),
+  );
+
+  Future<void> setTags(List<Tag> tags) => edit((b) => _with(b, tags: tags));
+
+  Future<void> setPauses(List<Pause> Function(List<Pause>) f) =>
+      edit((b) => _with(b, pauses: f(b.pauses)));
+
+  /// Marks [itemId] done on [day]. The key names the occurrence and the
+  /// person, so two phones of one person write one entry (E8).
+  Future<Entry> done(
+    String itemId, {
+    String day = '2026-11-16',
+    bool shared = true,
+    DateTime? recordedAt,
+  }) async {
+    final e = Entry(
+      id: nid(),
+      userId: uid,
+      deviceId: await deviceId(),
+      itemId: itemId,
+      op: EntryOp.add,
+      amount: 1,
+      visibility: shared ? EntryVisibility.shared : EntryVisibility.private,
+      occurredOn: d(day),
+      recordedAt: recordedAt ?? world.now,
+      tz: 'UTC',
+      idempotencyKey: 'done:$itemId:$day:$uid',
+    );
+    await store.appendEntries([e]);
+    return e;
+  }
+
+  Future<Entry> undo(Entry target) async {
+    final e = Entry(
+      id: nid(),
+      userId: uid,
+      deviceId: await deviceId(),
+      itemId: target.itemId,
+      op: EntryOp.void_,
+      occurredOn: target.occurredOn,
+      recordedAt: world.now,
+      tz: 'UTC',
+      idempotencyKey: 'void:${target.id}',
+      voids: target.id,
+    );
+    await store.appendEntries([e]);
+    return e;
+  }
+
+  Future<Item?> item(String id) async {
+    for (final i in (await store.load()).items) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+}
+
+TendBackup _with(
+  TendBackup b, {
+  List<Tag>? tags,
+  List<Item>? items,
+  List<Pause>? pauses,
+}) => TendBackup(
+  categories: b.categories,
+  tags: tags ?? b.tags,
+  items: items ?? b.items,
+  versions: b.versions,
+  events: b.events,
+  entries: b.entries,
+  pauses: pauses ?? b.pauses,
+  overrides: b.overrides,
+  reminders: b.reminders,
+  settings: b.settings,
+);
+
+/// Two people. u1 has phones a1 and a2 and the items i1 (just me), s1
+/// (shared with u2) and t1 (together with u2's own copy tb1). u2 has the
+/// phone b.
+class People {
+  People._(this.w, this.a1, this.a2, this.b);
+  final World w;
+  final SimPhone a1, a2, b;
+
+  static Future<People> start(Faults faults, int seed) async {
+    final w = World(seed: seed, pageSize: 7);
+    final a1 = await w.phone('u1');
+    final a2 = await w.phone('u1');
+    final b = await w.phone('u2');
+    for (final id in ['i1', 's1', 't1']) {
+      await a1.create(id);
+    }
+    await b.create('tb1');
+    await a1.done('s1', day: '2026-11-15'); // history before sharing
+    await w.settle();
+    w.server.acceptInvite('u2', w.server.createInvite('u1', 's1', 'shared'));
+    w.server.acceptInvite(
+      'u2',
+      w.server.createInvite('u1', 't1', 'together'),
+      itemId: 'tb1',
+    );
+    await w.settle();
+    w.faults = faults;
+    return People._(w, a1, a2, b);
+  }
+
+  /// Every phone syncs a few times, in random order, under the faults;
+  /// then the world settles and must have converged.
+  Future<void> syncAndSettle() async {
+    for (var i = 0; i < 4; i++) {
+      for (final p in [...w.phones]..shuffle(w.random)) {
+        w.advance(const Duration(seconds: 3));
+        await p.sync();
+        if (w.chance(0.3)) w.commitOneHeld();
+      }
+    }
+    await w.settle();
+    await expectConverged(w);
+  }
+
+  void offline(List<SimPhone> phones, [bool off = true]) {
+    for (final p in phones) {
+      p.net.partitioned = off;
+    }
+  }
+}
+
+Future<List<String>> entryIds(SimPhone p, String table) async => [
+  for (final r in await p.db.getAll('SELECT id FROM $table ORDER BY id'))
+    r['id'] as String,
+];
+
+Future<String?> name(SimPhone p, String table, String id) async {
+  final rows = await p.db.getAll('SELECT name FROM $table WHERE id = ?', [id]);
+  return rows.isEmpty ? null : rows.single['name'] as String;
+}
+
+void main() {
+  final runs = [
+    (Faults.none, 1),
+    for (var seed = 1; seed <= 6; seed++) (Faults.chaos, seed),
+  ];
+
+  for (final (faults, seed) in runs) {
+    final exact = faults == Faults.none;
+    group('$faults, seed $seed:', () {
+      // ---- The rows of 9.8 ---------------------------------------------
+
+      test('one shared occurrence done offline by both people keeps both '
+          'entries (SY1, SY2)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.b]);
+        final mine = await s.a1.done('s1');
+        final theirs = await s.b.done('s1');
+        s.offline([s.a1, s.b], false);
+        await s.syncAndSettle();
+
+        expect(await s.a1.ids('entries'), contains(mine.id));
+        expect(await s.a1.ids('shared_entries'), contains(theirs.id));
+        expect(await s.b.ids('entries'), contains(theirs.id));
+        expect(await s.b.ids('shared_entries'), contains(mine.id));
+      });
+
+      test('an undo retracts only the voider\'s own entry (SY3)', () async {
+        final s = await People.start(faults, seed);
+        final e = await s.a1.done('i1');
+        await s.syncAndSettle();
+        await s.a2.undo(e); // the same person, on the other phone
+        final theirs = await s.b.done('s1');
+        await s.syncAndSettle();
+
+        final undone = await s.a1.db.getAll(
+          'SELECT id FROM entries WHERE voids = ?',
+          [e.id],
+        );
+        expect(undone, hasLength(1));
+        // u1 does not hold u2's entry as their own, so cannot void it.
+        await expectLater(s.a1.undo(theirs), throwsA(isA<StorageViolation>()));
+      });
+
+      test('two edits to a shared definition: the later upload wins '
+          '(SY4)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.b]);
+        await s.a1.rename('s1', name: 'from u1');
+        await s.b.rename('s1', name: 'from u2');
+        s.offline([s.a1]);
+        s.offline([s.b], false);
+        await s.b.sync();
+        s.offline([s.a1], false);
+        await s.syncAndSettle();
+
+        final names = {
+          for (final p in s.w.phones) await name(p, 'items', 's1'),
+        };
+        expect(names, hasLength(1));
+        if (exact) expect(names.single, 'from u1');
+      });
+
+      test('Together copies never conflict', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.b]);
+        await s.a1.rename('t1', name: 'mine');
+        await s.b.rename('tb1', name: 'theirs');
+        s.offline([s.a1, s.b], false);
+        await s.syncAndSettle();
+
+        expect(await name(s.a2, 'items', 't1'), 'mine');
+        expect(await name(s.b, 'items', 'tb1'), 'theirs');
+        expect(await name(s.b, 'partner_items', 't1'), 'mine');
+      });
+
+      test('clock skew: every phone folds entries in the same order '
+          '(SY6, TX6)', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.done('i1', day: '2026-11-16', recordedAt: t0);
+        await s.a2.done(
+          'i1',
+          day: '2026-11-17',
+          recordedAt: t0.subtract(const Duration(hours: 5)),
+        );
+        await s.syncAndSettle();
+
+        Future<List<String>> folded(SimPhone p) async {
+          final entries = (await p.store.load()).entries.toList()
+            ..sort(Entry.compareForFold);
+          return [for (final e in entries) e.id];
+        }
+
+        expect(await folded(s.a1), await folded(s.a2));
+      });
+
+      test(
+        'period boundaries: the item zone travels unchanged (9.8)',
+        () async {
+          final s = await People.start(faults, seed);
+          await s.syncAndSettle();
+          expect((await s.b.item('s1'))!.timezone, 'Asia/Kolkata');
+        },
+      );
+
+      test('a pause end set twice: the earliest wins, in either order '
+          '(L4, TX29)', () async {
+        final s = await People.start(faults, seed);
+        final pause = Pause(
+          id: 'p1',
+          itemId: 'i1',
+          from: d('2026-12-01'),
+          createdAt: t0,
+          createdBy: 'u1',
+        );
+        await s.a1.setPauses((p) => [...p, pause]);
+        await s.syncAndSettle();
+
+        s.offline([s.a1, s.a2]);
+        await s.a1.setPauses((p) => [pause.close(d('2026-12-10'))]);
+        await s.a2.setPauses((p) => [pause.close(d('2026-12-20'))]);
+        s.offline([s.a1, s.a2], false);
+        await s.a1.sync(); // the earlier end reaches the server first
+        await s.syncAndSettle();
+
+        for (final p in [s.a1, s.a2]) {
+          expect((await p.rows('pauses')).single['to_date'], '2026-12-10');
+        }
+      });
+
+      test('item metadata edited on two phones: per column, both '
+          'stay', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.a2]);
+        await s.a1.rename('i1', name: 'renamed');
+        await s.a2.rename('i1', notes: 'a note');
+        s.offline([s.a1, s.a2], false);
+        await s.syncAndSettle();
+
+        for (final p in [s.a1, s.a2]) {
+          final i = (await p.item('i1'))!;
+          expect(i.name, 'renamed');
+          expect(i.notes, 'a note');
+        }
+      });
+
+      test('a row the phone changed during a round keeps its change until '
+          'it is sent (TX69)', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.rename('i1', name: 'from a1');
+        await s.a1.sync();
+        s.w.faults = Faults.none;
+        s.a1.net.partitioned = true;
+        s.a2.net.beforePull = () => s.a2.rename('i1', name: 'from a2');
+        await s.a2.sync();
+        if (exact) expect(await name(s.a2, 'items', 'i1'), 'from a2');
+        s.a1.net.partitioned = false;
+        s.w.faults = faults;
+        await s.syncAndSettle();
+
+        // With faults, a1's rename may land later and win; the phones agree.
+        if (exact) {
+          for (final p in [s.a1, s.a2]) {
+            expect(await name(p, 'items', 'i1'), 'from a2');
+          }
+        }
+      });
+
+      test('an item purged while another phone has unsent rows for it '
+          '(9.4, L3)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a2]);
+        await s.a2.done('i1', day: '2026-11-03');
+        await s.a1.store.purgeItem('i1', userId: 'u1');
+        await s.a1.sync();
+        s.offline([s.a2], false);
+        await s.syncAndSettle();
+
+        expect(await s.a2.item('i1'), isNull);
+        expect(
+          await s.a2.db.getAll("SELECT id FROM entries WHERE item_id = 'i1'"),
+          isEmpty,
+        );
+        expect((await readPurgeLog(s.a2.db)).map((p) => p.itemId), ['i1']);
+      });
+
+      // ---- The other cases of TX62 -------------------------------------
+
+      test('one occurrence done offline on two phones of one person writes '
+          'one entry (E8)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.a2]);
+        await s.a1.done('i1', day: '2026-11-01');
+        await s.a2.done('i1', day: '2026-11-01');
+        s.offline([s.a1, s.a2], false);
+        await s.syncAndSettle();
+
+        final rows = await s.a1.db.getAll(
+          "SELECT id FROM entries WHERE idempotency_key = 'done:i1:2026-11-01:u1'",
+        );
+        expect(rows, hasLength(1));
+      });
+
+      test('a push applied but not acknowledged is replayed '
+          'harmlessly (TX73)', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.done('i1', day: '2026-11-02');
+        s.a1.killable.killAt(
+          (sql, _) => sql.startsWith('DELETE FROM sync_outbox WHERE seq'),
+        );
+        await s.a1.sync(); // the server applied it; the phone died
+        expect(await s.a1.store.outbox(), isNotEmpty);
+        await s.syncAndSettle();
+        expect(await s.a2.ids('entries'), await s.a1.ids('entries'));
+      });
+
+      test('a crash between applying a page and saving the cursor applies '
+          'nothing twice (TX68)', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.setTags([Tag(id: 'tag1', name: 'x', createdBy: 'u1')]);
+        await s.a1.done('i1', day: '2026-11-04');
+        await s.a1.sync();
+        s.a2.killable.killAt(
+          (sql, args) =>
+              sql.contains('local_state') &&
+              args.contains(SyncEngine.cursorKey),
+        );
+        await s.a2.sync();
+        await s.syncAndSettle();
+        expect(await s.a2.ids('tags'), ['tag1']);
+      });
+
+      test('a save from a stale screen keeps rows pulled meanwhile '
+          '(TX82)', () async {
+        final s = await People.start(faults, seed);
+        final screen = await s.a2.store.load();
+        await s.a1.rename('i1', name: 'renamed on a1');
+        await s.syncAndSettle();
+        final next = _with(
+          screen,
+          items: [
+            for (final i in screen.items)
+              i.id == 'i1' ? i.copyWith(notes: 'from a stale screen') : i,
+          ],
+        );
+        await s.a2.store.save(next, base: screen);
+        await s.syncAndSettle();
+
+        final i = (await s.a1.item('i1'))!;
+        expect(i.name, 'renamed on a1');
+        expect(i.notes, 'from a stale screen');
+      });
+
+      test(
+        'joining fills in history; leaving forgets the item (TX80)',
+        () async {
+          final s = await People.start(faults, seed);
+          // u1's entry from before the share came with the grant.
+          expect(await s.b.ids('shared_entries'), hasLength(1));
+          final kept = await s.b.done('s1', day: '2026-11-17');
+          await s.syncAndSettle();
+          s.offline([s.b]);
+          await s.b.done('s1', day: '2026-11-01'); // never sent
+          s.w.server.leaveItem('u2', 's1');
+          s.offline([s.b], false);
+          await s.syncAndSettle();
+
+          expect(await s.b.item('s1'), isNull);
+          expect(
+            await s.b.db.getAll("SELECT id FROM entries WHERE item_id = 's1'"),
+            isEmpty,
+          );
+          expect(await s.b.ids('shared_entries'), isNot(contains('s1')));
+          // u1 still sees what u2 did before leaving (SO2).
+          expect(await s.a1.ids('shared_entries'), [kept.id]);
+        },
+      );
+
+      test('a purge on one phone reaches the member\'s phone', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.store.purgeItem('s1', userId: 'u1');
+        await s.syncAndSettle();
+        expect(await s.b.item('s1'), isNull);
+        expect(await s.b.ids('item_access'), isNot(contains('s1:u2')));
+        expect(await s.b.ids('shared_entries'), isEmpty);
+      });
+
+      test(
+        'a refusal holds the line once, then the rest go on (TX85)',
+        () async {
+          final s = await People.start(faults, seed);
+          s.offline([s.b]);
+          await s.b.done('s1', day: '2026-11-05'); // refused: s1 is purged
+          await s.b.done('tb1', day: '2026-11-05');
+          await s.a1.store.purgeItem('s1', userId: 'u1');
+          await s.a1.sync();
+          s.offline([s.b], false);
+          await s.syncAndSettle();
+
+          expect(await s.b.item('s1'), isNull);
+          expect(
+            s.w.server.rows('entries').map((r) => r['item_id']),
+            contains('tb1'),
+          );
+        },
+      );
+
+      test('a phone offline past the retention window resets (9.4)', () async {
+        final s = await People.start(faults, seed);
+        await s.a1.setTags([
+          Tag(id: 'tag1', name: 'x', createdBy: 'u1'),
+          Tag(id: 'tag2', name: 'y', createdBy: 'u1'),
+        ]);
+        await s.syncAndSettle();
+        s.offline([s.a2]);
+        await s.a1.setTags([Tag(id: 'tag2', name: 'z', createdBy: 'u1')]);
+        await s.a1.store.purgeItem('i1', userId: 'u1');
+        await s.a1.sync();
+        s.w.server.pruneRemovals();
+        await s.a2.done('t1', day: '2026-11-06'); // unsent through the reset
+        s.offline([s.a2], false);
+        await s.syncAndSettle();
+
+        expect(await s.a2.ids('tags'), ['tag2']);
+        expect(await s.a2.item('i1'), isNull);
+      });
+    });
+  }
+
+  test(
+    'the local-to-account move rewrites ids with no duplicates (TX49)',
+    () {},
+    skip: 'with the move itself, delivery step 16',
+  );
+
+  // ---- Random runs ----------------------------------------------------
+
+  // TEND_SIM_RUNS=500 dart test test/sync_sim_test.dart for a longer hunt.
+  final randomRuns =
+      int.tryParse(Platform.environment['TEND_SIM_RUNS'] ?? '') ?? 25;
+  for (var seed = 1; seed <= randomRuns; seed++) {
+    test('random run $seed converges', () async {
+      final s = await People.start(Faults.chaos, seed);
+      final w = s.w;
+      final r = w.random;
+      final purged = <String>{};
+      final left = <String>{};
+
+      Future<void> act(SimPhone p) async {
+        final items = [
+          for (final i in (await p.store.load()).items)
+            if (!purged.contains(i.id)) i.id,
+        ];
+        if (items.isEmpty) return;
+        final itemId = items[r.nextInt(items.length)];
+        switch (r.nextInt(10)) {
+          case 0 || 1 || 2:
+            await p.done(
+              itemId,
+              day: '2026-11-1${r.nextInt(5)}',
+              shared: r.nextBool(),
+            );
+          case 3:
+            final own = (await p.store.load()).entries
+                .where((e) => e.op != EntryOp.void_)
+                .toList();
+            if (own.isNotEmpty) await p.undo(own[r.nextInt(own.length)]);
+          case 4 || 5:
+            await p.rename(
+              itemId,
+              name: r.nextBool() ? '${p.name} ${r.nextInt(99)}' : null,
+              notes: r.nextBool() ? 'note ${r.nextInt(99)}' : null,
+            );
+          case 6:
+            if (p.uid == 'u1') {
+              await p.setTags([
+                for (var t = 0; t < 3; t++)
+                  if (r.nextBool())
+                    Tag(id: 'tag$t', name: 'n${r.nextInt(9)}', createdBy: 'u1'),
+              ]);
+            }
+          case 7:
+            await p.setPauses(
+              (ps) => ps.isEmpty
+                  ? [
+                      Pause(
+                        id: 'pause-${p.uid}',
+                        itemId: null,
+                        from: d('2026-12-01'),
+                        createdAt: t0,
+                        createdBy: p.uid,
+                      ),
+                    ]
+                  : [
+                      for (final x in ps)
+                        x.close(d('2026-12-${10 + r.nextInt(15)}')),
+                    ],
+            );
+          case 8:
+            if (p.uid == 'u1' && itemId == 'i1' && r.nextInt(4) == 0) {
+              await p.store.purgeItem('i1', userId: 'u1');
+              purged.add('i1');
+            } else if (p.uid == 'u2' &&
+                itemId == 's1' &&
+                left.isEmpty &&
+                r.nextInt(4) == 0) {
+              try {
+                w.server.leaveItem('u2', 's1');
+                left.add('s1');
+              } on SyncError {
+                // not a member any more
+              }
+            }
+          default:
+            p.net.partitioned = r.nextInt(3) == 0;
+        }
+      }
+
+      for (var step = 0; step < 60; step++) {
+        final p = w.phones[r.nextInt(w.phones.length)];
+        w.advance(Duration(seconds: 1 + r.nextInt(30)));
+        switch (r.nextInt(6)) {
+          case 0 || 1 || 2:
+            try {
+              await act(p);
+            } on StorageViolation {
+              // a screen would not have offered it
+            }
+          case 3:
+            await p.sync();
+          case 4:
+            w.commitOneHeld();
+          default:
+            p.killable.killAfter(r.nextInt(40));
+            await p.sync();
+            p.killable.disarm();
+        }
+      }
+      await w.settle();
+      await expectConverged(w);
+    });
+  }
+}

@@ -156,8 +156,16 @@ class SyncEngine {
       for (var round = 0; round < 5; round++) {
         _report(await _counted(SyncState.syncing));
         try {
-          await _pushAll();
+          try {
+            await _pushAll();
+          } on SyncError catch (e) {
+            if (e.kind == SyncErrorKind.transient) rethrow;
+            // Refused: uploads wait, but the pull goes on, since it may
+            // resolve the refusal (TX85).
+            failure = e;
+          }
           pulled += await _pullAll();
+          if (failure != null) break;
         } on SyncError catch (e) {
           failure = e;
           break;
@@ -400,10 +408,11 @@ class SyncEngine {
       case PulledRow():
         return await _applyRow(tx, c);
       case PulledRemoval(table: PulledRemoval.itemPurged):
-        return await _purgeItem(tx, c.itemId ?? c.rowId);
+        return await _forgetItem(tx, c.itemId ?? c.rowId, purged: true);
       case PulledRemoval(table: 'item_access'):
         await tx.execute('DELETE FROM item_access WHERE id = ?', [c.rowId]);
-        return {'item_access', ...await _dropReceived(tx, c.itemId!)};
+        final itemId = c.itemId ?? c.rowId.split(':').first;
+        return {'item_access', ...await _forgetItem(tx, itemId, purged: false)};
       case PulledRemoval():
         final table = _table(c.table);
         if (table == null) return const {};
@@ -461,11 +470,7 @@ class SyncEngine {
         [c.row['idempotency_key'], c.id],
       );
       for (final d in dup) {
-        await tx.execute('DELETE FROM entries WHERE id = ?', [d['id']]);
-        await tx.execute(
-          'DELETE FROM sync_outbox WHERE table_name = ? AND row_id = ?',
-          ['entries', d['id']],
-        );
+        await _replaceEntry(tx, d['id'] as String, c.id);
       }
     }
     final names = [
@@ -479,6 +484,44 @@ class SyncEngine {
       [for (final n in names) _sqlValue(c.row[n])],
     );
     return touched;
+  }
+
+  /// The local entry [old] gives way to the pulled entry [kept] with the
+  /// same idempotency key (9.4): it goes with its unsent upload, and what
+  /// named it, as a void or a correction, names [kept] instead. Those
+  /// changes are sent again, since the server refused them or would.
+  Future<void> _replaceEntry(SqlRunner tx, String old, String kept) async {
+    await tx.execute('DELETE FROM entries WHERE id = ?', [old]);
+    await tx.execute(
+      "DELETE FROM sync_outbox WHERE table_name = 'entries' AND row_id = ?",
+      [old],
+    );
+    for (final column in const ['voids', 'supersedes']) {
+      await tx.execute('UPDATE entries SET $column = ? WHERE $column = ?', [
+        kept,
+        old,
+      ]);
+    }
+    for (final row in await tx.getAll(
+      "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
+      'AND data IS NOT NULL',
+    )) {
+      final data = (jsonDecode(row['data'] as String) as Map)
+          .cast<String, Object?>();
+      var changed = false;
+      for (final column in const ['voids', 'supersedes']) {
+        if (data[column] == old) {
+          data[column] = kept;
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      await tx.execute(
+        'UPDATE sync_outbox SET data = ?, state = ?, attempts = 0, '
+        'last_error = NULL WHERE seq = ?',
+        [jsonEncode(data), OutboxState.pending.name, row['seq']],
+      );
+    }
   }
 
   /// JSON from the server as SQLite stores it (TX16): numbers and text as
@@ -508,10 +551,15 @@ class SyncEngine {
     };
   }
 
-  /// The item is purged on the server (TX76): it and all its rows go from
-  /// every table, with its unsent changes, and the audit line is written
-  /// (TX24).
-  Future<Set<String>> _purgeItem(SqlRunner tx, String itemId) async {
+  /// The item is purged on the server (TX76), or this person may no longer
+  /// read it (TX80): it and all its rows go from every table, with its
+  /// unsent changes, which the server would refuse. A purge also writes the
+  /// audit line (TX24).
+  Future<Set<String>> _forgetItem(
+    SqlRunner tx,
+    String itemId, {
+    required bool purged,
+  }) async {
     final removed = <String, int>{};
     Future<void> wipe(String table, String column) async {
       final rows = await tx.getAll(
@@ -535,7 +583,7 @@ class SyncEngine {
     await wipe('items', 'id');
     await wipe('partner_items', 'id');
     await tx.execute('DELETE FROM sync_outbox WHERE item_id = ?', [itemId]);
-    if (removed.containsKey('items')) {
+    if (purged && removed.containsKey('items')) {
       await appendPurgeRecord(
         tx,
         PurgeRecord(itemId: itemId, at: _clock().toUtc(), removed: removed),
