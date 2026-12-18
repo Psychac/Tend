@@ -353,7 +353,7 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 5 | Local sync tables (9.2) and outbox capture in the store, off while signed out (TX70, TX81) | Here | Each write kind produces the right outbox rows in its own transaction; pulled rows produce none | Not started |
+| 5 | Local sync tables (9.2) and outbox capture in the store, off while signed out (TX70, TX81) | Here | Each write kind produces the right outbox rows in its own transaction; pulled rows produce none | Done 18 Dec: `sync_outbox` and the eight received-only tables; the store records put, patch (changed columns only), delete and the purge call in the write's transaction, only while `account_id` is set. A purge drops the item's unsent changes. "Pulled rows produce none" is checked in step 7, when the pull exists |
 | 6 | `SyncServer` interface (`push`, `pull`) and `FakeSyncServer` with the server's rules and the privacy columns; contract scenario format (TX89) | Here | Scenarios run against the fake | Not started |
 | 7 | Uploader (TX46, TX72 to TX74, TX85), downloader (TX68, TX69, TX78 to TX80, purge, reset), rounds with the lease (TX84), sync status (TX48) | Here | Unit tests per rule | Not started |
 | 8 | Simulation harness (TX62): every conflict row of 9.8 and every case listed in TX62 | Here | All pass, with reorder, duplicate, drop and kill turned on | Not started |

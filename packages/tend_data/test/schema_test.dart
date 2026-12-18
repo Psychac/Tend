@@ -20,6 +20,31 @@ const v01Tables = {
   'scheduled_notifications',
 };
 
+/// Tables tech spec 9.2 adds for sync in v0.2.
+const v02SyncTables = {
+  'sync_outbox',
+  'partner_items',
+  'partner_item_versions',
+  'shared_entries',
+  'people',
+  'item_access',
+  'item_members',
+  'pairings',
+  'pairing_members',
+};
+
+/// Of those, the ones only the pull writes.
+const receivedTables = {
+  'partner_items',
+  'partner_item_versions',
+  'shared_entries',
+  'people',
+  'item_access',
+  'item_members',
+  'pairings',
+  'pairing_members',
+};
+
 /// Tables spec 4.2 reserves for later stages. Must not exist yet (TX18).
 const laterTables = {
   'sub_items',
@@ -28,10 +53,7 @@ const laterTables = {
   'calendar_blocks',
   'metric_cache',
   'profiles',
-  'item_members',
   'invites',
-  'pairings',
-  'pairing_members',
   'ledger',
   'rewards',
   'achievements',
@@ -165,8 +187,18 @@ class _Runner implements SqlRunner {
 
 void main() {
   group('table inventory (spec 4.2)', () {
-    test('has exactly the v0.1 tables', () {
-      expect(tendSchema.tables.map((t) => t.name).toSet(), v01Tables);
+    test('has exactly the v0.1 tables and the v0.2 sync tables', () {
+      expect(tendSchema.tables.map((t) => t.name).toSet(), {
+        ...v01Tables,
+        ...v02SyncTables,
+      });
+    });
+
+    test('only the pull writes the received-only tables (9.2)', () {
+      final received = tendSchema.tables
+          .where((t) => t.kind == TableKind.received)
+          .map((t) => t.name);
+      expect(received.toSet(), receivedTables);
     });
 
     test('does not create tables reserved for later stages (TX18)', () {
@@ -174,7 +206,7 @@ void main() {
       expect(names.intersection(laterTables), isEmpty);
     });
 
-    test('only caches and device state are local-only', () {
+    test('only caches, device state and the outbox are local-only', () {
       final local = tendSchema.tables
           .where((t) => t.localOnly)
           .map((t) => t.name);
@@ -182,6 +214,7 @@ void main() {
         'period_cache',
         'local_state',
         'scheduled_notifications',
+        'sync_outbox',
       });
     });
 
@@ -360,7 +393,7 @@ void main() {
       final db = sqlite3.openInMemory();
       final ran = await applySchema(_Runner(db), tendSchema);
       expect(ran.toSet(), createStatements(tendSchema).toSet());
-      expect(tableNames(db), v01Tables);
+      expect(tableNames(db), {...v01Tables, ...v02SyncTables});
     });
 
     test('does nothing on a current database', () async {

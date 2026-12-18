@@ -73,14 +73,32 @@ class Index {
   final bool unique;
 }
 
+/// Where a table's rows come from and go (tech spec 9.2).
+enum TableKind {
+  /// The person's own rows: written here, uploaded through the outbox, and
+  /// pulled from the server.
+  synced,
+
+  /// Never leaves the phone: caches, device state, the outbox (TX13).
+  localOnly,
+
+  /// Other people's rows and server-made rows: written only by the pull,
+  /// never uploaded.
+  received,
+}
+
 class Table {
-  /// A table that syncs once sync exists (tech spec 9.2).
+  /// A table of the person's own rows, synced once sync is on.
   const Table(this.name, this.columns, {this.indexes = const []})
-    : localOnly = false;
+    : kind = TableKind.synced;
 
   /// A table that never leaves the phone: caches and device state (TX13).
   const Table.localOnly(this.name, this.columns, {this.indexes = const []})
-    : localOnly = true;
+    : kind = TableKind.localOnly;
+
+  /// A table written only by the pull (tech spec 9.2).
+  const Table.received(this.name, this.columns, {this.indexes = const []})
+    : kind = TableKind.received;
 
   final String name;
 
@@ -88,7 +106,9 @@ class Table {
   /// which is not declared.
   final List<Column> columns;
   final List<Index> indexes;
-  final bool localOnly;
+  final TableKind kind;
+
+  bool get localOnly => kind == TableKind.localOnly;
 
   /// The column called [column].
   Column operator [](String column) => columns.firstWhere(

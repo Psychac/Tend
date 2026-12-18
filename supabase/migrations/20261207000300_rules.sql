@@ -253,12 +253,17 @@ end $$;
 revoke execute on function end_pairing(uuid) from public;
 
 -- L3, TX23, TX24: delete an item and all its rows. Only its creator may.
--- A Together copy leaves its pairing first.
+-- A Together copy leaves its pairing first. An item the server never had is
+-- already purged: the phone sends a purge even for an item it made and
+-- purged before uploading it (tech spec 9.3).
 create function purge_item(p_item_id uuid)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   r record;
 begin
+  if not exists (select 1 from items where id = p_item_id) then
+    return;
+  end if;
   if not exists (select 1 from items where id = p_item_id and created_by = auth.uid()) then
     raise exception 'only the creator may purge an item' using errcode = '42501';
   end if;

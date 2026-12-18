@@ -141,11 +141,13 @@ create table tags (
   created_by uuid not null
 );
 
--- No created_by on the device; the owner is the item's creator.
+-- No created_by on the device; the owner is the item's creator. The id is
+-- "<item_id>:<tag_id>", as on the device, so it is text, not uuid.
 create table item_tags (
-  id      uuid primary key,
+  id      text primary key,
   item_id uuid not null,
-  tag_id  uuid not null
+  tag_id  uuid not null,
+  check (id = item_id::text || ':' || tag_id::text)
 );
 create index item_tags_item on item_tags (item_id);
 

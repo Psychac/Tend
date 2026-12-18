@@ -395,7 +395,7 @@ Synced tables are the v0.1 tables in 4.2 (except the local-only ones), plus rece
 | `put` on an LWW table                     | Insert, or on an existing `id` update every column                                                                                 |
 | `patch`                                   | Update only the named columns (field-level last write wins, SY4). A `pauses` patch goes through the end-only-earlier trigger (TX29) |
 | `delete`                                  | Delete by `id` (LWW tables only; append-only tables refuse it)                                                                     |
-| `call purge_item`                         | `purge_item(item_id)` (TX23)                                                                                                       |
+| `call purge_item`                         | `purge_item(item_id)` (TX23). An item the server never had is already purged, not an error. A local purge drops the item's unsent changes and records this call (TX81) |
 
 - [TX72] **Order.** The uploader sends transactions strictly in outbox order and never sends one while an earlier one is waiting for a retry. Parents therefore always reach the server before what points at them (an item before its versions and entries; an entry before its `void`).
 - [TX73] **Size.** At most 500 changes per call. A larger local transaction (the first upload after sign-in, an import) is split into several calls in order. Each part is idempotent, so a part that is retried after the server had applied it does no harm.

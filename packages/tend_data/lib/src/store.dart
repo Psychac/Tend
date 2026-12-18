@@ -5,6 +5,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'database.dart';
 import 'ddl.dart';
 import 'migrations.dart';
+import 'outbox.dart';
 import 'schema.dart';
 import 'violation.dart';
 
@@ -96,6 +97,16 @@ class TendDataStore {
       saveVersion: (tx, v) => setLocalState(_stateVersion, '$v', on: tx),
     );
   }
+
+  /// The signed-in account, or null while signed out. Changes are recorded
+  /// in the outbox only while there is one (TX70).
+  Future<String?> account() => localState(accountIdKey);
+
+  /// The unsent changes, oldest first (TX46).
+  Future<List<OutboxChange>> outbox() async => [
+    for (final row in await db.getAll('SELECT * FROM sync_outbox ORDER BY seq'))
+      OutboxChange.fromRow(row),
+  ];
 
   /// This device's id, the tie-break for entries (SY6).
   Future<String> deviceId() async => (await localState(_stateDevice))!;
@@ -201,7 +212,7 @@ class TendDataStore {
         final current = await _load(tx);
         final target = base == null ? next : _rebase(current, base, next);
         _check(current, target);
-        await _apply(tx, current, target);
+        await _apply(tx, current, target, await _outbox(tx));
       });
 
   /// [current] with the change from [base] to [next] applied (TX82).
@@ -355,6 +366,7 @@ class TendDataStore {
   Future<void> appendEntries(Iterable<Entry> entries) => db.transaction((
     tx,
   ) async {
+    final out = await _outbox(tx);
     final batch = entries.toList();
     final inBatch = {for (final e in batch) e.id: e};
     final keys = <String, String>{};
@@ -427,7 +439,7 @@ class TendDataStore {
         _violate('E6', 'An entry replaces one that does not exist.');
       }
       _checkNewEntry(e, versions);
-      await _insert(tx, 'entries', e.toRow());
+      await _insert(tx, 'entries', e.toRow(), out);
     }
   });
 
@@ -598,25 +610,64 @@ class TendDataStore {
     return true;
   }
 
-  Future<void> _insert(SqlRunner r, String table, Map<String, Object?> row) {
+  /// The outbox for the transaction [tx], or null while signed out (TX70).
+  Future<OutboxWriter?> _outbox(SqlRunner tx) =>
+      OutboxWriter.open(tx, txId: newId(), now: _clock());
+
+  /// Inserts [row], and records it in [out] (TX81).
+  Future<void> _insert(
+    SqlRunner r,
+    String table,
+    Map<String, Object?> row, [
+    OutboxWriter? out,
+  ]) async {
     final names = row.keys.toList();
-    return r.execute(
+    await r.execute(
       'INSERT INTO $table (${names.join(', ')}) '
       'VALUES (${List.filled(names.length, '?').join(', ')})',
       [for (final n in names) row[n]],
     );
+    await out?.put(table, row);
   }
 
-  Future<void> _update(SqlRunner r, String table, Map<String, Object?> row) {
-    final names = row.keys.where((k) => k != 'id').toList();
-    return r.execute(
+  /// Writes the columns of [row] that differ from [old], and records just
+  /// those in [out] (TX81; per-column last write wins, 9.8).
+  Future<void> _update(
+    SqlRunner r,
+    String table,
+    Map<String, Object?> old,
+    Map<String, Object?> row, [
+    OutboxWriter? out,
+  ]) async {
+    final changed = {
+      for (final k in row.keys)
+        if (k != 'id' && old[k] != row[k]) k: row[k],
+    };
+    if (changed.isEmpty) return;
+    final names = changed.keys.toList();
+    await r.execute(
       'UPDATE $table SET ${names.map((n) => '$n = ?').join(', ')} WHERE id = ?',
-      [for (final n in names) row[n], row['id']],
+      [for (final n in names) changed[n], row['id']],
+    );
+    await out?.patch(
+      table,
+      row['id'] as String,
+      changed,
+      itemId: OutboxWriter.itemOf(table, row),
     );
   }
 
-  Future<void> _delete(SqlRunner r, String table, String id) =>
-      r.execute('DELETE FROM $table WHERE id = ?', [id]);
+  /// Deletes the row [old], and records the removal in [out] (TX81).
+  Future<void> _delete(
+    SqlRunner r,
+    String table,
+    Map<String, Object?> old, [
+    OutboxWriter? out,
+  ]) async {
+    final id = old['id'] as String;
+    await r.execute('DELETE FROM $table WHERE id = ?', [id]);
+    await out?.delete(table, id, itemId: OutboxWriter.itemOf(table, old));
+  }
 
   /// Append-only: insert new rows, refuse any change or removal (TX12).
   Future<void> _appendOnly<T>(
@@ -626,6 +677,7 @@ class TendDataStore {
     required Iterable<T> next,
     required String Function(T) idOf,
     required Map<String, Object?> Function(T) rowOf,
+    OutboxWriter? out,
   }) async {
     final have = {for (final e in existing) idOf(e): e};
     final want = {for (final n in next) idOf(n): n};
@@ -637,7 +689,7 @@ class TendDataStore {
     for (final n in next) {
       final was = have[idOf(n)];
       if (was == null) {
-        await _insert(tx, table, rowOf(n));
+        await _insert(tx, table, rowOf(n), out);
       } else if (!_same(rowOf(was), rowOf(n))) {
         _violate('TX12', 'A row in $table was changed; $table is append-only.');
       }
@@ -653,25 +705,31 @@ class TendDataStore {
     required String Function(T) idOf,
     required Map<String, Object?> Function(T) rowOf,
     bool deleteMissing = true,
+    OutboxWriter? out,
   }) async {
     final have = {for (final e in existing) idOf(e): e};
     final want = {for (final n in next) idOf(n)};
     if (deleteMissing) {
-      for (final id in have.keys) {
-        if (!want.contains(id)) await _delete(tx, table, id);
+      for (final MapEntry(key: id, value: was) in have.entries) {
+        if (!want.contains(id)) await _delete(tx, table, rowOf(was), out);
       }
     }
     for (final n in next) {
       final was = have[idOf(n)];
       if (was == null) {
-        await _insert(tx, table, rowOf(n));
+        await _insert(tx, table, rowOf(n), out);
       } else if (!_same(rowOf(was), rowOf(n))) {
-        await _update(tx, table, rowOf(n));
+        await _update(tx, table, rowOf(was), rowOf(n), out);
       }
     }
   }
 
-  Future<void> _apply(SqlRunner tx, TendBackup cur, TendBackup next) async {
+  Future<void> _apply(
+    SqlRunner tx,
+    TendBackup cur,
+    TendBackup next,
+    OutboxWriter? out,
+  ) async {
     // Parents first, so every row has what it points at.
     await _lww(
       tx,
@@ -680,6 +738,7 @@ class TendDataStore {
       next: next.categories,
       idOf: (c) => c.id,
       rowOf: (c) => c.toRow(),
+      out: out,
     );
     await _lww(
       tx,
@@ -688,6 +747,7 @@ class TendDataStore {
       next: next.tags,
       idOf: (t) => t.id,
       rowOf: (t) => t.toRow(),
+      out: out,
     );
     await _lww(
       tx,
@@ -697,8 +757,9 @@ class TendDataStore {
       idOf: (i) => i.id,
       rowOf: (i) => i.toRow(),
       deleteMissing: false,
+      out: out,
     );
-    await _applyItemTags(tx, cur, next);
+    await _applyItemTags(tx, cur, next, out);
 
     await _appendOnly(
       tx,
@@ -707,6 +768,7 @@ class TendDataStore {
       next: next.versions,
       idOf: (v) => v.id,
       rowOf: (v) => v.toRow(),
+      out: out,
     );
     await _appendOnly(
       tx,
@@ -715,6 +777,7 @@ class TendDataStore {
       next: next.events,
       idOf: (e) => e.id,
       rowOf: (e) => e.toRow(),
+      out: out,
     );
     await _appendOnly(
       tx,
@@ -723,6 +786,7 @@ class TendDataStore {
       next: next.entries,
       idOf: (e) => e.id,
       rowOf: (e) => e.toRow(),
+      out: out,
     );
     await _appendOnly(
       tx,
@@ -731,8 +795,9 @@ class TendDataStore {
       next: next.overrides,
       idOf: (o) => o.id,
       rowOf: (o) => o.toRow(),
+      out: out,
     );
-    await _applyPauses(tx, cur, next);
+    await _applyPauses(tx, cur, next, out);
 
     await _lww(
       tx,
@@ -741,6 +806,7 @@ class TendDataStore {
       next: next.reminders,
       idOf: (r) => r.id,
       rowOf: (r) => r.toRow(),
+      out: out,
     );
     await _lww(
       tx,
@@ -749,6 +815,7 @@ class TendDataStore {
       next: next.settings,
       idOf: (s) => s.id,
       rowOf: (s) => s.toRow(),
+      out: out,
     );
   }
 
@@ -757,6 +824,7 @@ class TendDataStore {
     SqlRunner tx,
     TendBackup cur,
     TendBackup next,
+    OutboxWriter? out,
   ) async {
     final have = {for (final p in cur.pauses) p.id: p};
     final want = {for (final p in next.pauses) p.id};
@@ -768,7 +836,7 @@ class TendDataStore {
     for (final p in next.pauses) {
       final was = have[p.id];
       if (was == null) {
-        await _insert(tx, 'pauses', p.toRow());
+        await _insert(tx, 'pauses', p.toRow(), out);
         continue;
       }
       final a = was.toRow();
@@ -784,7 +852,7 @@ class TendDataStore {
         if (p.to == null || (was.to != null && !p.to!.isBefore(was.to!))) {
           _violate('L4', 'A pause end can only move earlier.');
         }
-        await _update(tx, 'pauses', b);
+        await _update(tx, 'pauses', a, b, out);
       }
     }
   }
@@ -793,20 +861,22 @@ class TendDataStore {
     SqlRunner tx,
     TendBackup cur,
     TendBackup next,
+    OutboxWriter? out,
   ) async {
     final had = {for (final i in cur.items) i.id: i.tags.toSet()};
     for (final i in next.items) {
       final before = had[i.id] ?? <String>{};
       final after = i.tags.toSet();
+      Map<String, Object?> row(String t) => {
+        'id': '${i.id}:$t',
+        'item_id': i.id,
+        'tag_id': t,
+      };
       for (final t in before.difference(after)) {
-        await _delete(tx, 'item_tags', '${i.id}:$t');
+        await _delete(tx, 'item_tags', row(t), out);
       }
       for (final t in after.difference(before)) {
-        await _insert(tx, 'item_tags', {
-          'id': '${i.id}:$t',
-          'item_id': i.id,
-          'tag_id': t,
-        });
+        await _insert(tx, 'item_tags', row(t), out);
       }
     }
   }
@@ -855,6 +925,21 @@ class TendDataStore {
     }
     await tx.execute('DELETE FROM items WHERE id = ?', [itemId]);
     removed['items'] = 1;
+
+    // Sync (TX81): the item's unsent changes would only be refused now, so
+    // they go, and the server is asked to purge it too. An item the server
+    // never had is already purged there (9.3).
+    final out = await _outbox(tx);
+    if (out != null) {
+      await tx.execute('DELETE FROM sync_outbox WHERE item_id = ?', [itemId]);
+      await out.call(
+        'purge_item',
+        {'p_item_id': itemId},
+        table: 'items',
+        rowId: itemId,
+        itemId: itemId,
+      );
+    }
 
     final record = PurgeRecord(
       itemId: itemId,
