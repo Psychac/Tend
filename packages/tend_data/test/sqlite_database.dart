@@ -2,7 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tend_data/tend_data.dart';
 
 /// [TendDatabase] over plain in-memory SQLite, for tests. On a phone the same
-/// interface is implemented over PowerSync.
+/// interface is implemented over sqlite_async.
 class SqliteTestDatabase implements TendDatabase {
   SqliteTestDatabase() : _db = sqlite3.openInMemory() {
     for (final sql in createStatements(tendSchema)) {

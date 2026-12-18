@@ -4,41 +4,11 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'database.dart';
 import 'ddl.dart';
+import 'local_state.dart';
 import 'migrations.dart';
 import 'outbox.dart';
 import 'schema.dart';
 import 'violation.dart';
-
-/// One purge, kept as an audit line with no content (TX24), so a backup
-/// restored later is not mistaken for corruption.
-class PurgeRecord {
-  const PurgeRecord({
-    required this.itemId,
-    required this.at,
-    required this.removed,
-  });
-
-  final String itemId;
-  final DateTime at;
-
-  /// How many rows were removed, per table.
-  final Map<String, int> removed;
-
-  Map<String, Object?> toJson() => {
-    'itemId': itemId,
-    'at': formatInstant(at),
-    'removed': removed,
-  };
-
-  factory PurgeRecord.fromJson(Map<String, Object?> j) => PurgeRecord(
-    itemId: j['itemId'] as String,
-    at: parseInstant(j['at'] as String),
-    removed: {
-      for (final e in (j['removed'] as Map<String, Object?>).entries)
-        e.key: e.value as int,
-    },
-  );
-}
 
 /// Stores Tend's data in the local database and enforces the rules the schema
 /// cannot (tech spec TX12, TX17, TX23, TX31, TX32).
@@ -68,7 +38,6 @@ class TendDataStore {
 
   static const _stateVersion = 'schema_version';
   static const _stateDevice = 'device_id';
-  static const _statePurges = 'purge_log';
 
   // ---- Opening ----------------------------------------------------------
 
@@ -946,39 +915,13 @@ class TendDataStore {
       at: _clock().toUtc(),
       removed: removed,
     );
-    final log = await purgeLog(tx);
-    final next = jsonEncode([
-      for (final p in [...log, record]) p.toJson(),
-    ]);
-    final rows = await tx.getAll('SELECT id FROM local_state WHERE id = ?', [
-      _statePurges,
-    ]);
-    if (rows.isEmpty) {
-      await tx.execute(
-        'INSERT INTO local_state (id, key, value) VALUES (?, ?, ?)',
-        [_statePurges, _statePurges, next],
-      );
-    } else {
-      await tx.execute('UPDATE local_state SET value = ? WHERE id = ?', [
-        next,
-        _statePurges,
-      ]);
-    }
+    await appendPurgeRecord(tx, record);
     return record;
   });
 
   /// Every purge so far, oldest first.
-  Future<List<PurgeRecord>> purgeLog([SqlRunner? runner]) async {
-    final rows = await (runner ?? db).getAll(
-      'SELECT value FROM local_state WHERE id = ?',
-      [_statePurges],
-    );
-    if (rows.isEmpty) return const [];
-    return [
-      for (final j in jsonDecode(rows.single['value'] as String) as List)
-        PurgeRecord.fromJson(j as Map<String, Object?>),
-    ];
-  }
+  Future<List<PurgeRecord>> purgeLog([SqlRunner? runner]) =>
+      readPurgeLog(runner ?? db);
 
   // ---- Scheduled notifications (TX40) ------------------------------------
 
