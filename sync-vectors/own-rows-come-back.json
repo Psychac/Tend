@@ -1,0 +1,100 @@
+{
+  "title": "A person's own rows come back to them whole, with their access and name",
+  "rules": [
+    "TX46",
+    "TX68",
+    "9.4"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "item_versions",
+          "id": "@v1",
+          "op": "put",
+          "data": {
+            "$template": "version",
+            "item_id": "@i1",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "entries",
+          "id": "@e1",
+          "op": "put",
+          "data": {
+            "$template": "entry",
+            "item_id": "@i1",
+            "user_id": "@u1",
+            "idempotency_key": "key-e1",
+            "note": "mine",
+            "cost": 12.5
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "start",
+      "expect": {
+        "rows": {
+          "items": [
+            {
+              "id": "@i1",
+              "name": "Walk",
+              "notes": "Only mine",
+              "mode": "just_me"
+            }
+          ],
+          "item_versions": [
+            {
+              "id": "@v1",
+              "item_id": "@i1",
+              "schedule": "{\"kind\":\"every\",\"n\":1,\"unit\":\"day\",\"anchor\":\"2026-12-01\"}"
+            }
+          ],
+          "entries": [
+            {
+              "id": "@e1",
+              "note": "mine",
+              "cost": 12.5,
+              "device_id": "@device"
+            }
+          ],
+          "item_access": [
+            {
+              "id": "@i1:@u1",
+              "access": "own"
+            }
+          ],
+          "people": [
+            {
+              "id": "@u1",
+              "display_name": "Asha"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "as": "@u1",
+      "pull": "last",
+      "expect": {
+        "rows": {}
+      }
+    }
+  ]
+}

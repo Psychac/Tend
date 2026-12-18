@@ -1,0 +1,59 @@
+{
+  "item": {
+    "structure": "simple",
+    "name": "Walk",
+    "notes": "Only mine",
+    "category_id": null,
+    "colour": "teal",
+    "icon": "walk",
+    "timezone": "Asia/Kolkata",
+    "mode": "just_me",
+    "created_at": "2026-12-01T08:00:00.000Z",
+    "preset_id": null
+  },
+  "version": {
+    "effective_from": "2026-12-01",
+    "schedule": "{\"kind\":\"every\",\"n\":1,\"unit\":\"day\",\"anchor\":\"2026-12-01\"}",
+    "tracks": "[{\"id\":\"main\",\"kind\":\"check\"}]",
+    "policy": "{\"onMiss\":\"break\"}",
+    "extra": null,
+    "created_at": "2026-12-01T08:00:00.000Z"
+  },
+  "entry": {
+    "device_id": "@device",
+    "track_id": null,
+    "sub_item_id": null,
+    "meter_id": null,
+    "op": "add",
+    "amount": 1,
+    "occurred_on": "2026-12-02",
+    "occurred_at": null,
+    "recorded_at": "2026-12-02T08:00:00.000Z",
+    "tz": "Asia/Kolkata",
+    "source": "manual",
+    "for_period": null,
+    "level": null,
+    "slot": null,
+    "visibility": "private",
+    "voids": null,
+    "supersedes": null,
+    "timer_session_id": null,
+    "block_id": null,
+    "note": null,
+    "performed_by": null,
+    "duration_seconds": null,
+    "cost": null
+  },
+  "pause": {
+    "from_date": "2026-12-05",
+    "to_date": null,
+    "created_at": "2026-12-01T08:00:00.000Z"
+  },
+  "reminder": {
+    "rule": "{\"kind\":\"atSlot\",\"slot\":\"morning\"}",
+    "repeat": null,
+    "only_if_unmet": 1,
+    "snooze": null,
+    "updated_at": "2026-12-01T08:00:00.000Z"
+  }
+}

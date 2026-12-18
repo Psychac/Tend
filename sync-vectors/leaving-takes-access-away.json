@@ -1,0 +1,168 @@
+{
+  "title": "When a pairing ends, the partner's phone is told to drop the other's copy and name",
+  "rules": [
+    "TX80",
+    "SO10",
+    "TX76"
+  ],
+  "profiles": {
+    "u1": "Asha",
+    "u2": "Ben"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "item_versions",
+          "id": "@v1",
+          "op": "put",
+          "data": {
+            "$template": "version",
+            "item_id": "@i1",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "entries",
+          "id": "@e1",
+          "op": "put",
+          "data": {
+            "$template": "entry",
+            "item_id": "@i1",
+            "user_id": "@u1",
+            "idempotency_key": "key-e1",
+            "visibility": "shared",
+            "note": "felt good",
+            "cost": 3,
+            "performed_by": "me",
+            "duration_seconds": 600
+          }
+        },
+        {
+          "table": "entries",
+          "id": "@e2",
+          "op": "put",
+          "data": {
+            "$template": "entry",
+            "item_id": "@i1",
+            "user_id": "@u1",
+            "idempotency_key": "key-e2",
+            "visibility": "private",
+            "recorded_at": "2026-12-02T09:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u2",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i2",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u2",
+            "name": "Walk too"
+          }
+        },
+        {
+          "table": "item_versions",
+          "id": "@v2",
+          "op": "put",
+          "data": {
+            "$template": "version",
+            "item_id": "@i2",
+            "created_by": "@u2"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u2",
+      "pull": "start"
+    },
+    {
+      "as": "@u1",
+      "call": "create_invite",
+      "args": {
+        "item_id": "@i1",
+        "kind": "together",
+        "goal": {
+          "monthly": 20
+        }
+      },
+      "save": "token"
+    },
+    {
+      "as": "@u2",
+      "call": "accept_invite",
+      "args": {
+        "token": "$token",
+        "item_id": "@i2"
+      },
+      "save": "pairing"
+    },
+    {
+      "as": "@u2",
+      "pull": "last"
+    },
+    {
+      "as": "@u2",
+      "call": "leave_pairing",
+      "args": {
+        "pairing_id": "$pairing"
+      }
+    },
+    {
+      "as": "@u2",
+      "pull": "last",
+      "expect": {
+        "rows": {
+          "items": [
+            {
+              "id": "@i2",
+              "mode": "just_me"
+            }
+          ],
+          "pairings": [
+            {
+              "id": "$pairing"
+            }
+          ],
+          "pairing_members": [
+            {
+              "user_id": "@u1",
+              "left_at": "<present>"
+            },
+            {
+              "user_id": "@u2",
+              "left_at": "<present>"
+            }
+          ]
+        },
+        "removals": [
+          {
+            "table": "item_access",
+            "id": "@i1:@u2",
+            "item_id": "@i1"
+          },
+          {
+            "table": "people",
+            "id": "@u1"
+          }
+        ]
+      }
+    }
+  ]
+}

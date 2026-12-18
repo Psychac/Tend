@@ -1,0 +1,83 @@
+{
+  "title": "A patch writes only its columns; an item's identity never changes",
+  "rules": [
+    "SY4",
+    "U1",
+    "T5",
+    "9.8"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "patch",
+          "data": {
+            "name": "Run"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "patch",
+          "data": {
+            "colour": "plum",
+            "timezone": "Europe/London",
+            "structure": "goal"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "start",
+      "expect": {
+        "rows": {
+          "items": [
+            {
+              "id": "@i1",
+              "name": "Run",
+              "colour": "plum",
+              "timezone": "Asia/Kolkata",
+              "structure": "simple"
+            }
+          ],
+          "item_access": [
+            {
+              "id": "@i1:@u1"
+            }
+          ],
+          "people": [
+            {
+              "id": "@u1"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "title": "Entries, versions and items are never changed or removed by a push",
+  "rules": [
+    "TX12",
+    "TX25",
+    "L3"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "item_versions",
+          "id": "@v1",
+          "op": "put",
+          "data": {
+            "$template": "version",
+            "item_id": "@i1",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "entries",
+          "id": "@e1",
+          "op": "put",
+          "data": {
+            "$template": "entry",
+            "item_id": "@i1",
+            "user_id": "@u1",
+            "idempotency_key": "key-e1"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "entries",
+          "id": "@e1",
+          "op": "patch",
+          "data": {
+            "amount": 5
+          }
+        }
+      ],
+      "refused": "42501"
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "item_versions",
+          "id": "@v1",
+          "op": "delete"
+        }
+      ],
+      "refused": "42501"
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "delete"
+        }
+      ],
+      "refused": "42501"
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "delete"
+        }
+      ],
+      "refused": "42501"
+    },
+    {
+      "as": "@u1",
+      "pull": "start",
+      "expect": {
+        "rows": {
+          "items": [
+            {
+              "id": "@i1"
+            }
+          ],
+          "item_versions": [
+            {
+              "id": "@v1"
+            }
+          ],
+          "entries": [
+            {
+              "id": "@e1",
+              "amount": 1
+            }
+          ],
+          "item_access": [
+            {
+              "id": "@i1:@u1"
+            }
+          ],
+          "people": [
+            {
+              "id": "@u1"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

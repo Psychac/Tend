@@ -1,0 +1,102 @@
+{
+  "title": "Purging an item tells every phone that holds it to delete it and all its rows",
+  "rules": [
+    "L3",
+    "TX23",
+    "TX76"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "entries",
+          "id": "@e1",
+          "op": "put",
+          "data": {
+            "$template": "entry",
+            "item_id": "@i1",
+            "user_id": "@u1",
+            "idempotency_key": "key-e1"
+          }
+        },
+        {
+          "table": "reminders",
+          "id": "@r1",
+          "op": "put",
+          "data": {
+            "$template": "reminder",
+            "item_id": "@i1"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "start"
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "call",
+          "data": {
+            "fn": "purge_item",
+            "args": {
+              "p_item_id": "@i1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "last",
+      "expect": {
+        "rows": {},
+        "removals": [
+          {
+            "table": "item_purged",
+            "id": "@i1",
+            "item_id": "@i1"
+          },
+          {
+            "table": "item_access",
+            "id": "@i1:@u1",
+            "item_id": "@i1"
+          }
+        ]
+      }
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i9",
+          "op": "call",
+          "data": {
+            "fn": "purge_item",
+            "args": {
+              "p_item_id": "@i9"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

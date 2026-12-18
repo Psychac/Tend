@@ -10,4 +10,5 @@ export 'src/schema.dart';
 export 'src/schema_types.dart';
 export 'src/sqlite_async_database.dart';
 export 'src/store.dart';
+export 'src/sync_server.dart';
 export 'src/violation.dart';

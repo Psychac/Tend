@@ -1,0 +1,133 @@
+{
+  "title": "A pause's end can be set and moved earlier; a later or removed end is ignored",
+  "rules": [
+    "L4",
+    "TX29"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "put",
+          "data": {
+            "$template": "pause",
+            "item_id": "@i1",
+            "created_by": "@u1"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": "2026-12-10"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": "2026-12-20"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": null,
+            "from_date": "2026-11-01"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "start",
+      "expect": {
+        "rows": {
+          "items": [
+            {
+              "id": "@i1"
+            }
+          ],
+          "pauses": [
+            {
+              "id": "@p1",
+              "from_date": "2026-12-05",
+              "to_date": "2026-12-10"
+            }
+          ],
+          "item_access": [
+            {
+              "id": "@i1:@u1"
+            }
+          ],
+          "people": [
+            {
+              "id": "@u1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": "2026-12-08"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "last",
+      "expect": {
+        "rows": {
+          "pauses": [
+            {
+              "id": "@p1",
+              "to_date": "2026-12-08"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

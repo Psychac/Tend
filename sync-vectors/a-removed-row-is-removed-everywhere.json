@@ -1,0 +1,82 @@
+{
+  "title": "Deleting a reminder or setting reaches the person's other phones as a removal",
+  "rules": [
+    "TX76"
+  ],
+  "profiles": {
+    "u1": "Asha"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "reminders",
+          "id": "@r1",
+          "op": "put",
+          "data": {
+            "$template": "reminder",
+            "item_id": "@i1"
+          }
+        },
+        {
+          "table": "settings",
+          "id": "@u1:weekStart",
+          "op": "put",
+          "data": {
+            "user_id": "@u1",
+            "key": "weekStart",
+            "value": "\"monday\"",
+            "updated_at": "2026-12-01T08:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "start"
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "reminders",
+          "id": "@r1",
+          "op": "delete"
+        },
+        {
+          "table": "settings",
+          "id": "@u1:weekStart",
+          "op": "delete"
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "last",
+      "expect": {
+        "rows": {},
+        "removals": [
+          {
+            "table": "reminders",
+            "id": "@r1",
+            "item_id": "@i1"
+          },
+          {
+            "table": "settings",
+            "id": "@u1:weekStart"
+          }
+        ]
+      }
+    }
+  ]
+}
