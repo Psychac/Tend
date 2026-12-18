@@ -1,43 +1,41 @@
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:powersync/powersync.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
 import 'store.dart';
 
-/// Tend's data in the phone's local PowerSync database, through
-/// [TendDataStore], which enforces the storage rules (TX12, TX17, TX23, TX31).
-/// Local only: it never connects to a server in v0.1.
-class PowerSyncStore implements TendStore {
-  PowerSyncStore._(this.database, this._store);
+/// Tend's data in the phone's local SQLite database (`sqlite_async`),
+/// through [TendDataStore], which brings the tables up to date (TX21) and
+/// enforces the storage rules (TX12, TX17, TX23, TX31). Local only until sync
+/// lands (tech spec section 9).
+class SqliteStore implements TendStore {
+  SqliteStore._(this.database, this._store);
 
-  final PowerSyncDatabase database;
+  final SqliteTendDatabase database;
   final TendDataStore _store;
+
+  /// The database file. v0.1 kept its data in `tend.db`, a PowerSync
+  /// database; that file is left untouched (tech spec TX87).
+  static const defaultFileName = 'tend.sqlite';
 
   /// Opens (and on first use creates) the database in the app's private
   /// storage (TX54).
-  static Future<PowerSyncStore> open({String fileName = 'tend.db'}) async {
+  static Future<SqliteStore> open({String fileName = defaultFileName}) async {
     final dir = await getApplicationSupportDirectory();
-    final database = PowerSyncDatabase(
-      schema: tendSchema,
-      path: p.join(dir.path, fileName),
-    );
-    await database.initialize();
-    final store = TendDataStore(
-      PowerSyncTendDatabase(database),
-      newId: () => const Uuid().v4(),
-    );
+    final database = await SqliteTendDatabase.open(p.join(dir.path, fileName));
+    final store = TendDataStore(database, newId: () => const Uuid().v4());
     await store.open();
-    return PowerSyncStore._(database, store);
+    return SqliteStore._(database, store);
   }
 
   @override
   Future<TendBackup> load() => _store.load();
 
   @override
-  Future<void> save(TendBackup data) => _store.save(data);
+  Future<void> save(TendBackup data, {TendBackup? base}) =>
+      _store.save(data, base: base);
 
   @override
   Future<void> appendEntries(List<Entry> entries, TendBackup next) =>

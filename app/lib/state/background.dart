@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 
 import 'controller.dart';
-import 'powersync_store.dart';
+import 'sqlite_store.dart';
 import 'zones.dart';
 
 /// Runs [body] with no screen: opens the database, loads a controller over
@@ -18,7 +18,7 @@ Future<void> runInBackground(
   String label,
   Future<void> Function(
     TendController controller,
-    PowerSyncStore store,
+    SqliteStore store,
     void Function(String step) trace,
   )
   body,
@@ -28,7 +28,7 @@ Future<void> runInBackground(
   try {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
-    final store = await PowerSyncStore.open();
+    final store = await SqliteStore.open();
     trace('database open');
     try {
       final controller = TendController(

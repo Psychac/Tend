@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:powersync/powersync.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:test/test.dart';
@@ -40,8 +37,8 @@ const laterTables = {
   'achievements',
 };
 
-/// Columns spec 4.3 lists for the core tables (the implicit `id` is added by
-/// PowerSync and is not declared).
+/// Columns spec 4.3 lists for the core tables (the `id` primary key is added
+/// to every table and is not declared).
 const specColumns = {
   'items': [
     'structure', 'name', 'notes', 'category_id', 'timezone', 'mode',
@@ -118,6 +115,54 @@ Object? sampleValue(Column c, int n) => switch (c.type) {
   ColumnType.real => n + 0.5,
 };
 
+/// Inserts a row into [t] with a sample value in every column, then the
+/// values in [set] on top (a null in [set] stores null).
+void insertRow(
+  Database db,
+  Table t,
+  String id, [
+  Map<String, Object?> set = const {},
+]) {
+  final row = <String, Object?>{
+    'id': id,
+    for (final c in t.columns) c.name: sampleValue(c, 1),
+    ...set,
+  };
+  db.execute(
+    'INSERT INTO ${t.name} (${row.keys.join(', ')}) '
+    'VALUES (${List.filled(row.length, '?').join(', ')})',
+    row.values.toList(),
+  );
+}
+
+/// The table names in [db].
+Set<String> tableNames(Database db) => {
+  for (final r in db.select(
+    "SELECT name FROM sqlite_master WHERE type = 'table'",
+  ))
+    r['name'] as String,
+};
+
+/// [SqlRunner] over [db], for the schema step.
+class _Runner implements SqlRunner {
+  _Runner(this.db);
+  final Database db;
+
+  @override
+  Future<List<Map<String, Object?>>> getAll(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) async => [
+    for (final r in db.select(sql, parameters)) {...r},
+  ];
+
+  @override
+  Future<void> execute(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) async => db.execute(sql, parameters);
+}
+
 void main() {
   group('table inventory (spec 4.2)', () {
     test('has exactly the v0.1 tables', () {
@@ -140,9 +185,13 @@ void main() {
       });
     });
 
-    test('PowerSync accepts the schema', () {
-      tendSchema.validate();
-      expect(jsonEncode(tendSchema), isNotEmpty);
+    test('table and column names are unique', () {
+      final tables = tendSchema.tables.map((t) => t.name).toList();
+      expect(tables.toSet().length, tables.length);
+      for (final t in tendSchema.tables) {
+        final cols = t.columns.map((c) => c.name).toList();
+        expect(cols.toSet().length, cols.length, reason: t.name);
+      }
     });
   });
 
@@ -160,7 +209,7 @@ void main() {
       );
     });
 
-    test('no table declares id, PowerSync adds it', () {
+    test('no table declares id; every table gets it', () {
       for (final t in tendSchema.tables) {
         expect(
           t.columns.map((c) => c.name),
@@ -185,11 +234,8 @@ void main() {
   group('indexes (spec 4.5)', () {
     for (final (name, cols) in specIndexes) {
       test('$name(${cols.join(', ')})', () {
-        final found = table(name).indexes.any(
-          (i) =>
-              i.columns.map((c) => c.column).toList().toString() ==
-              cols.toString(),
-        );
+        final found = table(name).indexes
+            .any((i) => i.columns.toString() == cols.toString());
         expect(found, isTrue);
       });
     }
@@ -236,10 +282,10 @@ void main() {
         '2026-11-19T08:30:00.099Z',
         '2026-11-18T23:59:59.999Z',
       ].indexed) {
-        db.execute(
-          'INSERT INTO entries (id, item_id, recorded_at) VALUES (?, ?, ?)',
-          ['e$i', 'i', at],
-        );
+        insertRow(db, table('entries'), 'e$i', {
+          'idempotency_key': 'k$i',
+          'recorded_at': at,
+        });
       }
       final ordered = db
           .select('SELECT recorded_at FROM entries ORDER BY recorded_at')
@@ -253,14 +299,128 @@ void main() {
 
     test('nullable columns accept null', () {
       final db = openDb();
-      db.execute(
-        'INSERT INTO pauses (id, item_id, from_date, to_date) '
-        'VALUES (?, NULL, ?, NULL)',
-        ['p1', '2026-12-01'],
-      );
+      insertRow(db, table('pauses'), 'p1', {'item_id': null, 'to_date': null});
       final row = db.select('SELECT * FROM pauses').single;
       expect(row['item_id'], isNull);
       expect(row['to_date'], isNull);
+    });
+  });
+
+  group('constraints', () {
+    test('a required column refuses null', () {
+      final db = openDb();
+      expect(
+        () => insertRow(db, table('entries'), 'e1', {'op': null}),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+
+    test('the columns the domain leaves empty accept null', () {
+      final db = openDb();
+      for (final t in tendSchema.tables) {
+        insertRow(db, t, 'r1', {
+          for (final c in t.columns)
+            if (c.nullable) c.name: null,
+        });
+      }
+    });
+
+    test('tables are STRICT: a value of the wrong type is refused (TX16)', () {
+      final db = openDb();
+      expect(
+        () => insertRow(db, table('entries'), 'e1', {'amount': 'lots'}),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => insertRow(db, table('reminders'), 'r1', {'only_if_unmet': 'yes'}),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+
+    test('E8 an idempotency key is unique in the database too', () {
+      final db = openDb();
+      insertRow(db, table('entries'), 'e1', {'idempotency_key': 'k'});
+      expect(
+        () => insertRow(db, table('entries'), 'e2', {'idempotency_key': 'k'}),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+
+    test('there are no foreign keys: synced rows may arrive first (TX17)', () {
+      final db = openDb();
+      insertRow(db, table('entries'), 'e1', {'item_id': 'not-yet-here'});
+      for (final t in tendSchema.tables) {
+        expect(db.select('PRAGMA foreign_key_list(${t.name})'), isEmpty);
+      }
+    });
+  });
+
+  group('schema step (TX21)', () {
+    test('creates every table and index in an empty database', () async {
+      final db = sqlite3.openInMemory();
+      final ran = await applySchema(_Runner(db), tendSchema);
+      expect(ran.toSet(), createStatements(tendSchema).toSet());
+      expect(tableNames(db), v01Tables);
+    });
+
+    test('does nothing on a current database', () async {
+      final db = openDb();
+      expect(await applySchema(_Runner(db), tendSchema), isEmpty);
+    });
+
+    test('adds a missing table, column and index, keeping the rows', () async {
+      final db = sqlite3.openInMemory();
+      db.execute('CREATE TABLE tags (id TEXT PRIMARY KEY NOT NULL) STRICT');
+      db.execute("INSERT INTO tags (id) VALUES ('t1')");
+      const schema = Schema([
+        Table(
+          'tags',
+          [
+            Column.text('name', nullable: true),
+            Column.integer('rank', defaultValue: 0),
+          ],
+          indexes: [
+            Index.ascending('by_name', ['name']),
+          ],
+        ),
+        Table('item_tags', [Column.text('tag_id')]),
+      ]);
+      final ran = await applySchema(_Runner(db), schema);
+      expect(ran, [
+        'ALTER TABLE tags ADD COLUMN name TEXT',
+        'ALTER TABLE tags ADD COLUMN rank INTEGER NOT NULL DEFAULT 0',
+        'CREATE TABLE item_tags (id TEXT PRIMARY KEY NOT NULL, '
+            'tag_id TEXT NOT NULL) STRICT',
+        'CREATE INDEX IF NOT EXISTS tags__by_name ON tags (name)',
+      ]);
+      expect(db.select('SELECT * FROM tags').single, {
+        'id': 't1',
+        'name': null,
+        'rank': 0,
+      });
+    });
+
+    test('refuses to add a required column with no default', () async {
+      final db = sqlite3.openInMemory();
+      db.execute('CREATE TABLE tags (id TEXT PRIMARY KEY NOT NULL) STRICT');
+      const schema = Schema([
+        Table('tags', [Column.text('name')]),
+      ]);
+      await expectLater(
+        applySchema(_Runner(db), schema),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('never drops a column the schema no longer declares', () async {
+      final db = openDb();
+      db.execute('ALTER TABLE tags ADD COLUMN old_column TEXT');
+      await applySchema(_Runner(db), tendSchema);
+      final cols = db
+          .select('PRAGMA table_info(tags)')
+          .map((r) => r['name'])
+          .toList();
+      expect(cols, contains('old_column'));
     });
   });
 

@@ -636,7 +636,7 @@ class _Counting extends MemoryStore {
   int saves = 0;
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     saves++;
     return super.save(data);
   }
@@ -653,7 +653,7 @@ class _Damaged extends MemoryStore {
   }
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     saves++;
     return super.save(data);
   }
@@ -663,7 +663,7 @@ class _Flaky extends MemoryStore {
   bool fail = true;
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     if (fail) throw StateError('disk full');
     return super.save(data);
   }
@@ -675,7 +675,7 @@ class _CountingStore extends MemoryStore {
   bool fail = false;
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     calls.add('save');
     if (fail) throw StateError('disk full');
     await super.save(data);

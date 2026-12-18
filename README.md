@@ -25,7 +25,7 @@ Start at [docs/README.md](docs/README.md).
 ```
 app/                     The Flutter app (Today, Everything, You, add and edit)
 packages/tend_domain/    Pure-Dart domain: schedules, windows, outcomes, streaks, presets, export
-packages/tend_data/      Local storage schema and store (PowerSync schema, tested over SQLite)
+packages/tend_data/      Local storage: schema, schema step and store, on SQLite (sqlite_async on the phone)
 reference-vectors/       Shared JSON test cases for the rules; any implementation must pass them (TX61)
 ```
 
@@ -46,5 +46,5 @@ cd app && flutter run -d web-server --web-port 8080   # then open http://localho
 ```
 
 Use `-d web-server` rather than `-d chrome` if your browser policy blocks Flutter's debugging launch.
-Android-only parts (notifications, PowerSync storage, the widget) need the Android SDK and are tracked in
+Android-only parts (notifications, file storage, the widget) need the Android SDK and are tracked in
 `docs/tend-delivery.md`.

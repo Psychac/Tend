@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'database.dart';
+import 'ddl.dart';
 import 'migrations.dart';
 import 'schema.dart';
 import 'violation.dart';
@@ -70,10 +71,11 @@ class TendDataStore {
 
   // ---- Opening ----------------------------------------------------------
 
-  /// Prepares the database: records the data version and device id on first
-  /// use, and runs any data migrations (TX21). Refuses data written by a newer
-  /// app (TX22).
+  /// Prepares the database: brings its tables up to [tendSchema] (the schema
+  /// step), records the data version and device id on first use, and runs any
+  /// data migrations (TX21). Refuses data written by a newer app (TX22).
   Future<void> open() async {
+    await db.transaction((tx) => applySchema(tx, tendSchema));
     final stored = await localState(_stateVersion);
     var current = stored == null ? dataVersion : int.parse(stored);
     if (current > dataVersion) {
@@ -178,14 +180,171 @@ class TendDataStore {
 
   // ---- Writing ----------------------------------------------------------
 
-  /// Makes the database hold [next]. Only what changed is written, all in one
-  /// transaction (TX31). Throws [StorageViolation], writing nothing, if that
-  /// would break a rule (see the class comment).
-  Future<void> save(TendBackup next) => db.transaction((tx) async {
-    final current = await _load(tx);
-    _check(current, next);
-    await _apply(tx, current, next);
-  });
+  /// Writes a change, all in one transaction (TX31). Throws
+  /// [StorageViolation], writing nothing, if it would break a rule (see the
+  /// class comment).
+  ///
+  /// With [base], the state the caller loaded and changed into [next], only
+  /// that change is applied to the database as it is now (TX82):
+  ///
+  /// - rows the caller added are added, and rows it removed are removed
+  ///   (where the table allows it);
+  /// - in a row the caller changed, only the columns it changed are written,
+  ///   so a column changed underneath (by sync, or by a background isolate)
+  ///   keeps its new value;
+  /// - rows the caller never saw, added since it loaded, are kept.
+  ///
+  /// The rules are checked on the result. Without [base], the database is
+  /// made to hold exactly [next]: for a first fill and for tests.
+  Future<void> save(TendBackup next, {TendBackup? base}) =>
+      db.transaction((tx) async {
+        final current = await _load(tx);
+        final target = base == null ? next : _rebase(current, base, next);
+        _check(current, target);
+        await _apply(tx, current, target);
+      });
+
+  /// [current] with the change from [base] to [next] applied (TX82).
+  TendBackup _rebase(TendBackup current, TendBackup base, TendBackup next) {
+    List<T> merge<T>(
+      List<T> Function(TendBackup) rows, {
+      required String Function(T) idOf,
+      required Map<String, Object?> Function(T) rowOf,
+      required T Function(Map<String, Object?>) fromRow,
+    }) => _mergeRows(
+      rows(current),
+      rows(base),
+      rows(next),
+      idOf: idOf,
+      rowOf: rowOf,
+      fromRow: fromRow,
+    );
+
+    // An item's tag ids ride along as one more column, so a changed tag set
+    // is merged like any other changed value.
+    Map<String, Object?> itemRow(Item i) => {
+      ...i.toRow(),
+      '_tags': jsonEncode(i.tags),
+    };
+    Item itemFromRow(Map<String, Object?> row) => Item.fromRow(
+      row,
+      tags: [for (final t in jsonDecode(row['_tags'] as String) as List) '$t'],
+    );
+
+    return TendBackup(
+      categories: merge(
+        (d) => d.categories,
+        idOf: (c) => c.id,
+        rowOf: (c) => c.toRow(),
+        fromRow: Category.fromRow,
+      ),
+      tags: merge(
+        (d) => d.tags,
+        idOf: (t) => t.id,
+        rowOf: (t) => t.toRow(),
+        fromRow: Tag.fromRow,
+      ),
+      items: merge(
+        (d) => d.items,
+        idOf: (i) => i.id,
+        rowOf: itemRow,
+        fromRow: itemFromRow,
+      ),
+      versions: merge(
+        (d) => d.versions,
+        idOf: (v) => v.id,
+        rowOf: (v) => v.toRow(),
+        fromRow: ItemVersion.fromRow,
+      ),
+      events: merge(
+        (d) => d.events,
+        idOf: (e) => e.id,
+        rowOf: (e) => e.toRow(),
+        fromRow: ItemEvent.fromRow,
+      ),
+      entries: merge(
+        (d) => d.entries,
+        idOf: (e) => e.id,
+        rowOf: (e) => e.toRow(),
+        fromRow: Entry.fromRow,
+      ),
+      pauses: merge(
+        (d) => d.pauses,
+        idOf: (p) => p.id,
+        rowOf: (p) => p.toRow(),
+        fromRow: Pause.fromRow,
+      ),
+      overrides: merge(
+        (d) => d.overrides,
+        idOf: (o) => o.id,
+        rowOf: (o) => o.toRow(),
+        fromRow: OccurrenceOverride.fromRow,
+      ),
+      reminders: merge(
+        (d) => d.reminders,
+        idOf: (r) => r.id,
+        rowOf: (r) => r.toRow(),
+        fromRow: Reminder.fromRow,
+      ),
+      settings: merge(
+        (d) => d.settings,
+        idOf: (s) => s.id,
+        rowOf: (s) => s.toRow(),
+        fromRow: SettingRow.fromRow,
+      ),
+    );
+  }
+
+  /// One table of [_rebase]. Starts from [current] (in its order, then new
+  /// rows in [next]'s order) and applies the change from [base] to [next]:
+  ///
+  /// - in [base], not in [next]: removed. The table's rules then decide
+  ///   whether a removal is allowed (it is not for append-only rows, items
+  ///   or pauses).
+  /// - not in [base]: [next]'s row. If the database already holds a
+  ///   different row with that id, the table's rules decide.
+  /// - in both and different: the columns that differ are written over the
+  ///   current row. If the row is gone from the database, [next]'s row
+  ///   comes back.
+  /// - in both and the same: whatever the database holds now, or nothing if
+  ///   it is gone.
+  List<T> _mergeRows<T>(
+    List<T> current,
+    List<T> base,
+    List<T> next, {
+    required String Function(T) idOf,
+    required Map<String, Object?> Function(T) rowOf,
+    required T Function(Map<String, Object?>) fromRow,
+  }) {
+    final out = {for (final c in current) idOf(c): c};
+    final before = {for (final b in base) idOf(b): b};
+    final after = {for (final n in next) idOf(n)};
+    for (final id in before.keys) {
+      if (!after.contains(id)) out.remove(id);
+    }
+    for (final n in next) {
+      final id = idOf(n);
+      final was = before[id];
+      if (was == null) {
+        out[id] = n;
+        continue;
+      }
+      final a = rowOf(was);
+      final b = rowOf(n);
+      if (_same(a, b)) continue;
+      final now = out[id];
+      if (now == null) {
+        out[id] = n;
+        continue;
+      }
+      out[id] = fromRow({
+        ...rowOf(now),
+        for (final k in b.keys)
+          if (a[k] != b[k]) k: b[k],
+      });
+    }
+    return out.values.toList();
+  }
 
   /// Adds [entries] without reading the rest of the data back: the fast path
   /// for a tap (tech spec section 1, under 100 ms). The same rules as [save]

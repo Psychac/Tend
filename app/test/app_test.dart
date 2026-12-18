@@ -966,7 +966,7 @@ class _FlakyStore extends MemoryStore {
   bool fail = true;
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     if (fail) throw StateError('disk full');
     return super.save(data);
   }

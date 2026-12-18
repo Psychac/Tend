@@ -6,8 +6,8 @@ import 'state/controller.dart';
 import 'state/device_settings.dart';
 import 'state/files.dart';
 import 'state/notifications.dart';
-import 'state/powersync_store.dart';
 import 'state/reminders.dart';
+import 'state/sqlite_store.dart';
 import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/today_widget.dart';
@@ -21,9 +21,9 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The browser has no file storage for PowerSync; it keeps the data in
+  // The browser has no file storage for SQLite; it keeps the data in
   // preferences, which is enough to look at the screens.
-  final TendStore store = kIsWeb ? PrefsStore() : await PowerSyncStore.open();
+  final TendStore store = kIsWeb ? PrefsStore() : await SqliteStore.open();
   final controller = TendController(
     store: store,
     timezone: await deviceTimezone(),

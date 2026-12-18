@@ -11,7 +11,7 @@ class DataMigration {
   /// Rewrites the data through [tx], the transaction [migrate] opened for it,
   /// so its writes and the new version commit or roll back together (N8).
   /// Writing through the database instead would escape the transaction (or
-  /// wait on it forever, on PowerSync).
+  /// wait on it forever, on `sqlite_async`).
   final Future<void> Function(SqlRunner tx) run;
 }
 

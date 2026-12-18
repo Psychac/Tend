@@ -7,7 +7,6 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  powersync: ^2.6.3
   sqlite_async: ^0.14.4
   tend_domain:
     path: ../tend_domain
@@ -16,3 +15,14 @@ dev_dependencies:
   lints: ^6.0.0
   sqlite3: ^3.3.3
   test: ^1.25.6
+
+# Test runs on Windows use the SQLite that ships with Windows (winsqlite3.dll),
+# so `dart test` needs no download (the office network blocks Dart's own).
+# Every other platform, phones included, keeps the package's own SQLite.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        windows: system
+      name:
+        windows: winsqlite3

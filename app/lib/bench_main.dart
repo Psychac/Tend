@@ -8,7 +8,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
 import 'state/controller.dart';
-import 'state/powersync_store.dart';
+import 'state/sqlite_store.dart';
 import 'state/store.dart';
 import 'state/zones.dart';
 
@@ -68,13 +68,13 @@ Future<void> _run(
   final data = await _fixture(items, entries);
 
   final dir = await getApplicationSupportDirectory();
-  final file = 'bench-$label.db';
+  final file = 'bench-$label.sqlite';
   for (final suffix in ['', '-wal', '-shm', '-journal']) {
     final f = File(p.join(dir.path, '$file$suffix'));
     if (f.existsSync()) f.deleteSync();
   }
 
-  var store = await PowerSyncStore.open(fileName: file);
+  var store = await SqliteStore.open(fileName: file);
   var sw = Stopwatch()..start();
   await store.save(data);
   say('bulk write: ${sw.elapsedMilliseconds} ms');
@@ -82,7 +82,7 @@ Future<void> _run(
 
   // Cold read: a fresh connection, as at app start.
   sw = Stopwatch()..start();
-  store = await PowerSyncStore.open(fileName: file);
+  store = await SqliteStore.open(fileName: file);
   final opened = sw.elapsedMilliseconds;
   final c = TendController(store: store, timezone: 'UTC', clock: () => _now);
   await c.load();

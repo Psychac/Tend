@@ -1,4 +1,4 @@
-import 'package:powersync/powersync.dart';
+import 'schema_types.dart';
 
 /// Version of the local data layout, stored in `local_state` (TX21).
 /// Bump it when a data migration is added to `dataMigrations`.
@@ -6,17 +6,18 @@ const int dataVersion = 1;
 
 /// The v0.1 Solo tables (tech spec 4.2 and 4.3).
 ///
-/// Declared once, in PowerSync's own schema types, so the same definition
-/// serves the PowerSync database on a phone and the plain-SQLite tests here.
-/// Every table also gets an implicit text `id` primary key from PowerSync.
+/// Declared once, in Tend's own table types (`schema_types.dart`). The schema
+/// step (`applySchema`, TX21) creates and extends the real SQLite tables from
+/// it, on a phone and in the tests alike. Every table also has a text `id`
+/// primary key, which is not declared.
 ///
 /// Conventions (TX14 to TX16): ids, dates, instants and enums are text,
 /// booleans are integer 0 or 1, JSON is text, amounts are real.
 ///
-/// Not enforced here (PowerSync tables are views over JSON rows): foreign
-/// keys, unique constraints and append-only rules. They are enforced in code
-/// by `tend_domain.validate` and the repositories (TX17, TX32).
-final Schema tendSchema = Schema([
+/// Not enforced here: foreign keys, unique constraints and append-only rules.
+/// They are enforced in code by `tend_domain.validate` and the repositories
+/// (TX17, TX32), because synced rows can arrive before what they point at.
+const Schema tendSchema = Schema([
   // Identity and presentational metadata. LWW. Archive state is derived from
   // item_events, so there is no archived_at (4.3).
   Table(
@@ -24,13 +25,13 @@ final Schema tendSchema = Schema([
     [
       Column.text('structure'),
       Column.text('name'),
-      Column.text('notes'),
-      Column.text('category_id'),
+      Column.text('notes', nullable: true),
+      Column.text('category_id', nullable: true),
       Column.text('timezone'),
       Column.text('mode'),
       Column.text('created_by'),
       Column.text('created_at'),
-      Column.text('preset_id'),
+      Column.text('preset_id', nullable: true),
       Column.text('colour'),
       Column.text('icon'),
     ],
@@ -49,7 +50,7 @@ final Schema tendSchema = Schema([
       Column.text('schedule'),
       Column.text('tracks'),
       Column.text('policy'),
-      Column.text('extra'),
+      Column.text('extra', nullable: true),
       Column.text('created_at'),
       Column.text('created_by'),
     ],
@@ -65,36 +66,36 @@ final Schema tendSchema = Schema([
       Column.text('item_id'),
       Column.text('user_id'),
       Column.text('device_id'),
-      Column.text('track_id'),
-      Column.text('sub_item_id'),
-      Column.text('meter_id'),
+      Column.text('track_id', nullable: true),
+      Column.text('sub_item_id', nullable: true),
+      Column.text('meter_id', nullable: true),
       Column.text('op'),
-      Column.real('amount'),
+      Column.real('amount', nullable: true),
       Column.text('occurred_on'),
-      Column.text('occurred_at'),
+      Column.text('occurred_at', nullable: true),
       Column.text('recorded_at'),
       Column.text('tz'),
       Column.text('source'),
-      Column.text('for_period'),
-      Column.text('level'),
-      Column.text('slot'),
+      Column.text('for_period', nullable: true),
+      Column.text('level', nullable: true),
+      Column.text('slot', nullable: true),
       Column.text('visibility'),
-      Column.text('voids'),
-      Column.text('supersedes'),
-      Column.text('timer_session_id'),
-      Column.text('block_id'),
+      Column.text('voids', nullable: true),
+      Column.text('supersedes', nullable: true),
+      Column.text('timer_session_id', nullable: true),
+      Column.text('block_id', nullable: true),
       Column.text('idempotency_key'),
-      Column.text('note'),
+      Column.text('note', nullable: true),
       // CH3: maintenance record details; never used in evaluation.
-      Column.text('performed_by'),
-      Column.integer('duration_seconds'),
-      Column.real('cost'),
+      Column.text('performed_by', nullable: true),
+      Column.integer('duration_seconds', nullable: true),
+      Column.real('cost', nullable: true),
     ],
     indexes: [
       Index.ascending('item_occurred', ['item_id', 'occurred_on']),
       Index.ascending('item_recorded', ['item_id', 'recorded_at']),
       Index.ascending('user_recorded', ['user_id', 'recorded_at']),
-      Index.ascending('idempotency', ['idempotency_key']),
+      Index.unique('idempotency', ['idempotency_key']),
       Index.ascending('voids', ['voids']),
     ],
   ),
@@ -118,9 +119,9 @@ final Schema tendSchema = Schema([
   Table(
     'pauses',
     [
-      Column.text('item_id'),
+      Column.text('item_id', nullable: true),
       Column.text('from_date'),
-      Column.text('to_date'),
+      Column.text('to_date', nullable: true),
       Column.text('created_at'),
       Column.text('created_by'),
     ],
@@ -136,7 +137,7 @@ final Schema tendSchema = Schema([
       Column.text('item_id'),
       Column.text('original_period_start'),
       Column.text('action'),
-      Column.text('new_date'),
+      Column.text('new_date', nullable: true),
       Column.text('created_at'),
       Column.text('created_by'),
     ],
@@ -146,7 +147,7 @@ final Schema tendSchema = Schema([
   ),
 
   // LWW per (user_id, key). The row id is "<user_id>:<key>" because every
-  // PowerSync table has a single text id. `value` is JSON text.
+  // table has a single text id. `value` is JSON text.
   Table('settings', [
     Column.text('user_id'),
     Column.text('key'),
@@ -156,7 +157,7 @@ final Schema tendSchema = Schema([
 
   Table('categories', [
     Column.text('name'),
-    Column.text('color'),
+    Column.text('color', nullable: true),
     Column.integer('sort_order'),
     Column.text('created_by'),
   ]),
@@ -178,9 +179,9 @@ final Schema tendSchema = Schema([
     [
       Column.text('item_id'),
       Column.text('rule'),
-      Column.text('repeat'),
+      Column.text('repeat', nullable: true),
       Column.integer('only_if_unmet'),
-      Column.text('snooze'),
+      Column.text('snooze', nullable: true),
       Column.text('updated_at'),
     ],
     indexes: [

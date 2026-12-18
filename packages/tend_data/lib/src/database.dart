@@ -1,5 +1,5 @@
 /// The smallest SQL surface `tend_data` needs. On a phone it is implemented
-/// over PowerSync's SQLite API (tech spec TX30); the tests implement it over
+/// over `sqlite_async` (tech spec TX30); the tests implement it over
 /// plain SQLite. Keeping it this small is what lets the storage rules be
 /// tested here without a phone.
 abstract interface class SqlRunner {

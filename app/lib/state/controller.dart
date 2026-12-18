@@ -102,11 +102,17 @@ class TendController extends ChangeNotifier {
   );
 
   /// Reads storage. A failed read sets [loadFailed] and blocks writes;
-  /// calling it again retries.
+  /// calling it again retries. The read waits for writes already under way,
+  /// so it sees them.
   Future<void> load() async {
     TendBackup? filled;
+    TendBackup? read;
     try {
-      final data = await store.load();
+      final reading = _writing.then((_) => store.load());
+      _writing = reading.then((_) {}, onError: (_) {});
+      final data = read = await reading;
+      // What was on screen and not saved is replaced by what is stored.
+      _unsavedFrom = null;
       // U6: versions saved before behaviour was stored get it written in,
       // once; saved below so it is not worked out again.
       final next = data.withFrozenBehaviour();
@@ -119,7 +125,7 @@ class TendController extends ChangeNotifier {
     _lastToday = today;
     loaded = true;
     notifyListeners();
-    if (filled != null) await _write(filled);
+    if (filled != null) await _write(filled, from: read!);
   }
 
   void _setData(TendBackup data) {
@@ -130,25 +136,53 @@ class TendController extends ChangeNotifier {
   }
 
   Future<void> retrySave() async {
-    if (canWrite) await _write(_data);
+    if (canWrite) await _write(_data, from: _data);
   }
 
-  /// Writes [data]; with [onlyEntries], just those new entries. After a
-  /// failed save the store may lack earlier rows, so it saves everything.
-  Future<void> _write(TendBackup data, {List<Entry>? onlyEntries}) async {
+  /// After a failed save: the state the store last held for sure. The next
+  /// save sends the whole change from there, so nothing that failed is
+  /// lost. Null while every change is saved.
+  TendBackup? _unsavedFrom;
+
+  /// The writes under way, one after another, in the order they were made.
+  Future<void> _writing = Future.value();
+
+  /// Writes the change from [from] to [data] (tech spec TX82): the store
+  /// applies just that change, so rows it gained meanwhile (a reminder's
+  /// Done from a background isolate; sync later) are kept. With
+  /// [onlyEntries], just those new entries are added. After a failed save,
+  /// the change since the last good one is sent instead.
+  Future<void> _write(
+    TendBackup data, {
+    required TendBackup from,
+    List<Entry>? onlyEntries,
+  }) {
+    final done = _writing.then((_) => _writeNow(data, from, onlyEntries));
+    _writing = done;
+    return done;
+  }
+
+  Future<void> _writeNow(
+    TendBackup data,
+    TendBackup from,
+    List<Entry>? onlyEntries,
+  ) async {
+    final base = _unsavedFrom ?? from;
     try {
-      if (onlyEntries != null && !saveFailed) {
+      if (onlyEntries != null && _unsavedFrom == null) {
         if (onlyEntries.isNotEmpty) {
           await store.appendEntries(onlyEntries, data);
         }
       } else {
-        await store.save(data);
+        await store.save(data, base: base);
       }
+      _unsavedFrom = null;
       if (saveFailed) {
         saveFailed = false;
         notifyListeners();
       }
     } catch (_) {
+      _unsavedFrom = base;
       saveFailed = true;
       notifyListeners();
     }
@@ -200,9 +234,10 @@ class TendController extends ChangeNotifier {
         'Storage was not read yet, or reading it failed; nothing was written.',
       );
     }
+    final from = _data;
     _setData(next);
     notifyListeners();
-    await _write(next, onlyEntries: onlyEntries);
+    await _write(next, from: from, onlyEntries: onlyEntries);
   }
 
   /// Appends rows to the data and saves. When only entries are added (a tap

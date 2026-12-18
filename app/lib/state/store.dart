@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-/// Where Tend's data lives. The Android build will swap this for a
-/// PowerSync-backed implementation; the screens never know the difference.
+/// Where Tend's data lives: SQLite on a phone (`SqliteStore`), preferences in
+/// the browser; the screens never know the difference.
 abstract class TendStore {
   Future<TendBackup> load();
-  Future<void> save(TendBackup data);
+
+  /// Saves [data]. With [base], the state [data] was made from, a store that
+  /// can applies only that change, so rows written to it since [base] was
+  /// read are kept (tech spec TX82); otherwise it saves [data] whole.
+  Future<void> save(TendBackup data, {TendBackup? base});
 
   /// Adds [entries], which [next] is the data with. A store that can add
   /// rows on their own does, which is much faster than saving everything
@@ -35,7 +39,7 @@ class MemoryStore implements TendStore {
   Future<TendBackup> load() async => _data;
 
   @override
-  Future<void> save(TendBackup data) async => _data = data;
+  Future<void> save(TendBackup data, {TendBackup? base}) async => _data = data;
 
   @override
   Future<void> appendEntries(List<Entry> entries, TendBackup next) async =>
@@ -76,7 +80,7 @@ class PrefsStore extends TendStore {
   }
 
   @override
-  Future<void> save(TendBackup data) async {
+  Future<void> save(TendBackup data, {TendBackup? base}) async {
     final prefs = await SharedPreferences.getInstance();
     final json = exportData(data, exportedAt: DateTime.now());
     await prefs.setString(_key, jsonEncode(json));

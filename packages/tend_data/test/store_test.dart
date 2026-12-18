@@ -269,6 +269,193 @@ void main() {
     });
   });
 
+  group('saving from a stale state (TX82)', () {
+    // `b` is what the screen loaded; something else then writes to the
+    // database (a background isolate today, sync later); the screen saves
+    // its own change from `b`.
+    Reminder reminder(String id) =>
+        Reminder(id: id, itemId: 'i1', rule: AtSlot('morning'), updatedAt: t0);
+
+    test('rows added underneath are kept', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      await s.appendEntries([entry('e2', 'i1', sec: 1)]);
+
+      await s.save(
+        with_(b, entries: [...b.entries, entry('e3', 'i1', sec: 2)]),
+        base: b,
+      );
+
+      expect((await s.load()).entries.map((e) => e.id), ['e1', 'e2', 'e3']);
+    });
+
+    test(
+      'without a base, the same save is refused (the old behaviour)',
+      () async {
+        final (_, s) = await open();
+        final b = base();
+        await s.save(b);
+        await s.appendEntries([entry('e2', 'i1', sec: 1)]);
+
+        final e = await refused(
+          () => s.save(
+            with_(b, entries: [...b.entries, entry('e3', 'i1', sec: 2)]),
+          ),
+        );
+        expect(e.rule, 'TX12');
+      },
+    );
+
+    test('only the columns the screen changed are written', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      final i1 = b.items.single;
+      await s.save(with_(b, items: [i1.copyWith(name: 'Renamed elsewhere')]));
+
+      await s.save(
+        with_(b, items: [i1.copyWith(colour: 'teal')]),
+        base: b,
+      );
+
+      final now = (await s.load()).items.single;
+      expect(now.name, 'Renamed elsewhere');
+      expect(now.colour, 'teal');
+    });
+
+    test('a column both changed takes the screen\'s value', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      final i1 = b.items.single;
+      await s.save(with_(b, items: [i1.copyWith(name: 'Elsewhere')]));
+
+      await s.save(
+        with_(b, items: [i1.copyWith(name: 'Here')]),
+        base: b,
+      );
+
+      expect((await s.load()).items.single.name, 'Here');
+    });
+
+    test('a changed tag set merges like any other column', () async {
+      final (_, s) = await open();
+      final b = with_(
+        base(),
+        tags: const [
+          Tag(id: 't1', name: 'home', createdBy: 'u1'),
+          Tag(id: 't2', name: 'work', createdBy: 'u1'),
+        ],
+      );
+      await s.save(b);
+      final i1 = b.items.single;
+      await s.save(with_(b, items: [i1.copyWith(name: 'Elsewhere')]));
+
+      await s.save(
+        with_(
+          b,
+          items: [
+            i1.copyWith(tags: ['t1', 't2']),
+          ],
+        ),
+        base: b,
+      );
+
+      final now = (await s.load()).items.single;
+      expect(now.name, 'Elsewhere');
+      expect(now.tags, ['t1', 't2']);
+      expect(await s.db.getAll('SELECT id FROM item_tags'), hasLength(2));
+    });
+
+    test(
+      'the screen\'s removal is applied; a row added underneath stays',
+      () async {
+        final (_, s) = await open();
+        final b = with_(base(), reminders: [reminder('r1')]);
+        await s.save(b);
+        final now = await s.load();
+        await s.save(with_(now, reminders: [...now.reminders, reminder('r2')]));
+
+        await s.save(with_(b, reminders: const []), base: b);
+
+        expect((await s.load()).reminders.map((r) => r.id), ['r2']);
+      },
+    );
+
+    test(
+      'a row the screen did not touch keeps the value written underneath',
+      () async {
+        final (_, s) = await open();
+        final b = with_(base(), reminders: [reminder('r1')]);
+        await s.save(b);
+        final now = await s.load();
+        final moved = Reminder(
+          id: 'r1',
+          itemId: 'i1',
+          rule: AtSlot('evening'),
+          updatedAt: t0.add(const Duration(minutes: 1)),
+        );
+        await s.save(with_(now, reminders: [moved]));
+
+        await s.save(
+          with_(b, entries: [...b.entries, entry('e2', 'i1', sec: 1)]),
+          base: b,
+        );
+
+        final r1 = (await s.load()).reminders.single;
+        expect((r1.rule as AtSlot).slot, 'evening');
+      },
+    );
+
+    test('the rules still apply: removing an entry is refused', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      await s.appendEntries([entry('e2', 'i1', sec: 1)]);
+
+      final e = await refused(
+        () => s.save(with_(b, entries: const []), base: b),
+      );
+      expect(e.rule, 'TX12');
+      expect((await s.load()).entries, hasLength(2));
+    });
+
+    test('the rules are checked on the result: an entry for an item purged '
+        'underneath is refused', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      await s.purgeItem('i1', userId: 'u1');
+
+      final e = await refused(
+        () => s.save(
+          with_(b, entries: [...b.entries, entry('e2', 'i1', sec: 1)]),
+          base: b,
+        ),
+      );
+      expect(e.rule, 'TX17');
+    });
+
+    test('saving the same change twice is harmless (a retry)', () async {
+      final (_, s) = await open();
+      final b = base();
+      await s.save(b);
+      final next = with_(
+        b,
+        entries: [...b.entries, entry('e2', 'i1', sec: 1)],
+        items: [b.items.single.copyWith(name: 'Renamed')],
+      );
+
+      await s.save(next, base: b);
+      await s.save(next, base: b);
+
+      final now = await s.load();
+      expect(now.entries, hasLength(2));
+      expect(now.items.single.name, 'Renamed');
+    });
+  });
+
   group('append-only tables (TX12)', () {
     test('an entry cannot be changed', () async {
       final (_, s) = await open();
