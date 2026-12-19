@@ -221,8 +221,22 @@ bool _fitsValue(Map<String, Object?> row, String k, Object? v) => switch (v) {
   '<absent>' => !row.containsKey(k),
   '<present>' => row[k] != null,
   final num n => row[k] is num && (row[k] as num) == n,
+  final String s when _jsonText(s) != null && row[k] is String => equals(
+    _jsonText(s),
+  ).matches(_jsonText(row[k] as String), {}),
   _ => row.containsKey(k) && row[k] == v,
 };
+
+/// The object or list in [s] if it is JSON text, so it compares by meaning:
+/// Postgres changes key order and spacing (README).
+Object? _jsonText(String s) {
+  if (!s.startsWith('{') && !s.startsWith('[')) return null;
+  try {
+    return jsonDecode(s);
+  } on FormatException {
+    return null;
+  }
+}
 
 void _expectFits(
   String at,

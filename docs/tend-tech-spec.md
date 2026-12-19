@@ -399,6 +399,7 @@ Synced tables are the v0.1 tables in 4.2 (except the local-only ones), plus rece
 
 - [TX72] **Order.** The uploader sends transactions strictly in outbox order and never sends one while an earlier one is waiting for a retry. Parents therefore always reach the server before what points at them (an item before its versions and entries; an entry before its `void`).
 - [TX73] **Size.** At most 500 changes per call. A larger local transaction (the first upload after sign-in, an import) is split into several calls in order. Each part is idempotent, so a part that is retried after the server had applied it does no harm.
+- **Refusals** carry the SQLSTATE (TX85 sorts it into transient or permanent) and name the refused change in their hint, `change <n>`, counted from 0. A delete is sent with `"data": null`.
 - [TX74] **Acknowledgement.** When `push` succeeds, its outbox rows are deleted in one local transaction. When the phone does not know whether a push landed (timeout, lost connection), it sends it again. Idempotency (the table above, TX26) makes that safe.
 
 ### 9.4 Download: `pull`
@@ -414,7 +415,9 @@ Synced tables are the v0.1 tables in 4.2 (except the local-only ones), plus rece
 - [TX78] The cursor is a transaction id. A pull reads `horizon = pg_snapshot_xmin(pg_current_snapshot())`: every transaction below it has finished. It returns the rows and removals with `cursor <= sync_xid < horizon`, and the next cursor is `horizon`. Rows of transactions still running at that moment have `sync_xid >= horizon` and come with a later pull. So no row is ever skipped, no clock is involved, and repeats never happen except after a crash (TX68). A transaction left open on the server delays sync but never loses rows; the server sets `idle_in_transaction_session_timeout` to keep that short.
 - [TX79] **Pages.** At most 1,000 rows per page, ordered by `(sync_xid, table, id)`. The page cursor is `{from, horizon, after}`. The stored cursor becomes `horizon` only with the last page.
 - Instants in a pull are written as TX14 text (`to_char(... at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`) and dates as `YYYY-MM-DD`, never Postgres's default output.
-- **JSON columns travel as JSON text both ways** (TX16): `push` reads `schedule`, `tracks`, `policy`, `extra`, `rule`, `repeat`, `snooze`, `value` and `goal` with `(data->>'column')::jsonb`, and `pull` writes them back with `::text`. A pull page is an ordered list: removals of one transaction come before its rows, so a revoke followed by a grant ends granted.
+- **JSON columns travel as JSON text both ways** (TX16): `push` reads `schedule`, `tracks`, `policy`, `extra`, `rule`, `repeat`, `snooze`, `value` and `goal` with `(data->>'column')::jsonb`, and `pull` writes them back with `::text`. The text that comes back may differ in key order and spacing from what was sent (`jsonb` keeps neither); the phone compares parsed values, never the text. A pull page is an ordered list: removals of one transaction come before its rows, so a revoke followed by a grant ends granted.
+
+`pull(cursor, limit)` takes the stored cursor (null for everything) and an optional page size, at most 1,000 (smaller pages are for tests). It returns `{changes, cursor, done}`, or `{reset: true}`.
 
 **What each person receives.** `pull` is **security definer**: it is the one read path for other people's rows, so it applies the privacy rules itself (TX27, TX53) and is tested column by column (section 12).
 

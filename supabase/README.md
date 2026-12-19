@@ -13,6 +13,7 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261207000100_core_tables.sql` | The v0.1 tables with Postgres types (tech spec 4.3) |
 | `migrations/20261207000200_social_tables.sql` | Profiles, item members, pairings, pairing members, invites, and the derived `item_access` table |
 | `migrations/20261207000300_rules.sql` | Triggers (append-only, void, pause end, idempotency, fixed identity), derived access (refreshed by changing only what differs), the functions the app calls, row-level security and grants |
+| `migrations/20261207000500_push_pull.sql` | `push` and `pull`, and how rows travel: JSON as text, instants as TX14 text |
 | `migrations/20261207000400_sync.sql` | Change tracking for sync: `sync_xid` on every synced table, `sync_removals` and its triggers, and the 90-day pruning with `sync_retention` (tech spec 9.4) |
 
 The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only.
@@ -51,6 +52,8 @@ The app's outbox uploads local changes through `push`, one local transaction per
 | -------- | --- | ---- |
 | `create_invite(item_id, kind, goal)` | The item's creator | Makes a 7-day invite; for `together`, starts the pairing with the goal; sets the item's mode. Returns the token |
 | `invite_preview(token)` | Anyone with the token, signed in or not | State (`open`, `used`, `expired`, `own`, `unknown`), inviter's name, the item, its schedule and the goal |
+| `push(changes)` | Anyone signed in, as themselves (RLS applies) | Applies one local transaction's changes, all or none (tech spec 9.3). A refusal names its change in the hint, `change <n>` |
+| `pull(cursor, limit)` | Anyone signed in | The next page of what changed for them since `cursor` (null: everything), with the privacy rules applied (tech spec 9.4) |
 | `accept_invite(token, item_id)` | The invited person | Joins the pairing with their copy, or the Shared item |
 | `leave_pairing(pairing_id)` | A member | Ends the pairing; both copies become just-me and keep their history (SO10) |
 | `leave_item(item_id)` | A Shared member | Leaves; the creator purges instead (L3) |

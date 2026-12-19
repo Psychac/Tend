@@ -30,5 +30,6 @@ The same files run against `FakeSyncServer` (`packages/tend_data/test/sync_vecto
 - `"<absent>"`: the column must not be sent at all (the privacy rules, TX27).
 - `"<present>"`: it must be sent and not be null (for values the server makes, like times).
 - Numbers compare by value (`1` and `1.0` are equal).
+- JSON text (an object or a list, as in `schedule`) compares by meaning: Postgres keeps JSON as `jsonb`, so key order and spacing may change on the way back.
 
 `expect.removals` lists every removal the pull must return: `{"table", "id"}`, and `item_id` when it matters. `item_purged` means the whole item is gone; `item_access` means the person may no longer read that item.

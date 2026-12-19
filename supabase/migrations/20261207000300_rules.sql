@@ -514,7 +514,10 @@ alter table person_links         enable row level security;
 -- Items: the creator and Shared members read and write through the API.
 -- Partners read a partner's copy only through pull (without notes) or the
 -- partner_items view below.
-create policy items_read on items for select using (can_write_item(id));
+-- The creator is named too: an upsert must pass this for its new row, before
+-- the trigger that grants access has run.
+create policy items_read on items for select
+  using (created_by = auth.uid() or can_write_item(id));
 create policy items_insert on items for insert with check (created_by = auth.uid());
 create policy items_update on items for update using (can_write_item(id));
 
