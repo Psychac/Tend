@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { after } from 'node:test';
+import { afterEach } from 'node:test';
 
 const migrations = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
@@ -27,15 +27,23 @@ const supabase = `
 
 let template;
 
-// Every database opened in this test file; closed at its end, or Node would
-// keep the file's process alive.
+// The databases the current test opened, closed when it ends: each holds
+// its own Postgres in memory, and an open one keeps Node's process alive.
 const open = [];
-after(async () => {
-  for (const db of open) await db.close();
+afterEach(async () => {
+  for (const db of open.splice(0)) await db.close();
 });
 
-/** A new database with every migration applied. */
-export async function freshDb() {
+/**
+ * A new database with every migration applied, or a copy of [from], a
+ * database saved with `dumpDataDir()`.
+ */
+export async function freshDb(from) {
+  if (from) {
+    const copy = new PGlite({ loadDataDir: from });
+    open.push(copy);
+    return copy;
+  }
   if (!template) {
     const db = new PGlite();
     await db.exec(supabase);

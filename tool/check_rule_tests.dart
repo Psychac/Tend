@@ -15,11 +15,13 @@ const testRoots = [
   'packages/tend_domain/test',
   'packages/tend_data/test',
   'app/test',
+  'supabase/tests',
 ];
 
 final _ruleDef = RegExp(r'\*\*\[([A-Z]+\d+[a-z]?)\]');
-// The first argument of test(), testWidgets() or group(): a single- or
-// double-quoted string, which may start on the next line.
+// The first argument of test(), testWidgets() or group(), in Dart or in the
+// server's JavaScript tests: a single- or double-quoted string, which may
+// start on the next line.
 const _single = r"'((?:[^'\\]|\\.)*)'";
 const _double = r'"((?:[^"\\]|\\.)*)"';
 final _testName = RegExp(
@@ -37,7 +39,8 @@ void main() {
     final dir = Directory(root);
     if (!dir.existsSync()) continue;
     for (final f in dir.listSync(recursive: true)) {
-      if (f is! File || !f.path.endsWith('.dart')) continue;
+      if (f is! File || f.path.contains('node_modules')) continue;
+      if (!f.path.endsWith('.dart') && !f.path.endsWith('.test.mjs')) continue;
       for (final m in _testName.allMatches(f.readAsStringSync())) {
         names.add(m.group(1) ?? m.group(2)!);
       }
@@ -87,7 +90,10 @@ void main() {
     stderr.writeln('$what: ${ids.join(' ')}');
   }
 
-  fail('No test names these rules (add a test, or exempt with a reason)', missing);
+  fail(
+    'No test names these rules (add a test, or exempt with a reason)',
+    missing,
+  );
   fail('Exempt but now tested (remove from $exemptPath)', stale);
   fail('Exempt but not a rule in $specPath', unknown);
   fail('Exempt with no reason', noReason);

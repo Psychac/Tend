@@ -28,7 +28,9 @@ npm ci      # once
 npm test
 ```
 
-`tool/check.sh` runs them too. Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction as that user, through the `authenticated` role, so RLS and the grants apply. `db.mjs` stands in for what Supabase adds (its roles and `auth.uid()`).
+`tool/check.sh` runs them too. The files: `rls.test.mjs` (who reads and writes what, table by table), `rules.test.mjs` (the triggers and the functions the app calls), `sync.test.mjs` (change tracking), `push_pull.test.mjs`, and `vectors.test.mjs` (the contract scenarios in `sync-vectors/`). `fixtures.mjs` builds a small world: an owner, a Shared member, a Together partner and a stranger.
+
+Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction as that user, through the `authenticated` role, so RLS and the grants apply. `db.mjs` stands in for what Supabase adds (its roles and `auth.uid()`).
 
 ## Setting up a project (dev first)
 

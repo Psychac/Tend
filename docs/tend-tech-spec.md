@@ -300,7 +300,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 
 - [TX25] **Append-only enforced on the server.** A trigger rejects `UPDATE` and `DELETE` on `entries`, `item_versions`, `occurrence_overrides` and `item_events`, except through a `purge_item` function (security definer) that only the creator can call.
 - [TX26] **Entry insert checks (RLS plus trigger):** `user_id = auth.uid()`; the user is a member of `item_id`; for a `void`, the voided entry has the same `user_id` and is not itself a `void` (SY3, E5); `idempotency_key` unique (duplicate insert is a no-op, not an error).
-- [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, `cost` (CH3), rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2).
+- [TX27] **Reads (RLS):** a user reads items they belong to, and a partner's item linked through a pairing (read-only). A user always reads their own entries. For others' entries on a shared item, `note`, `cost` (CH3), rating amounts and any entry with `visibility = 'private'` are **never returned** (PV1, PV2). The server never reads a version's tracks, so it cannot tell a rating; a rating is kept from others by the phone writing it `private` unless the person shares it (RT4, v2).
 - [TX28] The server never computes outcomes. `received_at` is stored for diagnostics only and is not an input to any domain result (TX6).
 - [TX29] Pauses: a trigger enforces that `to_date` only moves earlier (L4).
 
