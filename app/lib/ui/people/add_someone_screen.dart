@@ -1,0 +1,494 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tend_domain/tend_domain.dart';
+
+import '../../social/app_social.dart';
+import '../kit.dart';
+import '../tokens.dart';
+import '../widgets.dart';
+import 'people_kit.dart';
+import 'sign_in_screen.dart';
+
+/// + Add someone (UX 3.9, AddSomeone.dc.html), from an item's page, in four
+/// steps: how to share it, the goal, sign in (skipped when signed in), and
+/// the invite.
+///
+/// In v0.2 only "We each do it" with Team up can be chosen; "One of us does
+/// it" and Friendly race show as Coming later (delivery, decided 7 Dec).
+class AddSomeoneScreen extends StatefulWidget {
+  const AddSomeoneScreen({super.key, required this.item});
+  final Item item;
+
+  @override
+  State<AddSomeoneScreen> createState() => _AddSomeoneScreenState();
+}
+
+class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
+  int _step = 1;
+  late int _goal = suggestedPairGoal(widget.item.versions.last).perMonth;
+  String? _token;
+  bool _busy = false;
+  bool _copied = false;
+  String? _error;
+
+  void _back() {
+    if (_step == 1 || _step == 4) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _step = _step == 3 ? 2 : _step - 1;
+      _error = null;
+    });
+  }
+
+  Future<void> _next() async {
+    if (_step == 1) {
+      setState(() => _step = 2);
+    } else if (_step == 2) {
+      if (SocialScope.read(context).signedIn) {
+        await _invite();
+      } else {
+        setState(() => _step = 3);
+      }
+    }
+  }
+
+  Future<void> _signIn() async {
+    if (await ensureSignedIn(context) && mounted) await _invite();
+  }
+
+  Future<void> _invite() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await SocialScope.read(context)
+          .invite(widget.item, goal: PairGoal(_goal));
+      if (mounted) {
+        setState(() {
+          _token = token;
+          _step = 4;
+        });
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = socialMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String get _inviteText =>
+      'Do “${widget.item.name}” with me on Tend. Open the app and enter '
+      'this invite code: $_token';
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _inviteText));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    final item = widget.item;
+    final title = switch (_step) {
+      1 => 'How do you want to share it?',
+      2 => 'Your goal together',
+      3 => 'Sign in to share',
+      _ => 'Invite them',
+    };
+
+    final body = <Widget>[
+      if (_step == 1) ...[
+        _ModeCard(
+          key: const ValueKey('mode-each'),
+          label: 'We each do it',
+          sub:
+              'You both do it. Each of you marks your own, and you see each '
+              'other’s progress.',
+          example: 'Like: gym with a friend, reading, no sugar',
+          selected: true,
+          onTap: () {},
+        ),
+        const SizedBox(height: Space.x12),
+        const _ModeCard(
+          key: ValueKey('mode-one'),
+          label: 'One of us does it',
+          sub:
+              'One item for both of you. Whoever does it marks it, and it is '
+              'done for both.',
+          example: 'Like: bins, rent, watering the plants',
+          selected: false,
+          comingLater: true,
+        ),
+      ],
+      if (_step == 2) ...[
+        TendCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'You each keep your own schedule. Set a goal for the two of '
+                'you each month.',
+                style: t.subhead.copyWith(fontSize: 14),
+              ),
+              const SizedBox(height: Space.x16),
+              CountStepper(
+                key: const ValueKey('goal-stepper'),
+                value: '$_goal',
+                unitLine: 'sessions between you a month',
+                onMinus: _goal > 1 ? () => setState(() => _goal--) : null,
+                onPlus: _goal < 200 ? () => setState(() => _goal++) : null,
+              ),
+              const SizedBox(height: Space.x12),
+              Text(
+                'Suggested from how often you do it, for two.',
+                style: t.subhead,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.x16),
+        TendCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('How to play it', style: t.headline),
+              const SizedBox(height: 10),
+              RadioCard(
+                label: 'Team up (recommended)',
+                subtitle: 'One shared total. Cheer each other on.',
+                selected: true,
+                onTap: () {},
+              ),
+              const SizedBox(height: Space.x8),
+              const _ComingLater(
+                child: _GreyOption(
+                  label: 'Friendly race',
+                  sub:
+                      'Weekly rounds, scored on how well each keeps their own '
+                      'target.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      if (_step == 3) ...[
+        Text(
+          'Sharing needs an account so your phones can sync. Your other '
+          'things stay on this phone and private.',
+          style: t.body.copyWith(color: colors.inkSecondary),
+        ),
+        const SizedBox(height: Space.x16),
+        TendButton(
+          key: const ValueKey('continue-email'),
+          label: _busy ? 'Making the invite…' : 'Continue with email',
+          tone: TendButtonTone.ink,
+          onPressed: _busy ? null : _signIn,
+        ),
+      ],
+      if (_step == 4) ...[
+        TendCard(
+          padding: const EdgeInsets.all(Space.x20),
+          child: Column(
+            children: [
+              Text(
+                'Invite someone to do ${item.name} with you',
+                textAlign: TextAlign.center,
+                style: t.headline,
+              ),
+              const SizedBox(height: Space.x12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(Space.x12),
+                decoration: BoxDecoration(
+                  color: colors.field,
+                  borderRadius: Corner.radius(Corner.sm),
+                ),
+                child: SelectableText(
+                  _token ?? '',
+                  key: const ValueKey('invite-code'),
+                  textAlign: TextAlign.center,
+                  style: t.callout.copyWith(color: colors.inkSecondary),
+                ),
+              ),
+              const SizedBox(height: Space.x12),
+              Text(
+                'Works for 7 days. Only what you share here is visible to '
+                'them.',
+                textAlign: TextAlign.center,
+                style: t.subhead,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.x16),
+        TendButton(
+          key: const ValueKey('copy-invite'),
+          label: _copied ? 'Copied · send it to them' : 'Copy the invite',
+          onPressed: _copy,
+        ),
+      ],
+      if (_error != null) ...[
+        const SizedBox(height: Space.x12),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _error!,
+            key: const ValueKey('add-someone-error'),
+            style: t.callout.copyWith(color: colors.warning),
+          ),
+        ),
+      ],
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
+          onPressed: _back,
+        ),
+        centerTitle: true,
+        title: _StepDots(step: _step),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x12,
+          Space.margin,
+          120,
+        ),
+        children: [
+          Row(
+            children: [
+              IconSquare(iconKey: item.icon, colourKey: item.colour, size: 32),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${item.name} · ${versionSentence(item.versions.last)}',
+                  style: t.callout.copyWith(
+                    color: colors.inkSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.x16),
+          Semantics(header: true, child: Text(title, style: t.title1)),
+          const SizedBox(height: Space.x16),
+          ...body,
+        ],
+      ),
+      bottomNavigationBar: _step < 3
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.margin,
+                  14,
+                  Space.margin,
+                  Space.x12,
+                ),
+                child: TendButton(
+                  key: const ValueKey('add-someone-next'),
+                  label: _busy ? 'Making the invite…' : 'Next',
+                  tone: TendButtonTone.ink,
+                  onPressed: _busy ? null : _next,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+/// Four dots, the current one long (AddSomeone.dc.html).
+class _StepDots extends StatelessWidget {
+  const _StepDots({required this.step});
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      label: 'Step $step of 4',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= 4; i++) ...[
+            if (i > 1) const SizedBox(width: 6),
+            AnimatedContainer(
+              duration: Fade.standard,
+              width: i == step ? 22 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i <= step ? colors.ink : colors.control,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A big choice card for step 1.
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    super.key,
+    required this.label,
+    required this.sub,
+    required this.example,
+    required this.selected,
+    this.onTap,
+    this.comingLater = false,
+  });
+
+  final String label;
+  final String sub;
+  final String example;
+  final bool selected;
+  final VoidCallback? onTap;
+  final bool comingLater;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    final card = Container(
+      padding: const EdgeInsets.all(Space.x16),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: Corner.radius(Corner.lg),
+        border: Border.all(
+          color: selected ? colors.ink : colors.card,
+          width: 2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label, style: t.title3)),
+              if (comingLater) const _LaterLabel() else _Dot(on: selected),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(sub, style: t.subhead.copyWith(fontSize: 14)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: colors.field,
+              borderRadius: Corner.radius(Corner.sm),
+            ),
+            child: Text(example, style: t.label.copyWith(color: colors.ink)),
+          ),
+        ],
+      ),
+    );
+    if (comingLater) return _ComingLater(child: card);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: GestureDetector(onTap: onTap, child: card),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: on ? colors.ink : colors.dashed, width: 2),
+      ),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: on ? colors.ink : Colors.transparent,
+        ),
+      ),
+    );
+  }
+}
+
+/// "Coming later": shown, greyed, and doing nothing when tapped.
+class _ComingLater extends StatelessWidget {
+  const _ComingLater({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    enabled: false,
+    hint: 'Coming later',
+    child: Opacity(opacity: 0.5, child: IgnorePointer(child: child)),
+  );
+}
+
+class _LaterLabel extends StatelessWidget {
+  const _LaterLabel();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: Space.x8, vertical: 2),
+    decoration: BoxDecoration(
+      color: context.colors.field,
+      borderRadius: Corner.radius(Corner.pill),
+    ),
+    child: Text('Coming later', style: context.type.label),
+  );
+}
+
+class _GreyOption extends StatelessWidget {
+  const _GreyOption({required this.label, required this.sub});
+  final String label;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: Corner.radius(Corner.md),
+        border: Border.all(color: colors.track, width: 2),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: t.chip.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(sub, style: t.subhead),
+              ],
+            ),
+          ),
+          const _LaterLabel(),
+        ],
+      ),
+    );
+  }
+}

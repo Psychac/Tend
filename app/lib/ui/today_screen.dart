@@ -6,7 +6,10 @@ import 'add_item_screen.dart';
 import 'counting.dart';
 import 'feedback.dart';
 import 'item_detail_screen.dart';
+import '../social/app_social.dart';
 import 'kit.dart';
+import 'people/people_kit.dart';
+import 'people/together_section.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
@@ -266,6 +269,8 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final item = view.item;
     final isCount = countsEachTap(view, slot: row.slot);
+    final together = SocialScope.maybeOf(context)?.together(item);
+    final partner = together == null || together.waiting ? null : together;
     final label = row.isDone
         ? 'Undo ${item.name}'
         : isCount
@@ -283,12 +288,26 @@ class _Tile extends StatelessWidget {
         name: item.name,
         iconKey: item.icon,
         colourKey: item.colour,
-        meta: row.isDone ? 'Done' : statusLine(view, slot: row.slot),
+        meta: partner != null
+            ? togetherTileLine(partner)
+            : row.isDone
+            ? 'Done'
+            : statusLine(view, slot: row.slot),
         done: row.isDone,
         progress: row.isDone
             ? (isCount || countedTrack(view) != null ? 1 : null)
             : progressOf(view, slot: row.slot),
-        semanticLabel: label,
+        badge: partner == null
+            ? null
+            : PersonAvatar(
+                id: partner.partnerId,
+                name: partner.partnerName,
+                size: 26,
+                ring: row.isDone ? context.colors.card : null,
+              ),
+        semanticLabel: partner == null
+            ? label
+            : '$label. ${togetherTileLine(partner)}',
         onTap: () => _tap(context),
         onLongPress: () => showActions(context, view, slot: row.slot),
       ),

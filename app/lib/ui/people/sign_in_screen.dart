@@ -1,0 +1,188 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../social/app_social.dart';
+import '../tokens.dart';
+import '../widgets.dart';
+import 'people_kit.dart';
+
+/// Signs in, if needed, and says whether the person is signed in after.
+Future<bool> ensureSignedIn(BuildContext context) async {
+  final social = SocialScope.read(context);
+  if (social.signedIn) return true;
+  final done = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => const SignInScreen(),
+      fullscreenDialog: true,
+    ),
+  );
+  return done ?? false;
+}
+
+/// Sign in by email code (tech spec 9.9, UX 3.9 step 3): the name others
+/// will see and an email, then the six-digit code from the email. Pops with
+/// true once signed in. The person's things move to the account and stay
+/// private (TX49).
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({super.key});
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  bool _codeSent = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  bool get _emailOk =>
+      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim());
+  bool get _canSend => !_busy && _name.text.trim().isNotEmpty && _emailOk;
+  bool get _canVerify =>
+      !_busy && RegExp(r'^\d{6}$').hasMatch(_code.text.trim());
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await f();
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = socialMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() => _run(() async {
+    await SocialScope.read(context).sendCode(_email.text);
+    if (mounted) setState(() => _codeSent = true);
+  });
+
+  Future<void> _verify() => _run(() async {
+    final nav = Navigator.of(context);
+    await SocialScope.read(context)
+        .signIn(_email.text, _code.text, displayName: _name.text);
+    nav.pop(true);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Close',
+          icon: LineIcon.ui(UiIcon.close, strokeWidth: 2.4),
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.x12,
+          Space.margin,
+          Space.x40,
+        ),
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Sign in to share', style: t.title1),
+          ),
+          const SizedBox(height: Space.x12),
+          Text(
+            _codeSent
+                ? 'We sent a 6-digit code to ${_email.text.trim()}. It works '
+                      'for a few minutes.'
+                : 'Sharing needs an account so your phones can sync. Your '
+                      'other things stay on this phone and private.',
+            style: t.body.copyWith(color: colors.inkSecondary),
+          ),
+          const SizedBox(height: Space.x20),
+          if (!_codeSent) ...[
+            TendField(
+              key: const ValueKey('sign-in-name'),
+              controller: _name,
+              hint: 'Your name',
+              label: 'Your name, as others will see it',
+              autofocus: true,
+              autofillHints: const [AutofillHints.givenName],
+              textCapitalization: TextCapitalization.words,
+              maxLength: 40,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: Space.x12),
+            TendField(
+              key: const ValueKey('sign-in-email'),
+              controller: _email,
+              hint: 'Email',
+              label: 'Email',
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _canSend ? _send() : null,
+            ),
+          ] else
+            TendField(
+              key: const ValueKey('sign-in-code'),
+              controller: _code,
+              hint: '6-digit code',
+              label: 'The code from the email',
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              maxLength: 6,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _canVerify ? _verify() : null,
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: Space.x12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error!,
+                key: const ValueKey('sign-in-error'),
+                style: t.callout.copyWith(color: colors.warning),
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.x20),
+          if (!_codeSent)
+            TendButton(
+              key: const ValueKey('send-code'),
+              label: _busy ? 'Sending…' : 'Send me a code',
+              tone: TendButtonTone.ink,
+              onPressed: _canSend ? _send : null,
+            )
+          else ...[
+            TendButton(
+              key: const ValueKey('verify-code'),
+              label: _busy ? 'Signing in…' : 'Sign in',
+              tone: TendButtonTone.ink,
+              onPressed: _canVerify ? _verify : null,
+            ),
+            const SizedBox(height: Space.x8),
+            TendButton(
+              key: const ValueKey('new-code'),
+              label: 'Send a new code',
+              tone: TendButtonTone.quiet,
+              onPressed: _busy ? null : _send,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

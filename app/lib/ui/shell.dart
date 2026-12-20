@@ -1,22 +1,24 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../social/app_social.dart';
 import 'add_item_screen.dart';
 import 'everything_screen.dart';
 import 'kit.dart';
+import 'people/people_tab.dart';
 import 'scope.dart';
 import 'today_screen.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 import 'you_screen.dart';
 
-/// Bottom tabs: Today, Everything, You. The add button floats on the first
-/// two.
+/// Bottom tabs: Today, Everything, People, You (People only when the app
+/// has a social model). The add button floats on Today and Everything.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
-  /// Moves to tab [index] (0 Today, 1 Everything, 2 You) from a screen
-  /// inside the shell.
+  /// Moves to tab [index] (0 Today, 1 Everything) from a screen inside the
+  /// shell.
   static void selectTab(BuildContext context, int index) =>
       context.findAncestorStateOfType<_ShellState>()?._select(index);
 
@@ -27,10 +29,8 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
 
-  static const _tabs = [TodayScreen(), EverythingScreen(), YouScreen()];
-
   // One scroll controller per tab, so tapping the active tab can scroll to top.
-  final _scrolls = List.generate(3, (_) => ScrollController());
+  final _scrolls = List.generate(4, (_) => ScrollController());
 
   @override
   void dispose() {
@@ -64,6 +64,14 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final controller = TendScope.of(context);
+    final social = SocialScope.maybeOf(context);
+    final tabs = <Widget>[
+      const TodayScreen(),
+      const EverythingScreen(),
+      if (social != null) const PeopleTab(),
+      const YouScreen(),
+    ];
+    final index = _index.clamp(0, tabs.length - 1);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -89,9 +97,9 @@ class _ShellState extends State<Shell> {
                 switchInCurve: Fade.curve,
                 switchOutCurve: Fade.curveExit,
                 child: PrimaryScrollController(
-                  key: ValueKey(_index),
-                  controller: _scrolls[_index],
-                  child: _tabs[_index],
+                  key: ValueKey(index),
+                  controller: _scrolls[index],
+                  child: tabs[index],
                 ),
               ),
             ),
@@ -99,7 +107,7 @@ class _ShellState extends State<Shell> {
         ),
       ),
       // No adding until storage is read: a save replaces what is stored.
-      floatingActionButton: _index == 2 || !controller.canWrite
+      floatingActionButton: index >= 2 || !controller.canWrite
           ? null
           : AddButton(
               onTap: () => Navigator.of(context).push(
@@ -110,14 +118,15 @@ class _ShellState extends State<Shell> {
               ),
             ),
       floatingActionButtonLocation: const AddButtonLocation(),
-      // People joins once anything is shared (v0.2).
       bottomNavigationBar: TendTabBar(
-        tabs: const [
-          TabSpec('Today', UiIcon.today),
-          TabSpec('Everything', UiIcon.everything),
-          TabSpec('You', UiIcon.you),
+        tabs: [
+          const TabSpec('Today', UiIcon.today),
+          const TabSpec('Everything', UiIcon.everything),
+          if (social != null)
+            TabSpec('People', UiIcon.people, dot: social.hasNew && index != 2),
+          const TabSpec('You', UiIcon.you),
         ],
-        index: _index,
+        index: index,
         onSelect: _select,
       ),
     );

@@ -4,7 +4,9 @@ import 'core.dart';
 import 'entry.dart';
 import 'item.dart';
 import 'local_date.dart';
+import 'evaluate.dart';
 import 'measure.dart';
+import 'schedule.dart';
 
 /// Social (domain spec 12): the people a person shares with, and what the
 /// server tells the phone about them. These rows are only ever received
@@ -295,6 +297,27 @@ class TogetherView {
         : PairPace.onPace;
   }
 }
+
+/// About how many sessions a month [version] asks of one person: a weekly
+/// quota of n is 4n, a monthly one n, and otherwise a month of its
+/// recurrences (at least 1).
+int sessionsPerMonth(ItemVersion version) {
+  final rule = version.schedule.rule;
+  final quota = version.tracks.isEmpty
+      ? null
+      : version.tracks.first.target?.value;
+  final n = quota == null || quota < 1 ? 1 : quota.round();
+  return switch (rule) {
+    PeriodQuota(period: QuotaPeriod.week) => n * 4,
+    PeriodQuota() => n,
+    _ => (30 / approxRecurrenceDays(rule)).round().clamp(1, 31),
+  };
+}
+
+/// The goal Add someone suggests for a pair (UX 3.9): [mine] for each of
+/// the two, until the partner's schedule is known.
+PairGoal suggestedPairGoal(ItemVersion mine) =>
+    PairGoal(sessionsPerMonth(mine) * 2);
 
 /// Whether [e] is a completion that counts as a session (SO8): the item was
 /// done, not skipped or noted.

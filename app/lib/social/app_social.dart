@@ -75,6 +75,11 @@ class SocialScope extends InheritedNotifier<SocialModel> {
     return scope!.notifier!;
   }
 
+  /// The model, or null when the app runs without people (tests of the
+  /// solo screens).
+  static SocialModel? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SocialScope>()?.notifier;
+
   /// Without rebuilding: for callbacks.
   static SocialModel read(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<SocialScope>();

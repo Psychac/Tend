@@ -215,6 +215,7 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
    - **In v1 (decided 7 Dec 2026):** only **Team up** and **Anyone** can be chosen. **Friendly race**, **Take turns** and **Both of us** stay visible with their description, greyed, with a small **Coming later** label; tapping one does nothing and selects nothing (delivery section 3).
 3. **Sign in to share** (skipped if signed in), with one line that the person's other things stay on the phone and private.
 4. **Invite them:** a link that works for 7 days, with "Only what you share here is visible to them", and **Share the invite**.
+   - **In v0.2 (decided 20 Dec 2026):** "One of us does it" (Shared) shows greyed with **Coming later**, since Shared arrives in v0.3. Sign-in is by **email code** only: the design file's "Continue with Google" is dropped. There is no invite web page yet (step 21), so step 4 shows the invite **code** and **Copy the invite** copies a short message with it; the other person enters the code from the People tab's **Have an invite code?**.
 
 **Together item** (`TogetherItem.dc.html`): a "Together with Sam" label, each person's schedule, the pair's total against the goal ("14 of 24 sessions") with a two-colour bar, each person's count, the days left, a pace line ("Ahead of pace"), this week side by side, and a note that the other person sees counts and the total, never notes. At the bottom a **Cheer** button (sends a push) beside the main button ("I went today").
 

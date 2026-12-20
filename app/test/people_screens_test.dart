@@ -1,0 +1,367 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tend/main.dart';
+import 'package:tend/social/account_controls.dart';
+import 'package:tend/social/fake_social.dart';
+import 'package:tend/social/social_model.dart';
+import 'package:tend/state/controller.dart';
+import 'package:tend/state/store.dart';
+import 'package:tend/ui/kit.dart';
+import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
+import 'package:tend_domain/tend_domain.dart';
+
+/// The People screens (delivery step 19, UX 3.9) over the fake server: the
+/// People tab, the Together item page, Add someone, an invite, the Today
+/// tile, and the account card in Settings.
+
+/// Thursday 10 Dec 2026, 09:00 UTC.
+final _t0 = DateTime.utc(2026, 12, 10, 9);
+Preset _preset(String id) => presets.firstWhere((p) => p.id == id);
+
+class Rig {
+  Rig._(this.controller, this.fake, this.controls, this.social);
+
+  final TendController controller;
+  final FakeSocial fake;
+  final FakeAccountControls controls;
+  final SocialModel social;
+
+  /// The app with people, after [setup] has added things.
+  static Future<Rig> pump(
+    WidgetTester tester, {
+    bool signedIn = true,
+    Future<void> Function(Rig r)? setup,
+  }) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = TendController(
+      store: MemoryStore(),
+      timezone: 'UTC',
+      clock: () => _t0,
+    );
+    await c.load();
+    final fake = FakeSocial(me: c.userId, signedIn: signedIn)
+      ..clock = () => _t0;
+    final controls = FakeAccountControls(fake);
+    final social = SocialModel(
+      controller: c,
+      source: fake,
+      server: fake,
+      sync: fake,
+      prefs: MemorySocialPrefs(),
+      controls: controls,
+      uploadTries: 2,
+      retryWait: Duration.zero,
+    );
+    addTearDown(social.dispose);
+    await social.load();
+    final r = Rig._(c, fake, controls, social);
+    await setup?.call(r);
+    await tester.pumpWidget(TendApp(controller: c, social: social));
+    await tester.pumpAndSettle();
+    return r;
+  }
+
+  Future<Item> add(String preset) => controller.addFromPreset(_preset(preset));
+
+  /// [item] done together with Sam, who has joined; the goal is [goal].
+  Future<TogetherView> pairWithSam(Item item, {int goal = 20}) async {
+    await social.invite(item, goal: PairGoal(goal));
+    final pairing = social.together(item)!.pairing.id;
+    fake.partnerJoins(pairing, item);
+    await social.load();
+    return social.together(item)!;
+  }
+}
+
+Future<void> tapKey(WidgetTester tester, String key) async {
+  final f = find.byKey(ValueKey(key));
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openTab(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('the People tab', () {
+    testWidgets('sits between Everything and You, with a way in', (
+      tester,
+    ) async {
+      await Rig.pump(tester, setup: (r) => r.add('gym'));
+      expect(find.text('People'), findsOneWidget);
+      await openTab(tester, 'People');
+      expect(find.byKey(const ValueKey('invite-someone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('have-invite')), findsOneWidget);
+      expect(find.text('Your people'), findsOneWidget);
+    });
+
+    testWidgets('without a social model the app keeps three tabs', (
+      tester,
+    ) async {
+      final c = TendController(
+        store: MemoryStore(),
+        timezone: 'UTC',
+        clock: () => _t0,
+      );
+      await c.load();
+      await tester.pumpWidget(TendApp(controller: c));
+      await tester.pumpAndSettle();
+      expect(find.text('People'), findsNothing);
+      expect(find.text('You'), findsOneWidget);
+    });
+
+    testWidgets('a dot shows what is new, and looking clears it', (
+      tester,
+    ) async {
+      late Rig rig;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          final gym = await r.add('gym');
+          final v = await r.pairWithSam(gym);
+          r.fake.partnerDid(v.pairing.id, LocalDate(2026, 12, 9));
+          await r.social.load();
+        },
+      );
+      expect(find.byKey(const ValueKey('tab-dot-2')), findsOneWidget);
+      await openTab(tester, 'People');
+      expect(find.byKey(const ValueKey('tab-dot-2')), findsNothing);
+      expect(rig.social.hasNew, isFalse);
+      expect(find.textContaining('Sam did'), findsOneWidget);
+    });
+
+    testWidgets('shows a Together item with both counts', (tester) async {
+      late Item gym;
+      await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          final v = await r.pairWithSam(gym, goal: 24);
+          r.fake.partnerDid(v.pairing.id, LocalDate(2026, 12, 9));
+          await r.social.load();
+        },
+      );
+      await openTab(tester, 'People');
+      expect(find.text('${gym.name} with Sam'), findsOneWidget);
+      expect(find.text('1 of 24 between you · December'), findsOneWidget);
+      await tapKey(tester, 'together-${gym.id}');
+      expect(find.byKey(const ValueKey('together-chip')), findsOneWidget);
+    });
+
+    testWidgets('Invite picks an item, then Add someone makes the code', (
+      tester,
+    ) async {
+      late Item gym;
+      await Rig.pump(tester, setup: (r) async => gym = await r.add('gym'));
+      await openTab(tester, 'People');
+      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-${gym.id}');
+      await tapKey(tester, 'mode-each');
+      await tapKey(tester, 'add-someone-next');
+      expect(find.byKey(const ValueKey('goal-stepper')), findsOneWidget);
+      await tapKey(tester, 'add-someone-next');
+      expect(find.byKey(const ValueKey('invite-code')), findsOneWidget);
+      expect(find.byKey(const ValueKey('copy-invite')), findsOneWidget);
+    });
+
+    testWidgets('an invite code opens the invite, and Join pairs', (
+      tester,
+    ) async {
+      late Rig rig;
+      late String token;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          final walk = await r.add('walk');
+          token = r.fake.inviteFrom('Sam', walk, goal: const PairGoal(16));
+        },
+      );
+      await openTab(tester, 'People');
+      await tapKey(tester, 'have-invite');
+      await tester.enterText(
+        find.byKey(const ValueKey('invite-code-field')),
+        token,
+      );
+      await tapKey(tester, 'open-invite');
+      expect(find.byKey(const ValueKey('join')), findsOneWidget);
+      await tapKey(tester, 'join');
+      expect(find.byKey(const ValueKey('see-today')), findsOneWidget);
+      await tapKey(tester, 'see-today');
+      expect(rig.social.togetherItems, hasLength(1));
+      expect(find.textContaining('with Sam'), findsWidgets);
+    });
+
+    testWidgets('a closed invite says so in plain words', (tester) async {
+      await Rig.pump(tester, setup: (r) => r.add('gym'));
+      await openTab(tester, 'People');
+      await tapKey(tester, 'have-invite');
+      await tester.enterText(
+        find.byKey(const ValueKey('invite-code-field')),
+        'no-such-invite',
+      );
+      await tapKey(tester, 'open-invite');
+      expect(find.byKey(const ValueKey('join')), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('the item page', () {
+    testWidgets('an item done alone offers + Add someone', (tester) async {
+      late Item gym;
+      await Rig.pump(tester, setup: (r) async => gym = await r.add('gym'));
+      await openTab(tester, 'Everything');
+      await tester.tap(find.text(gym.name).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add-someone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('together-chip')), findsNothing);
+    });
+
+    testWidgets('a Together item shows the month, the week and the note', (
+      tester,
+    ) async {
+      late Item gym;
+      late Rig rig;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          final v = await r.pairWithSam(gym, goal: 24);
+          r.fake.partnerDid(v.pairing.id, LocalDate(2026, 12, 8));
+          r.fake.partnerDid(v.pairing.id, LocalDate(2026, 12, 9));
+          await r.social.load();
+        },
+      );
+      await openTab(tester, 'Everything');
+      await tester.tap(find.text(gym.name).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Together with Sam'), findsOneWidget);
+      expect(find.text('2 of 24 sessions'), findsOneWidget);
+      expect(find.text('December, together'), findsOneWidget);
+      expect(find.text('22 days left'), findsOneWidget);
+      expect(find.byKey(const ValueKey('together-week')), findsOneWidget);
+      expect(find.textContaining('never your notes'), findsOneWidget);
+      expect(find.byKey(const ValueKey('add-someone')), findsNothing);
+
+      // Leave, from the ⋯ menu: the item is the person's own again.
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-leave');
+      await tapKey(tester, 'leave-confirm');
+      expect(rig.social.together(gym), isNull);
+      expect(find.byKey(const ValueKey('together-chip')), findsNothing);
+      expect(find.byKey(const ValueKey('add-someone')), findsOneWidget);
+    });
+  });
+
+  group('Today', () {
+    testWidgets('a Together tile shows Sam and the pair’s count', (
+      tester,
+    ) async {
+      late Item gym;
+      await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          final v = await r.pairWithSam(gym, goal: 24);
+          r.fake.partnerDid(v.pairing.id, LocalDate(2026, 12, 9));
+          await r.social.load();
+        },
+      );
+      final tile = find.ancestor(
+        of: find.text('1 of 24 with Sam'),
+        matching: find.byType(ItemTile),
+      );
+      expect(tile, findsOneWidget);
+      expect(tester.widget<ItemTile>(tile).name, gym.name);
+      expect(
+        find.descendant(of: tile, matching: find.text('SA')),
+        findsOneWidget,
+      );
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('Done. Sam will see 2 of 24.'), findsOneWidget);
+    });
+  });
+
+  group('Settings: the account', () {
+    Future<void> openSettings(WidgetTester tester) async {
+      await openTab(tester, 'You');
+      await tapKey(tester, 'settings');
+      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('signed out: sign in with an emailed code', (tester) async {
+      final r = await Rig.pump(tester, signedIn: false);
+      await openSettings(tester);
+      expect(find.textContaining('Not signed in'), findsOneWidget);
+      await tapKey(tester, 'sign-in');
+
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-name')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-email')),
+        'alex@example.com',
+      );
+      await tapKey(tester, 'send-code');
+      expect(r.controls.sentTo, ['alex@example.com']);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-code')),
+        FakeAccountControls.wrongCode,
+      );
+      await tapKey(tester, 'verify-code');
+      expect(find.byKey(const ValueKey('sign-in-error')), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-code')),
+        '123456',
+      );
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isTrue);
+      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.pumpAndSettle();
+      expect(find.text('Up to date'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sign-out')), findsOneWidget);
+    });
+
+    testWidgets('refused changes: keep them on this phone', (tester) async {
+      final r = await Rig.pump(tester);
+      r.controls.refusedChanges = [
+        OutboxChange(
+          seq: 1,
+          txId: 'tx',
+          table: 'entries',
+          rowId: 'row',
+          op: OutboxOp.values.first,
+          data: const {},
+          itemId: null,
+          createdAt: _t0,
+        ),
+      ];
+      await openSettings(tester);
+      expect(find.text('Some changes couldn’t be shared'), findsOneWidget);
+      await tapKey(tester, 'keep-here');
+      expect(find.text('Up to date'), findsOneWidget);
+      expect(r.controls.refusedChanges, isEmpty);
+    });
+
+    testWidgets('sign out asks first, then stops sharing', (tester) async {
+      final r = await Rig.pump(tester);
+      await openSettings(tester);
+      await tapKey(tester, 'sign-out');
+      await tapKey(tester, 'sign-out-confirm');
+      expect(r.social.signedIn, isFalse);
+      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sign-in')), findsOneWidget);
+    });
+  });
+}

@@ -246,6 +246,39 @@ void main() {
     });
   });
 
+  group('the suggested goal (UX 3.9)', () {
+    ItemVersion v(ScheduleRule rule, [Track? track]) => ItemVersion(
+      id: 'v',
+      itemId: 'i',
+      effectiveFrom: d('2026-12-01'),
+      tracks: [track ?? Track.check()],
+      schedule: Schedule(rule),
+      createdAt: t0,
+      createdBy: 'u1',
+    );
+    Track count(num n) => Track(
+      id: 'main',
+      measurement: const Measurement(MeasureType.count),
+      inputMethod: InputMethod.increment,
+      target: Target(Comparator.atLeast, n),
+    );
+
+    test('SO8 from how often the person does it, for two', () {
+      expect(
+        suggestedPairGoal(v(const PeriodQuota(QuotaPeriod.week), count(3)))
+            .perMonth,
+        24,
+      );
+      expect(
+        sessionsPerMonth(v(const PeriodQuota(QuotaPeriod.month), count(5))),
+        5,
+      );
+      expect(sessionsPerMonth(v(Every(1, EveryUnit.day, d('2026-12-01')))), 30);
+      expect(sessionsPerMonth(v(const Weekdays({1, 3, 5}))), 15);
+      expect(sessionsPerMonth(v(Every(1, EveryUnit.year, d('2026-12-01')))), 1);
+    });
+  });
+
   group('received rows', () {
     test('PV2 a partner\'s copy reads without notes, policy or extra', () {
       final item = partnerItemFromRows(

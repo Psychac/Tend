@@ -23,7 +23,7 @@ class TendController extends ChangeNotifier {
     required this.store,
     required this._timezone,
     DateTime Function()? clock,
-    this.userId = localUser,
+    this._userId = localUser,
     this.zones = const DeviceZones(),
   }) : _clock = clock ?? DateTime.now;
 
@@ -45,7 +45,15 @@ class TendController extends ChangeNotifier {
 
   /// Who writes: the account once this phone has signed in, [localUser]
   /// before (tech spec 9.9).
-  final String userId;
+  String get userId => _userId;
+  String _userId;
+
+  /// Writes as [accountId] from now on, after the phone's data moved to it
+  /// on signing in (TX49), and reads everything again.
+  Future<void> useAccount(String accountId) async {
+    _userId = accountId;
+    await load();
+  }
 
   /// The person on a phone that has not signed in (TX49 rewrites it).
   static const localUser = 'local';

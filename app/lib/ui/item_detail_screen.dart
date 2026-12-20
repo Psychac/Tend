@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../social/app_social.dart';
 import 'add_item_screen.dart';
 import 'counting.dart';
 import 'feedback.dart';
 import 'kit.dart';
+import 'people/together_section.dart';
 import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
@@ -40,6 +42,9 @@ class ItemDetailScreen extends StatelessWidget {
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
     final doneEntry = c.doneToday(item);
+    // Together (v0.2): only when the app has people.
+    final social = SocialScope.maybeOf(context);
+    final together = social?.together(item);
 
     return Scaffold(
       appBar: AppBar(
@@ -49,7 +54,13 @@ class ItemDetailScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
-          _Menu(item: item, view: v, archived: archived, canResume: canResume),
+          _Menu(
+            item: item,
+            view: v,
+            archived: archived,
+            canResume: canResume,
+            together: together,
+          ),
           const SizedBox(width: Space.x4),
         ],
       ),
@@ -63,6 +74,10 @@ class ItemDetailScreen extends StatelessWidget {
             140,
           ),
           children: [
+            if (together != null) ...[
+              TogetherChip(view: together),
+              const SizedBox(height: Space.x12),
+            ],
             IconSquare(iconKey: item.icon, colourKey: item.colour, size: 52),
             const SizedBox(height: 10),
             Semantics(
@@ -72,7 +87,10 @@ class ItemDetailScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               [
-                versionSentence(v.version),
+                if (together != null && !together.waiting)
+                  togetherSchedules(together)
+                else
+                  versionSentence(v.version),
                 if (slots.isNotEmpty) slotsSentence(slots).toLowerCase(),
               ].join(' · '),
               style: t.body.copyWith(color: colors.inkSecondary),
@@ -100,6 +118,13 @@ class ItemDetailScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 18),
+            if (together != null) ...[
+              TogetherSection(view: together, me: social!.me),
+              const SizedBox(height: 18),
+            ] else if (social != null && !archived) ...[
+              AddSomeoneEntry(item: item),
+              const SizedBox(height: 18),
+            ],
             if (habit) ...[
               _Stats(view: v),
               const SizedBox(height: 18),
@@ -162,20 +187,22 @@ class ItemDetailScreen extends StatelessWidget {
   }
 }
 
-/// The ⋯ menu: Edit, Pause or Resume, Log another day, Export, Archive or
-/// Bring it back.
+/// The ⋯ menu: Edit, Pause or Resume, Log another day, Export, Leave (a
+/// Together item), Archive or Bring it back.
 class _Menu extends StatelessWidget {
   const _Menu({
     required this.item,
     required this.view,
     required this.archived,
     required this.canResume,
+    this.together,
   });
 
   final Item item;
   final ItemView view;
   final bool archived;
   final bool canResume;
+  final TogetherView? together;
 
   Future<void> _export(BuildContext context) async {
     final c = TendScope.read(context);
@@ -256,6 +283,8 @@ class _Menu extends StatelessWidget {
             await _archive(context);
           case 'restore':
             await c.unarchive(item);
+          case 'leave':
+            await leaveTogether(context, together!);
         }
       },
       itemBuilder: (_) => [
@@ -265,6 +294,7 @@ class _Menu extends StatelessWidget {
           entry('earlier', 'Log another day'),
         ],
         entry('export', 'Export'),
+        if (together != null) entry('leave', 'Leave'),
         archived
             ? entry('restore', 'Bring it back')
             : entry('archive', 'Archive', color: colors.danger),

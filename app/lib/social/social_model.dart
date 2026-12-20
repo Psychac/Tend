@@ -6,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tend_domain/tend_domain.dart' hide lately;
 import 'package:tend_domain/tend_domain.dart' as domain show lately;
 
+import 'package:tend_data/tend_data.dart' show OutboxChange, SyncStatus;
+
 import '../state/controller.dart';
+import 'account_controls.dart';
 import 'social_server.dart';
 
 /// What the social model needs from sync (tech spec 9.6, 9.10).
@@ -122,15 +125,22 @@ class SocialModel extends ChangeNotifier {
     required this.server,
     required this.sync,
     required this.prefs,
+    this.controls = const NoServerAccountControls(),
     this.uploadTries = 4,
     this.retryWait = const Duration(seconds: 2),
-  });
+  }) {
+    _statuses = controls.statuses.listen((_) => notifyListeners());
+  }
 
   final TendController controller;
   final SocialSource source;
   final SocialServer server;
   final SocialSync sync;
   final SocialPrefs prefs;
+
+  /// Signing in and the state of sync (9.9, TX48, TX85).
+  final AccountControls controls;
+  StreamSubscription<SyncStatus>? _statuses;
 
   /// Rounds to try before saying an item could not be uploaded (offline),
   /// and the wait between them (another isolate may hold the lease).
@@ -177,6 +187,54 @@ class SocialModel extends ChangeNotifier {
       }
     }
     await prefs.setInvites(saved);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _statuses?.cancel();
+    super.dispose();
+  }
+
+  // ---- Account and sync (9.9, TX48, TX85) -----------------------------------
+
+  /// Whether this build can share at all (TX63).
+  bool get hasServer => controls.hasServer;
+
+  SyncStatus get syncStatus => controls.status;
+
+  Future<void> sendCode(String email) => controls.sendCode(email.trim());
+
+  /// Signs in with the emailed [code]: the phone's data becomes the
+  /// account's (TX49) and is uploaded. Throws [SignInError].
+  Future<void> signIn(
+    String email,
+    String code, {
+    required String displayName,
+  }) async {
+    await controls.verify(
+      email.trim(),
+      code.trim(),
+      displayName: displayName.trim(),
+    );
+    await load();
+  }
+
+  /// Signs out: sync stops, and the data and unsent changes stay (TX86).
+  Future<void> signOut() async {
+    await controls.signOut();
+    await load();
+  }
+
+  Future<List<OutboxChange>> refused() => controls.refused();
+
+  Future<void> retryRefused() async {
+    await controls.retryRefused();
+    notifyListeners();
+  }
+
+  Future<void> keepRefusedHere() async {
+    await controls.keepRefusedHere();
     notifyListeners();
   }
 

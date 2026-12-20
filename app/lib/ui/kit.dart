@@ -133,6 +133,7 @@ class ItemTile extends StatelessWidget {
     required this.done,
     required this.semanticLabel,
     this.progress,
+    this.badge,
     this.onTap,
     this.onLongPress,
   });
@@ -147,6 +148,10 @@ class ItemTile extends StatelessWidget {
 
   /// For counted items: how far along, 0 to 1. Shows a bar.
   final double? progress;
+
+  /// Drawn where the tick would be: the other person's face on a Together
+  /// tile (UX 3.1).
+  final Widget? badge;
 
   /// What a tap does, read by screen readers ("Mark done: Vitamins").
   final String semanticLabel;
@@ -191,7 +196,7 @@ class ItemTile extends StatelessWidget {
                     colourKey: colourKey,
                     filled: done,
                   ),
-                  TickMark(done: done, colour: hue),
+                  badge ?? TickMark(done: done, colour: hue),
                 ],
               ),
               Column(
@@ -835,9 +840,12 @@ class AddButtonLocation extends FloatingActionButtonLocation {
 
 /// One tab in the bar.
 class TabSpec {
-  const TabSpec(this.label, this.icon);
+  const TabSpec(this.label, this.icon, {this.dot = false});
   final String label;
   final UiIcon icon;
+
+  /// A small accent dot on the icon: something new behind this tab.
+  final bool dot;
 }
 
 /// The bottom tab bar: paper, a hairline on top, line icons over 11 px
@@ -878,14 +886,38 @@ class TendTabBar extends StatelessWidget {
                     minSize: Dim.tabBar,
                     child: Semantics(
                       selected: i == index,
+                      hint: tabs[i].dot ? 'Something new' : null,
                       child: Padding(
                         padding: const EdgeInsets.only(top: Space.x8),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            LineIcon.ui(
-                              tabs[i].icon,
-                              color: i == index ? c.ink : c.inkSecondary,
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                LineIcon.ui(
+                                  tabs[i].icon,
+                                  color: i == index ? c.ink : c.inkSecondary,
+                                ),
+                                if (tabs[i].dot)
+                                  Positioned(
+                                    key: ValueKey('tab-dot-$i'),
+                                    top: -1,
+                                    right: -3,
+                                    child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: c.accent,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: c.paper,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: Space.x4),
                             Text(

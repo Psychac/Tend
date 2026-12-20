@@ -14,6 +14,7 @@ import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/today_widget.dart';
 import 'state/zones.dart';
+import 'social/account_controls.dart';
 import 'social/app_social.dart';
 import 'social/fake_social.dart';
 import 'social/social_model.dart';
@@ -93,6 +94,7 @@ SocialModel _socialModel(
       server: fake,
       sync: fake,
       prefs: MemorySocialPrefs(),
+      controls: FakeAccountControls(fake),
     );
   }
   const none = NoServerSocial();
@@ -102,6 +104,9 @@ SocialModel _socialModel(
     server: sync == null ? none : SupabaseSocialServer(sync.account.client),
     sync: sync == null ? none : AppSocialSync(sync, sqlite),
     prefs: const SharedPrefsSocialPrefs(),
+    controls: sync == null
+        ? const NoServerAccountControls()
+        : AppAccountControls(sync, sqlite, controller),
   );
 }
 

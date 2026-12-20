@@ -1,0 +1,260 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase/supabase.dart' show AuthException;
+import 'package:tend_data/tend_data.dart';
+
+import '../state/controller.dart';
+import '../state/sqlite_store.dart';
+import '../sync/app_sync.dart';
+import 'fake_social.dart';
+
+/// Why signing in failed, in the terms the sign-in screen needs.
+enum SignInFailure {
+  /// The code is wrong or ran out: ask for another.
+  wrongCode,
+
+  /// No network.
+  offline,
+
+  /// This phone holds another account's data (TX86): export, then erase.
+  otherAccount,
+
+  /// This build has no server (TX63).
+  noServer,
+
+  /// Anything else the server refused, such as too many codes.
+  refused,
+}
+
+class SignInError implements Exception {
+  const SignInError(this.failure, [this.detail]);
+  final SignInFailure failure;
+
+  /// For a diagnostic line; never shown as is.
+  final String? detail;
+
+  @override
+  String toString() =>
+      'SignInError(${failure.name}${detail == null ? '' : ', $detail'})';
+}
+
+/// Signing in and how sync stands, for the screens (tech spec 9.9, TX48,
+/// TX85, TX86).
+abstract class AccountControls {
+  /// Whether this build can sign in at all (TX63).
+  bool get hasServer;
+
+  /// Emails a one-time code to [email].
+  Future<void> sendCode(String email);
+
+  /// Checks [code], moves this phone's data to the account (TX49) and makes
+  /// the app write as it. Returns the account id.
+  Future<String> verify(
+    String email,
+    String code, {
+    required String displayName,
+  });
+
+  /// Stops sync; the data and any unsent changes stay (TX86).
+  Future<void> signOut();
+
+  /// Every change of sync's status, and the latest (TX48).
+  Stream<SyncStatus> get statuses;
+  SyncStatus get status;
+
+  /// Changes the server refused for good (TX85), oldest first.
+  Future<List<OutboxChange>> refused();
+
+  /// "Try again": the refused changes go once more.
+  Future<void> retryRefused();
+
+  /// "Keep on this phone only": they are never sent.
+  Future<void> keepRefusedHere();
+}
+
+/// Over the app's sync: the account, the engine and the phone's database.
+class AppAccountControls implements AccountControls {
+  AppAccountControls(this.app, this.store, this.controller);
+  final AppSync app;
+  final SqliteStore store;
+  final TendController controller;
+
+  @override
+  bool get hasServer => true;
+
+  Future<T> _guard<T>(Future<T> Function() f, SignInFailure onAuth) async {
+    try {
+      return await f();
+    } on AuthException catch (e) {
+      throw SignInError(onAuth, e.message);
+    } on SocketException catch (e) {
+      throw SignInError(SignInFailure.offline, e.message);
+    } on ClientException catch (e) {
+      throw SignInError(SignInFailure.offline, e.message);
+    } on TimeoutException catch (e) {
+      throw SignInError(SignInFailure.offline, e.message);
+    }
+  }
+
+  @override
+  Future<void> sendCode(String email) =>
+      _guard(() => app.account.sendCode(email), SignInFailure.refused);
+
+  @override
+  Future<String> verify(
+    String email,
+    String code, {
+    required String displayName,
+  }) async {
+    final id = await _guard(
+      () => app.account.verifyCode(email, code, displayName: displayName),
+      SignInFailure.wrongCode,
+    );
+    try {
+      await store.moveToAccount(id);
+    } on StorageViolation catch (e) {
+      // Another account's data is here: never merge (TX86).
+      await app.account.signOut();
+      throw SignInError(SignInFailure.otherAccount, e.message);
+    }
+    await controller.useAccount(id);
+    await app.scheduler.roundNow('signed in');
+    return id;
+  }
+
+  @override
+  Future<void> signOut() => app.account.signOut();
+
+  @override
+  Stream<SyncStatus> get statuses => app.engine.statuses;
+
+  @override
+  SyncStatus get status => app.engine.status;
+
+  @override
+  Future<List<OutboxChange>> refused() => app.engine.quarantined();
+
+  @override
+  Future<void> retryRefused() async {
+    await app.engine.retryQuarantined();
+    await app.scheduler.roundNow('try again');
+  }
+
+  @override
+  Future<void> keepRefusedHere() async {
+    await app.engine.keepQuarantinedLocal();
+    await app.scheduler.roundNow('kept on this phone');
+  }
+}
+
+/// A build with no server (TX63): nothing to sign in to.
+class NoServerAccountControls implements AccountControls {
+  const NoServerAccountControls();
+
+  static const _no = SignInError(SignInFailure.noServer);
+
+  @override
+  bool get hasServer => false;
+  @override
+  Future<void> sendCode(String email) => throw _no;
+  @override
+  Future<String> verify(
+    String email,
+    String code, {
+    required String displayName,
+  }) => throw _no;
+  @override
+  Future<void> signOut() async {}
+  @override
+  Stream<SyncStatus> get statuses => const Stream.empty();
+  @override
+  SyncStatus get status => const SyncStatus(SyncState.off);
+  @override
+  Future<List<OutboxChange>> refused() async => const [];
+  @override
+  Future<void> retryRefused() async {}
+  @override
+  Future<void> keepRefusedHere() async {}
+}
+
+/// Signing in against [FakeSocial], for tests and Chrome: any six-digit
+/// code works except [wrongCode].
+class FakeAccountControls implements AccountControls {
+  FakeAccountControls(this.fake);
+  final FakeSocial fake;
+
+  static const wrongCode = '000000';
+
+  /// Emails codes were sent to, for tests.
+  final sentTo = <String>[];
+
+  /// Set to make verifying fail as with another account's data (TX86).
+  bool otherAccountHere = false;
+
+  /// Refused changes to show in Settings.
+  List<OutboxChange> refusedChanges = [];
+
+  final _statuses = StreamController<SyncStatus>.broadcast();
+
+  @override
+  bool get hasServer => true;
+
+  @override
+  Future<void> sendCode(String email) async {
+    if (fake.offline) throw const SignInError(SignInFailure.offline);
+    sentTo.add(email.trim());
+  }
+
+  @override
+  Future<String> verify(
+    String email,
+    String code, {
+    required String displayName,
+  }) async {
+    if (fake.offline) throw const SignInError(SignInFailure.offline);
+    if (code == wrongCode || !RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const SignInError(SignInFailure.wrongCode);
+    }
+    if (otherAccountHere) {
+      throw const SignInError(SignInFailure.otherAccount);
+    }
+    fake.signedIn = true;
+    _statuses.add(status);
+    return fake.me;
+  }
+
+  @override
+  Future<void> signOut() async {
+    fake.signedIn = false;
+    _statuses.add(status);
+  }
+
+  @override
+  Stream<SyncStatus> get statuses => _statuses.stream;
+
+  @override
+  SyncStatus get status => !fake.signedIn
+      ? const SyncStatus(SyncState.off)
+      : fake.offline
+      ? const SyncStatus(SyncState.offline)
+      : refusedChanges.isNotEmpty
+      ? SyncStatus(SyncState.needsAttention, quarantined: refusedChanges.length)
+      : const SyncStatus(SyncState.upToDate);
+
+  @override
+  Future<List<OutboxChange>> refused() async => [...refusedChanges];
+
+  @override
+  Future<void> retryRefused() async {
+    refusedChanges = [];
+    _statuses.add(status);
+  }
+
+  @override
+  Future<void> keepRefusedHere() async {
+    refusedChanges = [];
+    _statuses.add(status);
+  }
+}

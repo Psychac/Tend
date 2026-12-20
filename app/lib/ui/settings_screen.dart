@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'kit.dart';
+import 'people/account_card.dart';
 import 'reminder_checklist.dart';
 import 'scope.dart';
 import 'tokens.dart';
@@ -226,6 +227,8 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          // Signing in and sharing (v0.2).
+          const AccountCard(),
         ],
       ),
     );

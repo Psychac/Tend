@@ -1,3 +1,5 @@
+import '../social/app_social.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -35,10 +37,22 @@ Future<void> doneWithUndo(
   final c = TendScope.of(context);
   final entry = await c.markDone(view, slot: slot);
   if (entry == null || !context.mounted) return;
-  showUndo(context, _doneMessage(c, view), () => c.undo(entry));
+  showUndo(context, _doneMessage(context, c, view), () => c.undo(entry));
 }
 
-String _doneMessage(TendController c, ItemView view) {
+String _doneMessage(BuildContext context, TendController c, ItemView view) {
+  // A Together item: the partner sees the new total (UX 3.1).
+  final together = context
+      .getInheritedWidgetOfExactType<SocialScope>()
+      ?.notifier
+      ?.together(view.item);
+  if (together != null && !together.waiting) {
+    final who = together.partnerName ?? 'They';
+    return together.goal == null
+        ? 'Done. $who will see it.'
+        : 'Done. $who will see ${together.total} of '
+              '${together.goal!.perMonth}.';
+  }
   final after = c.viewFor(view.item);
   if (after.isDue) return '${view.item.name}: ${statusLine(after)}';
   return 'Done: ${view.item.name}';
