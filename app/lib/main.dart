@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend_domain/tend_domain.dart' show PairGoal;
 
 import 'state/config.dart';
 import 'state/controller.dart';
@@ -13,6 +14,10 @@ import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/today_widget.dart';
 import 'state/zones.dart';
+import 'social/app_social.dart';
+import 'social/fake_social.dart';
+import 'social/social_model.dart';
+import 'social/social_server.dart';
 import 'sync/app_sync.dart';
 import 'ui/item_detail_screen.dart';
 import 'ui/reminder_checklist.dart';
@@ -38,27 +43,73 @@ Future<void> main() async {
     // Signed in, the person is the account; before, `local` (9.9).
     userId: await sqlite?.account() ?? TendController.localUser,
   );
+  // Sync (9.6), when the build has a server. A pull reloads what it changed.
+  late final SocialModel social;
+  final sync = sqlite == null
+      ? null
+      : AppSync.start(
+          config: config,
+          store: sqlite,
+          watched: store,
+          reload: () {
+            controller.load();
+            social.load();
+          },
+        );
+  social = _socialModel(controller, sqlite, sync);
   // Paint first; Today shows a skeleton if reading storage takes a moment.
   runApp(
     TendApp(
       controller: controller,
+      social: social,
       readZone: deviceTimezone,
       navigatorKey: _navigator,
     ),
   );
   await controller.load();
+  await social.load();
   controller.startClock();
-  if (sqlite != null) {
-    AppSync.start(
-      config: config,
-      store: sqlite,
-      watched: store,
-      reload: controller.load,
-    );
+  if (social.server case final FakeSocial fake) {
+    await _demoInvite(social, fake);
   }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     await _startReminders(controller);
   }
+}
+
+/// The social side (delivery step 18): over the server when the build has
+/// one, solo only when it has none, and the in-memory fake in the browser,
+/// which has no database, so the People screens can be looked at there.
+SocialModel _socialModel(
+  TendController controller,
+  SqliteStore? sqlite,
+  AppSync? sync,
+) {
+  if (sqlite == null) {
+    final fake = FakeSocial(me: controller.userId);
+    return SocialModel(
+      controller: controller,
+      source: fake,
+      server: fake,
+      sync: fake,
+      prefs: MemorySocialPrefs(),
+    );
+  }
+  const none = NoServerSocial();
+  return SocialModel(
+    controller: controller,
+    source: SqliteSocialSource(sqlite),
+    server: sync == null ? none : SupabaseSocialServer(sync.account.client),
+    sync: sync == null ? none : AppSocialSync(sync, sqlite),
+    prefs: const SharedPrefsSocialPrefs(),
+  );
+}
+
+/// In the browser: an invite from Sam for the first item, to look at.
+Future<void> _demoInvite(SocialModel social, FakeSocial fake) async {
+  final first = social.controller.items.firstOrNull;
+  if (first == null) return;
+  await social.open(fake.inviteFrom('Sam', first, goal: const PairGoal(20)));
 }
 
 /// Reminders (tech spec section 8): the plan is made from the controller's
@@ -115,12 +166,16 @@ class TendApp extends StatefulWidget {
   const TendApp({
     super.key,
     required this.controller,
+    this.social,
     this.files = const PickerFiles(),
     this.device = const PlatformDeviceSettings(),
     this.readZone,
     this.navigatorKey,
   });
   final TendController controller;
+
+  /// The social side, for the People screens (3.9).
+  final SocialModel? social;
   final TendFiles files;
   final DeviceSettings device;
 
@@ -164,6 +219,11 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
     }
   }
 
+  Widget _withSocial(Widget child) => switch (widget.social) {
+    final social? => SocialScope(social: social, child: child),
+    null => child,
+  };
+
   @override
   void didChangeAccessibilityFeatures() => setState(() {});
 
@@ -179,11 +239,13 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
       controller: widget.controller,
       files: widget.files,
       device: widget.device,
-      child: MaterialApp(
-        navigatorKey: widget.navigatorKey,
-        title: 'Tend',
-        theme: tendTheme(reduceMotion: _reduceMotion),
-        home: const Shell(),
+      child: _withSocial(
+        MaterialApp(
+          navigatorKey: widget.navigatorKey,
+          title: 'Tend',
+          theme: tendTheme(reduceMotion: _reduceMotion),
+          home: const Shell(),
+        ),
       ),
     );
   }

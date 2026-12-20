@@ -1,0 +1,408 @@
+import 'dart:convert';
+
+import 'core.dart';
+import 'entry.dart';
+import 'item.dart';
+import 'local_date.dart';
+import 'measure.dart';
+
+/// Social (domain spec 12): the people a person shares with, and what the
+/// server tells the phone about them. These rows are only ever received
+/// (tech spec 9.2, 9.4); the phone never writes them.
+
+/// Someone the person shares something with, or the person themself.
+class Person {
+  const Person({required this.id, required this.displayName});
+
+  factory Person.fromRow(Map<String, Object?> row) => Person(
+    id: field<String>(row, 'id'),
+    displayName: field<String>(row, 'display_name'),
+  );
+
+  final String id;
+  final String displayName;
+}
+
+/// How a pair plays it (SO8, SO9). Only collaborate is offered in v0.2.
+enum PairingStyle { collaborate, compete }
+
+/// A pair's shared goal (SO8): sessions between them in a calendar month.
+/// Stored as `{"perMonth": n}` in `pairings.goal`.
+class PairGoal {
+  const PairGoal(this.perMonth);
+
+  final int perMonth;
+
+  Map<String, Object?> toJson() => {'perMonth': perMonth};
+
+  /// The goal in [json], or null if there is none or it cannot be read: a
+  /// pair without a goal still works, with counts and no total.
+  static PairGoal? fromJson(Object? json) {
+    if (json is String) {
+      try {
+        json = jsonDecode(json);
+      } on FormatException {
+        return null;
+      }
+    }
+    if (json is! Map) return null;
+    final n = json['perMonth'];
+    return n is num && n > 0 ? PairGoal(n.toInt()) : null;
+  }
+}
+
+/// A Together link (SO7): it links two people's own copies and a goal, never
+/// their schedules.
+class Pairing {
+  const Pairing({
+    required this.id,
+    this.style = PairingStyle.collaborate,
+    this.goal,
+    required this.createdAt,
+  });
+
+  factory Pairing.fromRow(Map<String, Object?> row) => Pairing(
+    id: field<String>(row, 'id'),
+    style: enumByName(PairingStyle.values, row['style'], 'pairing style'),
+    goal: PairGoal.fromJson(row['goal']),
+    createdAt: parseInstant(field<String>(row, 'created_at')),
+  );
+
+  final String id;
+  final PairingStyle style;
+  final PairGoal? goal;
+  final DateTime createdAt;
+}
+
+/// One person's own copy in a pairing. Leaving sets [leftAt] (SO10).
+class PairingMember {
+  const PairingMember({
+    required this.id,
+    required this.pairingId,
+    required this.userId,
+    required this.itemId,
+    required this.joinedAt,
+    this.leftAt,
+  });
+
+  factory PairingMember.fromRow(Map<String, Object?> row) {
+    final left = row['left_at'] as String?;
+    return PairingMember(
+      id: field<String>(row, 'id'),
+      pairingId: field<String>(row, 'pairing_id'),
+      userId: field<String>(row, 'user_id'),
+      itemId: field<String>(row, 'item_id'),
+      joinedAt: parseInstant(field<String>(row, 'joined_at')),
+      leftAt: left == null ? null : parseInstant(left),
+    );
+  }
+
+  final String id;
+  final String pairingId;
+  final String userId;
+  final String itemId;
+  final DateTime joinedAt;
+  final DateTime? leftAt;
+
+  bool get active => leftAt == null;
+}
+
+/// A member of a Shared item (12.2). The creator has a `creator` row once
+/// the item is shared. Leaving sets [leftAt] (SO2).
+class ItemMember {
+  const ItemMember({
+    required this.id,
+    required this.itemId,
+    required this.userId,
+    required this.role,
+    required this.joinedAt,
+    this.leftAt,
+  });
+
+  factory ItemMember.fromRow(Map<String, Object?> row) {
+    final left = row['left_at'] as String?;
+    return ItemMember(
+      id: field<String>(row, 'id'),
+      itemId: field<String>(row, 'item_id'),
+      userId: field<String>(row, 'user_id'),
+      role: field<String>(row, 'role'),
+      joinedAt: parseInstant(field<String>(row, 'joined_at')),
+      leftAt: left == null ? null : parseInstant(left),
+    );
+  }
+
+  final String id;
+  final String itemId;
+  final String userId;
+
+  /// `creator` or `member`.
+  final String role;
+  final DateTime joinedAt;
+  final DateTime? leftAt;
+
+  bool get active => leftAt == null;
+}
+
+/// A partner's copy of a Together item, as received: no notes (TX27), and
+/// versions without policy and extra, so they read with the defaults.
+Item partnerItemFromRows(
+  Map<String, Object?> row,
+  Iterable<Map<String, Object?>> versionRows,
+) {
+  final versions = [
+    for (final v in versionRows)
+      ItemVersion.fromRow({...v, 'policy': '{}', 'extra': null}),
+  ]..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom));
+  return Item.fromRow(row, versions: versions);
+}
+
+/// Another person's shared entry, as received: only the columns safe to
+/// share (TX27, PV2). The missing ones read as harmless defaults, and the
+/// id stands in for the idempotency key.
+Entry sharedEntryFromRow(Map<String, Object?> row) => Entry.fromRow({
+  ...row,
+  'device_id': '',
+  'tz': 'UTC',
+  'source': EntrySource.manual.name,
+  'visibility': EntryVisibility.shared.name,
+  'idempotency_key': 'shared:${row['id']}',
+});
+
+/// Everything the phone holds about other people (tech spec 9.2), read
+/// from the received tables.
+class SocialData {
+  const SocialData({
+    this.people = const [],
+    this.pairings = const [],
+    this.pairingMembers = const [],
+    this.itemMembers = const [],
+    this.partnerItems = const [],
+    this.sharedEntries = const [],
+  });
+
+  static const empty = SocialData();
+
+  final List<Person> people;
+  final List<Pairing> pairings;
+  final List<PairingMember> pairingMembers;
+  final List<ItemMember> itemMembers;
+
+  /// Partners' copies of Together items.
+  final List<Item> partnerItems;
+
+  /// Other people's shared entries, on their copies and on shared items.
+  final List<Entry> sharedEntries;
+
+  /// [id]'s name, or null for someone the phone has no name for.
+  String? nameOf(String id) {
+    for (final p in people) {
+      if (p.id == id) return p.displayName;
+    }
+    return null;
+  }
+
+  Pairing? pairing(String id) {
+    for (final p in pairings) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  Item? partnerItem(String id) {
+    for (final i in partnerItems) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  /// The people [me] shares something with now, by name.
+  List<Person> peopleOf(String me) => [
+    for (final p in people)
+      if (p.id != me) p,
+  ]..sort((a, b) => a.displayName.compareTo(b.displayName));
+}
+
+// ---- Together (12.3) --------------------------------------------------------
+
+/// How a pair stands against its goal this month (SO8).
+enum PairPace { ahead, onPace, behind }
+
+/// A Together item as its screen shows it (SO7, SO8): the person's own copy,
+/// the partner and theirs, and the month's sessions.
+class TogetherView {
+  const TogetherView({
+    required this.pairing,
+    required this.item,
+    required this.partnerId,
+    required this.partnerName,
+    required this.partnerItem,
+    required this.myDays,
+    required this.theirDays,
+    required this.month,
+    required this.today,
+  });
+
+  final Pairing pairing;
+
+  /// The person's own copy.
+  final Item item;
+
+  /// The partner, or null while the invite waits for an answer.
+  final String? partnerId;
+  final String? partnerName;
+
+  /// The partner's copy, once the phone has it.
+  final Item? partnerItem;
+
+  /// Days each did it (an effective completion), in any month.
+  final Set<LocalDate> myDays;
+  final Set<LocalDate> theirDays;
+
+  /// The first day of the month being counted, and today.
+  final LocalDate month;
+  final LocalDate today;
+
+  bool get waiting => partnerId == null;
+  PairGoal? get goal => pairing.goal;
+
+  int _inMonth(Set<LocalDate> days) =>
+      days.where((d) => d.year == month.year && d.month == month.month).length;
+
+  /// Sessions this month: each day one of them did it counts once for that
+  /// person (SO8).
+  int get mine => _inMonth(myDays);
+  int get theirs => _inMonth(theirDays);
+  int get total => mine + theirs;
+
+  int get daysInMonth => month.addMonths(1).addDays(-1).day;
+
+  /// Days left in the month, today included.
+  int get daysLeft => daysInMonth - today.day + 1;
+
+  /// Where the pair should be by the end of today, for an even pace.
+  double? get expected =>
+      goal == null ? null : goal!.perMonth * today.day / daysInMonth;
+
+  /// Ahead or behind by a whole session or more; null without a goal.
+  PairPace? get pace {
+    final e = expected;
+    if (e == null) return null;
+    final diff = total - e;
+    return diff >= 1
+        ? PairPace.ahead
+        : diff <= -1
+        ? PairPace.behind
+        : PairPace.onPace;
+  }
+}
+
+/// Whether [e] is a completion that counts as a session (SO8): the item was
+/// done, not skipped or noted.
+bool _isSession(Entry e) =>
+    (e.op == EntryOp.complete && e.subItemId == null) ||
+    (e.op == EntryOp.add && (e.amount ?? 0) > 0);
+
+Set<LocalDate> _sessionDays(Iterable<Entry> entries) => {
+  for (final e in EntryLog(entries).effective)
+    if (_isSession(e)) e.occurredOn,
+};
+
+/// [item] as a Together item, if [me] is in a pairing with it (SO7);
+/// otherwise null. [entries] are the person's own; the partner's come from
+/// [social].
+TogetherView? togetherView({
+  required String me,
+  required Item item,
+  required Iterable<Entry> entries,
+  required SocialData social,
+  required LocalDate today,
+}) {
+  PairingMember? mine;
+  for (final m in social.pairingMembers) {
+    if (m.itemId == item.id && m.userId == me && m.active) mine = m;
+  }
+  if (mine == null) return null;
+  final pairing = social.pairing(mine.pairingId);
+  if (pairing == null) return null;
+
+  PairingMember? theirs;
+  for (final m in social.pairingMembers) {
+    if (m.pairingId == pairing.id && m.userId != me && m.active) theirs = m;
+  }
+  return TogetherView(
+    pairing: pairing,
+    item: item,
+    partnerId: theirs?.userId,
+    partnerName: theirs == null ? null : social.nameOf(theirs.userId),
+    partnerItem: theirs == null ? null : social.partnerItem(theirs.itemId),
+    myDays: _sessionDays(entries.where((e) => e.itemId == item.id)),
+    theirDays: theirs == null
+        ? const {}
+        : _sessionDays(
+            social.sharedEntries.where(
+              (e) => e.itemId == theirs!.itemId && e.userId == theirs.userId,
+            ),
+          ),
+    month: LocalDate(today.year, today.month, 1),
+    today: today,
+  );
+}
+
+// ---- Lately (UX 3.9) --------------------------------------------------------
+
+/// One line of the People tab's Lately list: someone did something.
+class LatelyLine {
+  const LatelyLine({
+    required this.personId,
+    required this.personName,
+    required this.itemName,
+    required this.on,
+    required this.recordedAt,
+  });
+
+  final String personId;
+  final String? personName;
+  final String itemName;
+  final LocalDate on;
+  final DateTime recordedAt;
+}
+
+/// What others did lately, newest first: their sessions, once a day per
+/// item, on items the person can see (PV2: never anything private).
+List<LatelyLine> lately({
+  required SocialData social,
+  required Iterable<Item> myItems,
+  int limit = 5,
+}) {
+  final names = {
+    for (final i in myItems) i.id: i.name,
+    for (final i in social.partnerItems) i.id: i.name,
+  };
+  final byPersonItem = <(String, String), List<Entry>>{};
+  for (final e in social.sharedEntries) {
+    byPersonItem.putIfAbsent((e.userId, e.itemId), () => []).add(e);
+  }
+  final lines = <LatelyLine>[];
+  for (final MapEntry(key: (person, itemId), value: entries)
+      in byPersonItem.entries) {
+    final name = names[itemId];
+    if (name == null) continue;
+    final firstEachDay = <LocalDate, Entry>{};
+    for (final e in EntryLog(entries).effective) {
+      if (_isSession(e)) firstEachDay.putIfAbsent(e.occurredOn, () => e);
+    }
+    for (final e in firstEachDay.values) {
+      lines.add(
+        LatelyLine(
+          personId: person,
+          personName: social.nameOf(person),
+          itemName: name,
+          on: e.occurredOn,
+          recordedAt: e.recordedAt,
+        ),
+      );
+    }
+  }
+  lines.sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+  return lines.take(limit).toList();
+}

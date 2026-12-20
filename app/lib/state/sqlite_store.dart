@@ -59,6 +59,12 @@ class SqliteStore implements TendStore {
   Future<AccountMove> moveToAccount(String accountId) =>
       _store.moveToAccount(accountId);
 
+  /// What the phone holds about other people (tech spec 9.2).
+  Future<SocialData> loadSocial() => _store.loadSocial();
+
+  /// Whether anything of [itemId] waits to be uploaded (9.10).
+  Future<bool> unsent(String itemId) => _store.unsent(itemId);
+
   /// Closes the database. A background isolate does this when it is done, so
   /// the file is free for the app and the write-ahead log is folded in.
   Future<void> close() => database.close();

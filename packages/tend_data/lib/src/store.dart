@@ -77,6 +77,13 @@ class TendDataStore {
       OutboxChange.fromRow(row),
   ];
 
+  /// Whether anything of [itemId] waits to be uploaded, or was refused
+  /// (TX85): before an invite, the server must have the item (9.10).
+  Future<bool> unsent(String itemId) async => (await db.getAll(
+    'SELECT 1 FROM sync_outbox WHERE item_id = ? LIMIT 1',
+    [itemId],
+  )).isNotEmpty;
+
   /// This device's id, the tie-break for entries (SY6).
   Future<String> deviceId() async => (await localState(_stateDevice))!;
 
@@ -157,6 +164,39 @@ class TendDataStore {
       ],
     );
   }
+
+  /// What the phone holds about other people: the received tables (tech
+  /// spec 9.2, 9.4), never written here.
+  Future<SocialData> loadSocial() => db.transaction((r) async {
+    final versions = <String, List<Map<String, Object?>>>{};
+    for (final v in await _rows(r, 'partner_item_versions')) {
+      versions.putIfAbsent(v['item_id'] as String, () => []).add(v);
+    }
+    return SocialData(
+      people: [for (final row in await _rows(r, 'people')) Person.fromRow(row)],
+      pairings: [
+        for (final row in await _rows(r, 'pairings')) Pairing.fromRow(row),
+      ],
+      pairingMembers: [
+        for (final row in await _rows(r, 'pairing_members'))
+          PairingMember.fromRow(row),
+      ],
+      itemMembers: [
+        for (final row in await _rows(r, 'item_members'))
+          ItemMember.fromRow(row),
+      ],
+      partnerItems: [
+        for (final row in await _rows(r, 'partner_items'))
+          partnerItemFromRows(row, versions[row['id']] ?? const []),
+      ],
+      sharedEntries: [
+        for (final row in await r.getAll(
+          'SELECT * FROM shared_entries ORDER BY recorded_at, id',
+        ))
+          sharedEntryFromRow(row),
+      ],
+    );
+  });
 
   // ---- Writing ----------------------------------------------------------
 

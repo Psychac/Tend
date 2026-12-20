@@ -494,7 +494,10 @@ The rules are domain spec 12.4, tested as in section 12.
 An invite is a row in `invites`. The owner shares a link to a static page with the APK download, a one-page install guide and the invite code; the app accepts the code pasted or by opening the link. Target: a friend joins in under 5 minutes, unaided.
 
 - `create_invite`, `invite_preview`, `accept_invite`, `leave_pairing` and `leave_item` are called directly and need the network. The screen says so when there is none; they never go through the outbox.
-- Before `accept_invite` for Together, the app creates its own copy, runs a sync round until the copy's outbox rows are acknowledged, then calls `accept_invite(token, copy_id)` (as the server expects, `supabase/README.md`).
+- Before `accept_invite` for Together, the app creates its own copy, runs a sync round until the copy's outbox rows are acknowledged, then calls `accept_invite(token, copy_id)` (as the server expects, `supabase/README.md`). The copy is remembered with the invite, so trying again after a failure never makes a second one.
+- `create_invite` needs the item on the server, so the app runs a sync round until nothing of the item is unsent first. Every call goes after a sync round, which also refreshes the session under the lease (9.9); in one isolate these rounds and the scheduler's never overlap (`SyncScheduler.roundNow`). After a call, a round pulls what it changed.
+- A **pair's goal** is `pairings.goal = {"perMonth": n}`: sessions between the two in a calendar month (SO8). A session is a day on which one of them did their copy (an effective completion), counted once per person per day. The pace compares the total with an even spread over the month: ahead or behind by a whole session or more. A pair without a readable goal still shows each person's count.
+- In the app (`app/lib/social/`): `SocialModel` reads the received tables (`TendDataStore.loadSocial`, domain `SocialData`, `togetherView`, `lately`) and makes the calls through `SocialServer` (Supabase, or none in a build without a server). Invites opened and not answered yet are kept on the phone with the copy made for each, and the People tab's dot is new activity since it was last looked at. `FakeSocial` plays the server and the other person, for tests and for Chrome, where it opens with an invite from Sam to look at.
 
 ## 10. Export and import
 

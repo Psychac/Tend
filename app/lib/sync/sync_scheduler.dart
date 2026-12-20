@@ -46,7 +46,7 @@ class SyncScheduler {
   final void Function(String line)? trace;
 
   bool _foreground = false;
-  bool _running = false;
+  Completer<SyncResult>? _current;
   bool _again = false;
   bool _writeWaiting = false;
   bool _otherHeldLease = false;
@@ -84,6 +84,20 @@ class SyncScheduler {
     }
   }
 
+  /// A round for a call that needs one now, such as an invite (9.10): it
+  /// waits for a round under way, so two never run at once in this isolate,
+  /// then runs its own and returns what it did.
+  Future<SyncResult> roundNow(String why) async {
+    for (var c = _current; c != null; c = _current) {
+      await c.future;
+    }
+    _write?.cancel();
+    _write = null;
+    _retry?.cancel();
+    _retry = null;
+    return _round(why);
+  }
+
   /// The phone has a network again.
   void online() => _now('network back');
 
@@ -115,24 +129,30 @@ class SyncScheduler {
     _write = null;
     _retry?.cancel();
     _retry = null;
-    if (_running) {
+    if (_current != null) {
       _again = true;
       return;
     }
     unawaited(_round(why));
   }
 
-  Future<void> _round(String why) async {
-    _running = true;
+  Future<SyncResult> _round(String why) async {
+    final current = _current = Completer<SyncResult>();
     _writeWaiting = false;
     trace?.call('round: $why');
-    SyncResult result;
+    final SyncResult result;
     try {
       result = await sync();
-    } finally {
-      _running = false;
+    } catch (e, st) {
+      // The engine never throws; if it did, waiters hear of it too.
+      _current = null;
+      current.future.ignore();
+      current.completeError(e, st);
+      rethrow;
     }
-    if (_disposed) return;
+    _current = null;
+    current.complete(result);
+    if (_disposed) return result;
     if (_foreground) _startBackstop();
     final s = result.status;
     trace?.call(
@@ -155,5 +175,6 @@ class SyncScheduler {
       _again = false;
       _now('asked during the round');
     }
+    return result;
   }
 }

@@ -21,6 +21,7 @@ export 'src/reminder.dart';
 export 'src/schedule.dart';
 export 'src/sentence.dart';
 export 'src/settings.dart';
+export 'src/social.dart';
 export 'src/slots.dart';
 export 'src/time.dart';
 export 'src/track.dart';

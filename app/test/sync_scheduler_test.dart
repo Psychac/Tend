@@ -223,6 +223,30 @@ void main() {
     });
   });
 
+  test('TX84 a round asked for now waits for the one under way', () {
+    fakeAsync((async) {
+      final r = Rig(async, roundTakes: const Duration(seconds: 4));
+      r.script.addAll([
+        _ok,
+        const SyncResult(SyncStatus(SyncState.upToDate), pushed: 2),
+      ]);
+      r.scheduler.start();
+      r.wait(1);
+      SyncResult? got;
+      r.scheduler.roundNow('invite').then((x) => got = x);
+      r.wait(2);
+      expect(r.rounds, [0]); // not alongside the first
+      r.wait(2);
+      expect(r.rounds, [0, 4]);
+      expect(got, isNull);
+      r.wait(4);
+      expect(got?.pushed, 2); // its own round's result
+      r.wait(30);
+      expect(r.rounds, [0, 4]);
+      r.scheduler.dispose();
+    });
+  });
+
   test('a disposed scheduler runs nothing more', () {
     fakeAsync((async) {
       final r = Rig(async)..scheduler.start();

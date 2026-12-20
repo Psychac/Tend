@@ -1,0 +1,335 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tend_domain/tend_domain.dart' hide lately;
+import 'package:tend_domain/tend_domain.dart' as domain show lately;
+
+import '../state/controller.dart';
+import 'social_server.dart';
+
+/// What the social model needs from sync (tech spec 9.6, 9.10).
+abstract class SocialSync {
+  /// The signed-in account, or null.
+  Future<String?> account();
+
+  /// One sync round: it uploads what is waiting, pulls, and refreshes the
+  /// session under the lease (9.9), so a call right after it is signed in.
+  Future<void> round();
+
+  /// Whether nothing of [itemId] is waiting to be uploaded.
+  Future<bool> uploaded(String itemId);
+}
+
+/// The received tables, read (tech spec 9.2).
+abstract class SocialSource {
+  Future<SocialData> load();
+}
+
+/// What the social model keeps on the phone between starts: invites opened
+/// and not answered yet (with the copy made for one, if any), and when the
+/// People tab was last looked at.
+abstract class SocialPrefs {
+  Future<Map<String, String?>> invites();
+  Future<void> setInvites(Map<String, String?> invites);
+  Future<DateTime?> seenAt();
+  Future<void> setSeenAt(DateTime at);
+}
+
+class MemorySocialPrefs implements SocialPrefs {
+  Map<String, String?> saved = {};
+  DateTime? seen;
+
+  @override
+  Future<Map<String, String?>> invites() async => {...saved};
+  @override
+  Future<void> setInvites(Map<String, String?> invites) async =>
+      saved = {...invites};
+  @override
+  Future<DateTime?> seenAt() async => seen;
+  @override
+  Future<void> setSeenAt(DateTime at) async => seen = at;
+}
+
+class SharedPrefsSocialPrefs implements SocialPrefs {
+  const SharedPrefsSocialPrefs();
+  static const _invites = 'tend.invites_waiting';
+  static const _seen = 'tend.people_seen_at';
+
+  @override
+  Future<Map<String, String?>> invites() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_invites);
+    if (raw == null) return {};
+    return (jsonDecode(raw) as Map).cast<String, String?>();
+  }
+
+  @override
+  Future<void> setInvites(Map<String, String?> invites) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _invites,
+        jsonEncode(invites),
+      );
+
+  @override
+  Future<DateTime?> seenAt() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_seen);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  @override
+  Future<void> setSeenAt(DateTime at) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _seen,
+        at.toUtc().toIso8601String(),
+      );
+}
+
+/// The invite token in [text]: a pasted code, or a link that carries it
+/// (`.../i/<token>`, or `?invite=<token>`). Null if there is none.
+String? parseInviteToken(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return null;
+  final valid = RegExp(r'^[A-Za-z0-9_-]{6,}$');
+  if (valid.hasMatch(t)) return t;
+  final uri = Uri.tryParse(t);
+  if (uri == null) return null;
+  final fromQuery =
+      uri.queryParameters['invite'] ?? uri.queryParameters['token'];
+  if (fromQuery != null && valid.hasMatch(fromQuery)) return fromQuery;
+  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (segments.isNotEmpty && valid.hasMatch(segments.last)) {
+    return segments.last;
+  }
+  return null;
+}
+
+/// An invite opened and not answered yet (UX 3.9: People tab).
+class WaitingInvite {
+  const WaitingInvite(this.token, this.preview);
+  final String token;
+  final InvitePreview preview;
+}
+
+/// The social side of the app (domain 12, tech spec 9.10, UX 3.9): what the
+/// People tab, the Together item and the invite screens read, and what they
+/// do. Rows come from [source], calls go to [server], and every call that
+/// needs the person's item on the server first runs a sync round.
+class SocialModel extends ChangeNotifier {
+  SocialModel({
+    required this.controller,
+    required this.source,
+    required this.server,
+    required this.sync,
+    required this.prefs,
+    this.uploadTries = 4,
+    this.retryWait = const Duration(seconds: 2),
+  });
+
+  final TendController controller;
+  final SocialSource source;
+  final SocialServer server;
+  final SocialSync sync;
+  final SocialPrefs prefs;
+
+  /// Rounds to try before saying an item could not be uploaded (offline),
+  /// and the wait between them (another isolate may hold the lease).
+  final int uploadTries;
+  final Duration retryWait;
+
+  SocialData _data = SocialData.empty;
+  String? _account;
+  final _waiting = <String, InvitePreview>{};
+  DateTime? _seenAt;
+
+  SocialData get data => _data;
+
+  /// The signed-in account, or null: sharing needs one (UX 3.9 step 3).
+  String? get account => _account;
+  bool get signedIn => _account != null;
+
+  /// The person as the received rows name them.
+  String get me => _account ?? controller.userId;
+
+  /// Reads the received rows again: at start and after a pull.
+  Future<void> load() async {
+    _account = await sync.account();
+    _data = await source.load();
+    _seenAt ??= await prefs.seenAt();
+    notifyListeners();
+  }
+
+  /// Reads the invites opened earlier again, dropping any that closed.
+  /// Needs the network; without it, the ones known stay.
+  Future<void> loadWaiting() async {
+    final saved = await prefs.invites();
+    for (final token in [...saved.keys]) {
+      try {
+        final p = await server.invitePreview(token);
+        if (p.canJoin) {
+          _waiting[token] = p;
+        } else {
+          _waiting.remove(token);
+          saved.remove(token);
+        }
+      } on SocialError {
+        // Offline: keep it, and look again later.
+      }
+    }
+    await prefs.setInvites(saved);
+    notifyListeners();
+  }
+
+  // ---- What the screens read ----------------------------------------------
+
+  /// [item] as a Together item, or null (SO7).
+  TogetherView? together(Item item) => togetherView(
+    me: me,
+    item: item,
+    entries: controller.data.entries,
+    social: _data,
+    today: controller.today,
+  );
+
+  /// Every Together item, for the People tab and Today's tiles.
+  List<TogetherView> get togetherItems => [
+    for (final i in controller.items) ?together(i),
+  ];
+
+  List<LatelyLine> get lately =>
+      domain.lately(social: _data, myItems: controller.items);
+
+  List<Person> get people => _data.peopleOf(me);
+
+  List<WaitingInvite> get waiting => [
+    for (final MapEntry(:key, :value) in _waiting.entries)
+      WaitingInvite(key, value),
+  ];
+
+  /// Whether the People tab has something new: an invite waiting, or someone
+  /// did something since the tab was last looked at.
+  bool get hasNew {
+    if (_waiting.isNotEmpty) return true;
+    final newest = lately.firstOrNull?.recordedAt;
+    return newest != null && (_seenAt == null || newest.isAfter(_seenAt!));
+  }
+
+  /// The People tab was looked at.
+  Future<void> markSeen() async {
+    _seenAt = controller.now;
+    await prefs.setSeenAt(_seenAt!);
+    notifyListeners();
+  }
+
+  // ---- What the screens do ------------------------------------------------
+
+  /// An invite for [item] (UX 3.9, Add someone step 4). Uploads the item
+  /// first, since the server only invites to items it has. Returns the
+  /// token for the link.
+  Future<String> invite(
+    Item item, {
+    InviteKind kind = InviteKind.together,
+    PairGoal? goal,
+  }) async {
+    _requireAccount();
+    await _upload(item.id);
+    final token = await server.createInvite(item.id, kind, goal: goal);
+    await _refresh();
+    return token;
+  }
+
+  /// Looks at the invite in [text] (a code or a link) and, while it is
+  /// open, keeps it among the waiting ones.
+  Future<(String, InvitePreview)> open(String text) async {
+    final token = parseInviteToken(text);
+    if (token == null) return ('', InvitePreview.unknown);
+    final p = await server.invitePreview(token);
+    if (p.canJoin) {
+      _waiting[token] = p;
+      final saved = await prefs.invites();
+      saved.putIfAbsent(token, () => null);
+      await prefs.setInvites(saved);
+      notifyListeners();
+    }
+    return (token, p);
+  }
+
+  /// Not now: the invite goes, and the other person is told nothing.
+  Future<void> notNow(String token) async {
+    _waiting.remove(token);
+    final saved = await prefs.invites()
+      ..remove(token);
+    await prefs.setInvites(saved);
+    notifyListeners();
+  }
+
+  /// Joins through [token] (tech spec 9.10). For Together it makes the
+  /// person's own copy, uploads it, then joins with it; the copy is kept
+  /// for the invite, so trying again never makes a second one. Returns the
+  /// copy's id (Together), or null (Shared).
+  Future<String?> join(String token) async {
+    _requireAccount();
+    final p = _waiting[token] ?? await server.invitePreview(token);
+    if (!p.canJoin) throw const SocialError(SocialFailure.inviteClosed);
+
+    String? copyId;
+    if (p.kind == InviteKind.together) {
+      final saved = await prefs.invites();
+      copyId = saved[token];
+      if (copyId == null || controller.itemById(copyId) == null) {
+        final copy = await controller.addItem(
+          name: p.itemName!,
+          schedule: p.schedule!,
+          tracks: p.tracks,
+          presetId: p.presetId,
+          colour: p.colour,
+          icon: p.icon,
+        );
+        if (copy == null) {
+          throw const SocialError(SocialFailure.refused, 'copy refused');
+        }
+        copyId = copy.id;
+        saved[token] = copyId;
+        await prefs.setInvites(saved);
+      }
+      await _upload(copyId);
+    }
+    await server.acceptInvite(token, copyItemId: copyId);
+    _waiting.remove(token);
+    final saved = await prefs.invites()
+      ..remove(token);
+    await prefs.setInvites(saved);
+    await _refresh();
+    return copyId;
+  }
+
+  /// Leaves a Together pair quietly (SO2, SO10): both copies become the
+  /// person's own again, with their history.
+  Future<void> leave(TogetherView view) async {
+    _requireAccount();
+    await sync.round(); // a fresh session, under the lease (9.9)
+    await server.leavePairing(view.pairing.id);
+    await _refresh();
+  }
+
+  void _requireAccount() {
+    if (!signedIn) throw const SocialError(SocialFailure.signedOut);
+  }
+
+  /// Runs rounds until nothing of [itemId] waits to be uploaded.
+  Future<void> _upload(String itemId) async {
+    for (var i = 0; i < uploadTries; i++) {
+      if (i > 0) await Future<void>.delayed(retryWait);
+      await sync.round();
+      if (await sync.uploaded(itemId)) return;
+    }
+    throw const SocialError(SocialFailure.offline, 'item not uploaded');
+  }
+
+  /// After a call: pull what it changed, and read it.
+  Future<void> _refresh() async {
+    await sync.round();
+    await controller.load();
+    await load();
+  }
+}

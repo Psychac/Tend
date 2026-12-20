@@ -29,15 +29,12 @@ SO3   v0.2 and v0.3: accounts, sync and sharing
 SO4   v0.2 and v0.3: accounts, sync and sharing
 SO5   v0.2 and v0.3: accounts, sync and sharing
 SO6   v0.2 and v0.3: accounts, sync and sharing
-SO7   v0.2 and v0.3: accounts, sync and sharing
-SO8   v0.2 and v0.3: accounts, sync and sharing
 SO9   v0.2 and v0.3: accounts, sync and sharing
 SC1   v0.2 and v0.3: accounts, sync and sharing
 SY2   v0.2 and v0.3: accounts, sync and sharing
 SY4   v0.2 and v0.3: accounts, sync and sharing
 SY5   v0.2 and v0.3: accounts, sync and sharing
 SY6   v0.2 and v0.3: accounts, sync and sharing
-PV2   v0.2 and v0.3: accounts, sync and sharing
 PV3   v0.2 and v0.3: accounts, sync and sharing
 
 # Caches, not built

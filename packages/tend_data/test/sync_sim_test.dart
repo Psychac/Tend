@@ -621,6 +621,47 @@ void main() {
     });
   }
 
+  test('SO7 SO8 a pairing reaches both phones as a Together item', () async {
+    final w = World();
+    final a = await w.phone('u1');
+    final b = await w.phone('u2');
+    w.server.setProfile('u1', 'Asha');
+    w.server.setProfile('u2', 'Sam');
+    await a.create('t1');
+    await b.create('tb1');
+    await w.settle();
+    final token = w.server.createInvite(
+      'u1',
+      't1',
+      'together',
+      goal: const PairGoal(20).toJson(),
+    );
+    w.server.acceptInvite('u2', token, itemId: 'tb1');
+    await a.done('t1', day: '2026-11-15');
+    await b.done('tb1', day: '2026-11-15');
+    await b.done('tb1', day: '2026-11-16');
+    await w.settle();
+
+    Future<TogetherView> viewOn(SimPhone p, String itemId) async {
+      final data = await p.store.load();
+      return togetherView(
+        me: p.uid,
+        item: data.items.singleWhere((i) => i.id == itemId),
+        entries: data.entries,
+        social: await p.store.loadSocial(),
+        today: d('2026-11-16'),
+      )!;
+    }
+
+    final mine = await viewOn(a, 't1');
+    expect(mine.partnerName, 'Sam');
+    expect(mine.partnerItem?.id, 'tb1');
+    expect((mine.mine, mine.theirs, mine.goal?.perMonth), (1, 2, 20));
+    final theirs = await viewOn(b, 'tb1');
+    expect(theirs.partnerName, 'Asha');
+    expect((theirs.mine, theirs.theirs), (2, 1));
+  });
+
   // ---- Random runs ----------------------------------------------------
 
   // TEND_SIM_RUNS=500 dart test test/sync_sim_test.dart for a longer hunt.
