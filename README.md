@@ -46,5 +46,16 @@ cd app && flutter run -d web-server --web-port 8080   # then open http://localho
 ```
 
 Use `-d web-server` rather than `-d chrome` if your browser policy blocks Flutter's debugging launch.
+
+**Server (from v0.2).** Without an env file the app is solo only, as before. To sign in and sync, copy
+`app/env/example.json` to `app/env/dev.json` (or `prod.json`), fill in the Supabase project address and its
+anon (publishable) key, and pass it to every run and build:
+
+```bash
+cd app && flutter run --dart-define-from-file=env/dev.json
+```
+
+Files in `app/env/` other than the example are ignored by git. Never put the service-role (secret) key in
+one: the app refuses to start with it (tech spec TX56).
 Android-only parts (notifications, file storage, the widget) need the Android SDK and are tracked in
 `docs/tend-delivery.md`.

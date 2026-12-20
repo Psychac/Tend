@@ -4,3 +4,7 @@
 *.log
 coverage
 node_modules/
+
+# Tend env files (TX56): real addresses and keys stay on this computer.
+app/env/*.json
+!app/env/example.json

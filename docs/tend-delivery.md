@@ -372,7 +372,7 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 14 | `TendConfig` with the dev and prod Supabase address and anon key from an env file (TX63) | Here | Read at startup; nothing in the repo | Not started |
+| 14 | `TendConfig` with the dev and prod Supabase address and anon key from an env file (TX63) | Here | Read at startup; nothing in the repo | Done 20 Dec: `app/lib/state/config.dart`, read first in `main`. `app/env/example.json` shows the shape; real files are ignored by git. No env file means no server (solo only). It refuses half a config, a non-project or plain-http address (http only for this computer, never prod), and either kind of secret key. 9 tests; checked that a real `--dart-define-from-file` reaches it |
 | 15 | `SupabaseSyncServer` (the two calls, SQLSTATE to transient or permanent) and sign-in by email code with the session in secure storage, refreshed only under the lease (9.9) | Here, then Home PC | Signs in on a phone; a round runs | Not started |
 | 16 | Local-to-account move (TX49) and one phone, one account (TX86) | Here | Harness tests: no duplicates, second phone pulls, other account refused | Not started |
 | 17 | Sync triggers (9.6): start, resume, after writes, network back, while open, the WorkManager task | Here, then Home PC | Seen in the trace log on a phone | Not started |

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'state/config.dart';
 import 'state/controller.dart';
 import 'state/device_settings.dart';
 import 'state/files.dart';
@@ -21,6 +22,10 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Read first: a build with a bad env file fails here, not at the first
+  // sync (TX63). Without one, the app is solo only.
+  final config = TendConfig.fromEnvironment();
+  debugPrint('Tend: $config');
   // The browser has no file storage for SQLite; it keeps the data in
   // preferences, which is enough to look at the screens.
   final TendStore store = kIsWeb ? PrefsStore() : await SqliteStore.open();

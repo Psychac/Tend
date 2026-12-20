@@ -1,0 +1,5 @@
+{
+  "TEND_ENV": "dev",
+  "TEND_SUPABASE_URL": "https://your-project-ref.supabase.co",
+  "TEND_SUPABASE_ANON_KEY": "your-anon-or-publishable-key"
+}
