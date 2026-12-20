@@ -39,20 +39,23 @@ extension Acts on SimPhone {
     await store.save(change(b), base: b);
   }
 
-  Future<void> create(String itemId) => edit(
-    (b) => TendBackup(
-      categories: b.categories,
-      tags: b.tags,
-      items: [...b.items, simItem(itemId, uid)],
-      versions: [...b.versions, simVersion(itemId, uid)],
-      events: b.events,
-      entries: b.entries,
-      pauses: b.pauses,
-      overrides: b.overrides,
-      reminders: b.reminders,
-      settings: b.settings,
-    ),
-  );
+  Future<void> create(String itemId) async {
+    final uid = await me();
+    await edit(
+      (b) => TendBackup(
+        categories: b.categories,
+        tags: b.tags,
+        items: [...b.items, simItem(itemId, uid)],
+        versions: [...b.versions, simVersion(itemId, uid)],
+        events: b.events,
+        entries: b.entries,
+        pauses: b.pauses,
+        overrides: b.overrides,
+        reminders: b.reminders,
+        settings: b.settings,
+      ),
+    );
+  }
 
   Future<void> rename(String itemId, {String? name, String? notes}) => edit(
     (b) => _with(
@@ -77,6 +80,7 @@ extension Acts on SimPhone {
     bool shared = true,
     DateTime? recordedAt,
   }) async {
+    final uid = await me();
     final e = Entry(
       id: nid(),
       userId: uid,
@@ -95,6 +99,7 @@ extension Acts on SimPhone {
   }
 
   Future<Entry> undo(Entry target) async {
+    final uid = await me();
     final e = Entry(
       id: nid(),
       userId: uid,
@@ -523,14 +528,98 @@ void main() {
         expect(await s.a2.ids('tags'), ['tag2']);
         expect(await s.a2.item('i1'), isNull);
       });
+
+      // ---- Signing in (9.9, TX49, TX86) --------------------------------
+
+      /// Syncs [phones] a few times under the faults, then settles.
+      Future<void> syncSome(World w, List<SimPhone> phones) async {
+        for (var i = 0; i < 4; i++) {
+          for (final p in phones) {
+            w.advance(const Duration(seconds: 3));
+            await p.sync();
+            if (w.chance(0.3)) w.commitOneHeld();
+          }
+        }
+        await w.settle();
+        await expectConverged(w);
+      }
+
+      test('a phone used alone signs in and uploads everything, with no '
+          'duplicates (TX49)', () async {
+        final w = World(seed: seed, pageSize: 7);
+        final p = await w.phone('u1', signedIn: false);
+        for (final id in ['i1', 'i2']) {
+          await p.create(id);
+        }
+        final e = await p.done('i1', day: '2026-11-14');
+        await p.undo(e);
+        await p.done('i1', day: '2026-11-15');
+        await p.done('i2');
+        await p.setTags([const Tag(id: 'tg', name: 'x', createdBy: localUser)]);
+        await w.settle(); // signed out: nothing goes anywhere (TX70)
+        expect(await p.store.outbox(), isEmpty);
+        final before = await p.snapshot();
+
+        w.faults = faults;
+        expect(await p.signIn(), AccountMove.moved);
+        await syncSome(w, [p]);
+
+        // A new phone of the account pulls exactly what this one had, once
+        // each, now the account's.
+        final fresh = await w.phone('u1');
+        await w.settle();
+        for (final table in ['items', 'item_versions', 'entries', 'tags']) {
+          expect(await fresh.ids(table), [
+            for (final r in before[table]!) r['id'] as String,
+          ], reason: table);
+        }
+        for (final r in await fresh.rows('entries')) {
+          expect(r['user_id'], 'u1');
+        }
+        expect(await fresh.ids('entries'), hasLength(4));
+      });
+
+      test('a second phone signing in to an account with data pulls it and '
+          'adds its own (TX49)', () async {
+        final w = World(seed: seed, pageSize: 7);
+        final a1 = await w.phone('u1');
+        await a1.create('i1');
+        await a1.done('i1');
+        await w.settle();
+        final a2 = await w.phone('u1', signedIn: false);
+        await a2.create('i2');
+        final mine = await a2.done('i2');
+        w.faults = faults;
+
+        expect(await a2.signIn(), AccountMove.moved);
+        await syncSome(w, [a1, a2]);
+
+        for (final p in [a1, a2]) {
+          expect(await p.ids('items'), ['i1', 'i2']);
+          expect(await p.ids('entries'), hasLength(2));
+          expect(await p.ids('entries'), contains(mine.id));
+        }
+      });
+
+      test('signing in again to the same account carries on (TX86)', () async {
+        final w = World(seed: seed, pageSize: 7);
+        final p = await w.phone('u1');
+        await p.create('i1');
+        await w.settle();
+        w.faults = faults;
+        p.net.partitioned = true; // changes made while away
+        final e = await p.done('i1');
+        await p.sync();
+
+        expect(await p.signIn(), AccountMove.alreadyThis);
+        p.net.partitioned = false;
+        await syncSome(w, [p]);
+        final fresh = await w.phone('u1');
+        await w.settle();
+        expect(await fresh.ids('entries'), [e.id]);
+      });
     });
   }
-
-  test(
-    'the local-to-account move rewrites ids with no duplicates (TX49)',
-    () {},
-    skip: 'with the move itself, delivery step 16',
-  );
 
   // ---- Random runs ----------------------------------------------------
 

@@ -32,6 +32,15 @@ enum OutboxState {
 /// changes are recorded in the outbox (TX70).
 const accountIdKey = 'account_id';
 
+/// What signing in did to this phone's data (9.9, TX49, TX86).
+enum AccountMove {
+  /// The data became the account's and is queued to upload.
+  moved,
+
+  /// The phone already held this account's data; sync carries on.
+  alreadyThis,
+}
+
 /// One unsent change (tech spec 9.2, TX46, TX47).
 class OutboxChange {
   const OutboxChange({

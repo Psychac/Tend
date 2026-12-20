@@ -53,6 +53,9 @@ class Killed implements Exception {
   String toString() => 'Killed';
 }
 
+/// The person on a phone that has not signed in yet (as the app writes).
+const localUser = 'local';
+
 /// The world: one server, the clock, the network, the phones.
 class World {
   World({int seed = 1, this.faults = Faults.none, this.pageSize = 1000})
@@ -75,8 +78,15 @@ class World {
 
   bool chance(double p) => p > 0 && random.nextDouble() < p;
 
-  Future<SimPhone> phone(String uid) async {
-    final p = await SimPhone._open(this, uid, 'phone${++_names}');
+  /// A phone of [uid]; with [signedIn] false, one used alone until it
+  /// signs in with [SimPhone.signIn] (9.9).
+  Future<SimPhone> phone(String uid, {bool signedIn = true}) async {
+    final p = await SimPhone._open(
+      this,
+      uid,
+      'phone${++_names}',
+      signedIn: signedIn,
+    );
     phones.add(p);
     return p;
   }
@@ -246,18 +256,23 @@ class _KillableRunner implements SqlRunner {
   }
 }
 
-/// One phone signed in as [uid]: its database, store, network and engine.
+/// One phone of the account [uid]: its database, store, network and engine.
 /// The store writes as the person does; the engine syncs, and dies when the
 /// phone is killed.
 class SimPhone {
   SimPhone._(this.world, this.uid, this.name, this.db, this.store)
     : net = SimNet(world, uid);
 
-  static Future<SimPhone> _open(World world, String uid, String name) async {
+  static Future<SimPhone> _open(
+    World world,
+    String uid,
+    String name, {
+    bool signedIn = true,
+  }) async {
     final db = SqliteTestDatabase();
     final store = TendDataStore(db, newId: nid, clock: () => world.now);
     await store.open();
-    await store.setLocalState(accountIdKey, uid);
+    if (signedIn) await store.setLocalState(accountIdKey, uid);
     final p = SimPhone._(world, uid, name, db, store);
     p._start();
     return p;
@@ -282,6 +297,13 @@ class SimPhone {
       clock: () => world.now,
     );
   }
+
+  /// The person as this phone writes them: the account once signed in,
+  /// `local` before (9.9).
+  Future<String> me() async => await store.account() ?? localUser;
+
+  /// Signs in to [uid]: the local-to-account move (TX49).
+  Future<AccountMove> signIn() => store.moveToAccount(uid);
 
   /// A sync round. A killed phone restarts, as the app would on its next
   /// launch; its old lease runs out first (TX84).

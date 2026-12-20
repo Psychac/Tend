@@ -366,7 +366,7 @@ local tables <── apply page ── pull(cursor) <──┘
 - [TX48] **Sync status** (off, offline, syncing, up to date, needs attention) is a value the UI can show. Solo use never depends on it.
 - [TX68] **Downloads.** `pull(cursor)` returns every row the person may read that changed since `cursor`, and every removal they must apply, in pages. The phone applies each page in one transaction and saves the next cursor in that same transaction, so a crash mid-pull repeats a page and never skips one.
 - [TX69] **Unsent local changes win.** A pulled row never overwrites a local row that has an unsent outbox change. Once the change is acknowledged, the next pull brings the server's copy, which replaces the local one. That copy can differ, for example a pause end the server kept earlier (L4) or an item mode set by `create_invite`.
-- [TX70] **Sync runs only when signed in.** While signed out, no outbox rows are written. Signing in starts sync with an upload of everything (TX49).
+- [TX70] **Sync runs only when signed in.** Before a phone's first sign-in no outbox rows are written. Signing in starts sync with an upload of everything (TX49). Once signed in, the phone keeps its account through a sign-out (TX86), and keeps recording changes in the outbox, which go up when the person signs back in.
 
 ### 9.2 Local tables for sync
 
@@ -480,10 +480,12 @@ The rules are domain spec 12.4, tested as in section 12.
 - **The move, step by step** (one local transaction from step 3 on):
   1. Verify the code; Supabase returns the session.
   2. Create or update `profiles` (display name) through the API.
-  3. Rewrite `user_id` and `created_by` on every local row, and `settings` ids (`<user_id>:<key>`), to the account id. Set `local_state.account_id`.
-  4. Write one outbox `put` for every synced row, parents first: categories, tags, items, item tags, versions, events, overrides, pauses, reminders, settings, then entries by `recorded_at` with every `void` after the entry it names.
+  3. Rewrite `user_id` and `created_by` on every local row, and `settings` ids (`<user_id>:<key>`), to the account id; should two rows of one setting result (a restored backup), the newest stays. Drop `period_cache` (TX13). Set `local_state.account_id`.
+  4. Write one outbox `put` for every synced row, as one local transaction (sent in parts of 500, TX46), parents first: categories, tags, items, item tags, versions, events, overrides, pauses, reminders, settings, then entries by `recorded_at` with every entry after the entry it voids or supersedes.
   5. Start a sync round (9.6).
-- [TX86] **One phone, one account.** Signing out stops sync and keeps the data and any unsent changes; signing back in to the same account carries on. Signing in to a **different** account while the phone holds another account's data is refused, with a way out: export, then erase this phone's data. Two accounts are never merged.
+
+  Steps 3 and 4 are `TendDataStore.moveToAccount`; it answers `moved`, or `alreadyThis` (and changes nothing) when the phone already holds this account. From the move on, the app writes as the account id, not `local`.
+- [TX86] **One phone, one account.** Signing out stops sync and keeps the data and any unsent changes; signing back in to the same account carries on. Signing in to a **different** account while the phone holds another account's data is refused (`moveToAccount` throws `TX86` and writes nothing), with a way out: export, then erase this phone's data (`TendDataStore.erase`, which keeps only the device id and data version; unsent changes are lost, so the app asks first). Two accounts are never merged.
 - Auth tokens live in secure storage, never in the database or logs. The app uses the pure-Dart `supabase` client with automatic refresh turned off, and keeps the session itself as one JSON value in `flutter_secure_storage` (`Account`, `app/lib/sync/account.dart`). Background isolates read the same session; only the holder of the sync lease (TX84) refreshes it, so two isolates never spend the same refresh token: the engine's `beforeRound` hook runs `Account.ready()` inside the lease, which refreshes a session ending within 5 minutes and keeps the new one before the round starts. A failure there is the round's failure (offline, retried as TX85). A refresh the server refuses (the session was ended elsewhere) forgets the kept session, so the person is asked to sign in again; no network keeps it for next time.
 
 ### 9.10 Invites and other server calls (Assumed)
