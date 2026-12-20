@@ -415,6 +415,44 @@ void main() {
     });
   });
 
+  group('before a round (9.9)', () {
+    test('runs holding the lease, before anything is sent', () async {
+      final a = await Phone.signIn(server, 'u1');
+      await a.store.save(base());
+      String? lease;
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'main',
+        clock: () => t0,
+        beforeRound: () async {
+          lease = await readLocalState(a.db, SyncEngine.leaseKey);
+          expect(a.server.pushes, isEmpty);
+        },
+      );
+      expect((await engine.sync()).pushed, 1);
+      expect(lease, contains('"owner":"main"'));
+    });
+
+    test('a failure there ends the call as a failed round', () async {
+      final a = await Phone.signIn(server, 'u1');
+      await a.store.save(base());
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'main',
+        clock: () => t0,
+        beforeRound: () async =>
+            throw const SyncError.transient('session could not be refreshed'),
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.offline);
+      expect(result.retryAfter, const Duration(seconds: 2));
+      expect(a.server.pushes, isEmpty);
+      expect(await readLocalState(a.db, SyncEngine.leaseKey), isNull);
+    });
+  });
+
   group('the lease (TX84)', () {
     test(
       'another isolate\'s live lease: skip and ask it to run again',

@@ -92,6 +92,7 @@ class SyncEngine {
     DateTime Function()? clock,
     this.maxPushSize = 500,
     this.leaseFor = const Duration(seconds: 60),
+    this.beforeRound,
   }) : _clock = clock ?? DateTime.now;
 
   final TendDatabase db;
@@ -104,6 +105,12 @@ class SyncEngine {
   /// The most changes one push carries (TX73).
   final int maxPushSize;
   final Duration leaseFor;
+
+  /// Runs once per call to [sync], holding the lease, before anything is
+  /// sent: where the app loads and refreshes the session, so only one
+  /// isolate ever spends a refresh token (9.9). A [SyncError] it throws ends
+  /// the call as a failed round.
+  final Future<void> Function()? beforeRound;
 
   static const cursorKey = 'sync_cursor';
   static const leaseKey = 'sync_lease';
@@ -153,7 +160,12 @@ class SyncEngine {
     SyncError? failure;
     String? brokenPull;
     try {
-      for (var round = 0; round < 5; round++) {
+      try {
+        await beforeRound?.call();
+      } on SyncError catch (e) {
+        failure = e;
+      }
+      for (var round = 0; failure == null && round < 5; round++) {
         _report(await _counted(SyncState.syncing));
         try {
           try {
