@@ -53,6 +53,7 @@ dependencies:
   supabase: ^2.16.6
   flutter_secure_storage: ^11.2.0
   http: ^1.6.0
+  connectivity_plus: ^7.3.1
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +65,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  fake_async: ^1.3.3
 
 # Test runs on Windows use the SQLite that ships with Windows (winsqlite3.dll),
 # so `flutter test` needs no download (the office network blocks Dart's own).

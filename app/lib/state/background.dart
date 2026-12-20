@@ -34,6 +34,7 @@ Future<void> runInBackground(
       final controller = TendController(
         store: store,
         timezone: await deviceTimezone(),
+        userId: await store.account() ?? TendController.localUser,
       );
       await controller.load();
       trace('loaded ${controller.items.length} items');

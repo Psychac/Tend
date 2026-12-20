@@ -13,6 +13,7 @@ import 'state/store.dart';
 import 'state/top_up.dart';
 import 'state/today_widget.dart';
 import 'state/zones.dart';
+import 'sync/app_sync.dart';
 import 'ui/item_detail_screen.dart';
 import 'ui/reminder_checklist.dart';
 import 'ui/reminder_prompt.dart';
@@ -28,10 +29,14 @@ Future<void> main() async {
   debugPrint('Tend: $config');
   // The browser has no file storage for SQLite; it keeps the data in
   // preferences, which is enough to look at the screens.
-  final TendStore store = kIsWeb ? PrefsStore() : await SqliteStore.open();
+  final sqlite = kIsWeb ? null : await SqliteStore.open();
+  // Writes start a sync round (9.6).
+  final store = WriteWatchingStore(sqlite ?? PrefsStore());
   final controller = TendController(
     store: store,
     timezone: await deviceTimezone(),
+    // Signed in, the person is the account; before, `local` (9.9).
+    userId: await sqlite?.account() ?? TendController.localUser,
   );
   // Paint first; Today shows a skeleton if reading storage takes a moment.
   runApp(
@@ -43,6 +48,14 @@ Future<void> main() async {
   );
   await controller.load();
   controller.startClock();
+  if (sqlite != null) {
+    AppSync.start(
+      config: config,
+      store: sqlite,
+      watched: store,
+      reload: controller.load,
+    );
+  }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     await _startReminders(controller);
   }

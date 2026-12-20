@@ -8,8 +8,8 @@ import 'store.dart';
 
 /// Tend's data in the phone's local SQLite database (`sqlite_async`),
 /// through [TendDataStore], which brings the tables up to date (TX21) and
-/// enforces the storage rules (TX12, TX17, TX23, TX31). Local only until sync
-/// lands (tech spec section 9).
+/// enforces the storage rules (TX12, TX17, TX23, TX31). Once signed in, its
+/// changes are queued for sync (tech spec section 9).
 class SqliteStore implements TendStore {
   SqliteStore._(this.database, this._store);
 
@@ -50,6 +50,14 @@ class SqliteStore implements TendStore {
     Iterable<ScheduledNotification> add = const [],
     Iterable<ScheduledNotification> remove = const [],
   }) => _store.recordScheduled(add: add, remove: remove);
+
+  /// The account this phone's data is, or null before the first sign-in
+  /// (9.9): the person the app writes as.
+  Future<String?> account() => _store.account();
+
+  /// Makes this phone's data [accountId]'s on signing in (TX49, TX86).
+  Future<AccountMove> moveToAccount(String accountId) =>
+      _store.moveToAccount(accountId);
 
   /// Closes the database. A background isolate does this when it is done, so
   /// the file is free for the app and the write-ahead log is folded in.

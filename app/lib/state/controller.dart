@@ -23,7 +23,7 @@ class TendController extends ChangeNotifier {
     required this.store,
     required this._timezone,
     DateTime Function()? clock,
-    this.userId = 'local',
+    this.userId = localUser,
     this.zones = const DeviceZones(),
   }) : _clock = clock ?? DateTime.now;
 
@@ -43,7 +43,12 @@ class TendController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Who writes: the account once this phone has signed in, [localUser]
+  /// before (tech spec 9.9).
   final String userId;
+
+  /// The person on a phone that has not signed in (TX49 rewrites it).
+  static const localUser = 'local';
   final ZoneResolver zones;
   final DateTime Function() _clock;
   static const _uuid = Uuid();
