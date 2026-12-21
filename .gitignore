@@ -8,3 +8,6 @@ node_modules/
 # Tend env files (TX56): real addresses and keys stay on this computer.
 app/env/*.json
 !app/env/example.json
+
+# Firebase config for the Android app (step 20); kept out of git like app/env
+app/android/app/google-services.json

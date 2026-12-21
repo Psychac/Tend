@@ -34,9 +34,16 @@ Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction 
 
 ## Setting up a project (dev first)
 
-1. Create a Supabase project. Turn on email sign-in with a one-time code (Authentication, then Email: send a code rather than a link).
-2. Run the migrations in order, in the SQL editor or with `supabase db push`.
-3. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
+1. Create a Supabase project. Note its URL and anon (publishable) key.
+2. **Sign-in by code, not link.** Authentication, then Email templates: put `{{ .Token }}` in **both** the "Magic link or OTP" and the "Confirm sign up" templates, for example `<p>Your Tend code: {{ .Token }}</p>`, and remove the link from both (a link left in still signs people in). The app takes a **6-digit** code (`sign_in_screen.dart`, `maxLength: 6`); if the Email provider settings show an OTP length, keep it at 6.
+3. **Email delivery (checked 21 Dec 2026).** Supabase's built-in email only delivers to addresses in the project's organization team, at most 2 emails an hour, best effort. For the two-person trial either add the friend's email to the organization team, or set up custom SMTP (works on the free plan; for example Resend or Brevo), which lifts the limit to 30 an hour and reaches anyone. Before 0.3, custom SMTP is required. Per person, a new code can be requested once every 60 seconds; codes last 1 hour.
+4. Run the migrations in order, in the SQL editor or with `supabase db push`.
+5. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
+6. **Free-plan pause.** A free project pauses after a week without activity; sync then stops until someone presses Restore in the dashboard. Daily use keeps it awake; in quiet weeks, open the app or the dashboard.
+
+**Free-plan limits that matter (checked 21 Dec 2026):** 2 active projects, 500 MB database, 5 GB egress, 50,000 monthly users, 500,000 Edge Function calls a month (256 MB, 2 s CPU per call, 150 s wall clock). A free Edge Function cannot serve HTML (it is sent as plain text without a paid custom domain), so the invite page needs a static host.
+
+**Push (step 21):** the FCM sender is a Supabase Edge Function (decided 21 Dec 2026). Its Firebase service-account key goes in the function's secrets (`supabase secrets set`), never in the repo or the app.
 
 ## Rules for the app's upload code
 
@@ -63,4 +70,4 @@ The app's outbox uploads local changes through `push`, one local transaction per
 
 ## Not tested yet
 
-No Postgres is available on the office PC, so these files have not been run. Run them first against a local Postgres or a dev project, before the sync spike.
+The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). They have not yet been run on a real Supabase project: step 20 is the first time. Expect differences in Supabase's own roles, `auth` schema and grants that `db.mjs` only imitates.

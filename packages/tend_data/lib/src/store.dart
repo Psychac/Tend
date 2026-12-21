@@ -8,6 +8,7 @@ import 'local_state.dart';
 import 'migrations.dart';
 import 'outbox.dart';
 import 'schema.dart';
+import 'v01_move.dart';
 import 'violation.dart';
 
 /// Stores Tend's data in the local database and enforces the rules the schema
@@ -44,8 +45,16 @@ class TendDataStore {
   /// Prepares the database: brings its tables up to [tendSchema] (the schema
   /// step), records the data version and device id on first use, and runs any
   /// data migrations (TX21). Refuses data written by a newer app (TX22).
-  Future<void> open() async {
+  ///
+  /// [v01] gives the rows of a v0.1 database on this phone, or null without
+  /// one; they are moved in one transaction right after the schema step,
+  /// before the device id is read or made (TX87). Returns what the move did;
+  /// a failed move throws, and the next open tries again.
+  Future<V01Move> open({Future<V01Rows?> Function()? v01}) async {
     await db.transaction((tx) => applySchema(tx, tendSchema));
+    final move = v01 == null
+        ? V01Move.nothing
+        : await db.transaction((tx) => moveFromV01(tx, v01, now: _clock()));
     final stored = await localState(_stateVersion);
     var current = stored == null ? dataVersion : int.parse(stored);
     if (current > dataVersion) {
@@ -65,6 +74,7 @@ class TendDataStore {
       transaction: (body) => db.transaction(body),
       saveVersion: (tx, v) => setLocalState(_stateVersion, '$v', on: tx),
     );
+    return move;
   }
 
   /// The signed-in account, or null while signed out. Changes are recorded

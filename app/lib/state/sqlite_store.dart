@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:tend_data/tend_data.dart';
@@ -11,27 +14,65 @@ import 'store.dart';
 /// enforces the storage rules (TX12, TX17, TX23, TX31). Once signed in, its
 /// changes are queued for sync (tech spec section 9).
 class SqliteStore implements TendStore {
-  SqliteStore._(this.database, this._store);
+  SqliteStore._(this.database, this._store, this._v01Path);
 
   final SqliteTendDatabase database;
   final TendDataStore _store;
+  final String _v01Path;
 
   /// The database file. v0.1 kept its data in `tend.db`, a PowerSync
-  /// database; that file is left untouched (tech spec TX87).
+  /// database, which is moved in once (tech spec TX87).
   static const defaultFileName = 'tend.sqlite';
 
   /// Opens (and on first use creates) the database in the app's private
-  /// storage (TX54).
-  static Future<SqliteStore> open({String fileName = defaultFileName}) async {
-    final dir = await getApplicationSupportDirectory();
-    final database = await SqliteTendDatabase.open(p.join(dir.path, fileName));
-    final store = TendDataStore(database, newId: () => const Uuid().v4());
-    await store.open();
-    return SqliteStore._(database, store);
+  /// storage (TX54), or in [folder]. Every entry point opens it here, so the
+  /// v0.1 move runs before anything else reads (TX87).
+  static Future<SqliteStore> open({
+    String fileName = defaultFileName,
+    String? folder,
+    DateTime Function()? clock,
+  }) async {
+    final dir = folder ?? (await getApplicationSupportDirectory()).path;
+    final database = await SqliteTendDatabase.open(p.join(dir, fileName));
+    final store = TendDataStore(
+      database,
+      newId: () => const Uuid().v4(),
+      clock: clock,
+    );
+    final s = SqliteStore._(database, store, p.join(dir, v01FileName));
+    await s._open();
+    return s;
+  }
+
+  /// Why the last open failed, or null. Only the v0.1 move can fail here;
+  /// until it succeeds [load] throws, so the app shows that it could not
+  /// read the data and writes nothing, and Try again runs the move again.
+  Object? _openFailure;
+
+  /// What the v0.1 move did at the last open.
+  V01Move? v01Move;
+
+  Future<void> _open() async {
+    try {
+      v01Move = await _store.open(v01: () => readV01File(_v01Path));
+      _openFailure = null;
+    } on StorageViolation catch (e) {
+      _openFailure = e;
+      debugPrint('tend/store: the v0.1 move failed: ${e.message}');
+      return;
+    }
+    if (v01Move case V01Move.moved || V01Move.alreadyMoved) {
+      await retireV01File(_v01Path);
+    }
+    if (v01Move == V01Move.moved) debugPrint('tend/store: v0.1 data moved');
   }
 
   @override
-  Future<TendBackup> load() => _store.load();
+  Future<TendBackup> load() async {
+    if (_openFailure != null) await _open();
+    if (_openFailure case final failure?) throw failure;
+    return _store.load();
+  }
 
   @override
   Future<void> save(TendBackup data, {TendBackup? base}) =>
@@ -68,4 +109,31 @@ class SqliteStore implements TendStore {
   /// Closes the database. A background isolate does this when it is done, so
   /// the file is free for the app and the write-ahead log is folded in.
   Future<void> close() => database.close();
+}
+
+/// v0.1's rows from the file at [path], read through PowerSync's views
+/// with this app's SQLite, or null when there is no such file (TX87).
+Future<V01Rows?> readV01File(String path) async {
+  if (!File(path).existsSync()) return null;
+  final old = await SqliteTendDatabase.open(path);
+  try {
+    return await readV01(old);
+  } finally {
+    await old.close();
+  }
+}
+
+/// Renames the moved v0.1 file (and its write-ahead log, if any) to
+/// `tend.db.v01`, where it stays until 0.3.0 removes it (TX87). A rename
+/// that fails is tried again at the next start.
+Future<void> retireV01File(String path) async {
+  final retired = p.join(p.dirname(path), v01RetiredName);
+  for (final suffix in ['', '-wal', '-shm']) {
+    final f = File('$path$suffix');
+    try {
+      if (f.existsSync()) await f.rename('$retired$suffix');
+    } on FileSystemException catch (e) {
+      debugPrint('tend/store: could not rename ${f.path}: ${e.message}');
+    }
+  }
 }
