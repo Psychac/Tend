@@ -461,9 +461,9 @@ void main() {
     final runner = _NoSql();
     Future<void> inTx(Future<void> Function(SqlRunner tx) body) => body(runner);
 
-    test('none are registered at data version 1', () {
-      expect(dataVersion, 1);
-      expect(dataMigrations, isEmpty);
+    test('the last migration reaches the data version', () {
+      expect(dataVersion, 2);
+      expect(dataMigrations.map((m) => m.toVersion), [2]);
     });
 
     test(

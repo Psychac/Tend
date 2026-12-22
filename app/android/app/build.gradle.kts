@@ -3,11 +3,15 @@ import java.util.Properties
 // The release key lives outside the repo; android/key.properties (git-ignored)
 // says where. Without it, release builds fall back to the debug key, so
 // `flutter run --release` still works on any machine.
+// `--android-project-arg=tendDebugKey=true` signs a release build with the
+// debug key anyway, to install over a debug-signed build without losing its
+// data (the owner's phone still has one from before 0.1.0 was signed).
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val hasReleaseKey = keyProperties.getProperty("storeFile") != null
+val hasReleaseKey = keyProperties.getProperty("storeFile") != null &&
+    !project.hasProperty("tendDebugKey")
 
 plugins {
     id("com.android.application")

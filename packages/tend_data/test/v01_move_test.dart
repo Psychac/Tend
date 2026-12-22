@@ -87,17 +87,30 @@ void main() {
       final scheduled = await store.scheduledNotifications();
       expect(scheduled.map((s) => s.key).toSet(), {'n-gym-1', 'n-water-1'});
 
-      // What v0.1 read back is what this version reads back.
+      // What v0.1 read back is what this version reads back, but for the
+      // entries' `this-device` placeholder, which data version 2 replaces
+      // with the phone's own id.
       final data = await store.load();
       final before = (expected['export']! as Map)['data']! as Map;
       final after = exportData(data, exportedAt: t0)['data']! as Map;
       for (final section in before.keys) {
+        final want = section == 'entries'
+            ? [
+                for (final e in before[section] as List)
+                  {...e as Map, 'device_id': expected['deviceId']},
+              ]
+            : before[section];
         expect(
           jsonEncode(after[section]),
-          jsonEncode(before[section]),
+          jsonEncode(want),
           reason: section as String,
         );
       }
+      expect(
+        (before['entries'] as List).map((e) => (e as Map)['device_id']).toSet(),
+        {'this-device'},
+        reason: 'the fixture is what v0.1 wrote',
+      );
 
       // Moved before any account: nothing waits to be uploaded (TX70).
       expect(await store.outbox(), isEmpty);

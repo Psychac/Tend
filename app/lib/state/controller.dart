@@ -104,9 +104,14 @@ class TendController extends ChangeNotifier {
   /// screen; [retrySave] writes it again.
   bool saveFailed = false;
 
+  /// This phone's id from the store, read with the data. Until then, and
+  /// for a store that keeps none, one made for this run: never a fixed
+  /// placeholder, which the server refuses (data version 2).
+  late String _deviceId = _uuid.v4();
+
   WriteContext get _ctx => WriteContext(
     userId: userId,
-    deviceId: 'this-device',
+    deviceId: _deviceId,
     deviceZone: timezone,
     clock: _FnClock(_clock),
     zones: zones,
@@ -124,6 +129,7 @@ class TendController extends ChangeNotifier {
       final reading = _writing.then((_) => store.load());
       _writing = reading.then((_) {}, onError: (_) {});
       final data = read = await reading;
+      _deviceId = await store.deviceId() ?? _deviceId;
       // What was on screen and not saved is replaced by what is stored.
       _unsavedFrom = null;
       // U6: versions saved before behaviour was stored get it written in,

@@ -322,7 +322,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey('sign-in-code')),
-        '123456',
+        '12345678', // Supabase's default length is now 8 (22 Dec 2026)
       );
       await tapKey(tester, 'verify-code');
       expect(r.social.signedIn, isTrue);

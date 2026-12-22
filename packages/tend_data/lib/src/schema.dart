@@ -2,7 +2,7 @@ import 'schema_types.dart';
 
 /// Version of the local data layout, stored in `local_state` (TX21).
 /// Bump it when a data migration is added to `dataMigrations`.
-const int dataVersion = 1;
+const int dataVersion = 2;
 
 /// Tend's local tables: the v0.1 Solo tables (tech spec 4.2 and 4.3), and
 /// from v0.2 the outbox and the received-only tables of sync (9.2).

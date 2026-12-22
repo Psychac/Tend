@@ -349,6 +349,17 @@ Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 4. **Step 21.** FCM sender as a Supabase Edge Function (decided 21 Dec). The invite page needs a static host, because free Edge Functions cannot serve HTML: Firebase Hosting is suggested, since that project exists anyway; Vercel Hobby also works but only while Tend is non-commercial.
 5. Steps 22 (two-phone spike) and 23 (release 0.2.0). Step 13 may follow 0.2.0.
 
+**Home PC, 22 Dec 2026: first run on a phone and a real project.** `tool/check.sh` passes at home. The dev project is made, custom SMTP set up (Gmail app password; Supabase now allows editing the email templates only with custom SMTP), templates carry the code. On the owner's phone, installed over the old build with its data:
+
+- Step 4 works: "v0.1 data moved" once, and not again at the next start.
+- Steps 15 and 16 work: sign-in by emailed code, then the local-to-account move uploaded everything in one push (39 changes) and pulled 46 rows back; later rounds find nothing new. Step 17's start, resume, try-again and backstop triggers are seen in the trace log.
+
+Four bugs found and fixed, each with a test: the release manifest had no `INTERNET` permission (Flutter's template grants it only to debug builds), so the server's address did not resolve; Supabase's codes are now 8 digits by default and the app took only 6 (it now takes 6 to 10); every entry since v0.1 carried the placeholder device id `this-device`, which the server's uuid column refuses, so data version 2 replaces it with the phone's own id, in queued uploads too, and new entries use it; a network failure at sign-in showed as "Couldn't send a code" rather than offline. Sign-in and push refusals now log the server's reason (`tend/account:`, `tend/sync: push failed`).
+
+The owner's phone had a debug-signed build, not the released 0.1.0, so test builds for it are signed with the debug key: `--android-project-arg=tendDebugKey=true`. Real releases still use the release key.
+
+Still to check on a phone: People tab, invite by code and Together (needs a second account), the hourly task's round, network-back.
+
 Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` tag; it needs Flutter with Dart 3.14 or later and network access, and is not part of the checks. One `tend_data` test run here took 3 min 22 s once and about 70 ms on every rerun; if it recurs, look for a lock wait in the two-opener test.
 
 **Plan** (rewritten 18 Dec 2026 for sync without PowerSync; tech spec section 9)
@@ -398,7 +409,7 @@ Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` t
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Not started |
+| 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Started 21 Dec: dev project created and all five migrations applied without errors (SQL editor); `app/env/dev.json` made at home. 22 Dec: custom SMTP and the code templates done; sign-in and sync work on the owner's phone. Left: Firebase project |
 | 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Not started |
 | 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started |
 | 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Not started |

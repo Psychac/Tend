@@ -8,6 +8,10 @@ import 'package:tend_domain/tend_domain.dart';
 abstract class TendStore {
   Future<TendBackup> load();
 
+  /// This phone's id, which every entry it writes carries (SY6), or null
+  /// for a store that keeps none (the controller then makes one per run).
+  Future<String?> deviceId() async => null;
+
   /// Saves [data]. With [base], the state [data] was made from, a store that
   /// can applies only that change, so rows written to it since [base] was
   /// read are kept (tech spec TX82); otherwise it saves [data] whole.
@@ -37,6 +41,9 @@ class MemoryStore implements TendStore {
 
   @override
   Future<TendBackup> load() async => _data;
+
+  @override
+  Future<String?> deviceId() async => null;
 
   @override
   Future<void> save(TendBackup data, {TendBackup? base}) async => _data = data;

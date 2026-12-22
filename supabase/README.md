@@ -4,7 +4,7 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 
 > **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9); there is nothing else to host. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the build status is in [delivery](../docs/tend-delivery.md) section 8.
 >
-> **No database has run these files yet**, so they are edited in place rather than followed by new migration files. That changes once the dev project exists (delivery step 20): from then on, every change is a new file.
+> **These files have run on the dev project (21 Dec 2026, delivery step 20)**, so they are now fixed: every schema change from here is a new migration file, never an edit to these.
 
 ## Files
 
@@ -35,8 +35,8 @@ Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction 
 ## Setting up a project (dev first)
 
 1. Create a Supabase project. Note its URL and anon (publishable) key.
-2. **Sign-in by code, not link.** Authentication, then Email templates: put `{{ .Token }}` in **both** the "Magic link or OTP" and the "Confirm sign up" templates, for example `<p>Your Tend code: {{ .Token }}</p>`, and remove the link from both (a link left in still signs people in). The app takes a **6-digit** code (`sign_in_screen.dart`, `maxLength: 6`); if the Email provider settings show an OTP length, keep it at 6.
-3. **Email delivery (checked 21 Dec 2026).** Supabase's built-in email only delivers to addresses in the project's organization team, at most 2 emails an hour, best effort. For the two-person trial either add the friend's email to the organization team, or set up custom SMTP (works on the free plan; for example Resend or Brevo), which lifts the limit to 30 an hour and reaches anyone. Before 0.3, custom SMTP is required. Per person, a new code can be requested once every 60 seconds; codes last 1 hour.
+2. **Sign-in by code, not link.** Supabase lets you edit the email templates only once custom SMTP is set up (found 22 Dec 2026), so do item 3 first. Then Authentication, then Email templates: put `{{ .Token }}` in **both** the "Magic link or OTP" and the "Confirm sign up" templates, for example `<p>Your Tend code: {{ .Token }}</p>`, and remove the link from both (a link left in still signs people in). The app takes a **6-digit** code (`sign_in_screen.dart`, `maxLength: 6`); if the Email provider settings show an OTP length, keep it at 6.
+3. **Email delivery: custom SMTP (required).** Without it the templates cannot be edited, and the built-in email reaches only the organization's team, 2 emails an hour. With no domain of your own, use a Gmail account: a Google app password (2-Step Verification on), host `smtp.gmail.com`, port 587, the Gmail address as sender and username, the app password only in the Supabase SMTP settings. With a domain, Resend or Brevo. Custom SMTP reaches anyone, 30 emails an hour by default (Authentication, then Rate Limits). Per person, a new code can be requested once every 60 seconds; codes last 1 hour.
 4. Run the migrations in order, in the SQL editor or with `supabase db push`.
 5. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
 6. **Free-plan pause.** A free project pauses after a week without activity; sync then stops until someone presses Restore in the dashboard. Daily use keeps it awake; in quiet weeks, open the app or the dashboard.
@@ -70,4 +70,4 @@ The app's outbox uploads local changes through `push`, one local transaction per
 
 ## Not tested yet
 
-The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). They have not yet been run on a real Supabase project: step 20 is the first time. Expect differences in Supabase's own roles, `auth` schema and grants that `db.mjs` only imitates.
+The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). On 21 Dec 2026 all five applied without errors on the hosted dev project (pasted into the SQL editor in file-name order). Whether Supabase's own roles, `auth` schema and grants behave as `db.mjs` imitates is checked only once the app signs in and syncs against it (delivery section 8, phone checks).

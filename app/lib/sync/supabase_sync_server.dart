@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase/supabase.dart';
 import 'package:tend_data/tend_data.dart';
@@ -39,6 +40,12 @@ class SupabaseSyncServer implements SyncServer {
     try {
       return await _rpc(fn, params);
     } on PostgrestException catch (e) {
+      // The server's code and reason: a rule's message names tables and
+      // ids, never what a person wrote.
+      debugPrint(
+        'tend/sync: $fn failed ${e.code}: ${e.message}'
+        '${e.hint == null ? '' : ' (${e.hint})'}',
+      );
       throw errorOf(e);
     } on AuthException catch (e) {
       // An expired or missing session: signing in again, or the next

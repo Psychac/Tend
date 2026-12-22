@@ -8,6 +8,10 @@
          (tech spec section 8). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Sign-in and sync (v0.2). Flutter's template grants it only to debug
+         and profile builds, so a release build without this line cannot
+         resolve the server's address (found on a phone, 22 Dec 2026). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Tend"
         android:name="${applicationName}"

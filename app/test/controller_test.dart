@@ -59,6 +59,31 @@ void main() {
     });
   });
 
+  group('device id (data version 2)', () {
+    test('entries carry the store\'s device id', () async {
+      final c = await make(
+        store: _DeviceStore('7d0c9a1e-3b52-4f6a-8e21-9c4d5b6a7f80'),
+      );
+      final item = await c.addFromPreset(preset('walk'));
+      final e = await c.markDone(c.viewFor(item));
+      expect(e!.deviceId, '7d0c9a1e-3b52-4f6a-8e21-9c4d5b6a7f80');
+    });
+
+    test('a store with none gets a made id, never a placeholder', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      final e = await c.markDone(c.viewFor(item));
+      expect(
+        e!.deviceId,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
+    });
+  });
+
   group('items', () {
     test('a preset adds an item, its version and slot reminders', () async {
       final c = await make();
@@ -775,4 +800,12 @@ void _viewCacheTests() {
       },
     );
   });
+}
+
+class _DeviceStore extends MemoryStore {
+  _DeviceStore(this.id);
+  final String id;
+
+  @override
+  Future<String?> deviceId() async => id;
 }

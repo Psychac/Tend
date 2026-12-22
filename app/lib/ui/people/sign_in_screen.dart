@@ -19,7 +19,8 @@ Future<bool> ensureSignedIn(BuildContext context) async {
 }
 
 /// Sign in by email code (tech spec 9.9, UX 3.9 step 3): the name others
-/// will see and an email, then the six-digit code from the email. Pops with
+/// will see and an email, then the code from the email (6 to 10 digits, as
+/// the project sets it; Supabase's default is now 8). Pops with
 /// true once signed in. The person's things move to the account and stay
 /// private (TX49).
 class SignInScreen extends StatefulWidget {
@@ -49,7 +50,7 @@ class _SignInScreenState extends State<SignInScreen> {
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim());
   bool get _canSend => !_busy && _name.text.trim().isNotEmpty && _emailOk;
   bool get _canVerify =>
-      !_busy && RegExp(r'^\d{6}$').hasMatch(_code.text.trim());
+      !_busy && RegExp(r'^\d{6,10}$').hasMatch(_code.text.trim());
 
   Future<void> _run(Future<void> Function() f) async {
     setState(() {
@@ -104,7 +105,7 @@ class _SignInScreenState extends State<SignInScreen> {
           const SizedBox(height: Space.x12),
           Text(
             _codeSent
-                ? 'We sent a 6-digit code to ${_email.text.trim()}. It works '
+                ? 'We sent a code to ${_email.text.trim()}. It works '
                       'for a few minutes.'
                 : 'Sharing needs an account so your phones can sync. Your '
                       'other things stay on this phone and private.',
@@ -138,12 +139,12 @@ class _SignInScreenState extends State<SignInScreen> {
             TendField(
               key: const ValueKey('sign-in-code'),
               controller: _code,
-              hint: '6-digit code',
+              hint: 'Code',
               label: 'The code from the email',
               keyboardType: TextInputType.number,
               autofocus: true,
               autofillHints: const [AutofillHints.oneTimeCode],
-              maxLength: 6,
+              maxLength: 10,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _canVerify ? _verify() : null,
             ),

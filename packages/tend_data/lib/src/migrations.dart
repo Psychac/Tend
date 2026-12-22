@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'database.dart';
 
 /// One ordered data migration (TX21): a rename or semantic change that the
@@ -15,8 +17,55 @@ class DataMigration {
   final Future<void> Function(SqlRunner tx) run;
 }
 
-/// The migrations, ordered by [DataMigration.toVersion]. Empty at version 1.
-const List<DataMigration> dataMigrations = [];
+/// The migrations, ordered by [DataMigration.toVersion].
+const List<DataMigration> dataMigrations = [
+  DataMigration(2, deviceIdsAreUuids),
+];
+
+final _uuid = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+/// Version 2 (22 Dec 2026): every entry names this phone by its real id.
+///
+/// Up to 0.2.0 the app wrote the placeholder `this-device` as each entry's
+/// `device_id`. It never left the phone in v0.1, but the server's column is a
+/// uuid and refuses it, and a push is all or nothing, so one such entry held
+/// back the first upload. Entries are append-only (TX12), but their device is
+/// a label for SY6's tie-break, not something they say, so this one-time
+/// rewrite to the phone's own id is safe; the queued uploads of those entries
+/// are rewritten with them. The device id is in local_state by then
+/// ([TendDataStore.open] makes it before migrating).
+Future<void> deviceIdsAreUuids(SqlRunner tx) async {
+  final rows = await tx.getAll(
+    "SELECT value FROM local_state WHERE id = 'device_id'",
+  );
+  final device = rows.isEmpty ? null : rows.single['value'] as String?;
+  if (device == null || !_uuid.hasMatch(device)) return;
+
+  for (final row in await tx.getAll('SELECT DISTINCT device_id FROM entries')) {
+    final old = row['device_id'] as String?;
+    if (old == null || _uuid.hasMatch(old)) continue;
+    await tx.execute('UPDATE entries SET device_id = ? WHERE device_id = ?', [
+      device,
+      old,
+    ]);
+  }
+
+  for (final row in await tx.getAll(
+    "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
+    'AND data IS NOT NULL',
+  )) {
+    final data = jsonDecode(row['data'] as String);
+    if (data is! Map<String, Object?>) continue;
+    final old = data['device_id'];
+    if (old is! String || _uuid.hasMatch(old)) continue;
+    await tx.execute('UPDATE sync_outbox SET data = ? WHERE seq = ?', [
+      jsonEncode({...data, 'device_id': device}),
+      row['seq'],
+    ]);
+  }
+}
 
 /// Brings data from [current] to the latest version in [migrations].
 ///

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' show ClientException;
-import 'package:supabase/supabase.dart' show AuthException;
+import 'package:supabase/supabase.dart'
+    show AuthException, AuthRetryableFetchException;
 import 'package:tend_data/tend_data.dart';
 
 import '../state/controller.dart';
@@ -38,6 +40,34 @@ class SignInError implements Exception {
   @override
   String toString() =>
       'SignInError(${failure.name}${detail == null ? '' : ', $detail'})';
+}
+
+/// Runs a call to the auth server and turns its failures into a
+/// [SignInError]: [onAuth] when the server refused, offline when the request
+/// never reached it. Logs the server's reason, never the email address
+/// (Supabase sends that in the body, not in these messages).
+Future<T> guardSignIn<T>(Future<T> Function() f, SignInFailure onAuth) async {
+  try {
+    return await f();
+  } on AuthRetryableFetchException catch (e) {
+    // The auth client wraps a failed connection in its own exception: no
+    // status code means no answer at all (no network, or the address did
+    // not resolve), so it is offline, not a refusal.
+    debugPrint('tend/account: not reached ${e.statusCode}: ${e.message}');
+    throw SignInError(
+      e.statusCode == null ? SignInFailure.offline : onAuth,
+      e.message,
+    );
+  } on AuthException catch (e) {
+    debugPrint('tend/account: refused ${e.statusCode} ${e.code}: ${e.message}');
+    throw SignInError(onAuth, e.message);
+  } on SocketException catch (e) {
+    throw SignInError(SignInFailure.offline, e.message);
+  } on ClientException catch (e) {
+    throw SignInError(SignInFailure.offline, e.message);
+  } on TimeoutException catch (e) {
+    throw SignInError(SignInFailure.offline, e.message);
+  }
 }
 
 /// Signing in and how sync stands, for the screens (tech spec 9.9, TX48,
@@ -84,19 +114,8 @@ class AppAccountControls implements AccountControls {
   @override
   bool get hasServer => true;
 
-  Future<T> _guard<T>(Future<T> Function() f, SignInFailure onAuth) async {
-    try {
-      return await f();
-    } on AuthException catch (e) {
-      throw SignInError(onAuth, e.message);
-    } on SocketException catch (e) {
-      throw SignInError(SignInFailure.offline, e.message);
-    } on ClientException catch (e) {
-      throw SignInError(SignInFailure.offline, e.message);
-    } on TimeoutException catch (e) {
-      throw SignInError(SignInFailure.offline, e.message);
-    }
-  }
+  Future<T> _guard<T>(Future<T> Function() f, SignInFailure onAuth) =>
+      guardSignIn(f, onAuth);
 
   @override
   Future<void> sendCode(String email) =>
@@ -214,7 +233,7 @@ class FakeAccountControls implements AccountControls {
     required String displayName,
   }) async {
     if (fake.offline) throw const SignInError(SignInFailure.offline);
-    if (code == wrongCode || !RegExp(r'^\d{6}$').hasMatch(code)) {
+    if (code == wrongCode || !RegExp(r'^\d{6,10}$').hasMatch(code)) {
       throw const SignInError(SignInFailure.wrongCode);
     }
     if (otherAccountHere) {
