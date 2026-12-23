@@ -205,7 +205,29 @@ class TendDataStore {
         ))
           sharedEntryFromRow(row),
       ],
+      cheers: [
+        for (final row in await r.getAll(
+          'SELECT * FROM cheers ORDER BY sent_at, id',
+        ))
+          Cheer.fromRow(row),
+      ],
     );
+  });
+
+  /// Records a cheer the person sends (SO11) and queues it to upload, in
+  /// one transaction. Only while signed in: a cheer goes to someone, so it
+  /// means nothing on this phone alone. A repeat of the same cheer adds
+  /// nothing; the server checks who may send it (TX29a).
+  Future<void> addCheer(Cheer cheer) => db.transaction((tx) async {
+    final out = await _outbox(tx);
+    if (out == null) {
+      _violate('SO11', 'A cheer is sent only while signed in.');
+    }
+    final was = await tx.getAll('SELECT id FROM cheers WHERE id = ?', [
+      cheer.id,
+    ]);
+    if (was.isNotEmpty) return;
+    await _insert(tx, 'cheers', cheer.toRow(), out);
   });
 
   // ---- Writing ----------------------------------------------------------

@@ -31,6 +31,7 @@ const v02SyncTables = {
   'item_members',
   'pairings',
   'pairing_members',
+  'cheers', // SO11, the person's own and received
 };
 
 /// Of those, the ones only the pull writes.

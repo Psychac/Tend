@@ -20,6 +20,7 @@ import 'social/fake_social.dart';
 import 'social/social_model.dart';
 import 'social/social_server.dart';
 import 'sync/app_sync.dart';
+import 'sync/push.dart';
 import 'ui/item_detail_screen.dart';
 import 'ui/reminder_checklist.dart';
 import 'ui/reminder_prompt.dart';
@@ -58,6 +59,7 @@ Future<void> main() async {
           },
         );
   social = _socialModel(controller, sqlite, sync);
+  final controls = social.controls;
   // Paint first; Today shows a skeleton if reading storage takes a moment.
   runApp(
     TendApp(
@@ -70,6 +72,13 @@ Future<void> main() async {
   await controller.load();
   await social.load();
   controller.startClock();
+  // Push (TX45): a nudge to sync, and the token kept on the profile.
+  final push = await AppPush.start(config, sync);
+  if (push != null && controls is AppAccountControls) {
+    controls
+      ..onSignedIn = push.register
+      ..onSigningOut = push.unregister;
+  }
   if (social.server case final FakeSocial fake) {
     await _demoInvite(social, fake);
   }

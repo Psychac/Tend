@@ -10,7 +10,8 @@ import 'schedule.dart';
 
 /// Social (domain spec 12): the people a person shares with, and what the
 /// server tells the phone about them. These rows are only ever received
-/// (tech spec 9.2, 9.4); the phone never writes them.
+/// (tech spec 9.2, 9.4); the phone never writes them, but for the cheers
+/// the person sends.
 
 /// Someone the person shares something with, or the person themself.
 class Person {
@@ -109,6 +110,40 @@ class PairingMember {
   bool get active => leftAt == null;
 }
 
+/// A cheer from one member of a pairing to the other (SO11). Its own record,
+/// never an entry: it never changes a result, a streak or the pair's total.
+class Cheer {
+  const Cheer({
+    required this.id,
+    required this.pairingId,
+    required this.fromUserId,
+    required this.toUserId,
+    required this.sentAt,
+  });
+
+  factory Cheer.fromRow(Map<String, Object?> row) => Cheer(
+    id: field<String>(row, 'id'),
+    pairingId: field<String>(row, 'pairing_id'),
+    fromUserId: field<String>(row, 'from_user_id'),
+    toUserId: field<String>(row, 'to_user_id'),
+    sentAt: parseInstant(field<String>(row, 'sent_at')),
+  );
+
+  final String id;
+  final String pairingId;
+  final String fromUserId;
+  final String toUserId;
+  final DateTime sentAt;
+
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'pairing_id': pairingId,
+    'from_user_id': fromUserId,
+    'to_user_id': toUserId,
+    'sent_at': formatInstant(sentAt),
+  };
+}
+
 /// A member of a Shared item (12.2). The creator has a `creator` row once
 /// the item is shared. Leaving sets [leftAt] (SO2).
 class ItemMember {
@@ -180,6 +215,7 @@ class SocialData {
     this.itemMembers = const [],
     this.partnerItems = const [],
     this.sharedEntries = const [],
+    this.cheers = const [],
   });
 
   static const empty = SocialData();
@@ -194,6 +230,9 @@ class SocialData {
 
   /// Other people's shared entries, on their copies and on shared items.
   final List<Entry> sharedEntries;
+
+  /// Cheers the person sent and received, past pairings included (SO11).
+  final List<Cheer> cheers;
 
   /// [id]'s name, or null for someone the phone has no name for.
   String? nameOf(String id) {
@@ -373,7 +412,8 @@ TogetherView? togetherView({
 
 // ---- Lately (UX 3.9) --------------------------------------------------------
 
-/// One line of the People tab's Lately list: someone did something.
+/// One line of the People tab's Lately list: someone did something, or
+/// someone cheered someone on (SO11).
 class LatelyLine {
   const LatelyLine({
     required this.personId,
@@ -381,20 +421,33 @@ class LatelyLine {
     required this.itemName,
     required this.on,
     required this.recordedAt,
+    this.cheeredId,
+    this.cheeredName,
   });
 
+  /// Who did it, or who sent the cheer.
   final String personId;
   final String? personName;
   final String itemName;
   final LocalDate on;
   final DateTime recordedAt;
+
+  /// For a cheer, who it was for; null for a session.
+  final String? cheeredId;
+  final String? cheeredName;
+
+  bool get isCheer => cheeredId != null;
 }
 
-/// What others did lately, newest first: their sessions, once a day per
-/// item, on items the person can see (PV2: never anything private).
+/// What happened lately, newest first: others' sessions, once a day per
+/// item, on items the person can see (PV2: never anything private), and the
+/// cheers [me] sent and received (SO11). [dayOf] gives an instant's day on
+/// this phone; without it, the UTC day.
 List<LatelyLine> lately({
   required SocialData social,
   required Iterable<Item> myItems,
+  String? me,
+  LocalDate Function(DateTime)? dayOf,
   int limit = 5,
 }) {
   final names = {
@@ -422,6 +475,37 @@ List<LatelyLine> lately({
           itemName: name,
           on: e.occurredOn,
           recordedAt: e.recordedAt,
+        ),
+      );
+    }
+  }
+
+  if (me != null) {
+    final day =
+        dayOf ??
+        (DateTime t) {
+          final u = t.toUtc();
+          return LocalDate(u.year, u.month, u.day);
+        };
+    for (final c in social.cheers) {
+      if (c.fromUserId != me && c.toUserId != me) continue;
+      // Named after the person's own copy in that pairing.
+      String? itemName;
+      for (final m in social.pairingMembers) {
+        if (m.pairingId == c.pairingId && m.userId == me) {
+          itemName = names[m.itemId];
+        }
+      }
+      if (itemName == null) continue;
+      lines.add(
+        LatelyLine(
+          personId: c.fromUserId,
+          personName: social.nameOf(c.fromUserId),
+          itemName: itemName,
+          on: day(c.sentAt),
+          recordedAt: c.sentAt,
+          cheeredId: c.toUserId,
+          cheeredName: social.nameOf(c.toUserId),
         ),
       );
     }

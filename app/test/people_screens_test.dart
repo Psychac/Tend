@@ -258,6 +258,78 @@ void main() {
     });
   });
 
+  group('cheers (SO11)', () {
+    testWidgets('SO11 Cheer beside Done sends one, once a day, into Lately', (
+      tester,
+    ) async {
+      late Item gym;
+      late Rig rig;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          await r.pairWithSam(gym);
+        },
+      );
+      await openTab(tester, 'Everything');
+      await tester.tap(find.text(gym.name).first);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Cheer Sam on'), findsOneWidget);
+
+      await tapKey(tester, 'cheer');
+      expect(find.text('Cheer sent to Sam'), findsOneWidget);
+      expect(rig.fake.calls.where((c) => c == 'addCheer'), hasLength(1));
+      expect(find.bySemanticsLabel('You cheered Sam on today'), findsOneWidget);
+
+      // A second tap the same day sends nothing.
+      await tapKey(tester, 'cheer');
+      expect(rig.fake.calls.where((c) => c == 'addCheer'), hasLength(1));
+      // Nor does it count: the pair's total is unchanged.
+      expect(rig.social.together(gym)!.total, 0);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openTab(tester, 'People');
+      expect(find.text('You cheered Sam on ${gym.name}'), findsOneWidget);
+      // One's own cheer is not news.
+      expect(rig.social.hasNew, isFalse);
+    });
+
+    testWidgets('SO11 a cheer from the partner shows in Lately, as news', (
+      tester,
+    ) async {
+      late Item gym;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          final v = await r.pairWithSam(gym);
+          r.fake.partnerCheers(v.pairing.id);
+          await r.social.load();
+        },
+      );
+      expect(rig.social.hasNew, isTrue);
+      await openTab(tester, 'People');
+      expect(find.text('Sam cheered you on ${gym.name}'), findsOneWidget);
+    });
+
+    testWidgets('no Cheer while the invite waits', (tester) async {
+      late Item gym;
+      await Rig.pump(
+        tester,
+        setup: (r) async {
+          gym = await r.add('gym');
+          await r.social.invite(gym, goal: const PairGoal(20));
+        },
+      );
+      await openTab(tester, 'Everything');
+      await tester.tap(find.text(gym.name).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('together-waiting')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cheer')), findsNothing);
+    });
+  });
+
   group('Today', () {
     testWidgets('a Together tile shows Sam and the pair’s count', (
       tester,

@@ -123,6 +123,7 @@ class FakeSyncServer {
     'item_events',
     'entries',
     'occurrence_overrides',
+    'cheers',
   };
   static const lastWriteWins = {
     'items',
@@ -192,6 +193,22 @@ class FakeSyncServer {
         }
       case 'item_events':
         if (row['user_id'] != uid || !_canWrite(uid, item)) {
+          _refuse('42501', 'new row violates row-level security', i);
+        }
+      case 'cheers':
+        // TX29a: sent as oneself, to the other current member (SO11).
+        final pairing = row['pairing_id'];
+        bool current(Object? user) => _all('pairing_members').any(
+          (m) =>
+              m.data['pairing_id'] == pairing &&
+              m.data['user_id'] == user &&
+              m.data['left_at'] == null,
+        );
+        final to = row['to_user_id'];
+        if (row['from_user_id'] != uid ||
+            to == uid ||
+            !current(uid) ||
+            !current(to)) {
           _refuse('42501', 'new row violates row-level security', i);
         }
       default: // item_versions, occurrence_overrides
@@ -771,6 +788,14 @@ class FakeSyncServer {
     for (final r in _all('pairing_members')) {
       final joined = pairings[r.data['pairing_id']];
       if (joined != null) yield _Out('pairing_members', r.data, r.xid, joined);
+    }
+    // Cheers to and from the person, also after the pairing ended (SO11).
+    for (final r in _all('cheers')) {
+      final joined = pairings[r.data['pairing_id']];
+      if (joined != null &&
+          (r.data['from_user_id'] == uid || r.data['to_user_id'] == uid)) {
+        yield _Out('cheers', r.data, r.xid, joined);
+      }
     }
     final me = _get('profiles', uid);
     if (me != null) {

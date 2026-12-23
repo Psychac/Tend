@@ -193,6 +193,21 @@ const Schema tendSchema = Schema([
   // Local-only tables: never synced, never exported, safe to drop (TX13).
 
   // Closed periods only (TX19, TX20). `watermark` is computed from content.
+  // A cheer between the two people of a pairing (SO11): the person's own,
+  // sent from here, and the ones they receive, both kept. Append-only.
+  Table(
+    'cheers',
+    [
+      Column.text('pairing_id'),
+      Column.text('from_user_id'),
+      Column.text('to_user_id'),
+      Column.text('sent_at'),
+    ],
+    indexes: [
+      Index.ascending('pairing', ['pairing_id']),
+    ],
+  ),
+
   Table.localOnly(
     'period_cache',
     [

@@ -180,7 +180,21 @@ class ItemDetailScreen extends StatelessWidget {
                     ),
                   ],
                 )
-              : _DoneButton(view: v, doneEntry: doneEntry, habit: habit),
+              : Row(
+                  children: [
+                    if (together != null && !together.waiting) ...[
+                      CheerButton(view: together),
+                      const SizedBox(width: Space.x12),
+                    ],
+                    Expanded(
+                      child: _DoneButton(
+                        view: v,
+                        doneEntry: doneEntry,
+                        habit: habit,
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );

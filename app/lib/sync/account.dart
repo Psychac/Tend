@@ -124,6 +124,16 @@ class Account {
     }
   }
 
+  /// Records this phone's FCM token on the profile, or clears it with null
+  /// (tech spec TX45a: the server sends push to it). Call it right after a
+  /// round, so the session is fresh (9.9). Only `push_token` is written; it
+  /// is never readable by others (the grants in 0300_rules).
+  Future<void> setPushToken(String? token) async {
+    final id = client.auth.currentUser?.id;
+    if (id == null) return;
+    await client.from('profiles').update({'push_token': token}).eq('id', id);
+  }
+
   /// The account id of the kept session, without using the network, or
   /// null when signed out.
   Future<String?> signedInAs() async {

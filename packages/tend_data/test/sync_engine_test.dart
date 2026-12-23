@@ -6,7 +6,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 import 'sqlite_database.dart';
-import 'store_test.dart' show base, entry, item, open, t0, with_;
+import 'store_test.dart' show base, entry, item, open, refused, t0, with_;
 
 /// The phone's side of sync (tech spec 9.3 to 9.7, TX46, TX48, TX68, TX69,
 /// TX72 to TX85), against [FakeSyncServer].
@@ -394,6 +394,77 @@ void main() {
       expect(await p.ids('partner_items'), isEmpty);
       expect(await p.ids('partner_item_versions'), isEmpty);
       expect(await p.ids('items'), ['j1']);
+    });
+
+    test('SO11 a cheer reaches the partner and stays after leaving', () async {
+      final a = await Phone.signIn(server, 'u1');
+      final p = await Phone.signIn(server, 'u2');
+      await a.store.save(base());
+      await a.sync();
+      await server.as('u2').push([
+        PushChange(
+          table: 'items',
+          rowId: 'j1',
+          op: OutboxOp.put,
+          data: item('j1', createdBy: 'u2').toRow(),
+        ),
+      ]);
+      final token = server.createInvite('u1', 'i1', 'together');
+      final pairing = server.acceptInvite('u2', token, itemId: 'j1')!;
+      await a.sync();
+
+      final cheer = Cheer(
+        id: 'c1',
+        pairingId: pairing,
+        fromUserId: 'u1',
+        toUserId: 'u2',
+        sentAt: t0,
+      );
+      await a.store.addCheer(cheer);
+      await a.store.addCheer(cheer); // a second tap adds nothing
+      expect((await a.sync()).pushed, 1);
+      await p.sync();
+      expect(
+        [for (final c in (await p.store.loadSocial()).cheers) c.toRow()],
+        [cheer.toRow()],
+      );
+
+      server.leavePairing('u2', pairing);
+      await a.sync();
+      await p.sync();
+      expect(await p.ids('cheers'), ['c1']);
+      expect(await a.ids('cheers'), ['c1']);
+
+      // Once the pairing has ended, the server refuses a new one (TX29a),
+      // and the cheer waits as refused instead of blocking other uploads.
+      await a.store.addCheer(
+        Cheer(
+          id: 'c2',
+          pairingId: pairing,
+          fromUserId: 'u1',
+          toUserId: 'u2',
+          sentAt: t0,
+        ),
+      );
+      await a.sync(); // a refusal is tried once more before it is set aside
+      final after = await a.sync();
+      expect(after.status.quarantined, 1);
+    });
+
+    test('SO11 a cheer is not sent while signed out', () async {
+      final (_, s) = await open();
+      final e = await refused(
+        () => s.addCheer(
+          Cheer(
+            id: 'c1',
+            pairingId: 'p1',
+            fromUserId: 'u1',
+            toUserId: 'u2',
+            sentAt: t0,
+          ),
+        ),
+      );
+      expect(e.rule, 'SO11');
     });
 
     test('a reset replaces what came from the server (9.4)', () async {

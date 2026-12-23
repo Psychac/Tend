@@ -31,6 +31,7 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   final _members = <PairingMember>[];
   final _partnerItems = <String, Item>{};
   final _entries = <Entry>[];
+  final _cheers = <Cheer>[];
   final _invites = <String, _Invite>{};
   int _n = 0;
   DateTime Function() clock = DateTime.now;
@@ -49,7 +50,16 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     pairingMembers: [..._members],
     partnerItems: [..._partnerItems.values],
     sharedEntries: [..._entries],
+    cheers: [..._cheers],
   );
+
+  @override
+  Future<void> addCheer(Cheer cheer) async {
+    calls.add('addCheer');
+    if (!signedIn) throw StateError('a cheer is sent only while signed in');
+    if (_cheers.any((c) => c.id == cheer.id)) return;
+    _cheers.add(cheer);
+  }
 
   @override
   Future<String?> account() async => signedIn ? me : null;
@@ -245,6 +255,20 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
         tz: 'UTC',
         visibility: EntryVisibility.shared,
         idempotencyKey: _id('key'),
+      ),
+    );
+  }
+
+  /// The partner of [pairingId] cheers this phone's person on (SO11).
+  void partnerCheers(String pairingId) {
+    final m = _activeIn(pairingId).firstWhere((m) => m.userId != me);
+    _cheers.add(
+      Cheer(
+        id: _id('cheer'),
+        pairingId: pairingId,
+        fromUserId: m.userId,
+        toUserId: me,
+        sentAt: clock(),
       ),
     );
   }

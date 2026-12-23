@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import 'package:tend_domain/tend_domain.dart' hide lately;
 import 'package:tend_domain/tend_domain.dart' as domain show lately;
 
@@ -25,9 +26,13 @@ abstract class SocialSync {
   Future<bool> uploaded(String itemId);
 }
 
-/// The received tables, read (tech spec 9.2).
+/// The received tables, read (tech spec 9.2), and the one social row the
+/// phone writes: a cheer (SO11).
 abstract class SocialSource {
   Future<SocialData> load();
+
+  /// Records [cheer] and queues it to upload.
+  Future<void> addCheer(Cheer cheer);
 }
 
 /// What the social model keeps on the phone between starts: invites opened
@@ -128,7 +133,8 @@ class SocialModel extends ChangeNotifier {
     this.controls = const NoServerAccountControls(),
     this.uploadTries = 4,
     this.retryWait = const Duration(seconds: 2),
-  }) {
+    String Function()? newId,
+  }) : newId = newId ?? const Uuid().v4 {
     _statuses = controls.statuses.listen((_) => notifyListeners());
   }
 
@@ -137,6 +143,9 @@ class SocialModel extends ChangeNotifier {
   final SocialServer server;
   final SocialSync sync;
   final SocialPrefs prefs;
+
+  /// Ids for the rows the model writes (cheers).
+  final String Function() newId;
 
   /// Signing in and the state of sync (9.9, TX48, TX85).
   final AccountControls controls;
@@ -254,8 +263,12 @@ class SocialModel extends ChangeNotifier {
     for (final i in controller.items) ?together(i),
   ];
 
-  List<LatelyLine> get lately =>
-      domain.lately(social: _data, myItems: controller.items);
+  List<LatelyLine> get lately => domain.lately(
+    social: _data,
+    myItems: controller.items,
+    me: me,
+    dayOf: controller.dayOf,
+  );
 
   List<Person> get people => _data.peopleOf(me);
 
@@ -268,7 +281,11 @@ class SocialModel extends ChangeNotifier {
   /// did something since the tab was last looked at.
   bool get hasNew {
     if (_waiting.isNotEmpty) return true;
-    final newest = lately.firstOrNull?.recordedAt;
+    // The person's own cheers are not news to them.
+    final newest = lately
+        .where((l) => l.personId != me)
+        .firstOrNull
+        ?.recordedAt;
     return newest != null && (_seenAt == null || newest.isAfter(_seenAt!));
   }
 
@@ -359,6 +376,28 @@ class SocialModel extends ChangeNotifier {
     await prefs.setInvites(saved);
     await _refresh();
     return copyId;
+  }
+
+  /// Cheers the partner of [view] on (SO11): it is kept here at once, shown
+  /// in Lately, and uploaded in the background; the server wakes the
+  /// partner's phone (TX45a). Works offline: it waits in the outbox.
+  Future<void> cheer(TogetherView view) async {
+    _requireAccount();
+    final partner = view.partnerId;
+    if (partner == null) {
+      throw const SocialError(SocialFailure.refused, 'no partner yet');
+    }
+    await source.addCheer(
+      Cheer(
+        id: newId(),
+        pairingId: view.pairing.id,
+        fromUserId: me,
+        toUserId: partner,
+        sentAt: controller.now,
+      ),
+    );
+    await load();
+    unawaited(sync.round().catchError((Object _) {}));
   }
 
   /// Leaves a Together pair quietly (SO2, SO10): both copies become the

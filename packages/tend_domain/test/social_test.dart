@@ -58,6 +58,7 @@ SocialData pair({
   bool samJoined = true,
   bool samLeft = false,
   Object? goal = const {'perMonth': 20},
+  List<Cheer> cheers = const [],
 }) => SocialData(
   people: const [
     Person(id: 'u1', displayName: 'Asha'),
@@ -91,6 +92,15 @@ SocialData pair({
   ],
   partnerItems: [if (samJoined) gym('i2', 'u2')],
   sharedEntries: theirs,
+  cheers: cheers,
+);
+
+Cheer cheer(String id, String from, String to, String at) => Cheer(
+  id: id,
+  pairingId: 'p1',
+  fromUserId: from,
+  toUserId: to,
+  sentAt: DateTime.parse(at),
 );
 
 TogetherView view(
@@ -358,6 +368,66 @@ void main() {
       );
       expect(lines, hasLength(3));
       expect('${lines.first.on}', '2026-12-09');
+    });
+  });
+
+  group('Cheers (SO11)', () {
+    test('SO11 cheers sent and received show in Lately, by the own copy', () {
+      final lines = lately(
+        social: pair(
+          theirs: [done('i2', 'u2', '2026-12-02')],
+          cheers: [
+            cheer('c1', 'u2', 'u1', '2026-12-03T10:00:00Z'),
+            cheer('c2', 'u1', 'u2', '2026-12-04T10:00:00Z'),
+          ],
+        ),
+        myItems: [gym('i1', 'u1')],
+        me: 'u1',
+      );
+      expect(
+        [
+          for (final l in lines)
+            (l.personName, l.isCheer ? l.cheeredName : null, '${l.on}'),
+        ],
+        [
+          ('Asha', 'Sam', '2026-12-04'),
+          ('Sam', 'Asha', '2026-12-03'),
+          ('Sam', null, '2026-12-02'),
+        ],
+      );
+    });
+
+    test('SO11 a cheer\'s day is the phone\'s day, not UTC\'s', () {
+      final [line] = lately(
+        social: pair(cheers: [cheer('c1', 'u2', 'u1', '2026-12-03T20:00:00Z')]),
+        myItems: [gym('i1', 'u1')],
+        me: 'u1',
+        // India: 20:00 UTC is 01:30 the next day.
+        dayOf: (t) {
+          final l = t.add(const Duration(hours: 5, minutes: 30));
+          return LocalDate(l.year, l.month, l.day);
+        },
+      );
+      expect('${line.on}', '2026-12-04');
+    });
+
+    test('SO11 a cheer never changes the pair\'s total', () {
+      final plain = view(pair(theirs: [done('i2', 'u2', '2026-12-02')]));
+      final cheered = view(
+        pair(
+          theirs: [done('i2', 'u2', '2026-12-02')],
+          cheers: [cheer('c1', 'u2', 'u1', '2026-12-03T10:00:00Z')],
+        ),
+      );
+      expect(cheered.total, plain.total);
+      expect(cheered.theirs, plain.theirs);
+    });
+
+    test('SO11 a cheer round-trips through its row', () {
+      final c = cheer('c1', 'u2', 'u1', '2026-12-03T10:00:00.000Z');
+      final back = Cheer.fromRow(c.toRow());
+      expect(back.toRow(), c.toRow());
+      expect(c.toRow()['sent_at'], '2026-12-03T10:00:00.000Z');
     });
   });
 

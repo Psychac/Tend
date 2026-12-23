@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../social/lately_text.dart';
 import '../../social/app_social.dart';
 import '../../social/social_model.dart';
 import '../item_detail_screen.dart';
@@ -67,7 +68,7 @@ class _PeopleTabState extends State<PeopleTab> {
           const SizedBox(height: Space.x20),
           const _Header('Lately'),
           const SizedBox(height: Space.x12),
-          _LatelyCard(lines: lately, today: c.today, now: c.now),
+          _LatelyCard(lines: lately, today: c.today, now: c.now, me: social.me),
         ],
         const SizedBox(height: Space.x20),
         const _Header('Your people'),
@@ -336,8 +337,10 @@ class _LatelyCard extends StatelessWidget {
     required this.lines,
     required this.today,
     required this.now,
+    required this.me,
   });
   final List<LatelyLine> lines;
+  final String me;
   final LocalDate today;
   final DateTime now;
 
@@ -365,11 +368,15 @@ class _LatelyCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  PersonAvatar(id: l.personId, name: l.personName),
+                  PersonAvatar(
+                    id: l.personId,
+                    name: l.personName,
+                    me: l.personId == me,
+                  ),
                   const SizedBox(width: Space.x12),
                   Expanded(
                     child: Text(
-                      '${l.personName ?? 'Someone'} did ${l.itemName}',
+                      latelyText(l, me),
                       style: t.body.copyWith(fontSize: 14, height: 1.4),
                     ),
                   ),

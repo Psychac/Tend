@@ -85,6 +85,9 @@ class SqliteStore implements TendStore {
   @override
   Future<String?> deviceId() => _store.deviceId();
 
+  /// Records a cheer the person sends and queues it (SO11).
+  Future<void> addCheer(Cheer cheer) => _store.addCheer(cheer);
+
   @override
   Future<List<ScheduledNotification>> scheduled() =>
       _store.scheduledNotifications();

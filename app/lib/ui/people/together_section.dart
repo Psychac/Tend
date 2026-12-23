@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
 import '../kit.dart';
+import '../scope.dart';
 import '../tokens.dart';
 import '../widgets.dart';
 import 'add_someone_screen.dart';
@@ -417,5 +418,65 @@ Future<void> leaveTogether(BuildContext context, TogetherView view) async {
     if (context.mounted) showMessage(context, 'Done. It’s yours alone now.');
   } catch (e) {
     if (context.mounted) showMessage(context, socialMessage(e));
+  }
+}
+
+/// The Cheer button beside Done on a Together item (TogetherItem.dc.html,
+/// SO11): a thumb up in the partner's colour, filled once the person has
+/// cheered them today. One cheer a day: it is a nudge, not a counter.
+class CheerButton extends StatelessWidget {
+  const CheerButton({super.key, required this.view});
+  final TogetherView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final social = SocialScope.of(context);
+    final colors = context.colors;
+    final hue = personColour(view.partnerId);
+    final partner = view.partnerName ?? 'them';
+    final c = TendScope.of(context);
+    final cheered = social.data.cheers.any(
+      (x) =>
+          x.pairingId == view.pairing.id &&
+          x.fromUserId == social.me &&
+          c.dayOf(x.sentAt) == c.today,
+    );
+    return Pressable(
+      key: const ValueKey('cheer'),
+      haptic: true,
+      pressedScale: 0.9,
+      minSize: Dim.button,
+      semanticLabel: cheered
+          ? 'You cheered $partner on today'
+          : 'Cheer $partner on',
+      onTap: cheered
+          ? null
+          : () async {
+              try {
+                await social.cheer(view);
+                if (context.mounted) {
+                  showMessage(context, 'Cheer sent to $partner');
+                }
+              } on Object catch (e) {
+                if (context.mounted) showMessage(context, socialMessage(e));
+              }
+            },
+      child: AnimatedContainer(
+        duration: reduceMotion(context) ? Duration.zero : Fade.fill,
+        width: Dim.button,
+        height: Dim.button,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: cheered ? hue : colors.card,
+          borderRadius: Corner.radius(Corner.md),
+        ),
+        child: LineIcon.ui(
+          UiIcon.cheer,
+          size: 26,
+          strokeWidth: 2.2,
+          color: cheered ? colors.onAccent : hue,
+        ),
+      ),
+    );
   }
 }

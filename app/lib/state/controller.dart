@@ -88,6 +88,10 @@ class TendController extends ChangeNotifier {
   /// Today's tracking date on this device (T1).
   LocalDate get today => occurredOnFor(now, timezone, zones, _settings);
 
+  /// The tracking date of [instant] on this device (T1).
+  LocalDate dayOf(DateTime instant) =>
+      occurredOnFor(instant.toUtc(), timezone, zones, _settings);
+
   /// False until the first read from storage finishes.
   bool loaded = false;
 

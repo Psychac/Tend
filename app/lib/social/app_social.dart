@@ -30,6 +30,9 @@ class SqliteSocialSource implements SocialSource {
 
   @override
   Future<SocialData> load() => store.loadSocial();
+
+  @override
+  Future<void> addCheer(Cheer cheer) => store.addCheer(cheer);
 }
 
 /// A build with no server (TX63): nobody to share with, and every call says

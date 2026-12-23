@@ -111,6 +111,11 @@ class AppAccountControls implements AccountControls {
   final SqliteStore store;
   final TendController controller;
 
+  /// Push (TX45), once it has started: told on signing in and out, so the
+  /// profile carries this phone's token only while it is signed in.
+  Future<void> Function()? onSignedIn;
+  Future<void> Function()? onSigningOut;
+
   @override
   bool get hasServer => true;
 
@@ -140,11 +145,15 @@ class AppAccountControls implements AccountControls {
     }
     await controller.useAccount(id);
     await app.scheduler.roundNow('signed in');
+    unawaited(onSignedIn?.call());
     return id;
   }
 
   @override
-  Future<void> signOut() => app.account.signOut();
+  Future<void> signOut() async {
+    await onSigningOut?.call();
+    await app.account.signOut();
+  }
 
   @override
   Stream<SyncStatus> get statuses => app.engine.statuses;

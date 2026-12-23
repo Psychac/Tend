@@ -144,7 +144,33 @@ class LocalNotificationsPort implements ReminderPort {
 
   @override
   Future<void> cancel(int id) => _plugin.cancel(id);
+
+  /// Shows what a partner did or a cheer at once (TX45), on its own
+  /// channel, so the person can quiet it apart from reminders. [id] keeps
+  /// one notification per pairing: a newer one replaces it. A tap opens the
+  /// app (it carries no reminder payload).
+  Future<void> showTogether(int id, String text) => _plugin.show(
+    id,
+    text,
+    null,
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        _togetherChannelId,
+        'Together',
+        channelDescription:
+            'When someone you do things with did one, or '
+            'cheered you on',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        category: AndroidNotificationCategory.social,
+        icon: '@drawable/ic_stat_tend',
+        color: Color(0xFFD4462A),
+      ),
+    ),
+  );
 }
+
+const _togetherChannelId = 'together_v1';
 
 /// A tap or a button press while the app is running. Done and "In 1 hour"
 /// are recorded by the live controller; a tap on the reminder itself opens

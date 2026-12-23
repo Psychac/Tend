@@ -19,6 +19,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push (FCM, tech spec TX45) needs the Firebase project's
+// google-services.json here; it is git-ignored (TX56, docs: supabase/README).
+// Without it the app builds and runs, and syncs without push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "app.tend.tend"
     compileSdk = flutter.compileSdkVersion
