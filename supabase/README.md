@@ -15,8 +15,10 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261207000300_rules.sql` | Triggers (append-only, void, pause end, idempotency, fixed identity), derived access (refreshed by changing only what differs), the functions the app calls, row-level security and grants |
 | `migrations/20261207000500_push_pull.sql` | `push` and `pull`, and how rows travel: JSON as text, instants as TX14 text |
 | `migrations/20261207000400_sync.sql` | Change tracking for sync: `sync_xid` on every synced table, `sync_removals` and its triggers, and the 90-day pruning with `sync_retention` (tech spec 9.4) |
+| `migrations/20261223000100_cheers_and_push.sql` | The `cheers` table and its rules (SO11, TX29a), cheers in `push` and `pull`, and the push trigger: `push_settings` and `queue_push`, through `pg_net` (TX45a) |
+| `functions/push/index.ts` | The Edge Function that sends an FCM "sync now" message to one phone (TX45, TX45a) |
 
-The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only.
+The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only. Push uses `pg_net` where it exists and is skipped where it does not, so sync works without it.
 
 ## Tests
 
@@ -28,14 +30,14 @@ npm ci      # once
 npm test
 ```
 
-`tool/check.sh` runs them too. The files: `rls.test.mjs` (who reads and writes what, table by table), `rules.test.mjs` (the triggers and the functions the app calls), `sync.test.mjs` (change tracking), `push_pull.test.mjs`, and `vectors.test.mjs` (the contract scenarios in `sync-vectors/`). `fixtures.mjs` builds a small world: an owner, a Shared member, a Together partner and a stranger.
+`tool/check.sh` runs them too. The files: `rls.test.mjs` (who reads and writes what, table by table), `rules.test.mjs` (the triggers and the functions the app calls), `sync.test.mjs` (change tracking), `push_pull.test.mjs`, `cheers_push.test.mjs` (cheers, and when a push is asked for, with `pg_net` stubbed), `push_function.test.mjs` (the Edge Function against a fake Google), and `vectors.test.mjs` (the contract scenarios in `sync-vectors/`). `fixtures.mjs` builds a small world: an owner, a Shared member, a Together partner and a stranger.
 
 Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction as that user, through the `authenticated` role, so RLS and the grants apply. `db.mjs` stands in for what Supabase adds (its roles and `auth.uid()`).
 
 ## Setting up a project (dev first)
 
 1. Create a Supabase project. Note its URL and anon (publishable) key.
-2. **Sign-in by code, not link.** Supabase lets you edit the email templates only once custom SMTP is set up (found 22 Dec 2026), so do item 3 first. Then Authentication, then Email templates: put `{{ .Token }}` in **both** the "Magic link or OTP" and the "Confirm sign up" templates, for example `<p>Your Tend code: {{ .Token }}</p>`, and remove the link from both (a link left in still signs people in). The app takes a **6-digit** code (`sign_in_screen.dart`, `maxLength: 6`); if the Email provider settings show an OTP length, keep it at 6.
+2. **Sign-in by code, not link.** Supabase lets you edit the email templates only once custom SMTP is set up (found 22 Dec 2026), so do item 3 first. Then Authentication, then Email templates: put `{{ .Token }}` in **both** the "Magic link or OTP" and the "Confirm sign up" templates, for example `<p>Your Tend code: {{ .Token }}</p>`, and remove the link from both (a link left in still signs people in). The app takes a code of 6 to 10 digits; Supabase's default length is now 8 (found 22 Dec 2026).
 3. **Email delivery: custom SMTP (required).** Without it the templates cannot be edited, and the built-in email reaches only the organization's team, 2 emails an hour. With no domain of your own, use a Gmail account: a Google app password (2-Step Verification on), host `smtp.gmail.com`, port 587, the Gmail address as sender and username, the app password only in the Supabase SMTP settings. With a domain, Resend or Brevo. Custom SMTP reaches anyone, 30 emails an hour by default (Authentication, then Rate Limits). Per person, a new code can be requested once every 60 seconds; codes last 1 hour.
 4. Run the migrations in order, in the SQL editor or with `supabase db push`.
 5. Put the Supabase URL and its anon key in the app's env file (TX63). Never commit the service-role key.
@@ -43,7 +45,24 @@ Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction 
 
 **Free-plan limits that matter (checked 21 Dec 2026):** 2 active projects, 500 MB database, 5 GB egress, 50,000 monthly users, 500,000 Edge Function calls a month (256 MB, 2 s CPU per call, 150 s wall clock). A free Edge Function cannot serve HTML (it is sent as plain text without a paid custom domain), so the invite page needs a static host.
 
-**Push (step 21):** the FCM sender is a Supabase Edge Function (decided 21 Dec 2026). Its Firebase service-account key goes in the function's secrets (`supabase secrets set`), never in the repo or the app.
+## Push (step 21)
+
+A cheer, or a partner's shared entry on a Together item, makes the database ask the `push` Edge Function to wake the other phone (TX45a). The message only says "sync now" (TX45); the phone pulls and shows what arrived. Set up once per project, all in the dashboard:
+
+1. **Run the migration** `20261223000100_cheers_and_push.sql` in the SQL editor. It turns on `pg_net`.
+2. **Make the shared secret**, in the SQL editor, replacing `<ref>` with the project's ref:
+   ```sql
+   insert into push_settings (function_url, secret) values (
+     'https://<ref>.supabase.co/functions/v1/push',
+     replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));
+   select secret from push_settings;
+   ```
+   Copy the secret it shows straight into the next step; it never goes in the repo or a chat.
+3. **Secrets** (Edge Functions, then Secrets): `PUSH_SECRET`, the value from step 2, and `FCM_SERVICE_ACCOUNT`, the whole Firebase service-account JSON (Firebase, Project settings, Service accounts; kept outside the repo, next to the release key).
+4. **Deploy the function** (Edge Functions, Deploy a new function, Via editor): name it `push` and paste `functions/push/index.ts`. Then, in its details, turn **Verify JWT off**: the database sends `PUSH_SECRET` instead of a user's token.
+5. **Check:** after a cheer or a partner's entry, Edge Functions, `push`, Logs shows a 200; the database's side is in `net._http_response`.
+
+The app registers its FCM token in `profiles.push_token` at every start while signed in; a person without one gets no push and still syncs at start, on resume and every 2 minutes in the foreground.
 
 ## Rules for the app's upload code
 
