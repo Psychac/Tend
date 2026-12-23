@@ -22,6 +22,9 @@ step "server: schema and functions on Postgres (PGlite, TX88)"
 command -v node >/dev/null || { echo "Node 20 or later is needed for the server tests"; exit 1; }
 (cd supabase/tests && { [ -d node_modules ] || npm ci --silent; } && npm test --silent)
 
+step "invite page (site/)"
+(cd site && node --test invite.test.mjs)
+
 step "rule IDs named in tests (TX57)"
 dart tool/check_rule_tests.dart
 

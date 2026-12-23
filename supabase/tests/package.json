@@ -4,7 +4,7 @@
   "description": "Tend's server schema and functions, tested on Postgres in PGlite (tech spec TX88)",
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3"

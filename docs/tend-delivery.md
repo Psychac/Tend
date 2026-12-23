@@ -274,9 +274,10 @@ Built:
 Making a release (no CI, by the owner's choice; done on the home PC):
 
 1. Bump `version` in `app/pubspec.yaml` (name and build number; the build number must go up for Android to update).
-2. `flutter build apk --release --split-per-abi` from `app/`. It signs with the release key named in `app/android/key.properties` (git-ignored). The key is `D:\Android\keys\tend-release.jks`, alias `tend`, certificate `CN=Tend`; the owner keeps the key and its password backed up. Without them no update can be installed over this release.
+2. `flutter build apk --release --split-per-abi --dart-define-from-file=env/dev.json` from `app/` (from 0.2.0: without the env file the build is solo only, with no sign-in or sync). `app/android/app/google-services.json` must be there too, or the build has no push. It signs with the release key named in `app/android/key.properties` (git-ignored). The key is `D:\Android\keys\tend-release.jks`, alias `tend`, certificate `CN=Tend`; the owner keeps the key and its password backed up. Without them no update can be installed over this release.
 3. Check the signature: `apksigner verify --print-certs` should show `CN=Tend`.
-4. `gh release create vX.Y.Z --draft ...` with the arm64 and armv7 APKs renamed `tend-X.Y.Z-<abi>.apk`, check the draft, then publish. The repository is public, so published APKs are public.
+4. `gh release create vX.Y.Z --draft ...` with the arm64 and armv7 APKs renamed `tend-X.Y.Z-<abi>.apk`, **and the same two again as `tend-arm64.apk` and `tend-armv7.apk`**: the invite page links to `releases/latest/download/tend-arm64.apk`, so it always offers the newest release. Check the draft, then publish. The repository is public, so published APKs are public.
+5. The invite page (`site/`, https://tend-6035a.web.app) changes only when its files do: `npx firebase-tools deploy --only hosting` from the repo root, after `npx firebase-tools login` once per PC.
 
 Builds signed with the debug key (everything before 0.1.0) cannot be updated to a release build: uninstall once, then bring in a backup.
 
@@ -330,6 +331,8 @@ The 2-week trial (section 2) starts on the day both phones have 0.1.0 installed;
 Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 
 **Decided 7 Dec 2026**
+
+- **One Supabase project for dev and prod** (decided 23 Dec 2026, replacing TX63's two): the project made in step 20 serves the trial. `app/env/dev.json` is the env file for releases too; a second project is made only if testing ever needs data apart from the two people's real use.
 
 - Sign-in by email one-time code (tech spec 9.3).
 - A cheer is its own record, never an entry, so it never changes a result; it reaches both members and starts a push to the receiver (decided 6 Dec 2026; domain SO11, tech spec `cheers` table and TX29a). Not built yet: step 21. SO11 stays exempt from rule tests until then.

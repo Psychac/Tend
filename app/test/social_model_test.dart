@@ -262,6 +262,11 @@ void main() {
       expect(parseInviteToken('abc123def'), 'abc123def');
       expect(parseInviteToken(' abc123def\n'), 'abc123def');
       expect(parseInviteToken('https://tend.example/i/abc123def'), 'abc123def');
+      // The whole message the app shares, pasted as it is.
+      expect(
+        parseInviteToken('Do “Gym” with me on Tend: $inviteSite/i/abc123def'),
+        'abc123def',
+      );
       expect(
         parseInviteToken('https://tend.example/?invite=abc123def'),
         'abc123def',

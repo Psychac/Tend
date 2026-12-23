@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tend: you're invited</title>
+<style>
+@font-face { font-family: Manrope; src: url(/Manrope.ttf) format('truetype'); font-weight: 200 800; font-display: swap; }
+:root { --paper:#F4F3EF; --card:#FFFFFF; --ink:#17181C; --ink2:#5F6068; --line:#E6E4DE; --accent:#D4462A; --accentText:#B83C22; --tint:#FFF1EC; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:600 16px/1.5 Manrope, system-ui, sans-serif; }
+main { max-width:520px; margin:0 auto; padding:28px 20px 48px; }
+.brand { font-weight:800; font-size:15px; letter-spacing:.02em; color:var(--accentText); }
+h1 { font-size:30px; line-height:1.15; font-weight:800; margin:10px 0 8px; }
+h2 { font-size:19px; font-weight:800; margin:0 0 10px; }
+p { margin:0 0 10px; color:var(--ink2); }
+.card { background:var(--card); border-radius:20px; padding:20px; margin:16px 0; }
+.code-card { background:var(--tint); }
+.code { font:800 26px/1.2 ui-monospace, Menlo, monospace; letter-spacing:.06em; word-break:break-all; margin:6px 0 14px; color:var(--ink); }
+.button { display:block; width:100%; border:0; border-radius:16px; padding:16px; font:800 17px Manrope, system-ui, sans-serif; text-align:center; text-decoration:none; cursor:pointer; }
+.primary { background:var(--ink); color:#fff; }
+.quiet { background:var(--card); color:var(--ink); border:2px solid var(--line); }
+.small { font-size:14px; color:var(--ink2); margin-top:8px; }
+ol { margin:0; padding-left:22px; }
+li { margin:0 0 10px; color:var(--ink); }
+li span { color:var(--ink2); }
+b { color:var(--ink); }
+footer { font-size:13px; color:var(--ink2); margin-top:28px; }
+a { color:var(--accentText); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">TEND</div>
+  <h1>Do it together on Tend</h1>
+  <p>Someone wants to keep a habit with you. You each keep your own schedule; Tend shows your total for the month and lets you cheer each other on. Your notes stay yours.</p>
+
+  <section class="card code-card" id="code-card" hidden>
+    <h2>Your invite code</h2>
+    <div class="code" id="code"></div>
+    <button class="button primary" id="copy" type="button">Copy the code</button>
+    <p class="small">It works for 7 days, once.</p>
+  </section>
+
+  <section class="card">
+    <h2>1. Get the app</h2>
+    <p>Tend is for Android phones, from GitHub rather than the Play Store.</p>
+    <a class="button primary" href="https://github.com/Psychac/Tend/releases/latest/download/tend-arm64.apk">Download Tend</a>
+    <p class="small">For most phones. An older phone that refuses it needs the <a href="https://github.com/Psychac/Tend/releases/latest/download/tend-armv7.apk">other download</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Install it</h2>
+    <ol>
+      <li>Open the downloaded file. <span>If Android asks, allow your browser to install apps, then go back and tap Install.</span></li>
+      <li>If Play Protect warns about an unknown app, tap <b>More details</b>, then <b>Install anyway</b>. <span>Tend is open source; the warning is because it is not from the Play Store.</span></li>
+      <li>Open Tend.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>3. Let reminders through</h2>
+    <p>Allow notifications when Tend asks. On a Xiaomi, Redmi or POCO phone, also open <b>Settings → Apps → Tend</b> and:</p>
+    <ol>
+      <li>Turn <b>Autostart</b> on.</li>
+      <li>Set <b>Battery saver</b> to <b>No restrictions</b>.</li>
+      <li>Under <b>Notifications</b>, turn <b>Floating notifications</b> on.</li>
+    </ol>
+    <p class="small">Tend also walks you through these: Settings → Make sure reminders arrive. Close Tend by swiping it away, never with Force stop, or nothing reaches it until you open it again.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Join</h2>
+    <ol>
+      <li>In Tend, open the <b>People</b> tab and tap <b>Have an invite code?</b></li>
+      <li>Paste the code from this page, or this page's link.</li>
+      <li>Sign in with your email: Tend sends you a code to type. <span>No password.</span></li>
+      <li>Tap <b>Join</b>.</li>
+    </ol>
+  </section>
+
+  <footer>Tend keeps your things on your phone; only what you share goes through its server. <a href="https://github.com/Psychac/Tend">Source</a></footer>
+</main>
+<script type="module" src="/main.js"></script>
+</body>
+</html>

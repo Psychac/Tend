@@ -93,6 +93,10 @@ class SharedPrefsSocialPrefs implements SocialPrefs {
       );
 }
 
+/// Where invite links point: the static page with the app, the install
+/// guide and the code (site/, on Firebase Hosting).
+const inviteSite = 'https://tend-6035a.web.app';
+
 /// The invite token in [text]: a pasted code, or a link that carries it
 /// (`.../i/<token>`, or `?invite=<token>`). Null if there is none.
 String? parseInviteToken(String text) {
@@ -100,6 +104,11 @@ String? parseInviteToken(String text) {
   if (t.isEmpty) return null;
   final valid = RegExp(r'^[A-Za-z0-9_-]{6,}$');
   if (valid.hasMatch(t)) return t;
+  // The whole shared message, pasted: the link inside it.
+  final inText = RegExp(
+    r'https?://\S*?(?:/i/|[?&](?:invite|token)=)([A-Za-z0-9_-]{6,})',
+  ).firstMatch(t);
+  if (inText != null) return inText[1];
   final uri = Uri.tryParse(t);
   if (uri == null) return null;
   final fromQuery =
