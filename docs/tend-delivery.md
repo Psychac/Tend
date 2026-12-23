@@ -358,7 +358,9 @@ Four bugs found and fixed, each with a test: the release manifest had no `INTERN
 
 The owner's phone had a debug-signed build, not the released 0.1.0, so test builds for it are signed with the debug key: `--android-project-arg=tendDebugKey=true`. Real releases still use the release key.
 
-Still to check on a phone: People tab, invite by code and Together (needs a second account), the hourly task's round, network-back.
+**Home PC, 23 Dec 2026: step 21 built, push working on one phone.** Firebase project `tend` made (Analytics off), Android app `app.tend.tend` registered, service-account key kept next to the release key and in the Edge Function's secrets. Server: `cheers` (SO11, TX29a), the push trigger through `pg_net` and the `push` Edge Function (migration `20261223000100`). App: Cheer button beside Done, cheers in Lately, FCM token on the profile while signed in, push runs a round. On the owner's phone, a push queued with `select queue_push(id) from profiles` (SQL editor) reached the app open and, swiped away, a background isolate that synced in under 2 s. A force-stopped app gets no push (Android's rule) until it is opened again.
+
+Still to check on a phone: People tab, invite by code and Together (needs a second account), a cheer and a partner's entry arriving as a notification, the hourly task's round, network-back. Still to build in step 21: the invite page with the APK and install guide.
 
 Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` tag; it needs Flutter with Dart 3.14 or later and network access, and is not part of the checks. One `tend_data` test run here took 3 min 22 s once and about 70 ms on every rerun; if it recurs, look for a lock wait in the two-opener test.
 
@@ -410,7 +412,7 @@ Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` t
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
 | 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Started 21 Dec: dev project created and all five migrations applied without errors (SQL editor); `app/env/dev.json` made at home. 22 Dec: custom SMTP and the code templates done; sign-in and sync work on the owner's phone. Left: Firebase project |
-| 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Not started |
+| 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Push and cheers built 23 Dec; push reaches the owner's phone open and closed. Left: the invite page, and the two-phone check |
 | 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started |
 | 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Not started |
 
