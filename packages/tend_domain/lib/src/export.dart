@@ -469,6 +469,16 @@ ImportResult importData(
   Object? json, {
   TendBackup existing = const TendBackup(),
 }) {
+  final data = _checkIntegrity(_checkHeader(json));
+  final file = readExportData(data);
+  _checkOwnership(file, existing);
+  _checkVersions(file);
+  return _merge(file, existing);
+}
+
+/// [json] as a Tend export of the current format, or a [FormatException]
+/// saying why it is not one.
+Map<String, Object?> _checkHeader(Object? json) {
   if (json is! Map<String, Object?> || json['app'] != 'tend') {
     throw const FormatException('This is not a Tend export file.');
   }
@@ -490,7 +500,13 @@ ImportResult importData(
   if (version < formatVersion) {
     throw FormatException('Export format $version is no longer supported.');
   }
+  return json;
+}
 
+/// The export's `data` block, once its checksum and row counts match the
+/// `integrity` block; a [FormatException] when the file is incomplete,
+/// truncated or damaged.
+Map<String, Object?> _checkIntegrity(Map<String, Object?> json) {
   final data = json['data'];
   final integrity = json['integrity'];
   if (data is! Map<String, Object?> || integrity is! Map<String, Object?>) {
@@ -518,10 +534,12 @@ ImportResult importData(
       }
     }
   }
+  return data;
+}
 
-  final file = readExportData(data);
-
-  // Every row must belong to an item we will have.
+/// Every row must belong to an item we will have: one already [existing]
+/// or one in the [file].
+void _checkOwnership(TendBackup file, TendBackup existing) {
   final itemIds = {
     for (final i in existing.items) i.id,
     for (final i in file.items) i.id,
@@ -540,9 +558,11 @@ ImportResult importData(
   owned('overrides', file.overrides.map((o) => o.itemId));
   owned('reminders', file.reminders.map((r) => r.itemId));
   owned('pauses', file.pauses.map((p) => p.itemId));
+}
 
-  // Every definition must be valid (6, 4.6): a hand-edited or damaged file
-  // could otherwise bring in a schedule the app cannot evaluate.
+/// Every definition must be valid (6, 4.6): a hand-edited or damaged file
+/// could otherwise bring in a schedule the app cannot evaluate.
+void _checkVersions(TendBackup file) {
   for (var i = 0; i < file.versions.length; i++) {
     final issues = validateVersion(file.versions[i]);
     if (issues.isNotEmpty) {
@@ -551,10 +571,84 @@ ImportResult importData(
       );
     }
   }
+}
 
+/// The rows of a checked [file] that are new to [existing] (XP3), the
+/// pauses here it ends earlier (L4), and the report of both.
+ImportResult _merge(TendBackup file, TendBackup existing) {
+  final tally = _Tally();
+
+  final freshEntries = tally.fresh(
+    'entries',
+    file.entries,
+    {for (final e in existing.entries) e.id},
+    (e) => e.id,
+    haveKeys: {for (final e in existing.entries) e.idempotencyKey},
+    keyOf: (e) => e.idempotencyKey,
+  );
+  final entries = _retarget(freshEntries, file.entries, existing.entries);
+  tally.record('entries', inFile: file.entries.length, kept: entries.length);
+
+  final toAdd = TendBackup(
+    categories: tally.fresh('categories', file.categories, {
+      for (final c in existing.categories) c.id,
+    }, (c) => c.id),
+    tags: tally.fresh('tags', file.tags, {
+      for (final t in existing.tags) t.id,
+    }, (t) => t.id),
+    items: tally.fresh('items', file.items, {
+      for (final i in existing.items) i.id,
+    }, (i) => i.id),
+    versions: tally.fresh('versions', file.versions, {
+      for (final v in existing.versions) v.id,
+    }, (v) => v.id),
+    events: tally.fresh('events', file.events, {
+      for (final e in existing.events) e.id,
+    }, (e) => e.id),
+    entries: entries,
+    pauses: tally.fresh('pauses', file.pauses, {
+      for (final p in existing.pauses) p.id,
+    }, (p) => p.id),
+    overrides: tally.fresh('overrides', file.overrides, {
+      for (final o in existing.overrides) o.id,
+    }, (o) => o.id),
+    reminders: tally.fresh('reminders', file.reminders, {
+      for (final r in existing.reminders) r.id,
+    }, (r) => r.id),
+    settings: tally.fresh('settings', file.settings, {
+      for (final s in existing.settings) s.id,
+    }, (s) => s.id),
+  );
+  final ended = _endedPauses(file.pauses, existing.pauses);
+
+  return ImportResult(
+    // U6: versions from older files get their behaviour written in.
+    toAdd.withFrozenBehaviour(
+      structures: {for (final i in existing.items) i.id: i.structure},
+    ),
+    ImportReport(
+      added: tally.added,
+      skipped: tally.skipped,
+      pausesEnded: ended.length,
+    ),
+    endedPauses: ended,
+  );
+}
+
+/// How many rows of each section an import adds and skips (XP3).
+class _Tally {
   final added = <String, int>{};
   final skipped = <String, int>{};
 
+  /// Records that [kept] of the [inFile] rows of [section] are added.
+  void record(String section, {required int inFile, required int kept}) {
+    added[section] = kept;
+    skipped[section] = inFile - kept;
+  }
+
+  /// The [rows] of [section] whose id is not in [have] (nor whose key is in
+  /// [haveKeys], when [keyOf] gives one), keeping the first of any repeat in
+  /// the file. Records the counts for [section].
   List<T> fresh<T>(
     String section,
     List<T> rows,
@@ -576,72 +670,23 @@ ImportResult importData(
       if (key != null) seenKeys.add(key);
       out.add(row);
     }
-    added[section] = out.length;
-    skipped[section] = rows.length - out.length;
+    record(section, inFile: rows.length, kept: out.length);
     return out;
   }
+}
 
-  final freshEntries = fresh(
-    'entries',
-    file.entries,
-    {for (final e in existing.entries) e.id},
-    (e) => e.id,
-    haveKeys: {for (final e in existing.entries) e.idempotencyKey},
-    keyOf: (e) => e.idempotencyKey,
-  );
-  final entries = _retarget(freshEntries, file.entries, existing.entries);
-  if (entries.length != freshEntries.length) {
-    added['entries'] = entries.length;
-    skipped['entries'] = file.entries.length - entries.length;
-  }
-
-  final toAdd = TendBackup(
-    categories: fresh('categories', file.categories, {
-      for (final c in existing.categories) c.id,
-    }, (c) => c.id),
-    tags: fresh('tags', file.tags, {
-      for (final t in existing.tags) t.id,
-    }, (t) => t.id),
-    items: fresh('items', file.items, {
-      for (final i in existing.items) i.id,
-    }, (i) => i.id),
-    versions: fresh('versions', file.versions, {
-      for (final v in existing.versions) v.id,
-    }, (v) => v.id),
-    events: fresh('events', file.events, {
-      for (final e in existing.events) e.id,
-    }, (e) => e.id),
-    entries: entries,
-    pauses: fresh('pauses', file.pauses, {
-      for (final p in existing.pauses) p.id,
-    }, (p) => p.id),
-    overrides: fresh('overrides', file.overrides, {
-      for (final o in existing.overrides) o.id,
-    }, (o) => o.id),
-    reminders: fresh('reminders', file.reminders, {
-      for (final r in existing.reminders) r.id,
-    }, (r) => r.id),
-    settings: fresh('settings', file.settings, {
-      for (final s in existing.settings) s.id,
-    }, (s) => s.id),
-  );
-  // Pauses already here take the file's end when it is earlier (L4).
+/// Pauses already here that take the file's end because it is earlier
+/// (L4), each merged. A file row for the same id on a different item or
+/// start is not the same pause.
+List<Pause> _endedPauses(List<Pause> inFile, List<Pause> here) {
   final ended = <String, Pause>{};
-  final here = {for (final p in existing.pauses) p.id: p};
-  for (final p in file.pauses) {
-    final was = ended[p.id] ?? here[p.id];
+  final byId = {for (final p in here) p.id: p};
+  for (final p in inFile) {
+    final was = ended[p.id] ?? byId[p.id];
     if (was == null || p.to == null) continue;
     if (was.itemId != p.itemId || was.from != p.from) continue;
     final merged = was.close(p.to!);
     if (merged.to != was.to) ended[p.id] = merged;
   }
-
-  return ImportResult(
-    // U6: versions from older files get their behaviour written in.
-    toAdd.withFrozenBehaviour(
-      structures: {for (final i in existing.items) i.id: i.structure},
-    ),
-    ImportReport(added: added, skipped: skipped, pausesEnded: ended.length),
-    endedPauses: ended.values.toList(),
-  );
+  return ended.values.toList();
 }

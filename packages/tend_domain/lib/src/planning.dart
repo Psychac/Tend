@@ -3,9 +3,11 @@ import 'crc32.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'lifecycle.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
+import 'period.dart';
 import 'reminder.dart';
 import 'schedule.dart';
 import 'sentence.dart';
@@ -382,128 +384,34 @@ List<PlannedNotification> planReminders({
       continue;
     }
     final itemEntries = entriesByItem[item.id] ?? const <Entry>[];
-    final today = occurredOnFor(now, item.timezone, zones, s);
-    final localToday = localDateInZone(now, item.timezone, zones);
     final firstStart = item.versions
         .map((v) => v.effectiveFrom)
         .reduce((a, b) => a.isBefore(b) ? a : b);
-    final lastDay = localDateInZone(limit, item.timezone, zones).addDays(1);
-
     final periods = evaluateItem(
       item: item,
       entries: itemEntries,
-      today: today,
+      today: occurredOnFor(now, item.timezone, zones, s),
       from: firstStart,
-      to: lastDay,
+      to: localDateInZone(limit, item.timezone, zones).addDays(1),
       settings: s,
       pauses: pauses.toList(),
       overrides: overrides.toList(),
     );
-    final log = EntryLog(itemEntries);
-    final versionsById = {for (final v in item.versions) v.id: v};
+    final plan = _ItemPlan(
+      item,
+      log: EntryLog(itemEntries),
+      settings: s,
+      zones: zones,
+      now: now,
+      limit: limit,
+    );
 
-    final byReminder = <Reminder, List<_Candidate>>{};
+    final byReminder = {for (final r in mine) r: plan.candidates(r, periods)};
+    final kept = _nearestOccurrences(byReminder.values, maxPerItem);
+    if (kept.isEmpty) continue;
     for (final r in mine) {
-      final candidates = byReminder[r] = <_Candidate>[];
-      for (final p in periods) {
-        final o = p.occurrence;
-        final res = p.result;
-        final silenced =
-            res.state == PeriodState.skipped &&
-            (res.skipReason == SkipReason.pause ||
-                res.skipReason == SkipReason.archived);
-        if (silenced) continue;
-        if (r.onlyIfUnmet &&
-            (res.state == PeriodState.completed ||
-                res.state == PeriodState.skipped)) {
-          continue;
-        }
-        // Periods already closed without being met are history, not due.
-        if (res.state == PeriodState.failed ||
-            res.state == PeriodState.partial ||
-            res.state == PeriodState.unconfirmed) {
-          continue;
-        }
-        final v = versionsById[o.versionId]!;
-        final when = _timeFor(
-          r.rule,
-          o,
-          v,
-          s,
-          item.timezone,
-          zones,
-          now,
-          localToday,
-          limit,
-          catchUp: res.state == PeriodState.open,
-        );
-        if (when == null) continue;
-        var at = when.instant;
-        final snoozed = _snoozedUntil(log, o);
-        if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
-        if (!at.isAfter(now) || at.isAfter(limit)) continue;
-        candidates.add(_Candidate(o, when.slot, at, when.clock));
-      }
-    }
-
-    // TX41: the item's occurrences, nearest first (by the earliest reminder
-    // for each), each with every reminder the item has for it.
-    final firstAt = <LocalDate, DateTime>{};
-    for (final cs in byReminder.values) {
-      for (final c in cs) {
-        final seen = firstAt[c.occurrence.key];
-        if (seen == null || c.at.isBefore(seen)) {
-          firstAt[c.occurrence.key] = c.at;
-        }
-      }
-    }
-    if (firstAt.isEmpty) continue;
-    final keys = firstAt.keys.toList()
-      ..sort((a, b) => firstAt[a]!.compareTo(firstAt[b]!));
-    final kept = (maxPerItem == null ? keys : keys.take(maxPerItem)).toSet();
-
-    for (final r in mine) {
-      // One per occurrence: the earliest, if a reminder has several.
-      final byOccurrence = <LocalDate, _Candidate>{};
-      for (final c in byReminder[r]!) {
-        if (!kept.contains(c.occurrence.key)) continue;
-        final had = byOccurrence[c.occurrence.key];
-        if (had == null || c.at.isBefore(had.at)) {
-          byOccurrence[c.occurrence.key] = c;
-        }
-      }
-      for (final next in byOccurrence.values) {
-        final repeats = r.repeat;
-        final count = repeats == null ? 1 : 1 + repeats.times;
-        for (var k = 0; k < count; k++) {
-          final at = k == 0
-              ? next.at
-              : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
-          if (at.isAfter(limit)) break;
-          final key = notificationKey(
-            item.id,
-            next.occurrence.key,
-            slot: next.slot,
-            reminderId: r.id,
-            repeat: k,
-          );
-          out.add(
-            PlannedNotification(
-              key: key,
-              id: notificationIdFor(key),
-              itemId: item.id,
-              reminderId: r.id,
-              occurrenceKey: next.occurrence.key,
-              slot: next.slot,
-              scheduledFor: at,
-              title: item.name,
-              body: reminderLine(
-                versionsById[next.occurrence.versionId]!.schedule,
-                clock: next.clock,
-              ),
-            ),
-          );
-        }
+      for (final next in _earliestPerOccurrence(byReminder[r]!, kept)) {
+        out.addAll(plan.notifications(r, next));
       }
     }
   }
@@ -513,6 +421,152 @@ List<PlannedNotification> planReminders({
     return c != 0 ? c : a.key.compareTo(b.key);
   });
   return out.length > maxCount ? out.sublist(0, maxCount) : out;
+}
+
+/// What planning one item's reminders needs, worked out once per item.
+class _ItemPlan {
+  _ItemPlan(
+    this.item, {
+    required this.log,
+    required this.settings,
+    required this.zones,
+    required this.now,
+    required this.limit,
+  }) : localToday = localDateInZone(now, item.timezone, zones),
+       versionsById = {for (final v in item.versions) v.id: v};
+
+  final Item item;
+  final EntryLog log;
+  final UserSettings settings;
+  final ZoneResolver zones;
+  final DateTime now;
+
+  /// The end of the planning horizon.
+  final DateTime limit;
+  final LocalDate localToday;
+  final Map<String, ItemVersion> versionsById;
+
+  /// When [r] would fire for each of [periods] still worth reminding of,
+  /// within the horizon and after any snooze (RM2, RM3, TX43).
+  List<_Candidate> candidates(Reminder r, List<EvaluatedPeriod> periods) {
+    final candidates = <_Candidate>[];
+    for (final p in periods) {
+      final o = p.occurrence;
+      final res = p.result;
+      final silenced =
+          res.state == PeriodState.skipped &&
+          (res.skipReason == SkipReason.pause ||
+              res.skipReason == SkipReason.archived);
+      if (silenced) continue;
+      if (r.onlyIfUnmet &&
+          (res.state == PeriodState.completed ||
+              res.state == PeriodState.skipped)) {
+        continue;
+      }
+      // Periods already closed without being met are history, not due.
+      if (res.state == PeriodState.failed ||
+          res.state == PeriodState.partial ||
+          res.state == PeriodState.unconfirmed) {
+        continue;
+      }
+      final v = versionsById[o.versionId]!;
+      final when = _timeFor(
+        r.rule,
+        o,
+        v,
+        settings,
+        item.timezone,
+        zones,
+        now,
+        localToday,
+        limit,
+        catchUp: res.state == PeriodState.open,
+      );
+      if (when == null) continue;
+      var at = when.instant;
+      final snoozed = _snoozedUntil(log, o);
+      if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
+      if (!at.isAfter(now) || at.isAfter(limit)) continue;
+      candidates.add(_Candidate(o, when.slot, at, when.clock));
+    }
+    return candidates;
+  }
+
+  /// The notifications of [r] for [next]: the first, then each repeat that
+  /// still falls within the horizon.
+  List<PlannedNotification> notifications(Reminder r, _Candidate next) {
+    final out = <PlannedNotification>[];
+    final repeats = r.repeat;
+    final count = repeats == null ? 1 : 1 + repeats.times;
+    for (var k = 0; k < count; k++) {
+      final at = k == 0
+          ? next.at
+          : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
+      if (at.isAfter(limit)) break;
+      final key = notificationKey(
+        item.id,
+        next.occurrence.key,
+        slot: next.slot,
+        reminderId: r.id,
+        repeat: k,
+      );
+      out.add(
+        PlannedNotification(
+          key: key,
+          id: notificationIdFor(key),
+          itemId: item.id,
+          reminderId: r.id,
+          occurrenceKey: next.occurrence.key,
+          slot: next.slot,
+          scheduledFor: at,
+          title: item.name,
+          body: reminderLine(
+            versionsById[next.occurrence.versionId]!.schedule,
+            clock: next.clock,
+          ),
+        ),
+      );
+    }
+    return out;
+  }
+}
+
+/// TX41: the item's occurrences, nearest first (by the earliest reminder
+/// for each), each with every reminder the item has for it. Keeps the
+/// nearest [maxPerItem], or all of them when it is null.
+Set<LocalDate> _nearestOccurrences(
+  Iterable<List<_Candidate>> byReminder,
+  int? maxPerItem,
+) {
+  final firstAt = <LocalDate, DateTime>{};
+  for (final cs in byReminder) {
+    for (final c in cs) {
+      final seen = firstAt[c.occurrence.key];
+      if (seen == null || c.at.isBefore(seen)) {
+        firstAt[c.occurrence.key] = c.at;
+      }
+    }
+  }
+  final keys = firstAt.keys.toList()
+    ..sort((a, b) => firstAt[a]!.compareTo(firstAt[b]!));
+  return (maxPerItem == null ? keys : keys.take(maxPerItem)).toSet();
+}
+
+/// One candidate per [kept] occurrence: the earliest, if a reminder has
+/// several.
+Iterable<_Candidate> _earliestPerOccurrence(
+  List<_Candidate> candidates,
+  Set<LocalDate> kept,
+) {
+  final byOccurrence = <LocalDate, _Candidate>{};
+  for (final c in candidates) {
+    if (!kept.contains(c.occurrence.key)) continue;
+    final had = byOccurrence[c.occurrence.key];
+    if (had == null || c.at.isBefore(had.at)) {
+      byOccurrence[c.occurrence.key] = c;
+    }
+  }
+  return byOccurrence.values;
 }
 
 class _Candidate {

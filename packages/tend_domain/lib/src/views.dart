@@ -1,14 +1,18 @@
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'lifecycle.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
+import 'period.dart';
 import 'policy.dart';
+import 'profile.dart';
 import 'schedule.dart';
 import 'sentence.dart';
 import 'settings.dart';
 import 'slots.dart';
+import 'streak.dart';
 import 'track.dart';
 import 'write_target.dart';
 
@@ -195,54 +199,10 @@ ItemView buildItemView(
         ], version.policy)
       : const Streak(current: 0, best: 0);
 
-  final lastDone = _lastDone(log.effective);
-  final isOneOff = version.schedule.rule is OneTime;
-  // DV2: a one-off is finished once completed, or once dropped (a skip, a
-  // cancel, or "not done", which a task treats as a skip: TK1, TK2). A
-  // pause only hides it for a while (L2a), so it is not dropped.
-  final completedOneOff =
-      isOneOff && periods.any((p) => p.result.state == PeriodState.completed);
-  final droppedOneOff =
-      isOneOff &&
-      periods.any(
-        (p) =>
-            p.result.state == PeriodState.skipped &&
-            p.result.skipReason != SkipReason.pause &&
-            p.result.skipReason != SkipReason.archived,
-      );
+  final oneOff = _oneOffOutcome(version, periods);
   final nextDue = current != null
       ? null
       : _nextDue(item, log.effective, today, pauses, overrides, s);
-
-  // CH2: ok, then due soon (within the item's `warnBefore`, or the
-  // `dueSoonDays` setting), then due, then overdue.
-  ChoreStatus? choreStatus;
-  if (info.profile == Profile.chore) {
-    final warn = switch (version.extra?['warnBefore']) {
-      final int n when n >= 0 => n,
-      _ => s.dueSoonDays,
-    };
-    if (current != null) {
-      choreStatus = current.result.overdue
-          ? ChoreStatus.overdue
-          : ChoreStatus.due;
-    } else if (nextDue != null && today.daysUntil(nextDue) <= warn) {
-      choreStatus = ChoreStatus.dueSoon;
-    } else {
-      choreStatus = ChoreStatus.ok;
-    }
-  }
-
-  // FP3: a log naming a period that no longer exists.
-  final keys = {for (final p in periods) p.occurrence.key};
-  final unmatched = log.effective
-      .where(
-        (e) =>
-            e.forPeriod != null &&
-            !e.forPeriod!.isAfter(today) &&
-            !keys.contains(e.forPeriod),
-      )
-      .length;
 
   return ItemView(
     item: item,
@@ -255,17 +215,82 @@ ItemView buildItemView(
     overdueSince: since,
     severity: severity,
     nextDue: nextDue,
-    lastDone: lastDone,
+    lastDone: _lastDone(log.effective),
     streak: streak,
     daysSince: daysSinceLast(log.effective, today),
     today: today,
     archived: isArchived(item.events),
-    done: completedOneOff || droppedOneOff,
-    dropped: droppedOneOff && !completedOneOff,
-    choreStatus: choreStatus,
-    unmatchedLogs: unmatched,
+    done: oneOff.completed || oneOff.dropped,
+    dropped: oneOff.dropped && !oneOff.completed,
+    choreStatus: info.profile == Profile.chore
+        ? _choreStatus(version, current, nextDue, today, s)
+        : null,
+    unmatchedLogs: _unmatchedLogs(log, periods, today),
     log: log,
   );
+}
+
+/// Whether a one-off was completed, and whether it was dropped. Both are
+/// false for an item that is not a one-off.
+///
+/// DV2: a one-off is finished once completed, or once dropped (a skip, a
+/// cancel, or "not done", which a task treats as a skip: TK1, TK2). A
+/// pause only hides it for a while (L2a), so it is not dropped.
+({bool completed, bool dropped}) _oneOffOutcome(
+  ItemVersion version,
+  List<EvaluatedPeriod> periods,
+) {
+  if (version.schedule.rule is! OneTime) {
+    return (completed: false, dropped: false);
+  }
+  return (
+    completed: periods.any((p) => p.result.state == PeriodState.completed),
+    dropped: periods.any(
+      (p) =>
+          p.result.state == PeriodState.skipped &&
+          p.result.skipReason != SkipReason.pause &&
+          p.result.skipReason != SkipReason.archived,
+    ),
+  );
+}
+
+/// Where a chore stands today (CH2): ok, then due soon (within the item's
+/// `warnBefore`, or the `dueSoonDays` setting), then due, then overdue.
+ChoreStatus _choreStatus(
+  ItemVersion version,
+  EvaluatedPeriod? current,
+  LocalDate? nextDue,
+  LocalDate today,
+  UserSettings s,
+) {
+  final warn = switch (version.extra?['warnBefore']) {
+    final int n when n >= 0 => n,
+    _ => s.dueSoonDays,
+  };
+  if (current != null) {
+    return current.result.overdue ? ChoreStatus.overdue : ChoreStatus.due;
+  }
+  if (nextDue != null && today.daysUntil(nextDue) <= warn) {
+    return ChoreStatus.dueSoon;
+  }
+  return ChoreStatus.ok;
+}
+
+/// How many logs name a period that no longer exists (FP3).
+int _unmatchedLogs(
+  EntryLog log,
+  List<EvaluatedPeriod> periods,
+  LocalDate today,
+) {
+  final keys = {for (final p in periods) p.occurrence.key};
+  return log.effective
+      .where(
+        (e) =>
+            e.forPeriod != null &&
+            !e.forPeriod!.isAfter(today) &&
+            !keys.contains(e.forPeriod),
+      )
+      .length;
 }
 
 LocalDate? _lastDone(Iterable<Entry> effective) {
@@ -549,160 +574,183 @@ List<TodayRow> buildToday(
           overrides: overrides,
           settings: s,
         );
+    // The view's own fold when it has one (TX9); built here only for a view
+    // made by hand, and only when a row needs it.
+    EntryLog logOf() => v.log ?? EntryLog(itemEntries);
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
       if (includeDoneToday) {
-        final done = _doneToday(
-          v.log ?? EntryLog(byItem[item.id] ?? const []),
-          today,
-        );
-        if (done != null) {
-          final slots = v.version.schedule.slots;
-          final slot =
-              done.slot ??
-              _firstSlot(v) ??
-              (slots.isEmpty ? null : slots.first);
-          rows.add(
-            TodayRow(
-              view: v,
-              group: groupOfSlot(slot, s),
-              overdueCount: 0,
-              severity: Severity.none,
-              doneEntry: done,
-            ),
-          );
-        }
+        final done = _doneRow(v, logOf(), today, s);
+        if (done != null) rows.add(done);
       }
       continue;
     }
+    rows.addAll(_dueRows(item, v, logOf(), today, s));
+  }
+  return rows..sort(_todayOrder(today, s));
+}
 
-    // DV1: a row per open period. TK6: when a miss only goes overdue (a
-    // task, a chore, or onMiss: overdue), all of the item is one row, and
-    // its Done goes to the oldest overdue period. A habit's period still
-    // open in its grace days keeps its own row next to the current one.
-    final log = v.log ?? EntryLog(byItem[item.id] ?? const []);
-    final open = [
-      for (final p in v.periods)
-        if (p.result.state == PeriodState.open) p,
-    ];
-    final overdue = [
-      for (final p in open)
-        if (p.result.overdue) p,
-    ];
-    final collapse = v.info.onMiss == OnMiss.overdue;
-    if (overdue.isNotEmpty && collapse) {
-      rows.add(
-        TodayRow(
-          view: v.withCurrent(
-            overdue.first,
-            overdueCount: v.overdueCount,
-            overdueSince: v.overdueSince,
-            severity: v.severity,
-          ),
-          group: TodayGroup.overdue,
-          overdueCount: v.overdueCount,
-          overdueSince: v.overdueSince,
-          severity: v.severity,
+/// The done row for something done today with nothing left open (DV1a), in
+/// the part of the day it was done for; null if nothing was done today.
+TodayRow? _doneRow(ItemView v, EntryLog log, LocalDate today, UserSettings s) {
+  final done = _doneToday(log, today);
+  if (done == null) return null;
+  final slots = v.version.schedule.slots;
+  final slot =
+      done.slot ?? _firstSlot(v) ?? (slots.isEmpty ? null : slots.first);
+  return TodayRow(
+    view: v,
+    group: groupOfSlot(slot, s),
+    overdueCount: 0,
+    severity: Severity.none,
+    doneEntry: done,
+  );
+}
+
+/// The rows of an item that is due now.
+///
+/// DV1: a row per open period. TK6: when a miss only goes overdue (a task,
+/// a chore, or onMiss: overdue), all of the item is one row, and its Done
+/// goes to the oldest overdue period. A habit's period still open in its
+/// grace days keeps its own row next to the current one.
+List<TodayRow> _dueRows(
+  Item item,
+  ItemView v,
+  EntryLog log,
+  LocalDate today,
+  UserSettings s,
+) {
+  final open = [
+    for (final p in v.periods)
+      if (p.result.state == PeriodState.open) p,
+  ];
+  final overdue = [
+    for (final p in open)
+      if (p.result.overdue) p,
+  ];
+  final collapse = v.info.onMiss == OnMiss.overdue;
+  if (overdue.isNotEmpty && collapse) {
+    return [_collapsedOverdueRow(v, overdue.first)];
+  }
+  return [
+    for (final p in overdue) _overdueRow(item, v, p, log),
+    for (final p in open)
+      if (!p.result.overdue) ..._openRows(item, v, p, log, today, s),
+  ];
+}
+
+/// One row for all of an item's overdue periods, acting on [oldest] (TK6).
+TodayRow _collapsedOverdueRow(ItemView v, EvaluatedPeriod oldest) => TodayRow(
+  view: v.withCurrent(
+    oldest,
+    overdueCount: v.overdueCount,
+    overdueSince: v.overdueSince,
+    severity: v.severity,
+  ),
+  group: TodayGroup.overdue,
+  overdueCount: v.overdueCount,
+  overdueSince: v.overdueSince,
+  severity: v.severity,
+);
+
+/// A row for one overdue period [p] of an item whose periods do not
+/// collapse.
+TodayRow _overdueRow(Item item, ItemView v, EvaluatedPeriod p, EntryLog log) {
+  final since = p.occurrence.dueOn ?? p.occurrence.periodStart;
+  return TodayRow(
+    view: v.withCurrent(
+      p,
+      openSlots: _openSlotsOf(item, v.info, p, log),
+      overdueCount: 1,
+      overdueSince: since,
+      severity: p.result.severity,
+    ),
+    group: TodayGroup.overdue,
+    overdueCount: 1,
+    overdueSince: since,
+    severity: p.result.severity,
+  );
+}
+
+/// The rows for one open period [p] that is not overdue: a row per open
+/// slot, or one row in its part of the day.
+List<TodayRow> _openRows(
+  Item item,
+  ItemView v,
+  EvaluatedPeriod p,
+  EntryLog log,
+  LocalDate today,
+  UserSettings s,
+) {
+  final end = p.occurrence.periodEnd;
+  if (end != null && end.isBefore(today)) {
+    // Ended, but still open in its grace days: last chance to log it.
+    final since = p.occurrence.dueOn ?? end;
+    return [
+      TodayRow(
+        view: v.withCurrent(
+          p,
+          openSlots: _openSlotsOf(item, v.info, p, log),
+          overdueCount: 1,
+          overdueSince: since,
         ),
-      );
-      continue;
-    } else {
-      for (final p in overdue) {
-        final since = p.occurrence.dueOn ?? p.occurrence.periodStart;
-        rows.add(
-          TodayRow(
-            view: v.withCurrent(
-              p,
-              openSlots: _openSlotsOf(item, v.info, p, log),
-              overdueCount: 1,
-              overdueSince: since,
-              severity: p.result.severity,
-            ),
-            group: TodayGroup.overdue,
-            overdueCount: 1,
-            overdueSince: since,
-            severity: p.result.severity,
-          ),
-        );
-      }
-    }
-
-    for (final p in open) {
-      if (p.result.overdue) continue;
-      final end = p.occurrence.periodEnd;
-      if (end != null && end.isBefore(today)) {
-        // Ended, but still open in its grace days: last chance to log it.
-        final since = p.occurrence.dueOn ?? end;
-        rows.add(
-          TodayRow(
-            view: v.withCurrent(
-              p,
-              openSlots: _openSlotsOf(item, v.info, p, log),
-              overdueCount: 1,
-              overdueSince: since,
-            ),
-            group: TodayGroup.overdue,
-            overdueCount: 1,
-            overdueSince: since,
-            severity: Severity.none,
-          ),
-        );
-        continue;
-      }
-      final pv = v.withCurrent(
-        p,
-        openSlots: _openSlotsOf(item, v.info, p, log),
-      );
-      final slots = pv.openSlots.isEmpty
-          ? [if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first]
-          : pv.openSlots;
-      if (slots.isEmpty) {
-        rows.add(
-          TodayRow(
-            view: pv,
-            group: TodayGroup.anytime,
-            overdueCount: 0,
-            severity: Severity.none,
-          ),
-        );
-      } else {
-        for (final slot in slots) {
-          rows.add(
-            TodayRow(
-              view: pv,
-              group: groupOfSlot(slot, s),
-              slot: pv.openSlots.isEmpty ? null : slot,
-              overdueCount: 0,
-              severity: Severity.none,
-            ),
-          );
-        }
-      }
-    }
+        group: TodayGroup.overdue,
+        overdueCount: 1,
+        overdueSince: since,
+        severity: Severity.none,
+      ),
+    ];
   }
-
-  String clock(TodayRow r) {
-    final slot = r.slot ?? _firstSlot(r.view);
-    return slot == null ? '' : slotClock(slot, s);
+  final pv = v.withCurrent(p, openSlots: _openSlotsOf(item, v.info, p, log));
+  final slots = pv.openSlots.isEmpty
+      ? [if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first]
+      : pv.openSlots;
+  if (slots.isEmpty) {
+    return [
+      TodayRow(
+        view: pv,
+        group: TodayGroup.anytime,
+        overdueCount: 0,
+        severity: Severity.none,
+      ),
+    ];
   }
+  return [
+    for (final slot in slots)
+      TodayRow(
+        view: pv,
+        group: groupOfSlot(slot, s),
+        slot: pv.openSlots.isEmpty ? null : slot,
+        overdueCount: 0,
+        severity: Severity.none,
+      ),
+  ];
+}
 
-  rows.sort((a, b) {
-    final g = a.group.index.compareTo(b.group.index);
-    if (g != 0) return g;
-    if (a.isOverdue) {
-      final sev = b.severity.index.compareTo(a.severity.index);
-      if (sev != 0) return sev;
-      final since = (a.overdueSince ?? today).compareTo(
-        b.overdueSince ?? today,
+/// Today's order (DV1): by group; overdue rows by severity, then oldest;
+/// then by time of day, then by name.
+int Function(TodayRow, TodayRow) _todayOrder(LocalDate today, UserSettings s) =>
+    (a, b) {
+      final g = a.group.index.compareTo(b.group.index);
+      if (g != 0) return g;
+      if (a.isOverdue) {
+        final sev = b.severity.index.compareTo(a.severity.index);
+        if (sev != 0) return sev;
+        final since = (a.overdueSince ?? today).compareTo(
+          b.overdueSince ?? today,
+        );
+        if (since != 0) return since;
+      }
+      final t = _rowClock(a, s).compareTo(_rowClock(b, s));
+      if (t != 0) return t;
+      return a.view.item.name.toLowerCase().compareTo(
+        b.view.item.name.toLowerCase(),
       );
-      if (since != 0) return since;
-    }
-    final t = clock(a).compareTo(clock(b));
-    if (t != 0) return t;
-    return a.view.item.name.toLowerCase().compareTo(
-      b.view.item.name.toLowerCase(),
-    );
-  });
-  return rows;
+    };
+
+/// The clock time a row sorts by: its slot's, or '' for an anytime row.
+String _rowClock(TodayRow r, UserSettings s) {
+  final slot = r.slot ?? _firstSlot(r.view);
+  return slot == null ? '' : slotClock(slot, s);
 }
 
 /// The latest entry that counts and marks the item done or adds to it, with

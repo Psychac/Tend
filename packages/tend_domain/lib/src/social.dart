@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'core.dart';
 import 'entry.dart';
-import 'evaluate.dart';
 import 'item.dart';
 import 'local_date.dart';
 import 'measure.dart';
+import 'profile.dart';
 import 'schedule.dart';
 
 /// Social (domain spec 12): the people a person shares with, and what the
