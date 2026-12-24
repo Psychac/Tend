@@ -249,6 +249,8 @@ const Schema tendSchema = Schema([
       Column.text('item_id'),
       Column.text('occurrence_key'),
       Column.text('scheduled_for'),
+      // What it said, so a changed wording reschedules it (QS34).
+      Column.text('content', nullable: true),
     ],
     indexes: [
       Index.ascending('item', ['item_id']),

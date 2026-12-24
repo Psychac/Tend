@@ -31,8 +31,9 @@ Future<void> recordScheduledNotifications(
     final row = s.toRow();
     await tx.execute(
       'INSERT INTO scheduled_notifications (id, notification_key, '
-      'notification_id, reminder_id, item_id, occurrence_key, scheduled_for) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'notification_id, reminder_id, item_id, occurrence_key, scheduled_for, '
+      'content) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         row['id'],
         row['notification_key'],
@@ -41,6 +42,7 @@ Future<void> recordScheduledNotifications(
         row['item_id'],
         row['occurrence_key'],
         row['scheduled_for'],
+        row['content'],
       ],
     );
   }

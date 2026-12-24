@@ -104,6 +104,35 @@ void main() {
       expect(port.asked, 1); // not asked again when there is nothing to add
     });
 
+    test(
+      'QS34 a rename or a wording setting reschedules what was planned',
+      () async {
+        final (c, store) = await setUp();
+        final item = await addMorningItem(c);
+        final port = FakePort();
+        await run(c, store, port);
+
+        await c.updateItem(
+          item,
+          name: 'Pills',
+          schedule: item.versions.single.schedule,
+        );
+        final renamed = await run(c, store, port);
+        expect(renamed.toSchedule, hasLength(7));
+        expect(port.scheduled.values.map((n) => n.title).toSet(), {'Pills'});
+
+        final before = port.bodies.values.toSet();
+        await c.saveSettings(c.settings.copyWith(clock24: !c.settings.clock24));
+        final reworded = await run(c, store, port);
+        expect(reworded.toSchedule, hasLength(7));
+        expect(port.bodies.values.toSet(), isNot(before));
+
+        await c.saveSettings(c.settings.copyWith(snoozeMinutes: 30));
+        expect((await run(c, store, port)).toSchedule, hasLength(7));
+        expect((await run(c, store, port)).unchanged, 7); // and then settles
+      },
+    );
+
     test('doing it before the time cancels that one (RM2, TX43)', () async {
       final (c, store) = await setUp();
       final item = await addMorningItem(c);

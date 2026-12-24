@@ -84,6 +84,7 @@ class ScheduledNotification {
     required this.itemId,
     required this.occurrenceKey,
     required this.scheduledFor,
+    this.content,
   });
 
   final String key;
@@ -92,6 +93,11 @@ class ScheduledNotification {
   final String itemId;
   final LocalDate occurrenceKey;
   final DateTime scheduledFor;
+
+  /// What the notification said, as the app worded it (title, line and
+  /// buttons), so a rename or a wording setting reschedules it (QS34).
+  /// Null for a row recorded before this was kept: rescheduled once.
+  final String? content;
 
   /// The row for `scheduled_notifications`. The row id is the key.
   Map<String, Object?> toRow() => {
@@ -102,6 +108,7 @@ class ScheduledNotification {
     'item_id': itemId,
     'occurrence_key': occurrenceKey.toIso(),
     'scheduled_for': formatInstant(scheduledFor),
+    'content': content,
   };
 
   factory ScheduledNotification.fromRow(Map<String, Object?> row) =>
@@ -112,9 +119,11 @@ class ScheduledNotification {
         itemId: field<String>(row, 'item_id'),
         occurrenceKey: LocalDate.parse(field<String>(row, 'occurrence_key')),
         scheduledFor: parseInstant(field<String>(row, 'scheduled_for')),
+        content: row['content'] as String?,
       );
 
-  static ScheduledNotification of(PlannedNotification p) =>
+  /// The record of [p] once scheduled saying [content] (see [diffPlan]).
+  static ScheduledNotification of(PlannedNotification p, {String? content}) =>
       ScheduledNotification(
         key: p.key,
         id: p.id,
@@ -122,6 +131,7 @@ class ScheduledNotification {
         itemId: p.itemId,
         occurrenceKey: p.occurrenceKey,
         scheduledFor: p.scheduledFor,
+        content: content,
       );
 }
 
@@ -133,7 +143,7 @@ class PlanDiff {
     required this.unchanged,
   });
 
-  /// New or changed (a time that moved): schedule these, replacing any with
+  /// New or changed (a time that moved, or what it says): schedule these, replacing any with
   /// the same id.
   final List<PlannedNotification> toSchedule;
 
@@ -145,17 +155,22 @@ class PlanDiff {
 }
 
 /// Compares the plan with what the OS has, so only what changed is touched.
+/// A notification is unchanged when its time matches and, given
+/// [contentOf] (the app's wording of it), so does what it says (QS34).
 PlanDiff diffPlan(
   List<PlannedNotification> planned,
-  List<ScheduledNotification> scheduled,
-) {
+  List<ScheduledNotification> scheduled, {
+  String Function(PlannedNotification)? contentOf,
+}) {
   final have = {for (final s in scheduled) s.key: s};
   final want = {for (final p in planned) p.key};
   final toSchedule = <PlannedNotification>[];
   var unchanged = 0;
   for (final p in planned) {
     final s = have[p.key];
-    if (s != null && s.scheduledFor == p.scheduledFor) {
+    if (s != null &&
+        s.scheduledFor == p.scheduledFor &&
+        (contentOf == null || s.content == contentOf(p))) {
       unchanged++;
     } else {
       toSchedule.add(p);

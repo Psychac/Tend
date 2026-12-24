@@ -95,7 +95,13 @@ Future<PlanDiff> reconcileReminders({
     now: now,
     zones: zones,
   );
-  final diff = diffPlan(planned, await store.scheduled());
+  // What each says, worded once: compared with what was recorded, so a
+  // rename or a change of clock or snooze length reschedules it (QS34).
+  String body(PlannedNotification p) =>
+      reminderLine(p.schedule, clock: p.clock, h24: settings.clock24);
+  final snooze = snoozeLabel(settings.snoozeMinutes);
+  String content(PlannedNotification p) => '${p.title}\n${body(p)}\n$snooze';
+  final diff = diffPlan(planned, await store.scheduled(), contentOf: content);
 
   var allowed = true;
   if (diff.toSchedule.isNotEmpty) allowed = await port.ensurePermission();
@@ -107,14 +113,13 @@ Future<PlanDiff> reconcileReminders({
     await port.cancel(c.id);
   }
   for (final p in toSchedule) {
-    await port.schedule(
-      p,
-      body: reminderLine(p.schedule, clock: p.clock, h24: settings.clock24),
-      snooze: snoozeLabel(settings.snoozeMinutes),
-    );
+    await port.schedule(p, body: body(p), snooze: snooze);
   }
   await store.recordScheduled(
-    add: [for (final p in toSchedule) ScheduledNotification.of(p)],
+    add: [
+      for (final p in toSchedule)
+        ScheduledNotification.of(p, content: content(p)),
+    ],
     remove: diff.toCancel,
   );
   return diff;

@@ -863,6 +863,71 @@ void main() {
       },
     );
 
+    test(
+      'QS24 rows a pull left waiting for their parent do not block a save',
+      () async {
+        final (db, s, _) = await saved();
+        // A pull page ended inside a server transaction: a version for an item
+        // and a void of an entry, both still to come on the next page.
+        Future<void> pulled(String table, Map<String, Object?> row) =>
+            db.execute(
+              'INSERT INTO $table (${row.keys.join(', ')}) '
+              'VALUES (${List.filled(row.length, '?').join(', ')})',
+              row.values.toList(),
+            );
+        await pulled('item_versions', version('later').toRow());
+        await pulled(
+          'entries',
+          entry('e9', 'i1', op: EntryOp.void_, voids: 'later-entry').toRow(),
+        );
+
+        final current = await s.load();
+        final next = with_(
+          current,
+          tags: const [Tag(id: 't1', name: 'x', createdBy: 'u1')],
+        );
+        await s.save(next, base: current);
+        expect((await s.load()).tags.single.id, 't1');
+
+        // What the save itself adds is still checked.
+        final orphan = with_(
+          current,
+          versions: [...current.versions, version('ghost')],
+        );
+        expect(await ruleOf(() => s.save(orphan, base: current)), 'TX17');
+        final badVoid = with_(
+          current,
+          entries: [
+            ...current.entries,
+            entry('e10', 'i1', op: EntryOp.void_, voids: 'nothing'),
+          ],
+        );
+        expect(await ruleOf(() => s.save(badVoid, base: current)), 'E5');
+      },
+    );
+
+    test(
+      'QS24 removing a category an unchanged item is in is refused',
+      () async {
+        final (_, s, _) = await saved(
+          TendBackup(
+            categories: const [
+              Category(id: 'c1', name: 'Home', createdBy: 'u1'),
+            ],
+            items: [item('i1', categoryId: 'c1')],
+            versions: [version('i1')],
+          ),
+        );
+        final current = await s.load();
+        expect(
+          await ruleOf(
+            () => s.save(with_(current, categories: const []), base: current),
+          ),
+          'TX17',
+        );
+      },
+    );
+
     test('an invalid new version is refused', () async {
       final (db, s) = await open();
       final bad = version('i1', schedule: const Schedule(Weekdays({})));
@@ -1011,6 +1076,29 @@ void main() {
       expect([for (final n in back) n.key], ['b', 'a']);
       expect(back.first.id, notificationIdFor('b'));
       expect(back.first.scheduledFor, DateTime.utc(2026, 12, 6, 8));
+      expect(back.first.content, isNull);
+    });
+
+    test('QS34 what a notification said is remembered', () async {
+      final (_, s) = await open();
+      final n = sn('a');
+      await s.recordScheduled(
+        add: [
+          ScheduledNotification(
+            key: n.key,
+            id: n.id,
+            reminderId: n.reminderId,
+            itemId: n.itemId,
+            occurrenceKey: n.occurrenceKey,
+            scheduledFor: n.scheduledFor,
+            content: 'Meds\nEvery day at 08:00\n10 min',
+          ),
+        ],
+      );
+      expect(
+        (await s.scheduledNotifications()).single.content,
+        'Meds\nEvery day at 08:00\n10 min',
+      );
     });
 
     test('a changed time replaces the row; a cancelled one goes', () async {
