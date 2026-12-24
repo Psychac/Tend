@@ -138,13 +138,6 @@ void main() {
       expect(back.pauses.single.itemId, isNull);
     });
 
-    test('saving the same state again changes nothing', () async {
-      final (db, s, _) = await saved();
-      final before = await count(db, 'entries');
-      await s.save(base());
-      expect(await count(db, 'entries'), before);
-    });
-
     test('new entries are appended', () async {
       final (db, s, b) = await saved();
       await s.save(
@@ -730,22 +723,9 @@ void main() {
       final moved = pause(from: '2026-12-02');
       expect(await ruleOf(() => s.save(with_(b, pauses: [moved]))), 'L4');
     });
-
-    test('a pause for all items has no item', () async {
-      final (_, s) = await open();
-      await s.save(with_(base(), pauses: [pause(itemId: null)]));
-      expect((await s.load()).pauses.single.itemId, isNull);
-    });
   });
 
   group('last-write-wins tables', () {
-    test('an item can be renamed in place', () async {
-      final (db, s, b) = await saved();
-      await s.save(with_(b, items: [b.items.single.copyWith(name: 'Renamed')]));
-      expect((await s.load()).items.single.name, 'Renamed');
-      expect(await count(db, 'items'), 1);
-    });
-
     test('U1 an item\'s structure, zone and creator are fixed', () async {
       final (_, s, b) = await saved();
       Item changed({

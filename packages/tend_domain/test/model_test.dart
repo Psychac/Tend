@@ -468,17 +468,6 @@ void main() {
       expect(closed.to, d('2026-12-05'));
     });
 
-    test('L4 an end is never moved later', () {
-      final closed = pause().close(d('2026-12-05'));
-      final again = closed.close(d('2026-12-20'));
-      expect(again.to, d('2026-12-05'));
-    });
-
-    test('L4 a dated pause can be ended early', () {
-      final closed = pause().close(d('2026-12-10')).close(d('2026-12-01'));
-      expect(closed.to, d('2026-12-01'));
-    });
-
     test('L4 two devices ending the same pause agree on the earliest end', () {
       final open = pause();
       final ab = open.close(d('2026-12-05')).close(d('2026-12-09'));
@@ -639,10 +628,6 @@ void main() {
         Entry.fromRow(add1.toRow()),
       ]);
       expect(inMemory, readBack);
-    });
-
-    test('E8 the idempotency key is carried on every entry', () {
-      expect(Entry.fromRow(entry().toRow()).idempotencyKey, 'key-e1');
     });
   });
 

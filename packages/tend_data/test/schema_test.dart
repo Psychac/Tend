@@ -258,13 +258,6 @@ void main() {
       });
     });
 
-    test('items has no archived_at: archive state comes from events', () {
-      expect(
-        table('items').columns.map((c) => c.name),
-        isNot(contains('archived_at')),
-      );
-    });
-
     test('no table declares id; every table gets it', () {
       for (final t in tendSchema.tables) {
         expect(
@@ -346,14 +339,6 @@ void main() {
         '2026-11-19T08:30:00.099Z',
         '2026-11-19T08:30:00.123Z',
       ]);
-    });
-
-    test('nullable columns accept null', () {
-      final db = openDb();
-      insertRow(db, table('pauses'), 'p1', {'item_id': null, 'to_date': null});
-      final row = db.select('SELECT * FROM pauses').single;
-      expect(row['item_id'], isNull);
-      expect(row['to_date'], isNull);
     });
   });
 

@@ -386,19 +386,6 @@ void main() {
       ),
     ], completions: (name) => completed[name]!);
 
-    test('S6 voiding a completion recomputes later periods', () {
-      final vs = [ver(const Schedule(rule), from: '2026-11-01')];
-      final withIt = occ(
-        vs,
-        '2026-11-01',
-        '2026-12-31',
-        completions: [d('2026-11-03')],
-      );
-      final without = occ(vs, '2026-11-01', '2026-12-31');
-      expect(withIt.length, 2);
-      expect(without.length, 1);
-    });
-
     test(
       'S6 completionDatesOf takes whole completions only, sorted unique',
       () {

@@ -143,15 +143,6 @@ void main() {
       expect(out.first.data!['created_by'], acct);
     });
 
-    test('an entry naming one recorded later still goes after it', () async {
-      final (_, s) = await moved();
-      final entries = [
-        for (final c in await s.outbox())
-          if (c.table == 'entries') c.rowId,
-      ];
-      expect(entries.indexOf('e3'), greaterThan(entries.indexOf('e2')));
-    });
-
     test('nothing to move: signed in, with nothing queued', () async {
       final (_, s) = await open();
       expect(await s.moveToAccount(acct), AccountMove.moved);

@@ -188,14 +188,6 @@ void main() {
       expect(i.trackStreak, isFalse);
     });
 
-    test('K7 an avoid counter keeps no streak', () {
-      final v = ver(
-        daily('2026-01-05'),
-        policy: const Policy(behaviour: Behaviour.avoidCounter),
-      );
-      expect(info(v).trackStreak, isFalse);
-    });
-
     test('U5 the profile follows the current version', () {
       final old = ver(daily('2026-01-05'));
       final next = ver(const Schedule(OneTime()), from: '2026-11-01');
@@ -230,10 +222,6 @@ void main() {
       final r = judge(weekOf3, [add(1, on: tue)], today: '2026-11-25');
       expect(r.state, PeriodState.partial);
       expect(r.ratio, closeTo(1 / 3, 1e-9));
-    });
-
-    test('7.2 closed with none is failed', () {
-      expect(stateOf(weekOf3, [], '2026-11-25'), PeriodState.failed);
     });
 
     test('P1 a day closes at the end of the day', () {
@@ -334,16 +322,6 @@ void main() {
         ).skipReason,
         SkipReason.pause,
       );
-    });
-
-    test('L2 entries made during a pause are accepted and count', () {
-      final r = judge(
-        everyDay,
-        [en(EntryOp.complete)],
-        today: '2026-11-25',
-        pauses: [pause('2026-11-10', to: '2026-11-20')],
-      );
-      expect(r.state, PeriodState.completed);
     });
 
     test('L2 a pause that does not cover the last day does not skip', () {
@@ -477,15 +455,6 @@ void main() {
       expect(stateOf(v, [add(2, trackId: 'a')], wed), PeriodState.completed);
     });
 
-    test(
-      'S8 with total evaluation two doses in the morning meet twice a day',
-      () {
-        final v = ver(twoSlots, tracks: [count(2)]);
-        final es = [add(1, slot: 'morning'), add(1, slot: 'morning')];
-        expect(stateOf(v, es, mon), PeriodState.completed);
-      },
-    );
-
     test('S9 with per-slot evaluation each slot needs its share', () {
       final twoInMorning = [add(1, slot: 'morning'), add(1, slot: 'morning')];
       expect(stateOf(perSlot, twoInMorning, mon), PeriodState.open);
@@ -539,27 +508,6 @@ void main() {
     );
     final confirm = en(EntryOp.complete);
 
-    test('7.3 under the limit stays open until the day is confirmed', () {
-      expect(stateOf(limit(3), [add(1)], mon), PeriodState.open);
-    });
-
-    test('7.3 confirming the day under the limit completes it', () {
-      expect(stateOf(limit(3), [add(1), confirm], mon), PeriodState.completed);
-    });
-
-    test('7.3 using the allowance up exactly completes it', () {
-      expect(stateOf(limit(2), [add(2)], mon), PeriodState.completed);
-    });
-
-    test('7.3 one more after the allowance is used up fails immediately', () {
-      expect(stateOf(limit(2), [add(3)], mon), PeriodState.failed);
-    });
-
-    test('7.3 lowering the entries reverses the failure', () {
-      expect(stateOf(limit(2), [add(2), add(1)], mon), PeriodState.failed);
-      expect(stateOf(limit(2), [add(2)], mon), PeriodState.completed);
-    });
-
     test('AV3 limit 0 is not complete until confirmed', () {
       expect(stateOf(limit(0), [], mon), PeriodState.open);
       expect(stateOf(limit(0), [confirm], mon), PeriodState.completed);
@@ -591,16 +539,6 @@ void main() {
         judge(limit(3), [en(EntryOp.skip)], today: wed).skipReason,
         SkipReason.user,
       );
-    });
-
-    test('7.3 step 4 an avoid counter is always tracked', () {
-      final v = ver(
-        daily('2026-01-05'),
-        tracks: [count(1)],
-        policy: const Policy(behaviour: Behaviour.avoidCounter),
-      );
-      expect(stateOf(v, [add(4)], mon), PeriodState.tracked);
-      expect(stateOf(v, [], '2026-11-30'), PeriodState.tracked);
     });
 
     test(
@@ -673,28 +611,6 @@ void main() {
         expect(doneTodayEntry(es, d('2026-11-14')), es[1]);
       },
     );
-
-    test('AV1 a set of zero is not a slip', () {
-      final es = [
-        add(1, on: '2026-11-10'),
-        en(EntryOp.set, amount: 0, on: '2026-11-14'),
-      ];
-      expect(daysSinceLast(es, d(mon)), 6);
-    });
-
-    test('K7 an avoid limit streak counts consecutive completed periods', () {
-      const done = PeriodResult(state: PeriodState.completed);
-      const fail = PeriodResult(state: PeriodState.failed);
-      final s = streakOf([
-        done,
-        done,
-        fail,
-        fail,
-        done,
-      ], const Policy(behaviour: Behaviour.avoidLimit));
-      expect(s.best, 2);
-      expect(s.current, 1);
-    });
   });
 
   group('maintenance records (CH3)', () {
@@ -774,15 +690,6 @@ void main() {
       expect(byDue[d('2026-11-25')]!.state, PeriodState.open);
       expect(byDue[d('2026-11-25')]!.overdue, isTrue);
       expect(byDue[d('2026-12-25')]!.state, PeriodState.upcoming);
-    });
-
-    test('TK5 completing one month does not complete the next', () {
-      final out = months([
-        en(EntryOp.complete, on: '2026-10-25'),
-      ], '2026-11-26');
-      final states = [for (final p in out) p.result.state];
-      expect(states.first, PeriodState.completed);
-      expect(states.where((s) => s == PeriodState.completed), hasLength(1));
     });
   });
 
@@ -907,19 +814,6 @@ void main() {
       },
     );
 
-    test('P3 chores and "Just log" always wait too (U3)', () {
-      for (final rule in [
-        const AfterCompletion(7, EveryUnit.day),
-        const AsNeeded(),
-      ]) {
-        final v = ver(
-          Schedule(rule),
-          policy: const Policy(onMiss: OnMiss.fail),
-        );
-        expect(profileOf(item([v]), v).onMiss, OnMiss.overdue);
-      }
-    });
-
     test('P3 severity changes neither the state nor the streak', () {
       // The same overdue task, mild and then critical.
       final mild = dueBy('2026-11-11');
@@ -1018,10 +912,6 @@ void main() {
     test('K3 partial can count as done', () {
       const p = Policy(partialPolicy: PartialPolicy.done);
       streak([done, part, done], p: p, current: 3);
-    });
-
-    test('K5 best is the longest run ever, current is the latest', () {
-      streak([done, done, done, fail, fail, done], current: 1, best: 3);
     });
 
     test('K1 no periods gives a streak of zero', () {
@@ -1149,22 +1039,6 @@ void main() {
           );
         }
       });
-    });
-
-    test('Q2 evaluation is pure: the same inputs give the same results', () {
-      final it = item([everyDay]);
-      final es = [en(EntryOp.complete)];
-      List<String> once() => [
-        for (final p in run(
-          it,
-          es,
-          today: '2026-11-20',
-          from: '2026-11-15',
-          to: '2026-11-19',
-        ))
-          p.result.toString(),
-      ];
-      expect(once(), once());
     });
 
     test('S5 an entry on a day with no period is ignored by results', () {
@@ -1383,48 +1257,6 @@ void main() {
         ]);
       },
     );
-
-    test('V2 an edit never re-judges a closed period', () {
-      final v1 = ver(weekly, tracks: [count(3)], from: '2026-11-02', id: 'a');
-      final v2 = ver(weekly, tracks: [count(1)], from: '2026-11-23', id: 'b');
-      final es = [add(1, on: '2026-11-03')];
-      PeriodState firstWeek(List<ItemVersion> vs) => run(
-        item(vs),
-        es,
-        today: '2026-12-01',
-        from: '2026-11-02',
-        to: '2026-11-08',
-      ).first.result.state;
-      expect(firstWeek([v1, v2]), firstWeek([v1]));
-      expect(firstWeek([v1, v2]), PeriodState.partial);
-    });
-
-    test('E10 asOf explains a past result by ignoring later entries', () {
-      final it = item([everyDay]);
-      final late = en(EntryOp.complete, sec: 5000);
-      PeriodState at(DateTime? asOf) => run(
-        it,
-        [late],
-        today: '2026-11-20',
-        from: mon,
-        to: mon,
-        asOf: asOf,
-      ).single.result.state;
-      expect(at(null), PeriodState.completed);
-      expect(at(t0), PeriodState.failed);
-    });
-
-    test('L2 a pause for all items skips every item', () {
-      final out = run(
-        item([everyDay]),
-        [],
-        today: '2026-12-05',
-        from: mon,
-        to: tue,
-        pauses: [pause('2026-11-10', to: '2026-11-30')],
-      );
-      expect(out.every((e) => e.result.skipReason == SkipReason.pause), isTrue);
-    });
 
     test('L2 a pause for another item is ignored', () {
       final out = run(

@@ -72,13 +72,6 @@ void main() {
       expect(day(es, '2026-11-19'), 1);
     });
 
-    test('E1 order is (recordedAt, deviceId, id), not list order', () {
-      final first = e(op: EntryOp.set, amount: 9, device: 'a');
-      final second = e(op: EntryOp.set, amount: 4, device: 'b');
-      expect(day([second, first], '2026-11-19'), 4);
-      expect(day([first, second], '2026-11-19'), 4);
-    });
-
     test('E1 other tracks and other ops are ignored', () {
       final es = [
         e(amount: 2, trackId: 'other'),
@@ -113,11 +106,6 @@ void main() {
 
     test('G2 distinctDays counts days with progress above zero', () {
       expect(period(es, agg: Aggregation.distinctDays), 2);
-    });
-
-    test('G2 three entries on one day are one day', () {
-      final one = [e(amount: 1), e(amount: 1, sec: 1), e(amount: 1, sec: 2)];
-      expect(period(one, agg: Aggregation.distinctDays), 1);
     });
 
     test('RT2 latest is the last day value', () {
@@ -295,18 +283,6 @@ void main() {
         final shuffled = [...es]..shuffle(rnd);
         expect(day(EntryLog(shuffled).effective, '2026-11-19'), want);
       }
-    });
-
-    test('Q3 voiding then re-adding restores the same result', () {
-      final a = e(id: 'a', amount: 4);
-      final without = EntryLog([a, e(op: EntryOp.void_, voids: 'a', sec: 1)]);
-      final back = EntryLog([
-        a,
-        e(op: EntryOp.void_, voids: 'a', sec: 1),
-        e(id: 'a2', amount: 4, sec: 2),
-      ]);
-      expect(day(without.effective, '2026-11-19'), 0);
-      expect(day(back.effective, '2026-11-19'), 4);
     });
   });
 

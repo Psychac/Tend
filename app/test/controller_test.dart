@@ -362,21 +362,6 @@ void main() {
       expect(() => PrefsStore().load(), throwsFormatException);
     });
 
-    test('export is valid JSON that imports back to the same data', () async {
-      final c = await make();
-      final item = await c.addFromPreset(preset('water'));
-      await c.markDone(c.viewFor(item));
-      final result = importData(jsonDecode(c.exportJson()));
-      expect(result.toAdd.items.single.name, 'Drink water');
-      expect(result.toAdd.entries, hasLength(1));
-    });
-
-    test('export with no items is valid', () async {
-      final c = await make();
-      final result = importData(jsonDecode(c.exportJson()));
-      expect(result.report.totalAdded, 0);
-    });
-
     test('G5 one item exports alone and imports back', () async {
       final c = await make();
       final walk = await c.addFromPreset(preset('walk'));

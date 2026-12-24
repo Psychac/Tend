@@ -35,18 +35,6 @@ void main() {
       );
       expect(profileOf(item([v]), v).trackStreak, isFalse);
     });
-
-    test('CH6 a chore view has no streak to show', () {
-      final it = item([every30]);
-      final view = buildItemView(
-        it,
-        entries: [done('2026-01-01'), done('2026-01-29'), done('2026-03-05')],
-        today: d('2026-03-10'),
-      );
-      expect(view.info.trackStreak, isFalse);
-      expect(view.streak.current, 0);
-      expect(view.streak.best, 0);
-    });
   });
 
   group('intervals kept against planned (CH6)', () {

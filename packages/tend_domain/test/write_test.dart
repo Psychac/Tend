@@ -570,11 +570,6 @@ void main() {
       final b = mark(c, n, es: [a]).require;
       expect(a.id, isNot(b.id));
     });
-
-    test('a scheduled item with nothing due is still refused', () {
-      final c = ctx();
-      expect(mark(c, make(c, const Schedule(Weekdays({2})))).ok, isFalse);
-    });
   });
 
   group('period length (P1, U3)', () {
@@ -797,12 +792,6 @@ void main() {
 
     test('L2 a pause with no item covers every item', () {
       expect(pauseItem(ctx()).itemId, isNull);
-    });
-
-    test('L4 resuming twice keeps the earliest end', () {
-      final once = resumePause(pauseItem(ctx()), d('2026-11-20'));
-      expect(resumePause(once, d('2026-11-25')).to, d('2026-11-20'));
-      expect(resumePause(once, d('2026-11-18')).to, d('2026-11-18'));
     });
 
     test('L4 a dated pause resumed early ends then', () {

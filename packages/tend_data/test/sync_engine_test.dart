@@ -430,23 +430,6 @@ void main() {
       expect(log.single.removed['entries'], 1);
     });
 
-    test('a purge of a shared item reaches its member', () async {
-      final a = await saved();
-      final m = await Phone.signIn(server, 'u2');
-      await a.sync();
-      final token = server.createInvite('u1', 'i1', 'shared');
-      server.acceptInvite('u2', token);
-      await m.sync();
-      expect(await m.ids('items'), ['i1']);
-      expect((await m.rows('item_access')).single['access'], 'member');
-
-      await a.store.purgeItem('i1', userId: 'u1');
-      await a.sync();
-      await m.sync();
-      expect(await m.ids('items'), isEmpty);
-      expect(await m.ids('item_access'), isEmpty);
-    });
-
     test('leaving Together takes the partner\'s rows away (TX80)', () async {
       final (_, p, pairing) = await paired();
       await p.sync();

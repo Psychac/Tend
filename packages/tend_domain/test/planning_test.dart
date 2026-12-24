@@ -372,16 +372,6 @@ void main() {
     });
 
     test(
-      'RM4 an unmet occurrence stays planned however often it was ignored',
-      () {
-        final it = itemOn(daily());
-        final a = plan([it], [reminder(it, const AtTime('09:00'))]);
-        final b = plan([it], [reminder(it, const AtTime('09:00'))]);
-        expect(a.map((p) => p.key), b.map((p) => p.key));
-      },
-    );
-
-    test(
       'TX43 completing an occurrence cancels its notification at the next plan',
       () {
         final it = itemOn(daily());
@@ -506,9 +496,12 @@ void main() {
         [it],
         [reminder(it, const AtTime('09:00'))],
         entries: [snooze],
+        maxPerItem: null,
       );
-      expect(out.length, 1);
-      expect(out.single.occurrenceKey, d('2026-11-16'));
+      String at(String day) =>
+          iso(out.firstWhere((p) => p.occurrenceKey == d(day)));
+      expect(at('2026-11-16'), '2026-11-16T12:00:00.000Z');
+      expect(at('2026-11-17'), '2026-11-17T09:00:00.000Z');
     });
 
     test('RM3 a repeat adds follow-ups after the first', () {

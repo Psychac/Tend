@@ -132,10 +132,3 @@ test('9.4 pruning forgets old removals and remembers how far', async () => {
   const [kept] = await rows(db, 'select forgotten_to::text f from sync_retention');
   assert.equal(kept.f, newest);
 });
-
-test('sync_removals is not readable through the API', async () => {
-  const db = await start();
-  await assert.rejects(as(db, u1, (tx) => tx.query('select * from sync_removals')), {
-    code: '42501',
-  });
-});

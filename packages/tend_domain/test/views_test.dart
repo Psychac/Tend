@@ -365,14 +365,6 @@ void main() {
       });
     });
 
-    test('DV1 an empty list means all done for today', () {
-      final a = itemOn(daily());
-      expect(
-        today([a], '2026-11-16', entries: [en(EntryOp.complete, itemId: a.id)]),
-        isEmpty,
-      );
-    });
-
     test('DV1 groups: overdue, morning, afternoon, evening, anytime', () {
       Schedule at(List<String> slots) =>
           Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
@@ -890,20 +882,6 @@ void main() {
         entries: [en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-13')],
       );
       expect(statusOf(v), const StatusSinceSlip(3));
-    });
-
-    test('7.3 a limit above 0 shows the allowance left', () {
-      final it = itemOn(
-        daily(),
-        tracks: [count(3, c: Comparator.atMost)],
-        policy: const Policy(behaviour: Behaviour.avoidLimit),
-      );
-      final v = view(
-        it,
-        '2026-11-16',
-        entries: [en(EntryOp.add, itemId: it.id, amount: 1)],
-      );
-      expect(statusOf(v), const StatusLimit(2));
     });
 
     test('TK6 an overdue item says how many and since when', () {

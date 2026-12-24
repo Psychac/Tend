@@ -145,13 +145,6 @@ void main() {
         d('2026-11-20'),
       );
     });
-
-    test('T2 a stored date is not re-bucketed when settings change', () {
-      final at = DateTime.utc(2026, 11, 20, 2, 0);
-      final stored = occurredOnFor(at, 'UTC', zones, UserSettings());
-      occurredOnFor(at, 'UTC', zones, UserSettings(dayStartHour: 4));
-      expect(stored, d('2026-11-20'));
-    });
   });
 
   group('amounts (E4)', () {

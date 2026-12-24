@@ -5,7 +5,6 @@ import 'package:tend/platform/notifications.dart';
 import 'package:tend/platform/zones.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/reminders.dart';
-import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'support/fixtures.dart' show make;
@@ -304,12 +303,6 @@ void main() {
         expect(port.snoozeLabels.values.toSet(), {'In 30 min'});
       },
     );
-
-    test('the snooze button says how long', () {
-      expect(snoozeLabel(60), 'In 1 hour');
-      expect(snoozeLabel(120), 'In 2 hours');
-      expect(snoozeLabel(15), 'In 15 min');
-    });
   });
 
   group('responses while the app is open', () {

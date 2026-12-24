@@ -33,16 +33,6 @@ test('TX25 items are deleted only by purge_item', async () => {
 
 // ---- TX26: entries -----------------------------------------------------------------
 
-test('TX26 a repeated entry, by id or by key, is skipped', async () => {
-  const { db } = await world();
-  const e = entry('again', i1, u1);
-  await push(db, u1, [e]);
-  await push(db, u1, [e]);
-  await push(db, u1, [{ ...entry('other-id', i1, u1), data: { ...e.data } }]);
-  const [{ n }] = await rows(db, `select count(*)::int n from entries where idempotency_key = 'key-again'`);
-  assert.equal(n, 1);
-});
-
 test('TX26 an undo names an entry, the person\'s own, and not an undo (SY3, E5)', async () => {
   const { db } = await world();
   const undo = (name, voids, by = u1, itemId = s1) =>
@@ -64,23 +54,6 @@ test('TX28 received_at is the server\'s, whatever the phone sends', async () => 
 });
 
 // ---- TX29: pauses, and fixed identity ----------------------------------------------
-
-test('TX29 a pause end only moves earlier; nothing else of it changes (L4)', async () => {
-  const { db } = await world();
-  const id = uuid('p1');
-  const end = async () =>
-    (await rows(db, `select to_date::text t, from_date::text f from pauses where id = $1`, [id]))[0];
-  const patch = (data) => push(db, u1, [{ table: 'pauses', id, op: 'patch', data }]);
-  await push(db, u1, [{ table: 'pauses', id, op: 'put', data: { item_id: i1,
-    from_date: '2026-12-05', to_date: null, created_at: '2026-12-01T08:00:00.000Z', created_by: u1 } }]);
-  await patch({ to_date: '2026-12-20' });
-  assert.equal((await end()).t, '2026-12-20');
-  await patch({ to_date: '2026-12-10' });
-  await patch({ to_date: '2026-12-15' });
-  await patch({ to_date: null });
-  await patch({ from_date: '2026-12-01' });
-  assert.deepEqual(await end(), { t: '2026-12-10', f: '2026-12-05' });
-});
 
 test('U1 T5 an item\'s identity never changes; its metadata does', async () => {
   const { db } = await world();

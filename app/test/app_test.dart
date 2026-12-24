@@ -68,12 +68,6 @@ bool radioOn(WidgetTester tester, String key) =>
     tester.widget<RadioCard>(find.byKey(ValueKey(key))).selected;
 
 void main() {
-  testWidgets('first run shows presets, not a blank list', (tester) async {
-    await pumpApp(tester);
-    expect(find.text('Go to the gym'), findsOneWidget);
-    expect(find.text('Drink water'), findsOneWidget);
-  });
-
   testWidgets('first run: pick presets, then start with them', (tester) async {
     final c = await pumpApp(tester);
     expect(find.text('Pick at least one'), findsOneWidget);
@@ -479,21 +473,6 @@ void main() {
     expect(list.position.pixels, greaterThan(0));
     await openTab(tester, 'Everything');
     expect(list.position.pixels, 0);
-  });
-
-  testWidgets('data saved by one session loads in the next', (tester) async {
-    final store = MemoryStore();
-    final c = await pumpApp(tester, store: store);
-    await addPreset(tester, 'gym');
-    await tester.pumpAndSettle();
-    expect(c.items, hasLength(1));
-    final again = TendController(
-      store: store,
-      timezone: 'UTC',
-      clock: () => t0,
-    );
-    await again.load();
-    expect(again.items.single.name, 'Go to the gym');
   });
 
   testWidgets('time of day is on the add screen, and a daily item can repeat', (

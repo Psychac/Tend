@@ -381,7 +381,6 @@ void main() {
       );
       expect(at(out, '2026-11-08').state, PeriodState.completed);
       expect(at(out, '2026-11-09').state, PeriodState.completed);
-      expect(at(out, '2026-11-09').state, PeriodState.completed);
       expect(
         out
             .firstWhere((p) => p.occurrence.periodStart == d('2026-11-09'))
