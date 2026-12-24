@@ -734,10 +734,10 @@ class _AmountCardState extends State<AmountCard> {
     if (entry == null) return;
     messenger.clearSnackBars();
     messenger.showSnackBar(
-      SnackBar(
-        content: Text('Added ${_n(amount)} ${unitOf(view)}'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(label: 'Undo', onPressed: () => c.undo(entry)),
+      undoSnackBar(
+        c.settings,
+        'Added ${_n(amount)} ${unitOf(view)}',
+        () => c.undo(entry),
       ),
     );
   }

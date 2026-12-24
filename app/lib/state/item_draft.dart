@@ -16,15 +16,18 @@ enum HowCounted { check, count, amount, time }
 /// here so they can be tested without a widget. Listeners hear every change.
 class ItemDraft extends ChangeNotifier {
   /// A new item, from nothing or a typed [name].
-  ItemDraft({required this.today, this.name = ''})
-    : structure = Structure.simple;
+  ItemDraft({required this.today, UserSettings? settings, this.name = ''})
+    : settings = settings ?? UserSettings(),
+      structure = Structure.simple;
 
   /// An item being edited: its current definition, and the reminder it has.
   ItemDraft.of(
     Item item, {
     required this.today,
     required ReminderChoice? reminder,
-  }) : structure = item.structure,
+    UserSettings? settings,
+  }) : settings = settings ?? UserSettings(),
+       structure = item.structure,
        name = item.name {
     final v = currentVersion(item, today);
     colour = item.colour;
@@ -50,6 +53,9 @@ class ItemDraft extends ChangeNotifier {
 
   /// The day the draft was opened on: the quick picks start from it.
   final LocalDate today;
+
+  /// The person's settings: where day parts fall among specific times.
+  final UserSettings settings;
 
   /// The structure of the item being edited; a new item is simple.
   final Structure structure;
@@ -144,7 +150,7 @@ class ItemDraft extends ChangeNotifier {
           if (x != slot) x,
       ];
     } else if (allowsManySlots(when.rule)) {
-      slots = normalizeSlots([...current, slot]);
+      slots = normalizeSlots([...current, slot], settings);
     } else {
       slots = [slot];
     }

@@ -206,32 +206,37 @@ active ──archive──> archived ──restore──> active
 
 Every default in this specification is a setting. Settings that change how a period is judged live **inside the item version**, so changing them is versioned and never rewrites history (V1 to V3). Settings about the user live at user level and affect the future only (T2).
 
-| Setting                                                  | Lives in            | Default                                           | Rule       |
-| -------------------------------------------------------- | ------------------- | ------------------------------------------------- | ---------- |
-| `homeTimezone`, `dayStartHour`, `weekStart`              | user                | device / 0 / Monday                               | 4.5        |
-| `futureTolerance`                                        | user                | 5 minutes                                         | E7         |
-| `graceDays`                                              | version             | 0 (1-day periods), 1 (7 to 27 days), 3 (28+ days) | P1         |
-| `partialPolicy`                                          | version             | neutral                                           | K3         |
-| `missTolerance`                                          | version             | 1 (never miss twice)                              | K4         |
-| `slotEvaluation`                                         | version             | total                                             | S8         |
-| `limitResolution`                                        | version             | confirm                                           | 7.3        |
-| `strengthHalfLife`                                       | version / user      | 14 day periods, 5 week periods                    | H2         |
-| `minimumWeight`                                          | version             | 0.5                                               | MV3        |
-| `habitMaxPeriodDays`, `trackStreak`, `onMiss`            | version             | 7, derived, derived                               | U2, U3     |
-| `consequences`                                           | item / user default | none (user default off)                           | CQ2        |
-| `severityBasis` and thresholds                           | item / user         | days late; 1, 3, 7, 14                            | S4a        |
-| `pauseLateness`                                          | version             | waits                                             | L2b        |
-| `overduePolicy`                                          | task                | collapse                                          | TK6        |
-| `blocking`                                               | task                | soft                                              | TK4        |
-| `orderEnforcement`                                       | routine             | soft                                              | R5         |
-| `oneOffLeadDays`                                         | user                | 7                                                 | DV1        |
-| `reminders` on/off, `defaultReminderTime`               | user                | on, 09:00                                         | 10.1       |
-| `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user          | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
-| `suggestRaiseAfter`, `suggestShrinkAfter`                | user                | 21 periods, 3 of the last 5                       | DV4        |
-| `features`: `dependencies`, `calendarBlocks`, `priority` | user                | off (hidden)                                      | SP1        |
-| `maxConcurrentTimers`, `maxTimerSession`                 | user                | 1, 12 hours                                       | TM5, TM6   |
-| `gamification` on/off                                    | user                | off                                               | section 14 |
-| `backfillMultiplier`, `maxBackfillDays`                  | gamification        | 0.5, none                                         | GM4        |
+| Setting                                                     | Lives in            | Default                                           | Rule       |
+| ----------------------------------------------------------- | ------------------- | ------------------------------------------------- | ---------- |
+| `homeTimezone`, `dayStartHour`, `weekStart`                 | user                | device / 0 / Monday                               | 4.5        |
+| `futureTolerance`                                           | user                | 5 minutes                                         | E7         |
+| `graceDays`                                                 | version             | 0 (1-day periods), 1 (7 to 27 days), 3 (28+ days) | P1         |
+| `partialPolicy`                                             | version             | neutral                                           | K3         |
+| `missTolerance`                                             | version             | 1 (never miss twice)                              | K4         |
+| `slotEvaluation`                                            | version             | total                                             | S8         |
+| `limitResolution`                                           | version             | confirm                                           | 7.3        |
+| `strengthHalfLife`                                          | version / user      | 14 day periods, 5 week periods                    | H2         |
+| `minimumWeight`                                             | version             | 0.5                                               | MV3        |
+| `habitMaxPeriodDays`, `trackStreak`, `onMiss`               | version             | 7, derived, derived                               | U2, U3     |
+| `consequences`                                              | item / user default | none (user default off)                           | CQ2        |
+| `severityBasis` and thresholds                              | item / user         | days late; 1, 3, 7, 14                            | S4a        |
+| `pauseLateness`                                             | version             | waits                                             | L2b        |
+| `overduePolicy`                                             | task                | collapse                                          | TK6        |
+| `blocking`                                                  | task                | soft                                              | TK4        |
+| `orderEnforcement`                                          | routine             | soft                                              | R5         |
+| `oneOffLeadDays`                                            | user                | 7                                                 | DV1        |
+| `reminders` on/off, `defaultReminderTime`                   | user                | on, 09:00                                         | 10.1       |
+| `morningTime`, `afternoonTime`, `eveningTime`               | user                | 08:00, 13:00, 19:00                               | 6.4        |
+| `afternoonStartHour`, `eveningStartHour`                    | user                | 12, 17                                            | DV1        |
+| `dueSoonDays`                                               | user                | 7                                                 | CH2        |
+| `snoozeMinutes`                                             | user                | 60                                                | RM3        |
+| `undoSeconds`                                               | user                | 5                                                 | UX spec    |
+| `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user                | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
+| `suggestRaiseAfter`, `suggestShrinkAfter`                   | user                | 21 periods, 3 of the last 5                       | DV4        |
+| `features`: `dependencies`, `calendarBlocks`, `priority`    | user                | off (hidden)                                      | SP1        |
+| `maxConcurrentTimers`, `maxTimerSession`                    | user                | 1, 12 hours                                       | TM5, TM6   |
+| `gamification` on/off                                       | user                | off                                               | section 14 |
+| `backfillMultiplier`, `maxBackfillDays`                     | gamification        | 0.5, none                                         | GM4        |
 
 - **[ST1]** **Resolution order:** item version, then category default, then user default, then app default. The first one set wins.
 - **[ST2]** Settings are data, not code: they are part of export and import, and the evaluation function takes them as inputs (Q2), so results stay reproducible.
@@ -443,7 +448,7 @@ Occurrence { itemId, versionId, periodStart, periodEnd, dueOn, target (resolved)
 
 ### 6.4 Slots and times of day
 
-`slots` is a list of `morning | afternoon | evening | HH:mm` (08:00, 13:00 and 19:00 for the named ones).
+`slots` is a list of `morning | afternoon | evening | HH:mm`. A named one stands for the time in the `morningTime`, `afternoonTime` and `eveningTime` settings (default 08:00, 13:00 and 19:00, 4.6): when it is reminded and where it sorts among set times.
 
 - **[S8]** `slotEvaluation` is `total` (default) or `perSlot`. With `total`, slots are **planning data** (reminders, calendar) and evaluation counts total progress: "medication twice daily" is `Every(1, day)` with a count target of 2 and slots `[morning, evening]`, and two doses in the morning still meet it.
 - **[S9]** With `perSlot`, each slot is its own requirement. It is valid only when the target value is a multiple of the number of slots; each slot needs `value ÷ slots`. An entry counts toward the slot written on it; the app fills the slot in from the time of day and the person can change it. Entries with no slot count toward totals but toward no slot. The period `ratio` is slots met ÷ slots; the period is `completed` only when every slot is met, and `partial` at close if some are.
@@ -618,7 +623,7 @@ extra { interval: (n, unit), warnBefore (days), seasonal?, lastDone (derived) }
 ```
 
 - **[CH1]** `dueOn = lastDoneOn + interval` (or `startOn` if never done). A chore never closes a period and never becomes `failed`.
-- **[CH2]** Status is derived from today: `ok`, then `dueSoon` (within `warnBefore`), then `due` (today), then `overdue` (N days). Overdue grows without limit; severity (S4a) rises with how late it is but never produces a failure.
+- **[CH2]** Status is derived from today: `ok`, then `dueSoon` (within the version's `warnBefore`, else the `dueSoonDays` setting, default 7), then `due` (today), then `overdue` (N days). Overdue grows without limit; severity (S4a) rises with how late it is but never produces a failure.
 - **[CH3]** A **maintenance record** is an ordinary entry (`complete`) with optional structured metadata: `performedBy?`, `durationSeconds?`, `cost?`, `note`. Metadata never affects evaluation.
 - **[CH4]** `skip` means "not needed this time": the next due is computed from the skip date. `postpone(until)` is an occurrence override (6.5). Neither is a miss.
 - **[CH5]** Backfilling a record in the past recomputes `lastDone` and everything after it (S6).
@@ -711,7 +716,7 @@ Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | deliv
 - **[RM1]** Reminders are generated from occurrences and re-planned whenever versions, entries, pauses, overrides or settings change. With the user setting `reminders` off, nothing is planned; items, results and Today are unchanged. An item with no time of day is reminded at `defaultReminderTime`.
 - The add screen's choice (UX spec 3.5) makes these rules: with times of day, one `atSlot` per slot, at it or 15 or 60 minutes before (`offset`); anytime, one `relativeToDue` from `defaultReminderTime`; "the day before", one `dayBefore` at the first time. "If I don't do it" is the `repeat`. A new item with a time is reminded at it; an anytime item is not, until asked.
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
-- **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries.
+- **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries. A snooze holds the reminder for the `snoozeMinutes` setting (default 60), and its button says so.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).
 
 ### 10.2 Calendar projection
@@ -734,7 +739,7 @@ Everything here is computed, never stored (X1).
 
 ### 11.1 Today, Everything and the status line
 
-- **[DV1]** **Today:** every open occurrence whose period has opened, one row each. Order: overdue (by severity) first, then Morning (before 12:00), Afternoon (12:00 to 16:59), Evening (17:00 on), then Anytime. A one-off shows from its start date, or from `oneOffLeadDays` (default 7) before its due date.
+- **[DV1]** **Today:** every open occurrence whose period has opened, one row each. Order: overdue (by severity) first, then Morning, Afternoon, Evening, then Anytime. A named slot shows in its own group; a set time is Morning before `afternoonStartHour` (default 12:00), Afternoon before `eveningStartHour` (default 17:00), Evening after. A one-off shows from its start date, or from `oneOffLeadDays` (default 7) before its due date.
 - **[DV1a]** **Done today stays on Today.** Something done today, with nothing of it left open, stays on Today until the day ends, shown as done in its part of the day (the slot of the entry, else the item's first slot, else Anytime). This lets Today fill as the day goes and fold a finished group (UX spec 3.1). "Done today" means an entry that counts (E5), marking it done or adding to it, with today as its tracking date; something logged for another day, skipped or undone does not count. Tapping a done row undoes the latest of those entries. It changes only what Today shows; nothing is evaluated differently.
 - **[DV2]** **Everything:** active items by next due. `AsNeeded` items last, by latest log. Finished one-offs, done or skipped, leave and appear under a Done filter; a skipped one shows as "Skipped". Skip includes cancel and "not done", which a task treats as a skip (TK1, TK2); a pause does not finish it (L2a), and undoing the skip brings it back. Overdue items come first, the longest overdue at the top; `AsNeeded` items never logged come after logged ones, by name.
 - **[DV3]** **Status line** per item, by what the item is:

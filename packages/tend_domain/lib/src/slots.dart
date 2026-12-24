@@ -1,4 +1,5 @@
 import 'schedule.dart';
+import 'settings.dart';
 
 /// A slot is when in the day something is due: a day part ("morning",
 /// "afternoon", "evening") or a local time ("HH:mm"). No slots means anytime
@@ -11,23 +12,22 @@ bool isDayPart(String slot) => dayParts.contains(slot);
 bool isTimeSlot(String slot) => _timeSlot.hasMatch(slot);
 bool isValidSlot(String slot) => isDayPart(slot) || isTimeSlot(slot);
 
-/// "HH:mm" used to order slots and place them in a Today group. A day part
-/// stands for a representative time, also its default reminder time.
-String slotClock(String slot) => switch (slot) {
-  'morning' => '08:00',
-  'afternoon' => '13:00',
-  'evening' => '19:00',
-  _ => slot,
-};
+final _standard = UserSettings();
+
+/// "HH:mm" used to order slots and to remind. A day part stands for the time
+/// [settings] give it (morning 08:00, afternoon 13:00, evening 19:00 unless
+/// changed).
+String slotClock(String slot, [UserSettings? settings]) =>
+    (settings ?? _standard).clockOf(slot);
 
 /// Slots in day order, duplicates and invalid values removed.
-List<String> normalizeSlots(Iterable<String> slots) {
+List<String> normalizeSlots(Iterable<String> slots, [UserSettings? settings]) {
   final unique = {
     for (final s in slots)
       if (isValidSlot(s)) s,
   }.toList();
   unique.sort((a, b) {
-    final c = slotClock(a).compareTo(slotClock(b));
+    final c = slotClock(a, settings).compareTo(slotClock(b, settings));
     // A day part sorts before a specific time at the same clock time.
     return c != 0 ? c : (isDayPart(b) ? 1 : 0) - (isDayPart(a) ? 1 : 0);
   });
@@ -52,16 +52,29 @@ bool allowsManySlots(ScheduleRule rule) => switch (rule) {
   AnyOf() => false,
 };
 
-/// The Today group a slot belongs to (DV1): morning before 12:00, afternoon
-/// 12:00 to 16:59, evening from 17:00. No slot means anytime.
+/// The Today groups (DV1). No slot means anytime.
 enum TodayGroup { overdue, morning, afternoon, evening, anytime }
 
-TodayGroup groupOfSlot(String? slot) {
-  if (slot == null) return TodayGroup.anytime;
-  final hour = int.tryParse(slotClock(slot).split(':').first);
+/// The Today group [slot] belongs to (DV1). A day part is its own group,
+/// whatever time it stands for. A specific time is morning before the
+/// afternoon start (12:00 unless changed), afternoon before the evening
+/// start (17:00), evening after.
+TodayGroup groupOfSlot(String? slot, [UserSettings? settings]) {
+  switch (slot) {
+    case null:
+      return TodayGroup.anytime;
+    case 'morning':
+      return TodayGroup.morning;
+    case 'afternoon':
+      return TodayGroup.afternoon;
+    case 'evening':
+      return TodayGroup.evening;
+  }
+  final hour = int.tryParse(slot.split(':').first);
   if (hour == null) return TodayGroup.anytime;
-  if (hour < 12) return TodayGroup.morning;
-  if (hour < 17) return TodayGroup.afternoon;
+  final s = settings ?? _standard;
+  if (hour < s.afternoonStartHour) return TodayGroup.morning;
+  if (hour < s.eveningStartHour) return TodayGroup.afternoon;
   return TodayGroup.evening;
 }
 

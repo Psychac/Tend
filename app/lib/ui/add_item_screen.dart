@@ -47,8 +47,17 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final c = TendScope.read(context);
     final e = widget.existing;
     _draft = e == null
-        ? ItemDraft(today: c.today, name: widget.initialName ?? '')
-        : ItemDraft.of(e, today: c.today, reminder: c.reminderChoiceFor(e));
+        ? ItemDraft(
+            today: c.today,
+            settings: c.settings,
+            name: widget.initialName ?? '',
+          )
+        : ItemDraft.of(
+            e,
+            today: c.today,
+            settings: c.settings,
+            reminder: c.reminderChoiceFor(e),
+          );
     _draft.addListener(_changed);
   }
 

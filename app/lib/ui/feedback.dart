@@ -10,21 +10,28 @@ import 'scope.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
-/// Shows a short message with Undo for about 5 seconds. Undo, never confirm.
+/// A short message with Undo, shown for the `undoSeconds` setting (5 seconds
+/// unless changed). Undo, never confirm.
+SnackBar undoSnackBar(
+  UserSettings settings,
+  String message,
+  VoidCallback undo,
+) => SnackBar(
+  content: Text(message),
+  duration: Duration(seconds: settings.undoSeconds),
+  action: SnackBarAction(label: 'Undo', onPressed: undo),
+);
+
+/// Shows [undoSnackBar] in [context]'s messenger, replacing any other.
 void showUndo(
   BuildContext context,
   String message,
   Future<void> Function() undo,
 ) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.clearSnackBars();
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(message),
-      duration: const Duration(seconds: 5),
-      action: SnackBarAction(label: 'Undo', onPressed: undo),
-    ),
-  );
+  final settings = TendScope.read(context).settings;
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(undoSnackBar(settings, message, undo));
 }
 
 /// One tap done. Count items add one. Shows the undo toast.

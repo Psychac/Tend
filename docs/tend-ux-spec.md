@@ -24,7 +24,7 @@ Items marked **(after v1)** are specified here but not built in v1; the list is 
 3. **Three or fewer visible choices** for any main decision; the rest go behind "More options".
 4. **Defaults over options.** If most people would never change a setting, don't show it by default. The model is highly configurable (domain spec X8, X10); the interface reveals that in layers.
 5. **Plain words.** Show "Every 2 weeks" and "From when I last did it". Never show internal terms (section 7).
-6. **Undo instead of confirm.** Marking done, skip and pause show an Undo message for about 5 seconds. Never show "Are you sure?" for done, skip or pause.
+6. **Undo instead of confirm.** Marking done, skip and pause show an Undo message for about 5 seconds (the `undoSeconds` setting). Never show "Are you sure?" for done, skip or pause.
 7. **No guilt.** Missed items are shown calmly. Skip and pause are always one tap away. No red alarm styling, no shaming copy.
 8. **Empty states teach.** A new user sees presets, not a blank list.
 9. **Private by default.** Nothing is visible to another person unless that item was explicitly shared.
@@ -228,7 +228,7 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 ## 4. Reminders (UX)
 
-- A reminder's notification shows the item's name and schedule, a **Done** action and a snooze action ("In 1 hour"), plus a tap target that opens the item. The **When in the day** screen previews it.
+- A reminder's notification shows the item's name and schedule, a **Done** action and a snooze action ("In 1 hour", or the length set in Settings), plus a tap target that opens the item. The **When in the day** screen previews it.
 - The first reminder asks for notification permission, with a plain sentence explaining why.
 - Reminders and ignored notifications never create a failure (domain spec X6).
 

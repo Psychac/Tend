@@ -15,7 +15,8 @@ abstract class ReminderPort {
   Future<bool> ensurePermission();
 
   /// Schedules [n], replacing any notification with the same id.
-  Future<void> schedule(PlannedNotification n);
+  /// Schedules [n], its snooze button worded [snooze] ("In 1 hour").
+  Future<void> schedule(PlannedNotification n, {required String snooze});
 
   /// Cancels the notification with [id], if it is still scheduled.
   Future<void> cancel(int id);
@@ -77,13 +78,14 @@ Future<PlanDiff> reconcileReminders({
   required ZoneResolver zones,
   String userId = 'local',
 }) async {
+  final settings = SettingRow.toSettings(userId, data.settings);
   final planned = planReminders(
     items: data.assembledItems,
     entries: data.entries,
     reminders: data.reminders,
     pauses: data.pauses,
     overrides: data.overrides,
-    settings: SettingRow.toSettings(userId, data.settings),
+    settings: settings,
     now: now,
     zones: zones,
   );
@@ -99,7 +101,7 @@ Future<PlanDiff> reconcileReminders({
     await port.cancel(c.id);
   }
   for (final p in toSchedule) {
-    await port.schedule(p);
+    await port.schedule(p, snooze: snoozeLabel(settings.snoozeMinutes));
   }
   await store.recordScheduled(
     add: [for (final p in toSchedule) ScheduledNotification.of(p)],
@@ -125,11 +127,16 @@ Future<bool> recordDone(
   return entry != null;
 }
 
-/// How long "In 1 hour" on a reminder holds it (UX spec 4).
-const snoozeMinutes = 60;
+/// The words on a reminder's snooze button for [minutes]: "In 1 hour",
+/// "In 30 min" (UX spec 4).
+String snoozeLabel(int minutes) => switch (minutes) {
+  60 => 'In 1 hour',
+  final m when m % 60 == 0 => 'In ${m ~/ 60} hours',
+  final m => 'In $m min',
+};
 
 /// Records a reminder's snooze (RM3): the occurrence's reminders come back
-/// in [snoozeMinutes]. Returns false if nothing was written.
+/// after the `snoozeMinutes` setting. Returns false if nothing was written.
 Future<bool> recordSnooze(
   TendController controller,
   ReminderPayload payload,
@@ -138,7 +145,7 @@ Future<bool> recordSnooze(
   if (item == null) return false;
   final entry = await controller.snooze(
     controller.viewFor(item),
-    minutes: snoozeMinutes,
+    minutes: controller.settings.snoozeMinutes,
     occurrence: payload.occurrence,
   );
   return entry != null;

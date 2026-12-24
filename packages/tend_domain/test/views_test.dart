@@ -118,6 +118,22 @@ void main() {
       );
     });
 
+    test('X8 day part times and Today groups come from the settings', () {
+      final s = UserSettings(
+        morningTime: '06:00',
+        eveningTime: '16:00',
+        afternoonStartHour: 11,
+        eveningStartHour: 18,
+      );
+      expect(slotClock('morning', s), '06:00');
+      expect(normalizeSlots(['07:00', 'morning'], s), ['morning', '07:00']);
+      // A day part is its own group, whatever time it stands for.
+      expect(groupOfSlot('evening', s), TodayGroup.evening);
+      expect(groupOfSlot('11:00', s), TodayGroup.afternoon);
+      expect(groupOfSlot('17:30', s), TodayGroup.afternoon);
+      expect(groupOfSlot('18:00', s), TodayGroup.evening);
+    });
+
     test('6.4 only schedules with one-day periods allow several slots', () {
       expect(allowsManySlots(Every(1, EveryUnit.day, d('2026-11-01'))), isTrue);
       expect(allowsManySlots(const Weekdays({1})), isTrue);
@@ -913,6 +929,17 @@ void main() {
           expect(at('2026-06-02').choreStatus, ChoreStatus.overdue);
         },
       );
+
+      test('CH2 X8 the due soon days come from the settings', () {
+        ChoreStatus? on(String today) => buildItemView(
+          it,
+          entries: [en(it, EntryOp.complete, on: '2026-03-01')],
+          today: d(today),
+          settings: UserSettings(dueSoonDays: 3),
+        ).choreStatus;
+        expect(on('2026-05-26'), ChoreStatus.ok);
+        expect(on('2026-05-27'), ChoreStatus.dueSoon);
+      });
 
       test('CH2 warnBefore in the version moves the due soon day', () {
         final v = ver(

@@ -64,6 +64,14 @@ void main() {
         futureTolerance: const Duration(minutes: 10),
         oneOffLeadDays: 3,
         reminders: false,
+        morningTime: '07:00',
+        afternoonTime: '14:00',
+        eveningTime: '20:00',
+        afternoonStartHour: 11,
+        eveningStartHour: 18,
+        dueSoonDays: 3,
+        snoozeMinutes: 30,
+        undoSeconds: 10,
       );
       final back = UserSettings.fromKeyValues(
         jsonDecode(jsonEncode(s.toKeyValues())) as Map<String, Object?>,
@@ -82,6 +90,14 @@ void main() {
       expect(() => UserSettings(dayStartHour: 24), throwsArgumentError);
       expect(() => UserSettings(weekStart: 0), throwsArgumentError);
       expect(() => UserSettings(weekStart: 8), throwsArgumentError);
+      expect(() => UserSettings(morningTime: '8am'), throwsArgumentError);
+      expect(
+        () => UserSettings(afternoonStartHour: 17, eveningStartHour: 17),
+        throwsArgumentError,
+      );
+      expect(() => UserSettings(snoozeMinutes: 0), throwsArgumentError);
+      expect(() => UserSettings(undoSeconds: 0), throwsArgumentError);
+      expect(() => UserSettings(dueSoonDays: -1), throwsArgumentError);
     });
 
     test('ST every stored key is named in UserSettings.keys', () {

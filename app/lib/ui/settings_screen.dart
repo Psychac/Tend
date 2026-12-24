@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../state/reminders.dart';
 import 'kit.dart';
 import 'people/account_card.dart';
 import 'reminder_checklist.dart';
@@ -149,6 +150,76 @@ class SettingsScreen extends StatelessWidget {
                   c.saveSettings(s.copyWith(oneOffLeadDays: d.toInt())),
             ),
           ),
+          card(
+            'Chores show as due soon',
+            'How early a chore like “every 3 months” is flagged before its '
+                'date.',
+            chips<num>(
+              keyPrefix: 'duesoon',
+              values: const [3, 7, 14],
+              selected: s.dueSoonDays,
+              sort: true,
+              label: (d) => switch (d) {
+                0 => 'On the day',
+                1 => 'A day before',
+                7 => 'A week before',
+                14 => 'Two weeks before',
+                _ => '$d days before',
+              },
+              onSelect: (d) =>
+                  c.saveSettings(s.copyWith(dueSoonDays: d.toInt())),
+            ),
+          ),
+          card(
+            'Times of day',
+            'When “morning”, “afternoon” and “evening” things are reminded, '
+                'and where they sit among set times.',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (part, values, selected, save)
+                    in <
+                      (
+                        String,
+                        List<String>,
+                        String,
+                        UserSettings Function(String),
+                      )
+                    >[
+                      (
+                        'morning',
+                        const ['06:00', '07:00', '08:00', '09:00'],
+                        s.morningTime,
+                        (v) => s.copyWith(morningTime: v),
+                      ),
+                      (
+                        'afternoon',
+                        const ['12:00', '13:00', '14:00', '15:00'],
+                        s.afternoonTime,
+                        (v) => s.copyWith(afternoonTime: v),
+                      ),
+                      (
+                        'evening',
+                        const ['18:00', '19:00', '20:00', '21:00'],
+                        s.eveningTime,
+                        (v) => s.copyWith(eveningTime: v),
+                      ),
+                    ]) ...[
+                  Text(slotLabel(part), style: t.subhead),
+                  const SizedBox(height: Space.x8),
+                  chips<String>(
+                    keyPrefix: part,
+                    values: values,
+                    selected: selected,
+                    sort: true,
+                    label: slotLabel,
+                    onSelect: (v) => c.saveSettings(save(v)),
+                  ),
+                  if (part != 'evening') const SizedBox(height: Space.x12),
+                ],
+              ],
+            ),
+          ),
           // One switch for every reminder (UX spec 3.8); off, nothing is
           // scheduled, and Today still shows what is due.
           Padding(
@@ -205,6 +276,21 @@ class SettingsScreen extends StatelessWidget {
                       onSelect: (v) =>
                           c.saveSettings(s.copyWith(defaultReminderTime: v)),
                     ),
+                    const SizedBox(height: Space.x16),
+                    Text(
+                      'Snoozing a reminder brings it back',
+                      style: t.subhead.copyWith(height: 1.45),
+                    ),
+                    const SizedBox(height: Space.x12),
+                    chips<num>(
+                      keyPrefix: 'snooze',
+                      values: const [15, 30, 60, 120],
+                      selected: s.snoozeMinutes,
+                      sort: true,
+                      label: (m) => snoozeLabel(m.toInt()).toLowerCase(),
+                      onSelect: (m) =>
+                          c.saveSettings(s.copyWith(snoozeMinutes: m.toInt())),
+                    ),
                     // Phone settings that hold reminders back (tech spec 8).
                     if (!kIsWeb &&
                         defaultTargetPlatform == TargetPlatform.android) ...[
@@ -225,6 +311,19 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
+          ),
+          card(
+            'Undo stays for',
+            'How long you have to take back a tap.',
+            chips<num>(
+              keyPrefix: 'undo',
+              values: const [5, 10, 20],
+              selected: s.undoSeconds,
+              sort: true,
+              label: (n) => '$n seconds',
+              onSelect: (n) =>
+                  c.saveSettings(s.copyWith(undoSeconds: n.toInt())),
             ),
           ),
           // Signing in and sharing (v0.2).

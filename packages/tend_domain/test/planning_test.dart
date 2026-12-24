@@ -233,6 +233,16 @@ void main() {
       expect(plan([it], [reminder(it, const AtSlot('evening'))]), isEmpty);
     });
 
+    test('X8 a day part is reminded at the time the settings give it', () {
+      final it = item(daily(slots: const ['evening']));
+      final out = plan(
+        [it],
+        [reminder(it, const AtSlot('evening'))],
+        settings: UserSettings(eveningTime: '20:30'),
+      );
+      expect(iso(out.single), '2026-11-16T20:30:00.000Z');
+    });
+
     group('remindersFor: the add screen choice (10.1)', () {
       List<Reminder> make(Item it, ReminderChoice choice) => remindersFor(
         it,

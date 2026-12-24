@@ -293,16 +293,17 @@ bool isChosenReminder(ReminderRule rule) =>
 /// times of day, one per slot, at the slot or [ReminderLead]'s minutes
 /// before it. Anytime, one at the default time in Settings (it follows the
 /// setting if that changes). The day before is at the item's first time, or
-/// at [defaultTime].
+/// at the default reminder time in [settings].
 List<Reminder> remindersFor(
   Item item,
   ItemVersion version,
   ReminderChoice choice, {
   required IdGenerator newId,
   required DateTime now,
-  String defaultTime = '09:00',
+  UserSettings? settings,
 }) {
   if (!choice.on) return const [];
+  final s = settings ?? UserSettings();
   final slots = version.schedule.slots;
   Reminder make(ReminderRule rule) => Reminder(
     id: newId(),
@@ -313,7 +314,11 @@ List<Reminder> remindersFor(
   );
   if (choice.lead == ReminderLead.dayBefore) {
     return [
-      make(DayBefore(slots.isEmpty ? defaultTime : slotClock(slots.first))),
+      make(
+        DayBefore(
+          slots.isEmpty ? s.defaultReminderTime : slotClock(slots.first, s),
+        ),
+      ),
     ];
   }
   final offset = choice.lead.offsetMinutes;
@@ -544,7 +549,7 @@ _When? _timeFor(
   // The day a multi-day period is reminded on: its due day.
   final day = o.dueOn ?? o.periodStart;
   final baseTime = o.slots.isNotEmpty
-      ? slotClock(o.slots.first)
+      ? slotClock(o.slots.first, s)
       : s.defaultReminderTime;
 
   DateTime at(LocalDate d, String time) => localToInstant(d, time, zone, zones);
@@ -568,7 +573,7 @@ _When? _timeFor(
       return build(day, rule.time);
     case AtSlot():
       if (!o.slots.contains(rule.slot) && o.slots.isNotEmpty) return null;
-      final w = build(day, slotClock(rule.slot), slot: rule.slot);
+      final w = build(day, slotClock(rule.slot, s), slot: rule.slot);
       if (rule.offsetMinutes == 0) return w;
       return _When(
         w.instant.add(Duration(minutes: rule.offsetMinutes)),

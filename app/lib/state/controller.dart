@@ -559,7 +559,7 @@ class TendController extends ChangeNotifier {
     choice,
     newId: () => _uuid.v4(),
     now: now,
-    defaultTime: _settings.defaultReminderTime,
+    settings: _settings,
   );
 
   /// What the item's reminders are, as the add screen shows them.

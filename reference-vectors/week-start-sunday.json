@@ -71,6 +71,20 @@
     ],
     "settings": [
       {
+        "id": "me:afternoonStartHour",
+        "key": "afternoonStartHour",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 12
+      },
+      {
+        "id": "me:afternoonTime",
+        "key": "afternoonTime",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": "13:00"
+      },
+      {
         "id": "me:dayStartHour",
         "key": "dayStartHour",
         "updated_at": "2026-01-01T00:00:00.000Z",
@@ -83,6 +97,27 @@
         "updated_at": "2026-01-01T00:00:00.000Z",
         "user_id": "me",
         "value": "09:00"
+      },
+      {
+        "id": "me:dueSoonDays",
+        "key": "dueSoonDays",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 7
+      },
+      {
+        "id": "me:eveningStartHour",
+        "key": "eveningStartHour",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 17
+      },
+      {
+        "id": "me:eveningTime",
+        "key": "eveningTime",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": "19:00"
       },
       {
         "id": "me:futureToleranceMinutes",
@@ -113,6 +148,13 @@
         "value": 1000000
       },
       {
+        "id": "me:morningTime",
+        "key": "morningTime",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": "08:00"
+      },
+      {
         "id": "me:oneOffLeadDays",
         "key": "oneOffLeadDays",
         "updated_at": "2026-01-01T00:00:00.000Z",
@@ -125,6 +167,20 @@
         "updated_at": "2026-01-01T00:00:00.000Z",
         "user_id": "me",
         "value": true
+      },
+      {
+        "id": "me:snoozeMinutes",
+        "key": "snoozeMinutes",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 60
+      },
+      {
+        "id": "me:undoSeconds",
+        "key": "undoSeconds",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 5
       },
       {
         "id": "me:weekStart",

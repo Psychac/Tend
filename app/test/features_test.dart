@@ -392,6 +392,35 @@ void main() {
       expect(c.settings.oneOffLeadDays, 3);
     });
 
+    testWidgets('Settings X8: times of day, due soon, snooze and undo', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+
+      Future<void> tap(String key) async {
+        final chip = find.byKey(ValueKey(key));
+        await tester.scrollUntilVisible(
+          chip,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('duesoon-3');
+      expect(c.settings.dueSoonDays, 3);
+      await tap('evening-20:00');
+      expect(c.settings.eveningTime, '20:00');
+      await tap('snooze-30');
+      expect(c.settings.snoozeMinutes, 30);
+      await tap('undo-10');
+      expect(c.settings.undoSeconds, 10);
+    });
+
     testWidgets('Settings: reminders switch off for everything', (
       tester,
     ) async {

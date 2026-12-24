@@ -24,7 +24,12 @@ class FakePort implements ReminderPort {
   }
 
   @override
-  Future<void> schedule(PlannedNotification n) async => scheduled[n.id] = n;
+  Future<void> schedule(PlannedNotification n, {required String snooze}) async {
+    scheduled[n.id] = n;
+    snoozeLabels[n.id] = snooze;
+  }
+
+  final snoozeLabels = <int, String>{};
 
   @override
   Future<void> cancel(int id) async => scheduled.remove(id);
@@ -270,6 +275,45 @@ void main() {
       expect(times(port).first, DateTime.utc(2026, 11, 17, 9, 1));
       expect(times(port)[1], DateTime.utc(2026, 11, 18, 8));
       expect(c.viewFor(item).isDue, isTrue);
+    });
+
+    test(
+      'X8 holds it for the snooze length in Settings, and says so',
+      () async {
+        final at = DateTime.utc(2026, 11, 17, 8, 1);
+        final store = MemoryStore();
+        final c = TendController(
+          store: store,
+          timezone: 'UTC',
+          clock: () => at,
+        );
+        await c.load();
+        await c.saveSettings(c.settings.copyWith(snoozeMinutes: 30));
+        final item = await addMorningItem(c);
+        final payload = ReminderPayload(
+          itemId: item.id,
+          occurrence: LocalDate(2026, 11, 17),
+          slot: '08:00',
+        );
+
+        expect(await recordSnooze(c, payload), isTrue);
+        final port = FakePort();
+        await reconcileReminders(
+          store: store,
+          port: port,
+          data: c.data,
+          now: at,
+          zones: const DeviceZones(),
+        );
+        expect(times(port).first, DateTime.utc(2026, 11, 17, 8, 31));
+        expect(port.snoozeLabels.values.toSet(), {'In 30 min'});
+      },
+    );
+
+    test('the snooze button says how long', () {
+      expect(snoozeLabel(60), 'In 1 hour');
+      expect(snoozeLabel(120), 'In 2 hours');
+      expect(snoozeLabel(15), 'In 15 min');
     });
   });
 

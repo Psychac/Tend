@@ -248,13 +248,10 @@ class _Menu extends StatelessWidget {
     nav.pop();
     messenger.clearSnackBars();
     messenger.showSnackBar(
-      SnackBar(
-        content: Text('Archived ${item.name}'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => c.unarchive(item),
-        ),
+      undoSnackBar(
+        c.settings,
+        'Archived ${item.name}',
+        () => c.unarchive(item),
       ),
     );
   }

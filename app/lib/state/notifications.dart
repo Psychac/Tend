@@ -10,7 +10,7 @@ import 'reminders.dart';
 /// The id of the Done button on a reminder.
 const doneActionId = 'done';
 
-/// The id of the "In 1 hour" button on a reminder.
+/// The id of the snooze button ("In 1 hour") on a reminder.
 const snoozeActionId = 'snooze';
 
 // A new id whenever the channel's importance or sound must change: Android
@@ -98,14 +98,14 @@ class LocalNotificationsPort implements ReminderPort {
   }
 
   @override
-  Future<void> schedule(PlannedNotification n) async {
+  Future<void> schedule(PlannedNotification n, {required String snooze}) async {
     final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
       n.id,
       n.title,
       n.body,
       tz.TZDateTime.from(n.scheduledFor, tz.UTC),
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
           'Reminders',
@@ -114,11 +114,11 @@ class LocalNotificationsPort implements ReminderPort {
           priority: Priority.high,
           category: AndroidNotificationCategory.reminder,
           icon: '@drawable/ic_stat_tend',
-          color: Color(0xFFD4462A),
+          color: const Color(0xFFD4462A),
           ticker: 'Reminder',
           actions: [
             // Both write without opening the app (TX44, RM3).
-            AndroidNotificationAction(
+            const AndroidNotificationAction(
               doneActionId,
               'Done',
               showsUserInterface: false,
@@ -126,7 +126,7 @@ class LocalNotificationsPort implements ReminderPort {
             ),
             AndroidNotificationAction(
               snoozeActionId,
-              'In 1 hour',
+              snooze,
               showsUserInterface: false,
               cancelNotification: true,
             ),

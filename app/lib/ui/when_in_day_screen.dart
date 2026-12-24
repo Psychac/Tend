@@ -65,7 +65,10 @@ const _repeats = <(String, ReminderRepeat?)>[
 ];
 
 class _WhenInDayScreenState extends State<WhenInDayScreen> {
-  late List<String> _slots = normalizeSlots(widget.slots);
+  /// Where day parts fall among specific times.
+  UserSettings get _settings => TendScope.read(context).settings;
+
+  late List<String> _slots = normalizeSlots(widget.slots, _settings);
   late ReminderChoice _reminder = widget.reminder;
 
   /// Whether the person has touched the switch; until then it follows the
@@ -99,7 +102,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         ..clear()
         ..add(part);
     }
-    _slots = normalizeSlots(parts);
+    _slots = normalizeSlots(parts, _settings);
   });
 
   /// Asks for a time on the clock, starting at [from].
@@ -123,7 +126,10 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
     final picked = await _pickTime(times.isEmpty ? '08:00' : '20:30');
     if (picked == null || !mounted) return;
     _set(() {
-      _slots = normalizeSlots(widget.many ? [...times, picked] : [picked]);
+      _slots = normalizeSlots(
+        widget.many ? [...times, picked] : [picked],
+        _settings,
+      );
     });
   }
 
@@ -136,7 +142,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         for (final t in _times)
           if (t != time) t,
         picked,
-      ]);
+      ], _settings);
     });
   }
 
@@ -147,7 +153,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
       for (final t in _times)
         if (t != time) t,
       moved,
-    ]);
+    ], _settings);
   });
 
   void _removeTime(String time) => _set(() {
@@ -178,7 +184,9 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
     final remindersOff = !c.settings.reminders;
 
     final schedule = Schedule(widget.rule, slots: _slots);
-    final previewClock = _anytime ? defaultTime : slotClock(_slots.first);
+    final previewClock = _anytime
+        ? defaultTime
+        : slotClock(_slots.first, c.settings);
     final previewLine = _reminder.lead == ReminderLead.dayBefore
         ? reminderLine(schedule)
         : reminderLine(schedule, clock: previewClock);

@@ -18,11 +18,6 @@ import 'write_target.dart';
 /// Where a chore stands today (CH2).
 enum ChoreStatus { ok, dueSoon, due, overdue }
 
-/// Days before a chore's due date that it counts as due soon, when the
-/// version does not set `warnBefore` in its extra (CH2). ASSUMED default,
-/// from the air-filter worked example (due 30 May, due soon from 23 May).
-const defaultWarnBeforeDays = 7;
-
 /// Everything the app shows about one item right now.
 class ItemView implements WriteTarget {
   const ItemView({
@@ -219,12 +214,13 @@ ItemView buildItemView(
       ? null
       : _nextDue(item, log.effective, today, pauses, overrides, s);
 
-  // CH2: ok, then due soon (within warnBefore), then due, then overdue.
+  // CH2: ok, then due soon (within the item's `warnBefore`, or the
+  // `dueSoonDays` setting), then due, then overdue.
   ChoreStatus? choreStatus;
   if (info.profile == Profile.chore) {
     final warn = switch (version.extra?['warnBefore']) {
       final int n when n >= 0 => n,
-      _ => defaultWarnBeforeDays,
+      _ => s.dueSoonDays,
     };
     if (current != null) {
       choreStatus = current.result.overdue
@@ -568,7 +564,7 @@ List<TodayRow> buildToday(
           rows.add(
             TodayRow(
               view: v,
-              group: slot == null ? TodayGroup.anytime : groupOfSlot(slot),
+              group: groupOfSlot(slot, s),
               overdueCount: 0,
               severity: Severity.none,
               doneEntry: done,
@@ -673,7 +669,7 @@ List<TodayRow> buildToday(
           rows.add(
             TodayRow(
               view: pv,
-              group: groupOfSlot(slot),
+              group: groupOfSlot(slot, s),
               slot: pv.openSlots.isEmpty ? null : slot,
               overdueCount: 0,
               severity: Severity.none,
@@ -686,7 +682,7 @@ List<TodayRow> buildToday(
 
   String clock(TodayRow r) {
     final slot = r.slot ?? _firstSlot(r.view);
-    return slot == null ? '' : slotClock(slot);
+    return slot == null ? '' : slotClock(slot, s);
   }
 
   rows.sort((a, b) {
