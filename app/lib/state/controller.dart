@@ -1,11 +1,14 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
+import 'package:tend_domain/tend_domain.dart' as domain show markDone;
 import 'package:uuid/uuid.dart';
 
+import 'day_clock.dart';
+import 'reads.dart';
 import 'store.dart';
+import 'write_queue.dart';
 import 'zones.dart';
 
 class _FnClock implements Clock {
@@ -18,7 +21,11 @@ class _FnClock implements Clock {
 
 /// Holds all of Tend's data and every action on it. Screens only read from
 /// here and call these methods; all the rules live in `tend_domain`.
-class TendController extends ChangeNotifier {
+///
+/// It coordinates three helpers: [TendReads] answers every question about
+/// the data, [WriteQueue] saves it, and [DayClock] notices a new day. The
+/// actions (writes) live here.
+class TendController extends ChangeNotifier implements ReadSource {
   TendController({
     required this.store,
     required this._timezone,
@@ -38,8 +45,8 @@ class TendController extends ChangeNotifier {
   void setTimezone(String zone) {
     if (zone == _timezone) return;
     _timezone = zone;
-    _lastToday = today;
-    _scheduleRollover();
+    _day.markSeen();
+    _day.reschedule();
     notifyListeners();
   }
 
@@ -64,28 +71,35 @@ class TendController extends ChangeNotifier {
   TendBackup _data = const TendBackup();
   List<Item> _items = const [];
   UserSettings _settings = UserSettings();
-  Timer? _ticker;
-  LocalDate? _lastToday;
+
+  late final _reads = TendReads(this);
+  late final _writes = WriteQueue(store, onFailedChanged: notifyListeners);
+  late final _day = DayClock(
+    now: () => now,
+    today: () => today,
+    nextTurn: (now) => nextDayStart(now, timezone, zones, _settings),
+    onNewDay: notifyListeners,
+  );
 
   /// Everything held, as it would be saved. Read only: change it through the
   /// actions below.
+  @override
   TendBackup get data => _data;
 
   /// Every item with its versions and events.
+  @override
   List<Item> get items => _items;
 
-  /// Items that are not archived (L1).
-  List<Item> get activeItems => [
-    for (final i in _items)
-      if (!isArchived(i.events)) i,
-  ];
   List<Entry> get entries => _data.entries;
   List<Pause> get pauses => _data.pauses;
+  @override
   UserSettings get settings => _settings;
 
+  @override
   DateTime get now => _clock().toUtc();
 
   /// Today's tracking date on this device (T1).
+  @override
   LocalDate get today => occurredOnFor(now, timezone, zones, _settings);
 
   /// The tracking date of [instant] on this device (T1).
@@ -106,7 +120,7 @@ class TendController extends ChangeNotifier {
 
   /// True when the last write to storage failed. The change is still on
   /// screen; [retrySave] writes it again.
-  bool saveFailed = false;
+  bool get saveFailed => _writes.failed;
 
   /// This phone's id from the store, read with the data. Until then, and
   /// for a store that keeps none, one made for this run: never a fixed
@@ -123,6 +137,8 @@ class TendController extends ChangeNotifier {
     settings: _settings,
   );
 
+  // ---- Loading and saving -----------------------------------------------
+
   /// Reads storage. A failed read sets [loadFailed] and blocks writes;
   /// calling it again retries. The read waits for writes already under way,
   /// so it sees them.
@@ -130,12 +146,10 @@ class TendController extends ChangeNotifier {
     TendBackup? filled;
     TendBackup? read;
     try {
-      final reading = _writing.then((_) => store.load());
-      _writing = reading.then((_) {}, onError: (_) {});
-      final data = read = await reading;
+      final data = read = await _writes.read();
       _deviceId = await store.deviceId() ?? _deviceId;
       // What was on screen and not saved is replaced by what is stored.
-      _unsavedFrom = null;
+      _writes.dropUnsaved();
       // U6: versions saved before behaviour was stored get it written in,
       // once; saved below so it is not worked out again.
       final next = data.withFrozenBehaviour();
@@ -145,110 +159,21 @@ class TendController extends ChangeNotifier {
     } catch (_) {
       loadFailed = true;
     }
-    _lastToday = today;
+    _day.markSeen();
     loaded = true;
     notifyListeners();
-    if (filled != null) await _write(filled, from: read!);
+    if (filled != null) await _writes.write(filled, from: read!);
   }
 
   void _setData(TendBackup data) {
     _data = data;
     _items = data.assembledItems;
     _settings = SettingRow.toSettings(userId, data.settings);
-    _scheduleRollover(); // the day start hour may have changed
+    _day.reschedule(); // the day start hour may have changed
   }
 
   Future<void> retrySave() async {
-    if (canWrite) await _write(_data, from: _data);
-  }
-
-  /// After a failed save: the state the store last held for sure. The next
-  /// save sends the whole change from there, so nothing that failed is
-  /// lost. Null while every change is saved.
-  TendBackup? _unsavedFrom;
-
-  /// The writes under way, one after another, in the order they were made.
-  Future<void> _writing = Future.value();
-
-  /// Writes the change from [from] to [data] (tech spec TX82): the store
-  /// applies just that change, so rows it gained meanwhile (a reminder's
-  /// Done from a background isolate; sync later) are kept. With
-  /// [onlyEntries], just those new entries are added. After a failed save,
-  /// the change since the last good one is sent instead.
-  Future<void> _write(
-    TendBackup data, {
-    required TendBackup from,
-    List<Entry>? onlyEntries,
-  }) {
-    final done = _writing.then((_) => _writeNow(data, from, onlyEntries));
-    _writing = done;
-    return done;
-  }
-
-  Future<void> _writeNow(
-    TendBackup data,
-    TendBackup from,
-    List<Entry>? onlyEntries,
-  ) async {
-    final base = _unsavedFrom ?? from;
-    try {
-      if (onlyEntries != null && _unsavedFrom == null) {
-        if (onlyEntries.isNotEmpty) {
-          await store.appendEntries(onlyEntries, data);
-        }
-      } else {
-        await store.save(data, base: base);
-      }
-      _unsavedFrom = null;
-      if (saveFailed) {
-        saveFailed = false;
-        notifyListeners();
-      }
-    } catch (_) {
-      _unsavedFrom = base;
-      saveFailed = true;
-      notifyListeners();
-    }
-  }
-
-  /// Refreshes the screens when the date changes while the app stays open
-  /// (TX10): a timer fires at the next day start in the device zone, and
-  /// is set again after each turn and whenever the zone or settings change.
-  void startClock() {
-    _clockStarted = true;
-    _scheduleRollover();
-  }
-
-  bool _clockStarted = false;
-
-  void _scheduleRollover() {
-    if (!_clockStarted) return;
-    _ticker?.cancel();
-    final now = this.now;
-    final turn = nextDayStart(now, timezone, zones, _settings);
-    // A second late, so the clock reads the new day when it fires.
-    _ticker = Timer(
-      turn.difference(now) + const Duration(seconds: 1),
-      refresh, // which sets the timer for the turn after
-    );
-  }
-
-  /// Picks up a new day (the rollover timer, or the app coming back).
-  void refresh() {
-    final t = today;
-    if (t != _lastToday) {
-      _lastToday = t;
-      notifyListeners();
-    }
-    // After a sleep the timer may be stale; aim it at the next turn again.
-    _scheduleRollover();
-  }
-
-  @override
-  void dispose() {
-    _clockStarted = false;
-    _ticker?.cancel();
-    super.dispose();
+    if (canWrite) await _writes.write(_data, from: _data);
   }
 
   Future<void> _commit(TendBackup next, {List<Entry>? onlyEntries}) async {
@@ -260,7 +185,7 @@ class TendController extends ChangeNotifier {
     final from = _data;
     _setData(next);
     notifyListeners();
-    await _write(next, from: from, onlyEntries: onlyEntries);
+    await _writes.write(next, from: from, onlyEntries: onlyEntries);
   }
 
   /// Appends rows to the data and saves. When only entries are added (a tap
@@ -301,118 +226,73 @@ class TendController extends ChangeNotifier {
     ];
   }
 
-  // ---- Reading ----------------------------------------------------------
+  // ---- The day ----------------------------------------------------------
 
-  /// Everything due now, grouped for Today (DV1).
-  List<TodayRow> get todayRows => buildToday(
-    items,
-    entries: entries,
-    today: today,
-    pauses: pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-  );
+  /// Refreshes the screens when the date changes while the app stays open
+  /// (TX10). See [DayClock].
+  void startClock() => _day.start();
 
-  /// Today's tiles: everything due now, plus what was done today, shown
-  /// done in its part of the day (DV1, DV1a).
-  List<TodayRow> get todayTiles => buildToday(
-    items,
-    entries: entries,
-    today: today,
-    pauses: pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-    includeDoneToday: true,
-  );
+  /// Picks up a new day (the rollover timer, or the app coming back).
+  void refresh() => _day.check();
 
-  /// Active items by next due, for Everything.
-  List<ItemView> get everything => buildEverything(
-    items,
-    entries: entries,
-    today: today,
-    pauses: pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-  );
-
-  /// Finished one-offs, for Everything's Done filter (UX 3.2).
-  List<ItemView> get everythingDone => buildEverything(
-    items,
-    entries: entries,
-    today: today,
-    pauses: pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-    done: true,
-  );
-
-  /// Archived items, newest name order, for Everything's Archived filter.
-  List<ItemView> get archivedViews =>
-      [
-        for (final i in items)
-          if (isArchived(i.events)) viewFor(i),
-      ]..sort(
-        (a, b) =>
-            a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()),
-      );
-
-  ItemView viewFor(Item item) => _viewOf(item, _entriesOf(item));
-
-  final _views = _ViewCache();
-
-  /// An item's view, reused while nothing it is made from changed (TX9).
-  ItemView _viewOf(Item item, List<Entry> itemEntries) => _views.get(
-    item,
-    itemEntries,
-    today: today,
-    settingRows: _data.settings,
-    settings: _settings,
-    pauses: pauses,
-    overrides: _data.overrides,
-  );
-
-  /// The next dates [view]'s item is due, as evaluation sees them (DV2).
-  List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) => nextDates(
-    view,
-    count: count,
-    entries: _entriesOf(view.item),
-    pauses: pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-  );
-
-  List<Entry> _entriesOf(Item item) => [
-    for (final e in entries)
-      if (e.itemId == item.id) e,
-  ];
-
-  Item? itemById(String id) {
-    for (final i in items) {
-      if (i.id == id) return i;
-    }
-    return null;
+  @override
+  void dispose() {
+    _day.dispose();
+    super.dispose();
   }
 
-  bool isPaused(Item item) => pauses.any(
-    (p) => (p.itemId == null || p.itemId == item.id) && p.covers(today),
-  );
+  // ---- Reading (see TendReads) ------------------------------------------
+
+  /// Items that are not archived (L1).
+  List<Item> get activeItems => _reads.activeItems;
+
+  /// Everything due now, grouped for Today (DV1).
+  List<TodayRow> get todayRows => _reads.todayRows;
+
+  /// Today's tiles: everything due now, plus what was done today (DV1a).
+  List<TodayRow> get todayTiles => _reads.todayTiles;
+
+  /// Active items by next due, for Everything.
+  List<ItemView> get everything => _reads.everything;
+
+  /// Finished one-offs, for Everything's Done filter (UX 3.2).
+  List<ItemView> get everythingDone => _reads.everythingDone;
+
+  /// Archived items, in name order, for Everything's Archived filter.
+  List<ItemView> get archivedViews => _reads.archivedViews;
+
+  ItemView viewFor(Item item) => _reads.viewFor(item);
+
+  /// The next dates [view]'s item is due, as evaluation sees them (DV2).
+  List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) =>
+      _reads.nextDatesOf(view, count: count);
+
+  Item? itemById(String id) => _reads.itemById(id);
+
+  bool isPaused(Item item) => _reads.isPaused(item);
 
   /// The days in the last [days] days on which [item] was done or had
   /// progress.
-  Set<LocalDate> doneDays(Item item, {int days = 28}) {
-    final from = today.addDays(-(days - 1));
-    return {
-      for (final e in EntryLog(_entriesOf(item)).effective)
-        if ((e.op == EntryOp.complete && e.subItemId == null) ||
-            ((e.op == EntryOp.add || e.op == EntryOp.set) &&
-                (e.amount ?? 0) > 0))
-          if (!e.occurredOn.isBefore(from)) e.occurredOn,
-    };
-  }
+  Set<LocalDate> doneDays(Item item, {int days = 28}) =>
+      _reads.doneDays(item, days: days);
+
+  /// Days in the last [days] on which a pause covered [item].
+  Set<LocalDate> pausedDays(Item item, {int days = 35}) =>
+      _reads.pausedDays(item, days: days);
+
+  /// The pause that covers [item] today, or null (open-ended wins).
+  Pause? coveringPause(Item item) => _reads.coveringPause(item);
+
+  /// Active items that are paused today.
+  List<Item> get pausedItems => _reads.pausedItems;
+
+  /// The entry that makes [item] done today, the one "tap to undo" takes
+  /// back (DV1a); null if it is not done today.
+  Entry? doneToday(Item item) => _reads.doneToday(item);
+
+  /// Why [markDoneOn] wrote nothing for [date], in words fit to show.
+  String whyNotLoggedOn(ItemView view, LocalDate date) =>
+      _reads.whyNotLoggedOn(view, date);
 
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
@@ -420,83 +300,20 @@ class TendController extends ChangeNotifier {
     Schedule schedule, {
     List<Track>? tracks,
     int count = 4,
-  }) {
-    final r = createItem(
-      _ctx,
-      name: 'preview',
-      schedule: schedule,
-      tracks: tracks,
-    );
-    if (!r.ok) return const [];
-    final n = r.require;
-    final draft = _withVersions(n.item, [n.version]);
-    return nextDates(
-      buildItemView(
-        draft,
-        entries: const [],
-        today: today,
-        settings: _settings,
-      ),
-      count: count,
-      settings: _settings,
-    );
-  }
+  }) => _reads.previewDates(_ctx, schedule, tracks: tracks, count: count);
+
+  /// What the item's reminders are, as the add screen shows them.
+  ReminderChoice reminderChoiceFor(Item item) => _reads.reminderChoiceFor(item);
 
   /// All data as export JSON (XP1).
-  String exportJson() =>
-      const JsonEncoder.withIndent('  ')
-          .convert(exportData(_data, exportedAt: now));
+  String exportJson() => _reads.exportJson();
 
-  /// One item's export (UX 3.2): the item with its versions, events,
-  /// history, pauses, moved dates, reminders, and its category and tags.
-  /// It imports like any export, adding only what is new.
-  String exportItemJson(Item item) {
-    final id = item.id;
-    final d = _data;
-    final row = d.items.firstWhere((i) => i.id == id);
-    final part = TendBackup(
-      categories: [
-        for (final k in d.categories)
-          if (k.id == row.categoryId) k,
-      ],
-      tags: [
-        for (final t in d.tags)
-          if (row.tags.contains(t.id)) t,
-      ],
-      items: [row],
-      versions: [
-        for (final v in d.versions)
-          if (v.itemId == id) v,
-      ],
-      events: [
-        for (final e in d.events)
-          if (e.itemId == id) e,
-      ],
-      entries: [
-        for (final e in d.entries)
-          if (e.itemId == id) e,
-      ],
-      pauses: [
-        for (final p in d.pauses)
-          if (p.itemId == id) p,
-      ],
-      overrides: [
-        for (final o in d.overrides)
-          if (o.itemId == id) o,
-      ],
-      reminders: [
-        for (final r in d.reminders)
-          if (r.itemId == id) r,
-      ],
-    );
-    return const JsonEncoder.withIndent('  ')
-        .convert(exportData(part, exportedAt: now));
-  }
+  /// One item's export (UX 3.2), which imports like any export.
+  String exportItemJson(Item item) => _reads.exportItemJson(item);
+
+  List<Entry> _entriesOf(Item item) => _reads.entriesOf(item);
 
   // ---- Items ------------------------------------------------------------
-
-  static Item _withVersions(Item i, List<ItemVersion> versions) =>
-      i.copyWith(versions: versions);
 
   /// The colours of the active items, so a new item without a preset takes
   /// the least-used one (AP2).
@@ -561,10 +378,6 @@ class TendController extends ChangeNotifier {
     now: now,
     settings: _settings,
   );
-
-  /// What the item's reminders are, as the add screen shows them.
-  ReminderChoice reminderChoiceFor(Item item) =>
-      ReminderChoice.of(_data.reminders.where((r) => r.itemId == item.id));
 
   /// Applies an edit from the edit screen. Presentational changes (the name)
   /// replace the item's row; a change to what it expects appends a new
@@ -691,7 +504,13 @@ class TendController extends ChangeNotifier {
       return null;
     }
     _lastTap[row] = at;
-    final r = _markDone(view, slot: slot, amount: amount);
+    final r = domain.markDone(
+      _ctx,
+      view,
+      itemEntries: _entriesOf(view.item),
+      slot: slot,
+      amount: amount,
+    );
     if (!r.ok) return null;
     await _append(entries: [r.require]);
     return r.require;
@@ -717,7 +536,7 @@ class TendController extends ChangeNotifier {
       if (p.occurrence.contains(date)) occurrence = p.occurrence;
     }
     if (occurrence == null && !isAsNeeded) return null;
-    final r = markDoneCore(
+    final r = domain.markDone(
       _ctx,
       view,
       itemEntries: _entriesOf(view.item),
@@ -728,19 +547,6 @@ class TendController extends ChangeNotifier {
     if (!r.ok) return null;
     await _append(entries: [r.require]);
     return r.require;
-  }
-
-  /// Why [markDoneOn] wrote nothing for [date], in words fit to show.
-  String whyNotLoggedOn(ItemView view, LocalDate date) {
-    if (date.isAfter(today)) return 'That day hasn’t come yet.';
-    final start = view.item.versions
-        .map((v) => v.effectiveFrom)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
-    if (date.isBefore(start)) return 'That day is before this started.';
-    if (!view.periods.any((p) => p.occurrence.contains(date))) {
-      return 'It wasn’t due that day.';
-    }
-    return 'Couldn’t log that day.';
   }
 
   /// [view] as of now (N3). A row keeps the view from its last build; if the
@@ -760,15 +566,6 @@ class TendController extends ChangeNotifier {
     }
     return now;
   }
-
-  WriteResult<Entry> _markDone(ItemView view, {String? slot, num? amount}) =>
-      markDoneCore(
-        _ctx,
-        view,
-        itemEntries: _entriesOf(view.item),
-        slot: slot,
-        amount: amount,
-      );
 
   Future<Entry?> skip(ItemView view) async {
     view = _fresh(view);
@@ -803,21 +600,6 @@ class TendController extends ChangeNotifier {
     return r.require;
   }
 
-  /// The entry that makes [item] done today, the one "tap to undo" takes
-  /// back (DV1a); null if it is not done today.
-  Entry? doneToday(Item item) => doneTodayEntry(_entriesOf(item), today);
-
-  /// Days in the last [days] on which a pause covered [item].
-  Set<LocalDate> pausedDays(Item item, {int days = 35}) => {
-    for (var i = 0; i < days; i++)
-      if (pauses.any(
-        (p) =>
-            (p.itemId == null || p.itemId == item.id) &&
-            p.covers(today.addDays(-i)),
-      ))
-        today.addDays(-i),
-  };
-
   /// Undo: retracts [entry] with a `void` entry. Nothing is deleted (E5).
   Future<void> undo(Entry entry) async {
     final item = itemById(entry.itemId);
@@ -830,24 +612,6 @@ class TendController extends ChangeNotifier {
     );
     if (r.ok) await _append(entries: [r.require]);
   }
-
-  /// The pause that covers [item] today, or null. An open-ended one wins,
-  /// since it says the most about when the item comes back.
-  Pause? coveringPause(Item item) {
-    Pause? best;
-    for (final p in pauses) {
-      if ((p.itemId == null || p.itemId == item.id) && p.covers(today)) {
-        if (best == null || (best.to != null && p.to == null)) best = p;
-      }
-    }
-    return best;
-  }
-
-  /// Active items that are paused today.
-  List<Item> get pausedItems => [
-    for (final i in activeItems)
-      if (isPaused(i)) i,
-  ];
 
   // ---- Settings ---------------------------------------------------------
 
@@ -941,93 +705,4 @@ class TendController extends ChangeNotifier {
       ],
     ),
   );
-}
-
-/// The domain's `markDone` write. The controller has a method of the same
-/// name, so it calls the domain function through this.
-WriteResult<Entry> markDoneCore(
-  WriteContext ctx,
-  ItemView view, {
-  required Iterable<Entry> itemEntries,
-  Occurrence? occurrence,
-  LocalDate? onDate,
-  String? slot,
-  num? amount,
-}) => markDone(
-  ctx,
-  view,
-  itemEntries: itemEntries,
-  occurrence: occurrence,
-  onDate: onDate,
-  slot: slot,
-  amount: amount,
-);
-
-/// Item views kept between recomputes (TX9). A write touches one item, so
-/// Today and Everything rebuild only the views whose item or entries changed;
-/// the rest are reused. Everything is dropped when the day, settings, pauses
-/// or overrides change, since those reach every item.
-class _ViewCache {
-  final _views = <String, (String, ItemView)>{};
-  Object? _context;
-
-  ItemView get(
-    Item item,
-    List<Entry> itemEntries, {
-    required LocalDate today,
-    required List<SettingRow> settingRows,
-    required UserSettings settings,
-    required List<Pause> pauses,
-    required List<OccurrenceOverride> overrides,
-  }) {
-    final context = _Context(today, settingRows, pauses, overrides);
-    if (context != _context) {
-      _views.clear();
-      _context = context;
-    }
-    final key = _fingerprint(item, itemEntries);
-    final kept = _views[item.id];
-    if (kept != null && kept.$1 == key) return kept.$2;
-    final view = buildItemView(
-      item,
-      entries: itemEntries,
-      today: today,
-      pauses: pauses,
-      overrides: overrides,
-      settings: settings,
-    );
-    _views[item.id] = (key, view);
-    return view;
-  }
-
-  /// Changes whenever anything the view is made from changes. Entries are
-  /// append-only, so their count and last id are enough.
-  static String _fingerprint(Item item, List<Entry> entries) => [
-    jsonEncode(item.toRow()),
-    item.tags.join(','),
-    for (final v in item.versions) v.id,
-    for (final e in item.events) e.id,
-    entries.length,
-    entries.isEmpty ? '' : entries.last.id,
-  ].join('|');
-}
-
-/// What every view depends on: the same lists (by identity) and day.
-class _Context {
-  _Context(this.today, this.settingRows, this.pauses, this.overrides);
-  final LocalDate today;
-  final List<SettingRow> settingRows;
-  final List<Pause> pauses;
-  final List<OccurrenceOverride> overrides;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _Context &&
-      other.today == today &&
-      identical(other.settingRows, settingRows) &&
-      identical(other.pauses, pauses) &&
-      identical(other.overrides, overrides);
-
-  @override
-  int get hashCode => today.hashCode;
 }
