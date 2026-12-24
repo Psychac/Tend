@@ -178,7 +178,9 @@ void main() {
       expect(r.report.totalAdded, 0);
       expect(r.toAdd.isEmpty, isTrue);
       expect(
-        ((j['integrity'] as Map)['counts'] as Map).values,
+        ((j['integrity'] as Map<String, dynamic>)['counts']
+                as Map<String, dynamic>)
+            .values,
         everyElement(0),
       );
     });
@@ -237,9 +239,9 @@ void main() {
     });
 
     test('TX51 keys are written in sorted order', () {
-      final keys = (exported()).keys.toList();
+      final keys = exported().keys.toList();
       expect(keys, [...keys]..sort());
-      final data = (exported()['data'] as Map).keys.toList();
+      final data = (exported()['data'] as Map<String, dynamic>).keys.toList();
       expect(data, [...data]..sort());
     });
 
@@ -254,19 +256,25 @@ void main() {
     });
 
     test('JSON columns are real JSON in the file, not strings', () {
-      final versions = ((exported()['data'] as Map)['versions'] as List)
-          .cast<Map>();
-      expect(versions.first['schedule'], isA<Map>());
-      expect(versions.first['tracks'], isA<List>());
-      final reminders = ((exported()['data'] as Map)['reminders'] as List)
-          .cast<Map>();
-      expect(reminders.single['rule'], isA<Map>());
+      final versions =
+          ((exported()['data'] as Map<String, dynamic>)['versions']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      expect(versions.first['schedule'], isA<Map<String, dynamic>>());
+      expect(versions.first['tracks'], isA<List<dynamic>>());
+      final reminders =
+          ((exported()['data'] as Map<String, dynamic>)['reminders']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      expect(reminders.single['rule'], isA<Map<String, dynamic>>());
       expect(reminders.single['only_if_unmet'], false);
     });
 
     test('entries are written in fold order (E1)', () {
-      final entries = ((exported()['data'] as Map)['entries'] as List)
-          .cast<Map>();
+      final entries =
+          ((exported()['data'] as Map<String, dynamic>)['entries']
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>();
       expect(entries.map((e) => e['id']), ['e1', 'e2', 'e3']);
     });
   });
@@ -335,7 +343,8 @@ void main() {
             viaText(exported(b: withWholeAmount())) as Map<String, Object?>;
         final data = j['data'] as Map<String, Object?>;
         for (final e
-            in (data['entries'] as List).cast<Map<String, Object?>>()) {
+            in (data['entries'] as List<dynamic>)
+                .cast<Map<String, Object?>>()) {
           if (e['amount'] != null) {
             e['amount'] = (e['amount'] as num).toDouble();
           }
@@ -591,8 +600,8 @@ void main() {
         final e = fails({
           'app': 'tend',
           'version': 1,
-          'items': [],
-          'facts': [],
+          'items': <Object?>[],
+          'facts': <Object?>[],
         });
         expect(e.message, contains('earlier version'));
       },
@@ -615,13 +624,16 @@ void main() {
 
     test('TX51 a truncated file is detected, nothing imported', () {
       final j = viaText(exported()) as Map<String, Object?>;
-      ((j['data'] as Map)['entries'] as List).removeLast();
+      ((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>)
+          .removeLast();
       expect(fails(j).message, contains('truncated or damaged'));
     });
 
     test('TX51 a changed value is detected by the hash', () {
       final j = viaText(exported()) as Map<String, Object?>;
-      (((j['data'] as Map)['items'] as List).first as Map)['name'] = 'Tampered';
+      (((j['data'] as Map<String, dynamic>)['items'] as List<dynamic>).first
+              as Map<String, dynamic>)['name'] =
+          'Tampered';
       expect(fails(j).message, contains('truncated or damaged'));
     });
 
@@ -716,13 +728,15 @@ void main() {
 
     test('a bad row names its section and position', () {
       final j = viaText(exported()) as Map<String, Object?>;
-      (((j['data'] as Map)['entries'] as List).first as Map)['op'] = 'teleport';
+      (((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>).first
+              as Map<String, dynamic>)['op'] =
+          'teleport';
       // Recompute the hash so only the bad row is the problem.
       final data = j['data'] as Map<String, Object?>;
       final fixed = exportData(const TendBackup(), exportedAt: exportedAt);
       expect(fixed, isNotNull);
       j['integrity'] = {
-        'counts': (j['integrity'] as Map)['counts'],
+        'counts': (j['integrity'] as Map<String, dynamic>)['counts'],
         'crc32': _recompute(data),
       };
       final e = fails(j);
@@ -734,28 +748,44 @@ void main() {
   group('privacy (PV1, TX53)', () {
     test('TX53 a shareable export leaves out private entries', () {
       final j = exported(includePrivate: false);
-      final entries = ((j['data'] as Map)['entries'] as List).cast<Map>();
+      final entries =
+          ((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
       expect(entries.map((e) => e['id']), ['e1']);
       expect(entries.single['visibility'], 'shared');
     });
 
     test('TX53 a shareable export leaves out settings, reminders, categories, tags', () {
-      final data = exported(includePrivate: false)['data'] as Map;
+      final data =
+          exported(includePrivate: false)['data'] as Map<String, dynamic>;
       for (final k in ['settings', 'reminders', 'categories', 'tags']) {
         expect(data[k], isEmpty, reason: k);
       }
     });
 
     test('PV1 a shareable export carries no notes, on entries or items', () {
-      final data = exported(includePrivate: false)['data'] as Map;
-      final entries = (data['entries'] as List).cast<Map>();
-      final items = (data['items'] as List).cast<Map>();
+      final data =
+          exported(includePrivate: false)['data'] as Map<String, dynamic>;
+      final entries = (data['entries'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      final items = (data['items'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
       expect(entries.map((e) => e['note']), everyElement(isNull));
       expect(items.map((i) => i['notes']), everyElement(isNull));
       // The owner's own backup keeps them.
-      final full = exported()['data'] as Map;
-      expect((full['entries'] as List).cast<Map>().first['note'], 'felt good');
-      expect((full['items'] as List).cast<Map>().first['notes'], 'note');
+      final full = exported()['data'] as Map<String, dynamic>;
+      expect(
+        (full['entries'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .first['note'],
+        'felt good',
+      );
+      expect(
+        (full['items'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .first['notes'],
+        'note',
+      );
     });
 
     test('PV1 a shareable export carries no cost, though it keeps who and how long', () {
@@ -784,19 +814,20 @@ void main() {
                 exportedAt: exportedAt,
                 includePrivate: false,
               )['data']
-              as Map;
-      final row = (shared['entries'] as List).cast<Map>().firstWhere(
-        (e) => e['id'] == 'e9',
-      );
+              as Map<String, dynamic>;
+      final row = (shared['entries'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((e) => e['id'] == 'e9');
       expect(row['cost'], isNull);
       expect(row['performed_by'], 'the plumber');
       expect(row['duration_seconds'], 5400);
       // The owner's own backup keeps it.
       final full =
-          exportData(withRecord, exportedAt: exportedAt)['data'] as Map;
-      final own = (full['entries'] as List).cast<Map>().firstWhere(
-        (e) => e['id'] == 'e9',
-      );
+          exportData(withRecord, exportedAt: exportedAt)['data']
+              as Map<String, dynamic>;
+      final own = (full['entries'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((e) => e['id'] == 'e9');
       expect(own['cost'], 1200.5);
     });
 
@@ -837,9 +868,11 @@ void main() {
                 exportedAt: exportedAt,
                 includePrivate: false,
               )['data']
-              as Map;
+              as Map<String, dynamic>;
       final byId = {
-        for (final e in (data['entries'] as List).cast<Map>()) e['id']: e,
+        for (final e
+            in (data['entries'] as List<dynamic>).cast<Map<String, dynamic>>())
+          e['id']: e,
       };
       expect(byId['e9']!['amount'], isNull);
       expect(byId['e1']!['amount'], 1.5); // a count stays
@@ -853,7 +886,8 @@ void main() {
     test(
       'PV1 the full backup keeps private entries (it is the owner\'s backup)',
       () {
-        final entries = ((exported()['data'] as Map)['entries'] as List);
+        final entries =
+            (exported()['data'] as Map<String, dynamic>)['entries'] as List;
         expect(entries.length, 3);
       },
     );

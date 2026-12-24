@@ -482,7 +482,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
         title: Text('When in the day?', style: t.headline),

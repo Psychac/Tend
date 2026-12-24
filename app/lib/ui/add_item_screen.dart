@@ -1219,7 +1219,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
         title: Text('More options', style: t.headline),
@@ -1612,7 +1612,7 @@ class _MeasureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final values = _Measure.values;
+    const values = _Measure.values;
     return Column(
       children: [
         for (var i = 0; i < values.length; i += 2) ...[

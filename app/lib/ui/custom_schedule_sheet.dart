@@ -163,35 +163,35 @@ class _HowOftenState extends State<_HowOften> {
     super.initState();
     final w = widget.initial;
     switch (w.rule) {
-      case Every r:
+      case final Every r:
         _kind = _Kind.every;
         _every = r.n;
         _unit = r.unit;
-      case AfterCompletion r:
+      case final AfterCompletion r:
         _kind = _Kind.every;
         _every = r.n;
         _unit = r.unit;
         _fromLastDone = true;
-      case Weekdays r:
+      case final Weekdays r:
         _kind = _Kind.days;
         _days = {...r.days};
-      case PeriodQuota r:
+      case final PeriodQuota r:
         _kind = _Kind.times;
         _times = w.times ?? 3;
         _period = r.period;
-      case MonthDays r when r.days.isNotEmpty:
+      case final MonthDays r when r.days.isNotEmpty:
         _kind = _Kind.month;
         _monthDays = {...r.days};
-      case NthWeekday r:
+      case final NthWeekday r:
         _kind = _Kind.month;
         _byWeekday = true;
         _nth = r.n;
         _nthDay = r.weekday;
-      case YearDates r when r.dates.isNotEmpty:
+      case final YearDates r when r.dates.isNotEmpty:
         _kind = _Kind.year;
         _yearMonth = r.dates.first.month;
         _yearDay = r.dates.first.day;
-      case OneTime r:
+      case final OneTime r:
         _kind = _Kind.once;
         _dueOn = r.dueOn;
       default:
@@ -541,7 +541,7 @@ class _HowOftenState extends State<_HowOften> {
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
         title: Text('How often?', style: t.headline),
@@ -726,7 +726,7 @@ class _KindTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kinds = _Kind.values;
+    const kinds = _Kind.values;
     return Column(
       children: [
         for (var row = 0; row < 2; row++) ...[

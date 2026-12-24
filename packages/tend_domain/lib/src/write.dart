@@ -1,9 +1,9 @@
 import 'appearance.dart';
-import 'local_date.dart';
 import 'core.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
 import 'policy.dart';
@@ -12,9 +12,9 @@ import 'schedule.dart';
 import 'settings.dart';
 import 'time.dart';
 import 'track.dart';
-import 'week_grid.dart';
 import 'validate.dart';
 import 'views.dart';
+import 'week_grid.dart';
 
 // Writes are pure (tech spec 3.2): `intent + context -> rows to append`.
 // Repositories only persist what these return, and refuse anything that comes

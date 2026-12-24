@@ -148,9 +148,9 @@ class SyncEngine {
   /// throws: failures are in the result.
   Future<SyncResult> sync() async {
     if (await readLocalState(db, accountIdKey) == null) {
-      final off = const SyncStatus(SyncState.off);
+      const off = SyncStatus(SyncState.off);
       _report(off);
-      return SyncResult(off);
+      return const SyncResult(off);
     }
     if (!await _takeLease()) {
       return SyncResult(_last, skipped: true);

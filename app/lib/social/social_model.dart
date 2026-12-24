@@ -3,11 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
-import 'package:tend_domain/tend_domain.dart' hide lately;
-import 'package:tend_domain/tend_domain.dart' as domain show lately;
-
 import 'package:tend_data/tend_data.dart' show OutboxChange, SyncStatus;
+import 'package:tend_domain/tend_domain.dart' as domain show lately;
+import 'package:tend_domain/tend_domain.dart' hide lately;
+import 'package:uuid/uuid.dart';
 
 import '../state/controller.dart';
 import 'account_controls.dart';

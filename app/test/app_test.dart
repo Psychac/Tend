@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/main.dart';
-import 'package:tend_domain/tend_domain.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/store.dart';
 import 'package:tend/ui/kit.dart';
 import 'package:tend/ui/scope.dart';
 import 'package:tend/ui/widgets.dart';
+import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 09:00 UTC.
 final _t0 = DateTime.utc(2026, 11, 17, 9);
@@ -916,7 +916,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('In other years, on 28 February.'), findsOneWidget);
-      final rule = YearDates([const YearDate(2, 29)]);
+      const rule = YearDates([YearDate(2, 29)]);
       await useAndSave(tester);
       expect(c.items.single.versions.single.schedule.rule, rule);
     });
@@ -927,9 +927,7 @@ void main() {
       final c = await pumpApp(tester);
       final item = (await c.addItem(
         name: 'Service the boiler',
-        schedule: Schedule(
-          YearDates([const YearDate(3, 4), const YearDate(9, 10)]),
-        ),
+        schedule: const Schedule(YearDates([YearDate(3, 4), YearDate(9, 10)])),
       ))!;
       await tester.pumpAndSettle();
       await tester.tap(find.text('Everything').last);

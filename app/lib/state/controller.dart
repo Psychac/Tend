@@ -868,15 +868,13 @@ class TendController extends ChangeNotifier {
   Future<void> saveSettings(UserSettings next) {
     if (next.weekStart != _settings.weekStart) {
       // Dated, so past weeks keep their start and this one stretches (T2).
-      next = _settings
-          .withWeekStart(next.weekStart, today)
+      // Every other field comes from [next] as it is, so none is dropped.
+      next = next
           .copyWith(
-            homeTimezone: next.homeTimezone,
-            dayStartHour: next.dayStartHour,
-            futureTolerance: next.futureTolerance,
-            oneOffLeadDays: next.oneOffLeadDays,
-            defaultReminderTime: next.defaultReminderTime,
-          );
+            weekStart: _settings.weekStart,
+            weekStartChanges: _settings.weekStartChanges,
+          )
+          .withWeekStart(next.weekStart, today);
     }
     final rows = SettingRow.of(userId, next, now);
     return _commit(
@@ -1045,7 +1043,7 @@ class _ViewCache {
   /// append-only, so their count and last id are enough.
   static String _fingerprint(Item item, List<Entry> entries) => [
     jsonEncode(item.toRow()),
-    item.tags.join(","),
+    item.tags.join(','),
     for (final v in item.versions) v.id,
     for (final e in item.events) e.id,
     entries.length,

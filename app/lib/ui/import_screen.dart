@@ -100,7 +100,7 @@ class _ImportScreenState extends State<ImportScreen> {
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
         title: Text('Bring in a backup', style: t.headline),

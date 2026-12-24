@@ -1,5 +1,5 @@
-import 'local_date.dart';
 import 'core.dart';
+import 'local_date.dart';
 
 /// What an entry does (5.2).
 enum EntryOp {

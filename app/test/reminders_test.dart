@@ -39,10 +39,7 @@ Future<(TendController, MemoryStore)> setUp() async {
 
 Future<Item> addMorningItem(TendController c) async => (await c.addItem(
   name: 'Meds',
-  schedule: Schedule(
-    const Weekdays({1, 2, 3, 4, 5, 6, 7}),
-    slots: const ['08:00'],
-  ),
+  schedule: const Schedule(Weekdays({1, 2, 3, 4, 5, 6, 7}), slots: ['08:00']),
 ))!;
 
 Future<PlanDiff> run(TendController c, TendStore s, ReminderPort p) =>
@@ -233,9 +230,9 @@ void main() {
       await c.updateItem(
         item,
         name: 'Meds',
-        schedule: Schedule(
-          const Weekdays({1, 2, 3, 4, 5, 6, 7}),
-          slots: const ['08:30'],
+        schedule: const Schedule(
+          Weekdays({1, 2, 3, 4, 5, 6, 7}),
+          slots: ['08:30'],
         ),
       );
       await run(c, store, port);

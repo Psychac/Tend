@@ -38,11 +38,12 @@ ItemVersion version(
   String? id,
   String from = '2026-11-01',
   Schedule? schedule,
+  List<Track>? tracks,
 }) => ItemVersion(
   id: id ?? 'v-$itemId',
   itemId: itemId,
   effectiveFrom: d(from),
-  tracks: [Track.check()],
+  tracks: tracks ?? [Track.check()],
   schedule: schedule ?? Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
   extra: const {'k': 1},
   createdAt: t0,
@@ -273,8 +274,12 @@ void main() {
     // `b` is what the screen loaded; something else then writes to the
     // database (a background isolate today, sync later); the screen saves
     // its own change from `b`.
-    Reminder reminder(String id) =>
-        Reminder(id: id, itemId: 'i1', rule: AtSlot('morning'), updatedAt: t0);
+    Reminder reminder(String id) => Reminder(
+      id: id,
+      itemId: 'i1',
+      rule: const AtSlot('morning'),
+      updatedAt: t0,
+    );
 
     test('rows added underneath are kept', () async {
       final (_, s) = await open();
@@ -393,7 +398,7 @@ void main() {
         final moved = Reminder(
           id: 'r1',
           itemId: 'i1',
-          rule: AtSlot('evening'),
+          rule: const AtSlot('evening'),
           updatedAt: t0.add(const Duration(minutes: 1)),
         );
         await s.save(with_(now, reminders: [moved]));
@@ -774,6 +779,46 @@ void main() {
         expect(await count(db, 'entries'), 1);
       },
     );
+
+    test('E4 the limit checked is the one the user saved (X8)', () async {
+      const counted = Track(
+        id: 'main',
+        measurement: Measurement(MeasureType.count),
+      );
+      final b = base(
+        versions: [
+          version('i1', tracks: [counted]),
+        ],
+      );
+      final big = entry('e2', 'i1', amount: 20000);
+
+      // The default limit (10,000) refuses it, on both write paths.
+      final (_, plain) = await open();
+      await plain.save(b);
+      expect((await refused(() => plain.appendEntries([big]))).rule, 'E4');
+      expect(
+        (await refused(
+          () => plain.save(with_(b, entries: [...b.entries, big])),
+        )).rule,
+        'E4',
+      );
+
+      // Raised in settings, it is accepted on both.
+      final raised = with_(
+        b,
+        settings: SettingRow.of('u1', UserSettings(maxCountAmount: 50000), t0),
+      );
+      final (db, s) = await open();
+      await s.save(raised);
+      await s.appendEntries([big]);
+      await s.save(
+        with_(
+          raised,
+          entries: [...raised.entries, big, entry('e3', 'i1', amount: 30000)],
+        ),
+      );
+      expect(await count(db, 'entries'), 3);
+    });
 
     test('E4 a negative amount is refused', () async {
       final (_, s) = await open();

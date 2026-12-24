@@ -371,14 +371,14 @@ class _CheckButtonState extends State<CheckButton>
   Future<void> _tap() async {
     if (_busy) return;
     if (widget.count) {
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
       _pop.value = 0.86;
       _springTo(1);
       widget.onDone();
       return;
     }
     _busy = true;
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     _pop.value = 0.86;
     _springTo(1);
     if (reduceMotion(context)) {

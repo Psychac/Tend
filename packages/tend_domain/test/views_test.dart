@@ -1027,10 +1027,10 @@ void main() {
       final it = item(
         daily(),
         tracks: [
-          Track(
+          const Track(
             id: 'main',
-            measurement: const Measurement(MeasureType.count),
-            target: const Target(Comparator.atMost, 0),
+            measurement: Measurement(MeasureType.count),
+            target: Target(Comparator.atMost, 0),
           ),
         ],
         policy: const Policy(behaviour: Behaviour.avoidLimit),
@@ -1048,10 +1048,10 @@ void main() {
       final it = item(
         daily(),
         tracks: [
-          Track(
+          const Track(
             id: 'main',
-            measurement: const Measurement(MeasureType.count),
-            target: const Target(Comparator.atMost, 3),
+            measurement: Measurement(MeasureType.count),
+            target: Target(Comparator.atMost, 3),
           ),
         ],
         policy: const Policy(behaviour: Behaviour.avoidLimit),

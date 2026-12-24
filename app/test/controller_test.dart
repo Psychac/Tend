@@ -211,14 +211,14 @@ void main() {
         final item = await c.addFromPreset(preset('water'));
         final v = c.items.single.versions.single;
         // The edit screen always builds its track with the id "main".
-        final litres = Track(
+        const litres = Track(
           id: 'main',
-          measurement: const Measurement(
+          measurement: Measurement(
             MeasureType.quantity,
             unit: 'litres',
             step: 1,
           ),
-          target: const Target(Comparator.atLeast, 2),
+          target: Target(Comparator.atLeast, 2),
           inputMethod: InputMethod.increment,
         );
         at = at.add(const Duration(minutes: 5));
@@ -264,10 +264,10 @@ void main() {
           name: 'Go to the gym',
           schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
           tracks: [
-            Track(
+            const Track(
               id: 'main',
-              measurement: const Measurement(MeasureType.count, step: 1),
-              target: const Target(Comparator.atLeast, 5),
+              measurement: Measurement(MeasureType.count, step: 1),
+              target: Target(Comparator.atLeast, 5),
               inputMethod: InputMethod.increment,
             ),
           ],
@@ -285,9 +285,9 @@ void main() {
         final c = await make();
         final item = (await c.addItem(
           name: 'Meds',
-          schedule: Schedule(
-            const Weekdays({1, 2, 3, 4, 5, 6, 7}),
-            slots: const ['morning', 'evening'],
+          schedule: const Schedule(
+            Weekdays({1, 2, 3, 4, 5, 6, 7}),
+            slots: ['morning', 'evening'],
           ),
         ))!;
         // The reminders are in the saved data (exported), one per slot.
@@ -297,9 +297,9 @@ void main() {
         await c.updateItem(
           item,
           name: 'Meds',
-          schedule: Schedule(
-            const Weekdays({1, 2, 3, 4, 5, 6, 7}),
-            slots: const ['08:00'],
+          schedule: const Schedule(
+            Weekdays({1, 2, 3, 4, 5, 6, 7}),
+            slots: ['08:00'],
           ),
         );
         final after = jsonDecode(c.exportJson()) as Map<String, dynamic>;

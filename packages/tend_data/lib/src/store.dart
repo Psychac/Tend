@@ -71,7 +71,7 @@ class TendDataStore {
     current = await migrate(
       current: current,
       migrations: dataMigrations,
-      transaction: (body) => db.transaction(body),
+      transaction: db.transaction,
       saveVersion: (tx, v) => setLocalState(_stateVersion, '$v', on: tx),
     );
     return move;
@@ -412,6 +412,9 @@ class TendDataStore {
     final inBatch = {for (final e in batch) e.id: e};
     final keys = <String, String>{};
     final versionsByItem = <String, List<ItemVersion>>{};
+    final settings = _settingsOf([
+      for (final row in await _rows(tx, 'settings')) SettingRow.fromRow(row),
+    ]);
 
     Future<Entry?> stored(String id) async {
       final rows = await tx.getAll('SELECT * FROM entries WHERE id = ?', [id]);
@@ -479,10 +482,15 @@ class TendDataStore {
           await stored(e.supersedes!) == null) {
         _violate('E6', 'An entry replaces one that does not exist.');
       }
-      _checkNewEntry(e, versions);
+      _checkNewEntry(e, versions, settings);
       await _insert(tx, 'entries', e.toRow(), out);
     }
   });
+
+  /// The user's saved settings, so entry limits they raised (E4, E7) are the
+  /// ones checked. The store holds one person's settings.
+  static UserSettings _settingsOf(Iterable<SettingRow> rows) =>
+      UserSettings.fromKeyValues({for (final r in rows) r.key: r.value});
 
   /// The domain's check of a new entry against the version in effect on its
   /// day (TX17, E4, E7, RT1, MV6, 5.3). Void targets and duplicate keys are
@@ -490,7 +498,11 @@ class TendDataStore {
   /// phones can each undo offline once sync exists. The store has no zone
   /// database, so "today" is the date in the zone furthest ahead (UTC+14):
   /// no real zone's date is refused as being in the future.
-  void _checkNewEntry(Entry e, List<ItemVersion>? versions) {
+  void _checkNewEntry(
+    Entry e,
+    List<ItemVersion>? versions,
+    UserSettings settings,
+  ) {
     if (versions == null || versions.isEmpty) return;
     final now = _clock().toUtc();
     final ahead = now.add(const Duration(hours: 14));
@@ -507,7 +519,7 @@ class TendDataStore {
         log: EntryLog(const []),
         now: now,
         today: latestToday,
-        settings: UserSettings(),
+        settings: settings,
       ))
         if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
     ];
@@ -606,9 +618,10 @@ class TendDataStore {
       versionsByItem.putIfAbsent(v.itemId, () => []).add(v);
     }
     final knownEntries = {for (final e in cur.entries) e.id};
+    final settings = _settingsOf(next.settings);
     for (final e in next.entries) {
       if (knownEntries.contains(e.id)) continue;
-      _checkNewEntry(e, versionsByItem[e.itemId]);
+      _checkNewEntry(e, versionsByItem[e.itemId], settings);
     }
 
     // New definitions must be valid (TX17): the domain checks them.

@@ -1,9 +1,9 @@
-import 'local_date.dart';
 import 'core.dart';
 import 'crc32.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
 import 'reminder.dart';
@@ -542,7 +542,7 @@ _When? _timeFor(
   required bool catchUp,
 }) {
   // The day a multi-day period is reminded on: its due day.
-  var day = o.dueOn ?? o.periodStart;
+  final day = o.dueOn ?? o.periodStart;
   final baseTime = o.slots.isNotEmpty
       ? slotClock(o.slots.first)
       : s.defaultReminderTime;

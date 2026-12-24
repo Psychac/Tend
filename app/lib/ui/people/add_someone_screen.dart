@@ -251,7 +251,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
-          icon: LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
           onPressed: _back,
         ),
         centerTitle: true,

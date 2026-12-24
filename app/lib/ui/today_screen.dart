@@ -2,11 +2,11 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../social/app_social.dart';
 import 'add_item_screen.dart';
 import 'counting.dart';
 import 'feedback.dart';
 import 'item_detail_screen.dart';
-import '../social/app_social.dart';
 import 'kit.dart';
 import 'people/people_kit.dart';
 import 'people/together_section.dart';

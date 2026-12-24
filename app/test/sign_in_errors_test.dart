@@ -9,6 +9,7 @@ import 'package:tend/social/account_controls.dart';
 void main() {
   Future<SignInFailure> failureOf(Object thrown) async {
     try {
+      // ignore: only_throw_errors, the test throws each kind of failure
       await guardSignIn<void>(() async => throw thrown, SignInFailure.refused);
     } on SignInError catch (e) {
       return e.failure;
@@ -38,7 +39,7 @@ void main() {
 
   test('a refusal from the server is the call\'s own failure', () async {
     expect(
-      await failureOf(AuthException('Error sending magic link email')),
+      await failureOf(const AuthException('Error sending magic link email')),
       SignInFailure.refused,
     );
   });

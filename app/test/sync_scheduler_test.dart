@@ -1,7 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tend/sync/app_sync.dart';
 import 'package:tend/state/store.dart';
+import 'package:tend/sync/app_sync.dart';
 import 'package:tend/sync/sync_scheduler.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';

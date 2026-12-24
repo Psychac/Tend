@@ -421,7 +421,7 @@ void main() {
       test('a crash between applying a page and saving the cursor applies '
           'nothing twice (TX68)', () async {
         final s = await People.start(faults, seed);
-        await s.a1.setTags([Tag(id: 'tag1', name: 'x', createdBy: 'u1')]);
+        await s.a1.setTags([const Tag(id: 'tag1', name: 'x', createdBy: 'u1')]);
         await s.a1.done('i1', day: '2026-11-04');
         await s.a1.sync();
         s.a2.killable.killAt(
@@ -512,12 +512,12 @@ void main() {
       test('a phone offline past the retention window resets (9.4)', () async {
         final s = await People.start(faults, seed);
         await s.a1.setTags([
-          Tag(id: 'tag1', name: 'x', createdBy: 'u1'),
-          Tag(id: 'tag2', name: 'y', createdBy: 'u1'),
+          const Tag(id: 'tag1', name: 'x', createdBy: 'u1'),
+          const Tag(id: 'tag2', name: 'y', createdBy: 'u1'),
         ]);
         await s.syncAndSettle();
         s.offline([s.a2]);
-        await s.a1.setTags([Tag(id: 'tag2', name: 'z', createdBy: 'u1')]);
+        await s.a1.setTags([const Tag(id: 'tag2', name: 'z', createdBy: 'u1')]);
         await s.a1.store.purgeItem('i1', userId: 'u1');
         await s.a1.sync();
         s.w.server.pruneRemovals();

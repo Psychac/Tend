@@ -1,6 +1,6 @@
-import 'local_date.dart';
 import 'entry.dart';
 import 'item.dart';
+import 'local_date.dart';
 import 'schedule.dart';
 import 'track.dart';
 import 'week_grid.dart';
@@ -337,38 +337,38 @@ List<Occurrence> _generate(
 
   List<Occurrence> result;
   switch (s.rule) {
-    case Every r:
+    case final Every r:
       result = _every(v, r, from, to, build);
-    case Weekdays r:
+    case final Weekdays r:
       days.addAll(
         eachDay(scanFrom, to).where((d) => r.days.contains(d.isoWeekday)),
       );
       result = [for (final d in days) day(d)];
-    case MonthDays r:
+    case final MonthDays r:
       result = [
         for (final d in eachDay(scanFrom, to))
           if (_monthDayMatches(r.days, d)) day(d),
       ];
-    case NthWeekday r:
+    case final NthWeekday r:
       result = [
         for (final d in eachDay(scanFrom, to))
           if (_nthWeekdayMatches(r, d)) day(d),
       ];
-    case YearDates r:
+    case final YearDates r:
       result = [
         for (final d in eachDay(scanFrom, to))
           if (r.dates.any((yd) => _yearDateMatches(yd, d))) day(d),
       ];
-    case SpecificDates r:
+    case final SpecificDates r:
       result = [
         for (final d in {...r.dates}.toList()..sort())
           if (!d.isBefore(scanFrom) && !d.isAfter(to)) day(d),
       ];
-    case PeriodQuota r:
+    case final PeriodQuota r:
       result = _quota(r, v, from, to, weeks, lower, build);
-    case AfterCompletion r:
+    case final AfterCompletion r:
       result = _afterCompletion(r, lower, to, completions, build);
-    case OneTime r:
+    case final OneTime r:
       result = [build(lower, r.dueOn, r.dueOn, daily: false)];
     case AsNeeded():
     case Usage():

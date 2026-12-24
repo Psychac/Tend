@@ -74,7 +74,7 @@ class Scenario {
 }
 
 /// A row without its null fields: a missing field reads as null.
-Map<String, Object?> _compact(Map row) => {
+Map<String, Object?> _compact(Map<Object?, Object?> row) => {
   for (final e in row.entries)
     if (e.value != null) e.key as String: e.value,
 };

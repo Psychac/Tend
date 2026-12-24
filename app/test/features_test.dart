@@ -37,6 +37,7 @@ class FakeFiles implements TendFiles {
 
   @override
   Future<bool> saveText(String fileName, String text) async {
+    // ignore: only_throw_errors, a test throws whatever the case needs
     if (failWith != null) throw failWith!;
     if (cancel) return false;
     saved[fileName] = text;
@@ -45,6 +46,7 @@ class FakeFiles implements TendFiles {
 
   @override
   Future<String?> pickText() async {
+    // ignore: only_throw_errors, a test throws whatever the case needs
     if (failWith != null) throw failWith!;
     return cancel ? null : toPick;
   }
@@ -233,6 +235,24 @@ void main() {
       expect(keys.toSet().length, keys.length);
     });
 
+    test(
+      'a week start change keeps every other change saved with it',
+      () async {
+        final c = await make();
+        await c.saveSettings(
+          c.settings.copyWith(
+            weekStart: DateTime.sunday,
+            reminders: false,
+            maxCountAmount: 50000,
+          ),
+        );
+        expect(c.settings.weekStart, DateTime.sunday);
+        expect(c.settings.weekStartChanges, isNotEmpty);
+        expect(c.settings.reminders, false);
+        expect(c.settings.maxCountAmount, 50000);
+      },
+    );
+
     test('a later day start moves today back in the small hours', () async {
       final c = await make(clock: () => DateTime.utc(2026, 11, 17, 2));
       expect(c.today, d('2026-11-17'));
@@ -318,7 +338,7 @@ void main() {
       final c = await make();
       final r = await c.importText(empty);
       expect(r.totalAdded, 0);
-      expect(jsonDecode(empty), isA<Map>());
+      expect(jsonDecode(empty), isA<Map<String, dynamic>>());
     });
 
     test(

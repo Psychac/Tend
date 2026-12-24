@@ -42,17 +42,22 @@ class InvitePreview {
     if (json is! Map) return unknown;
     final state = InviteState.values.asNameMap()[json['state']];
     if (state == null || state == InviteState.unknown) return unknown;
-    final item = json['item'] is Map ? json['item'] as Map : const {};
-    final version = json['version'] is Map ? json['version'] as Map : null;
+    final item = json['item'] is Map
+        ? json['item'] as Map<Object?, Object?>
+        : const <Object?, Object?>{};
+    final version = json['version'] is Map
+        ? json['version'] as Map<Object?, Object?>
+        : null;
     Schedule? schedule;
     List<Track>? tracks;
     try {
-      if (version?['schedule'] case final Map s) {
+      if (version?['schedule'] case final Map<Object?, Object?> s) {
         schedule = Schedule.fromJson(s.cast<String, Object?>());
       }
-      if (version?['tracks'] case final List t) {
+      if (version?['tracks'] case final List<Object?> t) {
         tracks = [
-          for (final x in t) Track.fromJson((x as Map).cast<String, Object?>()),
+          for (final x in t)
+            Track.fromJson((x! as Map).cast<String, Object?>()),
         ];
       }
     } on Object {

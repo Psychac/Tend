@@ -1,6 +1,6 @@
-import 'local_date.dart';
 import 'entry.dart';
 import 'item.dart';
+import 'local_date.dart';
 import 'measure.dart';
 import 'policy.dart';
 import 'schedule.dart';
@@ -102,7 +102,7 @@ List<ValidationIssue> validateEntry(
     } else if (log.all.firstWhere((e) => e.id == target).userId !=
         entry.userId) {
       // SY3: a person can only retract their own entries.
-      add('SY3', "Only the person who logged an entry can undo it");
+      add('SY3', 'Only the person who logged an entry can undo it');
     }
   } else if (entry.voids != null) {
     add('E5', 'Only a void entry can name an entry to retract');
@@ -169,26 +169,26 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
 
   final s = version.schedule;
   switch (s.rule) {
-    case Every r:
+    case final Every r:
       if (r.n < 1) add('6.1', 'Every needs a step of at least 1');
-    case Weekdays r:
+    case final Weekdays r:
       if (r.days.isEmpty) add('6.1', 'Pick at least one weekday');
       if (r.days.any((d) => d < 1 || d > 7)) {
         add('6.1', 'Weekdays are 1 (Monday) to 7 (Sunday)');
       }
-    case MonthDays r:
+    case final MonthDays r:
       if (r.days.isEmpty) add('6.1', 'Pick at least one day of the month');
       if (r.days.any((d) => d != MonthDays.lastDay && (d < 1 || d > 31))) {
         add('6.1', 'Days of the month are 1 to 31, or last');
       }
-    case NthWeekday r:
+    case final NthWeekday r:
       if (r.weekday < 1 || r.weekday > 7) {
         add('6.1', 'Weekdays are 1 (Monday) to 7 (Sunday)');
       }
       if (r.n != -1 && (r.n < 1 || r.n > 5)) {
         add('6.1', 'Pick the 1st to 5th, or the last');
       }
-    case YearDates r:
+    case final YearDates r:
       if (r.dates.isEmpty) add('6.1', 'Pick at least one date');
       for (final yd in r.dates) {
         final ok =
@@ -198,9 +198,9 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
             yd.day <= DateTime.utc(2024, yd.month + 1, 0).day;
         if (!ok) add('6.1', 'Not a real month and day: ${yd.toJson()}');
       }
-    case SpecificDates r:
+    case final SpecificDates r:
       if (r.dates.isEmpty) add('6.1', 'Pick at least one date');
-    case AfterCompletion r:
+    case final AfterCompletion r:
       if (r.n < 1) add('6.1', 'After completion needs a step of at least 1');
     case PeriodQuota():
     case OneTime():

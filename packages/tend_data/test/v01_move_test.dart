@@ -164,7 +164,7 @@ void main() {
     final (db, store) = await fresh();
     await store.open();
     await db.execute(
-      "INSERT INTO items (id, structure, name, timezone, mode, created_by, "
+      'INSERT INTO items (id, structure, name, timezone, mode, created_by, '
       "created_at, colour, icon) VALUES ('mine', 'single', 'Mine', 'UTC', "
       "'solo', 'local', '2026-12-20T00:00:00Z', 'teal', 'dot')",
     );

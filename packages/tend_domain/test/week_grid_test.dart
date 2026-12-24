@@ -80,9 +80,9 @@ void main() {
       itemId: 'i1',
       effectiveFrom: d('2026-11-02'),
       tracks: [
-        Track(
+        const Track(
           id: 'c',
-          measurement: const Measurement(MeasureType.count),
+          measurement: Measurement(MeasureType.count),
           target: Target(Comparator.atLeast, 3),
         ),
       ],

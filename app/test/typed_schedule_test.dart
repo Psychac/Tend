@@ -56,9 +56,9 @@ void main() {
       'yearly on march 4th',
       'every 4th of mar',
     ]) {
-      expect(rule(s), YearDates([const YearDate(3, 4)]), reason: s);
+      expect(rule(s), const YearDates([YearDate(3, 4)]), reason: s);
     }
-    expect(rule('every year on 29 feb'), YearDates([const YearDate(2, 29)]));
+    expect(rule('every year on 29 feb'), const YearDates([YearDate(2, 29)]));
   });
 
   test('anything else is left alone', () {

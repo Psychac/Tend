@@ -196,7 +196,7 @@ final presets = <Preset>[
     colour: 'blue',
     icon: 'drop',
   ),
-  Preset('read', 'Read', _daily, colour: 'green', icon: 'book'),
+  const Preset('read', 'Read', _daily, colour: 'green', icon: 'book'),
   Preset(
     'gym',
     'Go to the gym',
@@ -220,9 +220,9 @@ final presets = <Preset>[
     colour: 'violet',
     icon: 'gym',
   ),
-  Preset('walk', 'Walk', _daily, colour: 'amber', icon: 'walk'),
-  Preset('stretch', 'Stretch', _daily, colour: 'teal', icon: 'heart'),
-  Preset('vitamins', 'Vitamins', _daily, colour: 'rose', icon: 'pill'),
+  const Preset('walk', 'Walk', _daily, colour: 'amber', icon: 'walk'),
+  const Preset('stretch', 'Stretch', _daily, colour: 'teal', icon: 'heart'),
+  const Preset('vitamins', 'Vitamins', _daily, colour: 'rose', icon: 'pill'),
   Preset(
     'call-parent',
     'Call a parent',

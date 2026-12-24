@@ -5,12 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../ui/today_screen.dart' show dateLine;
+import '../ui/tokens.dart' show ItemPalette;
 import 'background.dart';
 import 'controller.dart';
 import 'notifications.dart';
 import 'reminders.dart';
-import '../ui/today_screen.dart' show dateLine;
-import '../ui/tokens.dart' show ItemPalette;
 
 /// The home-screen widget's provider class (`TodayWidget.kt`).
 const todayWidgetAndroidName = 'app.tend.tend.TodayWidget';
@@ -92,7 +92,7 @@ class TodayWidgetSync {
     // The day changing matters too, not only the data.
     if (identical(controller.data, _seen) && controller.today == _day) return;
     _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 400), () => _publish());
+    _timer = Timer(const Duration(milliseconds: 400), _publish);
   }
 
   Future<void> _publish() async {

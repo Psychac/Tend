@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -88,7 +90,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
   }
 
   Future<void> _tick(ChecklistStep step, bool on) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     setState(() => on ? _ticked.add(step) : _ticked.remove(step));
     await _device.setTicked(step, on);
   }
@@ -185,7 +187,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
         title: Text('Make sure reminders arrive', style: t.headline),

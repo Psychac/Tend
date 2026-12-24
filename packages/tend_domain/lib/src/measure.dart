@@ -1,5 +1,5 @@
-import 'local_date.dart';
 import 'entry.dart';
+import 'local_date.dart';
 import 'track.dart';
 
 /// The entries of one item that count (E5, E8, E10).

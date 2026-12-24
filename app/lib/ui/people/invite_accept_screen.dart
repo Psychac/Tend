@@ -199,7 +199,7 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Close',
-          icon: LineIcon.ui(UiIcon.close, strokeWidth: 2.4),
+          icon: const LineIcon.ui(UiIcon.close, strokeWidth: 2.4),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),

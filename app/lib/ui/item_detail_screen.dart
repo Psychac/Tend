@@ -50,7 +50,7 @@ class ItemDetailScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
-          icon: LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
+          icon: const LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [

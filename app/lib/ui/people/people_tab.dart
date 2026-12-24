@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../../social/lately_text.dart';
 import '../../social/app_social.dart';
+import '../../social/lately_text.dart';
 import '../../social/social_model.dart';
 import '../item_detail_screen.dart';
 import '../kit.dart';
@@ -57,7 +57,7 @@ class _PeopleTabState extends State<PeopleTab> {
         ],
         if (together.isNotEmpty) ...[
           const SizedBox(height: Space.x20),
-          _Header('Doing it together', aside: 'we each do it'),
+          const _Header('Doing it together', aside: 'we each do it'),
           const SizedBox(height: Space.x12),
           for (final v in together) ...[
             _TogetherCard(view: v, me: social.me),

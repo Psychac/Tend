@@ -306,7 +306,10 @@ void main() {
       final sent = api.to('/auth/v1/token').single;
       expect(sent.url.queryParameters['grant_type'], 'refresh_token');
       expect(jsonDecode(sent.body), {'refresh_token': 'r1'});
-      expect(jsonDecode(sessions.value!)['refresh_token'], 'r2');
+      expect(
+        (jsonDecode(sessions.value!) as Map<String, dynamic>)['refresh_token'],
+        'r2',
+      );
     });
 
     test('ready: with no network the session is kept for next time', () async {

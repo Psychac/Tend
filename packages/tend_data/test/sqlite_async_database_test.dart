@@ -59,8 +59,8 @@ void main() {
     final db = await SqliteTendDatabase.open(path());
     final store = TendDataStore(db, newId: newId);
     await store.open();
-    final data = TendBackup(
-      tags: [const Tag(id: 't1', name: 'home', createdBy: 'u1')],
+    const data = TendBackup(
+      tags: [Tag(id: 't1', name: 'home', createdBy: 'u1')],
     );
     await store.save(data);
     await db.close();

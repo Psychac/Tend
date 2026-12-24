@@ -70,6 +70,8 @@ class SqliteStore implements TendStore {
   @override
   Future<TendBackup> load() async {
     if (_openFailure != null) await _open();
+    // Rethrows whatever opening threw, unchanged, so callers see the cause.
+    // ignore: only_throw_errors
     if (_openFailure case final failure?) throw failure;
     return _store.load();
   }

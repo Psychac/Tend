@@ -681,7 +681,7 @@ void main() {
     });
 
     test('the day before says tomorrow, with no time', () {
-      final it = item(Schedule(Weekdays(const {3})));
+      final it = item(const Schedule(Weekdays({3})));
       final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
       expect(out.single.body, 'Tomorrow, every Wed');
     });
