@@ -25,6 +25,22 @@ Schedule daily({List<String> slots = const []}) =>
 
 void main() {
   group('times of day', () {
+    test('QS39 hours and parts of the day follow the clock and settings', () {
+      expect(hourLabel(0), 'Midnight');
+      expect(hourLabel(5), '5 am');
+      expect(hourLabel(5, h24: true), '05:00');
+      expect(hourLabel(12), 'Noon');
+      expect(hourLabel(17), '5 pm');
+      final s = UserSettings();
+      expect(dayPartHours('morning', s), 'Before noon');
+      expect(dayPartHours('afternoon', s), 'Noon to 5 pm');
+      expect(dayPartHours('evening', s), 'After 5 pm');
+      expect(dayPartHours('afternoon', s, h24: true), '12:00 to 17:00');
+      final late = UserSettings(afternoonStartHour: 13, eveningStartHour: 18);
+      expect(dayPartHours('morning', late), 'Before 1 pm');
+      expect(dayPartHours('evening', late, h24: true), 'After 18:00');
+    });
+
     test('S slot labels, on either clock', () {
       expect(slotLabel('morning'), 'Morning');
       expect(slotLabel('20:30'), '8:30 pm');

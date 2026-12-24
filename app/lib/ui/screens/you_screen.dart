@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../platform/build_info.dart';
 import '../../state/controller.dart';
 import '../../words/words.dart';
 import '../kit/kit.dart';
@@ -120,7 +121,7 @@ class YouScreen extends StatelessWidget {
                 icon: _Glyph.info,
                 title: 'About Tend',
                 subtitle:
-                    'Version 0.1 · $active ${active == 1 ? 'thing' : 'things'}'
+                    'Version $appVersion · $active ${active == 1 ? 'thing' : 'things'}'
                     ' · works offline',
                 last: true,
               ),

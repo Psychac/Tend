@@ -44,12 +44,6 @@ class WhenInDayScreen extends StatefulWidget {
   State<WhenInDayScreen> createState() => _WhenInDayScreenState();
 }
 
-const _partSubs = {
-  'morning': 'Before 12',
-  'afternoon': '12 to 5',
-  'evening': 'After 5',
-};
-
 const _leadLabels = {
   ReminderLead.atTheTime: 'At the time',
   ReminderLead.quarterBefore: '15 min before',
@@ -250,7 +244,9 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                   ),
                   const SizedBox(height: Space.x2),
                   Text(
-                    part == null ? 'No set time' : _partSubs[part]!,
+                    part == null
+                        ? 'No set time'
+                        : dayPartHours(part, _settings, h24: context.clock24),
                     style: t.subhead,
                   ),
                 ],

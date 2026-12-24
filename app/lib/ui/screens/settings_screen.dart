@@ -120,7 +120,7 @@ class SettingsScreen extends StatelessWidget {
               values: const [0, 2, 4],
               selected: s.dayStartHour,
               sort: true,
-              label: (h) => h == 0 ? 'Midnight' : '$h am',
+              label: (h) => hourLabel(h.toInt(), h24: s.clock24),
               onSelect: (h) =>
                   c.saveSettings(s.copyWith(dayStartHour: h.toInt())),
             ),

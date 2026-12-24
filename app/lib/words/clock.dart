@@ -14,6 +14,30 @@ String slotLabel(String slot, {bool h24 = false}) {
   return '$h12:$m ${h < 12 ? 'am' : 'pm'}';
 }
 
+/// An hour on its own: "Midnight", "Noon", "5 am" or "05:00" (QS39).
+String hourLabel(int hour, {bool h24 = false}) {
+  if (hour == 0) return 'Midnight';
+  if (h24) return '${hour.toString().padLeft(2, '0')}:00';
+  if (hour == 12) return 'Noon';
+  return '${hour % 12} ${hour < 12 ? 'am' : 'pm'}';
+}
+
+/// The hours a part of the day covers, from [settings] (QS39): "Before
+/// noon", "Noon to 5 pm", "After 5 pm" ("12:00 to 17:00" on a 24-hour
+/// clock).
+String dayPartHours(String part, UserSettings settings, {bool h24 = false}) {
+  final noon = hourLabel(settings.afternoonStartHour, h24: h24);
+  final evening = hourLabel(settings.eveningStartHour, h24: h24);
+  return switch (part) {
+    'morning' => 'Before ${_lowerFirst(noon)}',
+    'afternoon' => '$noon to $evening',
+    _ => 'After $evening',
+  };
+}
+
+String _lowerFirst(String s) =>
+    s.startsWith(RegExp('[A-Z]')) ? s[0].toLowerCase() + s.substring(1) : s;
+
 /// "Morning and evening", "8:00 am, 1:00 pm and 8:30 pm".
 String slotsSentence(List<String> slots, {bool h24 = false}) {
   final labels = [
