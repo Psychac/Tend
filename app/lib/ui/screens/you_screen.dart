@@ -22,7 +22,12 @@ class YouScreen extends StatelessWidget {
     final t = context.type;
     final active = c.activeItems.length;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.margin, 28, Space.margin, 112),
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x24,
+        Space.margin,
+        Space.pageEnd,
+      ),
       children: [
         Semantics(header: true, child: Text('You', style: t.largeTitle)),
         const SizedBox(height: Space.x20),
@@ -161,7 +166,7 @@ extension WeekGlanceLine on WeekGlance {
     if (quiet != today &&
         (afterQuiet.isNotEmpty || complete(today)) &&
         afterQuiet.every(complete)) {
-      return 'Back on track after a quiet ${_weekdayNames[quiet.weekday0]}.';
+      return 'Back on track after a quiet ${weekdayName(quiet.weekday0)}.';
     }
     if (complete(today)) return 'Today is done.';
     return doneTotal == 0
@@ -169,17 +174,6 @@ extension WeekGlanceLine on WeekGlance {
         : '$doneTotal done this week. Keep going.';
   }
 }
-
-const _weekdayNames = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const _weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 class _ThisWeek extends StatelessWidget {
   const _ThisWeek({required this.glance});
@@ -212,7 +206,7 @@ class _ThisWeek extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               RollingText(value, style: t.title2),
-              const SizedBox(height: 2),
+              const SizedBox(height: Space.x2),
               Text(label, style: t.label),
             ],
           ),
@@ -242,7 +236,7 @@ class _ThisWeek extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: Space.x16),
           SizedBox(
             height: 92,
             child: Row(
@@ -252,7 +246,7 @@ class _ThisWeek extends StatelessWidget {
                   if (i > 0) const SizedBox(width: Space.x8),
                   Expanded(
                     child: _Bar(
-                      label: d == today ? 'Today' : _weekdayShort[d.weekday0],
+                      label: d == today ? 'Today' : weekdayShort(d.weekday0),
                       fraction: (g.due[d] ?? 0) == 0
                           ? 0
                           : g.done[d]! / g.due[d]!,
@@ -263,7 +257,7 @@ class _ThisWeek extends StatelessWidget {
                           : colors.control,
                       isToday: d == today,
                       semantics:
-                          '${d == today ? 'Today' : _weekdayNames[d.weekday0]}: '
+                          '${d == today ? 'Today' : weekdayName(d.weekday0)}: '
                           '${g.done[d]} of ${g.due[d]} done',
                     ),
                   ),
@@ -271,7 +265,7 @@ class _ThisWeek extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: Space.x16),
           Row(
             children: [
               number('$doneTotal', 'done'),
@@ -281,7 +275,7 @@ class _ThisWeek extends StatelessWidget {
               number('${g.bestStreak}', 'best streak'),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: Space.x16),
           Text(
             g.line(),
             key: const ValueKey('week-line'),
@@ -325,10 +319,10 @@ class _Bar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 36),
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Corner.xs),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: Space.x8),
           Text(
             label,
             style: t.caption.copyWith(
@@ -451,7 +445,10 @@ class _Row extends StatelessWidget {
     final t = context.type;
     final row = Container(
       constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x16,
+        vertical: Space.x16,
+      ),
       decoration: BoxDecoration(
         border: last ? null : Border(bottom: BorderSide(color: colors.rowLine)),
       ),
@@ -461,14 +458,14 @@ class _Row extends StatelessWidget {
             size: const Size.square(22),
             painter: _GlyphPainter(icon, colors.inkSecondary),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: Space.x16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: t.callout),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 1),
+                  const SizedBox(height: Space.x2),
                   Text(subtitle!, style: t.subhead),
                 ],
               ],

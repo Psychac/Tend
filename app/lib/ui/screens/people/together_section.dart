@@ -10,11 +10,6 @@ import 'add_someone_screen.dart';
 import 'people_kit.dart';
 import 'people_tab.dart';
 
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-  'August', 'September', 'October', 'November', 'December',
-];
-
 /// The "Together with Sam" chip above a Together item's name.
 class TogetherChip extends StatelessWidget {
   const TogetherChip({super.key, required this.view});
@@ -29,10 +24,15 @@ class TogetherChip extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         key: const ValueKey('together-chip'),
-        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+        padding: const EdgeInsets.fromLTRB(
+          Space.x4,
+          Space.x4,
+          Space.x12,
+          Space.x4,
+        ),
         decoration: BoxDecoration(
           color: colors.card,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(Corner.pill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -136,7 +136,7 @@ class TogetherSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${_months[v.month.month - 1]}, together',
+                      '${monthName(v.month.month)}, together',
                       style: t.label,
                     ),
                   ),
@@ -187,7 +187,7 @@ class TogetherSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: Space.x16),
         TendCard(
           key: const ValueKey('together-week'),
           child: Column(
@@ -217,7 +217,7 @@ class TogetherSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: Space.x16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.x4),
           child: Text(
@@ -247,7 +247,7 @@ class _Count extends StatelessWidget {
         avatar,
         const SizedBox(width: Space.x8),
         Text('$count', style: t.headline),
-        const SizedBox(width: 4),
+        const SizedBox(width: Space.x4),
         Text(who, style: t.subhead),
       ],
     );
@@ -268,12 +268,6 @@ class _WeekRow extends StatelessWidget {
   final LocalDate today;
   final String label;
 
-  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  static const _names = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', //
-    'Saturday', 'Sunday',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final t = context.type;
@@ -282,7 +276,7 @@ class _WeekRow extends StatelessWidget {
     final week = [for (var i = 0; i < 7; i++) monday.addDays(i)];
     final done = [
       for (final (i, d) in week.indexed)
-        if (days.contains(d)) _names[i],
+        if (days.contains(d)) weekdayName(i + 1),
     ];
     return Semantics(
       label:
@@ -294,7 +288,7 @@ class _WeekRow extends StatelessWidget {
             avatar,
             const SizedBox(width: Space.x12),
             for (final (i, d) in week.indexed) ...[
-              if (i > 0) const SizedBox(width: 4),
+              if (i > 0) const SizedBox(width: Space.x4),
               Expanded(
                 child: Container(
                   height: 30,
@@ -308,13 +302,13 @@ class _WeekRow extends StatelessWidget {
                     border: d == today && !days.contains(d)
                         ? Border.all(color: colors.hairline)
                         : null,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(Corner.xs),
                   ),
                   child: Text(
-                    _letters[i],
+                    weekdayLetter(i + 1),
                     style: t.label.copyWith(
                       color: days.contains(d)
-                          ? const Color(0xFFFFFFFF)
+                          ? colors.onAccent
                           : colors.inkSecondary,
                     ),
                   ),

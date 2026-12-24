@@ -159,7 +159,7 @@ class TendField extends StatelessWidget {
         fillColor: colors.card,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: Space.x16,
-          vertical: 16,
+          vertical: Space.x16,
         ),
         enabledBorder: border(colors.card),
         focusedBorder: border(colors.ink),

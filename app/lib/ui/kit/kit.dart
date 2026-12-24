@@ -102,9 +102,7 @@ class ProgressBar extends StatelessWidget {
           ),
           TweenAnimationBuilder<double>(
             tween: Tween(end: value.clamp(0.0, 1.0)),
-            duration: reduceMotion(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 400),
+            duration: reduceMotion(context) ? Duration.zero : Fade.progress,
             curve: Curves.easeOut,
             builder: (_, v, _) => FractionallySizedBox(
               widthFactor: v,
@@ -210,7 +208,7 @@ class ItemTile extends StatelessWidget {
                     style: t.callout.copyWith(color: fg),
                   ),
                   if (progress != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Space.x8),
                     ProgressBar(
                       value: progress!,
                       color: done ? c.card : hue,
@@ -219,7 +217,7 @@ class ItemTile extends StatelessWidget {
                           : c.track,
                     ),
                   ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Space.x8),
                   Text(
                     meta,
                     maxLines: 1,
@@ -251,7 +249,7 @@ class TickMark extends StatelessWidget {
     final reduce = reduceMotion(context);
     return AnimatedScale(
       scale: done ? 1.1 : 1,
-      duration: reduce ? Duration.zero : const Duration(milliseconds: 350),
+      duration: reduce ? Duration.zero : Fade.pop,
       curve: Fade.overshoot,
       child: AnimatedContainer(
         duration: reduce ? Duration.zero : Fade.standard,
@@ -405,9 +403,7 @@ class DayRing extends StatelessWidget {
         dimension: Dim.ring,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: value),
-          duration: reduceMotion(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 600),
+          duration: reduceMotion(context) ? Duration.zero : Fade.ring,
           curve: Fade.overshoot,
           builder: (_, v, child) => CustomPaint(
             painter: _RingPainter(v, c.hairline, c.accent),
@@ -492,7 +488,7 @@ class TendSheet extends StatelessWidget {
             Space.margin,
             Space.x8,
             Space.margin,
-            28,
+            Space.x24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -504,7 +500,7 @@ class TendSheet extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: c.control,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(Corner.tick),
                   ),
                 ),
               ),
@@ -552,7 +548,7 @@ class SheetHeader extends StatelessWidget {
             children: [
               Semantics(header: true, child: Text(title, style: t.title3)),
               if (subtitle != null) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.x2),
                 Text(subtitle!, style: t.subhead),
               ],
             ],
@@ -585,7 +581,7 @@ class CountStepper extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _StepButton(label: 'One less', text: '−', onTap: onMinus),
+        StepButton(label: 'One less', text: '−', onTap: onMinus),
         Expanded(
           child: Semantics(
             liveRegion: true,
@@ -593,7 +589,7 @@ class CountStepper extends StatelessWidget {
             excludeSemantics: true,
             child: Column(
               children: [
-                RollingText(value, style: t.numeral.copyWith(fontSize: 44)),
+                RollingText(value, style: t.numeralLarge),
                 Text(
                   unitLine,
                   style: t.subhead.weight(FontWeight.w700),
@@ -603,44 +599,118 @@ class CountStepper extends StatelessWidget {
             ),
           ),
         ),
-        _StepButton(label: 'One more', text: '+', onTap: onPlus),
+        StepButton(label: 'One more', text: '+', onTap: onPlus),
       ],
     );
   }
 }
 
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.label, required this.text, this.onTap});
-  final String label;
+/// How big a step button is: [large] beside a count (on a field card),
+/// [medium] in a sheet, [small] in a row (the smallest tap target).
+enum StepSize { small, medium, large }
+
+/// A − or + button that moves a number by one step. Faded and inert when
+/// [onTap] is null.
+class StepButton extends StatelessWidget {
+  const StepButton({
+    super.key,
+    required this.text,
+    required this.label,
+    this.onTap,
+    this.size = StepSize.large,
+    this.fill,
+  });
+
   final String text;
+
+  /// What a screen reader says ("One more").
+  final String label;
   final VoidCallback? onTap;
+  final StepSize size;
+
+  /// Behind the sign; the card colour when null.
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final t = context.type;
+    final (side, corner, style) = switch (size) {
+      StepSize.large => (Dim.stepper, Corner.md, t.title1),
+      StepSize.medium => (Space.x48, Corner.md, t.title2),
+      StepSize.small => (Space.hit, Corner.sm, t.title3),
+    };
+    final tap = onTap;
     return Opacity(
-      opacity: onTap == null ? 0.4 : 1,
+      opacity: tap == null ? 0.4 : 1,
       child: Pressable(
-        onTap: onTap == null
+        onTap: tap == null
             ? null
             : () {
                 HapticFeedback.selectionClick();
-                onTap!();
+                tap();
               },
         pressedScale: 0.92,
         semanticLabel: label,
         child: Container(
-          width: Dim.stepper,
-          height: Dim.stepper,
+          width: side,
+          height: side,
           decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: Corner.radius(Corner.md),
+            color: fill ?? context.colors.card,
+            borderRadius: Corner.radius(corner),
           ),
           alignment: Alignment.center,
-          child: ExcludeSemantics(
-            child: Text(
-              text,
-              style: context.type.title2.copyWith(fontSize: 24),
+          child: ExcludeSemantics(child: Text(text, style: style)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tappable word in the sentence that builds an item ("every day"):
+/// tinted, with a dotted underline, and a stronger tint while its picker
+/// is [open].
+class SentenceWord extends StatelessWidget {
+  const SentenceWord({
+    super.key,
+    required this.text,
+    required this.open,
+    required this.onTap,
+    this.hint,
+  });
+
+  final String text;
+  final bool open;
+  final VoidCallback onTap;
+
+  /// What the word picks, said before it ("How often").
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final said = hint == null ? text : '$hint: $text';
+    return Pressable(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      pressedScale: 0.97,
+      semanticLabel: '$said, ${open ? 'open' : 'tap to change'}',
+      child: ExcludeSemantics(
+        child: AnimatedContainer(
+          duration: Fade.state,
+          padding: const EdgeInsets.symmetric(horizontal: Space.x8),
+          decoration: BoxDecoration(
+            color: open ? colors.accentTintOpen : colors.accentTint,
+            borderRadius: BorderRadius.circular(Corner.xs),
+          ),
+          child: Text(
+            text,
+            style: context.type.sentence.copyWith(
+              color: colors.accentText,
+              decoration: TextDecoration.underline,
+              decorationStyle: TextDecorationStyle.dotted,
+              decorationColor: colors.accentText,
             ),
           ),
         ),
@@ -689,7 +759,7 @@ class SheetRow extends StatelessWidget {
           children: [
             if (icon != null) ...[
               LineIcon.ui(icon!, size: 22, color: color ?? c.inkSecondary),
-              const SizedBox(width: 14),
+              const SizedBox(width: Space.x16),
             ],
             Expanded(
               child: Column(
@@ -735,7 +805,7 @@ class RadioCard extends StatelessWidget {
         inMutuallyExclusiveGroup: true,
         child: AnimatedContainer(
           duration: Fade.state,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(Space.x16),
           decoration: BoxDecoration(
             color: c.card,
             borderRadius: Corner.radius(Corner.md),
@@ -771,7 +841,7 @@ class RadioCard extends StatelessWidget {
                   children: [
                     Text(label, style: t.headline),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: Space.x2),
                       Text(subtitle!, style: t.subhead),
                     ],
                   ],

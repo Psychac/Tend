@@ -60,11 +60,7 @@ class _ShellState extends State<Shell> {
         if (reduceMotion(context)) {
           s.jumpTo(0);
         } else {
-          s.animateTo(
-            0,
-            duration: const Duration(milliseconds: 450),
-            curve: Curves.easeOutCubic,
-          );
+          s.animateTo(0, duration: Fade.scrollTop, curve: Curves.easeOutCubic);
         }
       }
       return;

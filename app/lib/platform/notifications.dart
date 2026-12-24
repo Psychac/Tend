@@ -1,10 +1,10 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../state/controller.dart';
 import '../state/reminders.dart';
+import '../ui/kit/tokens.dart';
 import 'background.dart';
 
 /// The id of the Done button on a reminder.
@@ -114,7 +114,7 @@ class LocalNotificationsPort implements ReminderPort {
           priority: Priority.high,
           category: AndroidNotificationCategory.reminder,
           icon: '@drawable/ic_stat_tend',
-          color: const Color(0xFFD4462A),
+          color: brandAccent,
           ticker: 'Reminder',
           actions: [
             // Both write without opening the app (TX44, RM3).
@@ -164,7 +164,7 @@ class LocalNotificationsPort implements ReminderPort {
         priority: Priority.defaultPriority,
         category: AndroidNotificationCategory.social,
         icon: '@drawable/ic_stat_tend',
-        color: Color(0xFFD4462A),
+        color: brandAccent,
       ),
     ),
   );

@@ -134,7 +134,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
               Text(
                 'You each keep your own schedule. Set a goal for the two of '
                 'you each month.',
-                style: t.subhead.copyWith(fontSize: 14),
+                style: t.intro,
               ),
               const SizedBox(height: Space.x16),
               CountStepper(
@@ -158,7 +158,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('How to play it', style: t.headline),
-              const SizedBox(height: 10),
+              const SizedBox(height: Space.x8),
               RadioCard(
                 label: 'Team up (recommended)',
                 subtitle: 'One shared total. Cheer each other on.',
@@ -262,20 +262,17 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           Space.margin,
           Space.x12,
           Space.margin,
-          120,
+          Space.pageEnd,
         ),
         children: [
           Row(
             children: [
               IconSquare(iconKey: item.icon, colourKey: item.colour, size: 32),
-              const SizedBox(width: 10),
+              const SizedBox(width: Space.x8),
               Expanded(
                 child: Text(
                   '${item.name} · ${versionSentence(item.versions.last)}',
-                  style: t.callout.copyWith(
-                    color: colors.inkSecondary,
-                    fontSize: 14,
-                  ),
+                  style: t.intro.weight(FontWeight.w700),
                 ),
               ),
             ],
@@ -291,7 +288,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   Space.margin,
-                  14,
+                  Space.x16,
                   Space.margin,
                   Space.x12,
                 ),
@@ -322,14 +319,14 @@ class _StepDots extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 1; i <= 4; i++) ...[
-            if (i > 1) const SizedBox(width: 6),
+            if (i > 1) const SizedBox(width: Space.x8),
             AnimatedContainer(
               duration: Fade.standard,
               width: i == step ? 22 : 6,
               height: 6,
               decoration: BoxDecoration(
                 color: i <= step ? colors.ink : colors.control,
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(Corner.tick),
               ),
             ),
           ],
@@ -381,11 +378,14 @@ class _ModeCard extends StatelessWidget {
               if (comingLater) const _LaterLabel() else _Dot(on: selected),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(sub, style: t.subhead.copyWith(fontSize: 14)),
-          const SizedBox(height: 10),
+          const SizedBox(height: Space.x8),
+          Text(sub, style: t.intro),
+          const SizedBox(height: Space.x8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.x8,
+              vertical: Space.x8,
+            ),
             decoration: BoxDecoration(
               color: colors.field,
               borderRadius: Corner.radius(Corner.sm),
@@ -449,7 +449,10 @@ class _LaterLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: Space.x8, vertical: 2),
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.x8,
+      vertical: Space.x2,
+    ),
     decoration: BoxDecoration(
       color: context.colors.field,
       borderRadius: Corner.radius(Corner.pill),
@@ -468,7 +471,10 @@ class _GreyOption extends StatelessWidget {
     final t = context.type;
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x16,
+        vertical: Space.x12,
+      ),
       decoration: BoxDecoration(
         borderRadius: Corner.radius(Corner.md),
         border: Border.all(color: colors.track, width: 2),
@@ -483,7 +489,7 @@ class _GreyOption extends StatelessWidget {
                   label,
                   style: t.chip.copyWith(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.x2),
                 Text(sub, style: t.subhead),
               ],
             ),

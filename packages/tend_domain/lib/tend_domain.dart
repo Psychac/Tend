@@ -4,6 +4,7 @@
 library;
 
 export 'src/appearance.dart';
+export 'src/calendar_words.dart';
 export 'src/core.dart';
 export 'src/counting.dart';
 export 'src/editing.dart';

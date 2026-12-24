@@ -253,7 +253,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             onChanged: () => _draft.edit((d) => d.name = _name.text),
           ),
           if (showPresets) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: Space.x16),
             Padding(
               padding: const EdgeInsets.only(left: Space.x4),
               child: Text(
@@ -261,7 +261,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 style: t.subhead.weight(FontWeight.w700),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Space.x8),
             _PresetGrid(
               presets: presetMatches,
               today: c.today,
@@ -269,7 +269,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
           ],
           if (hasName) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: Space.x16),
             TendCard(
               padding: const EdgeInsets.all(Space.x20),
               child: Column(
@@ -304,7 +304,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     _dueRow(context, c, dueOn),
                   const SizedBox(height: Space.x16),
                   Container(height: 1, color: colors.rowLine),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: Space.x16),
                   ComingUp(
                     key: const ValueKey('preview'),
                     when: when,
@@ -404,7 +404,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),
@@ -635,14 +635,14 @@ class _NameField extends StatelessWidget {
       autofocus: autofocus,
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.done,
-      style: t.title3.copyWith(fontSize: 18),
+      style: t.entry,
       decoration: InputDecoration(
         hintText: 'Water the plants, gym, call Mum…',
         filled: true,
         fillColor: colors.card,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: Space.x16,
-          vertical: 16,
+          vertical: Space.x16,
         ),
         enabledBorder: border(filled ? colors.ink : colors.card),
         focusedBorder: border(colors.ink),
@@ -677,14 +677,14 @@ class _PresetGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < presets.length; i += 2) {
-      if (i > 0) rows.add(const SizedBox(height: 10));
+      if (i > 0) rows.add(const SizedBox(height: Space.x8));
       rows.add(
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: _tile(context, presets[i])),
-              const SizedBox(width: 10),
+              const SizedBox(width: Space.x8),
               Expanded(
                 child: i + 1 < presets.length
                     ? _tile(context, presets[i + 1])
@@ -720,7 +720,7 @@ class _PresetGrid extends StatelessWidget {
           child: Row(
             children: [
               IconSquare(iconKey: p.icon, colourKey: p.colour, size: 32),
-              const SizedBox(width: 10),
+              const SizedBox(width: Space.x8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -759,25 +759,21 @@ class _Sentence extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.type.title2.copyWith(
-      fontSize: 24,
-      height: 1.5,
-      letterSpacing: -0.24,
-    );
+    final style = context.type.sentence;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      runSpacing: 4,
+      spacing: Space.x8,
+      runSpacing: Space.x4,
       children: [
-        Text(name, style: style.weight(FontWeight.w700)),
-        _Word(
+        Text(name, style: style),
+        SentenceWord(
           key: const ValueKey('when-word'),
           text: whenWord,
           open: open == _Open.when,
           onTap: onWhen,
           hint: 'How often',
         ),
-        _Word(
+        SentenceWord(
           key: const ValueKey('time-word'),
           text: timeWord,
           open: open == _Open.time,
@@ -785,54 +781,6 @@ class _Sentence extends StatelessWidget {
           hint: 'Time of day',
         ),
       ],
-    );
-  }
-}
-
-class _Word extends StatelessWidget {
-  const _Word({
-    super.key,
-    required this.text,
-    required this.open,
-    required this.onTap,
-    required this.hint,
-  });
-  final String text;
-  final bool open;
-  final VoidCallback onTap;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final style = context.type.title2
-        .copyWith(fontSize: 24, height: 1.5, color: colors.accentText)
-        .weight(FontWeight.w700);
-    return Pressable(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      pressedScale: 0.97,
-      semanticLabel: '$hint: $text, ${open ? 'open' : 'tap to change'}',
-      child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: Fade.state,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: open ? const Color(0xFFFFE3D9) : colors.accentTint,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            text,
-            style: style.copyWith(
-              decoration: TextDecoration.underline,
-              decorationStyle: TextDecorationStyle.dotted,
-              decorationColor: colors.accentText,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -975,7 +923,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
         children: [
           Semantics(header: true, child: Text(title, style: t.headline)),
           if (explain != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.x2),
             Text(explain, style: t.subhead.copyWith(height: 1.45)),
           ],
         ],
@@ -1019,7 +967,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 IconSquare(iconKey: icon, colourKey: colour, size: 52),
-                const SizedBox(width: 14),
+                const SizedBox(width: Space.x16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1037,7 +985,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: Space.x8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
@@ -1072,7 +1020,12 @@ class _MoreOptionsState extends State<_MoreOptions> {
               if (counted) ...[
                 const SizedBox(height: Space.x12),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.x16,
+                    Space.x8,
+                    Space.x8,
+                    Space.x8,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.paper,
                     borderRadius: Corner.radius(Corner.md),
@@ -1087,7 +1040,8 @@ class _MoreOptionsState extends State<_MoreOptions> {
                           style: t.chip,
                         ),
                       ),
-                      _SmallStep(
+                      StepButton(
+                        size: StepSize.small,
                         key: const ValueKey('target-less'),
                         text: '−',
                         label: 'Less',
@@ -1096,7 +1050,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                             : null,
                       ),
                       SizedBox(
-                        width: 64,
+                        width: Dim.stepValue,
                         child: Text(
                           d.howCounted == HowCounted.time
                               ? '${_num(d.target)} min'
@@ -1106,7 +1060,8 @@ class _MoreOptionsState extends State<_MoreOptions> {
                           style: t.title3,
                         ),
                       ),
-                      _SmallStep(
+                      StepButton(
+                        size: StepSize.small,
                         key: const ValueKey('target-more'),
                         text: '+',
                         label: 'More',
@@ -1232,7 +1187,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Reminder and time of day', style: t.headline),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: Space.x2),
                           Text(widget.reminderWord(), style: t.subhead),
                         ],
                       ),
@@ -1254,7 +1209,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),
@@ -1347,7 +1302,7 @@ class _IconChoice extends StatelessWidget {
           height: 36,
           decoration: BoxDecoration(
             color: selected ? hue : colors.paper,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Corner.xs),
           ),
           alignment: Alignment.center,
           child: LineIcon(
@@ -1411,7 +1366,10 @@ class _MeasureGrid extends StatelessWidget {
         child: AnimatedContainer(
           duration: Fade.state,
           constraints: const BoxConstraints(minHeight: 60),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.x12,
+            vertical: Space.x8,
+          ),
           decoration: BoxDecoration(
             color: colors.card,
             borderRadius: Corner.radius(Corner.md),
@@ -1426,43 +1384,6 @@ class _MeasureGrid extends StatelessWidget {
                 Text(sub, style: t.subhead),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallStep extends StatelessWidget {
-  const _SmallStep({
-    super.key,
-    required this.text,
-    required this.label,
-    this.onTap,
-  });
-  final String text;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.92,
-        semanticLabel: label,
-        child: Container(
-          width: Space.hit,
-          height: Space.hit,
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: Corner.radius(Corner.sm),
-          ),
-          alignment: Alignment.center,
-          child: ExcludeSemantics(
-            child: Text(text, style: context.type.title3),
           ),
         ),
       ),

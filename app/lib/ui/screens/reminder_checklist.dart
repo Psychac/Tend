@@ -160,7 +160,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: t.headline),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: Space.x2),
                     Text(explain, style: t.subhead),
                     if (known == true)
                       Text(
@@ -220,7 +220,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),

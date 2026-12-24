@@ -226,13 +226,16 @@ class _Fact extends StatelessWidget {
     final t = context.type;
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.x16, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x16,
+        vertical: Space.x16,
+      ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.rowLine)),
       ),
       child: Row(
         children: [
-          Text(k, style: t.subhead.copyWith(fontSize: 14)),
+          Text(k, style: t.intro),
           const SizedBox(width: Space.x12),
           Expanded(
             child: Text(

@@ -22,22 +22,6 @@ class LogDayScreen extends StatefulWidget {
   State<LogDayScreen> createState() => _LogDayScreenState();
 }
 
-const _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const _dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S']; // by weekday0
-
 class _LogDayScreenState extends State<LogDayScreen> {
   /// The first day of the month on show.
   late LocalDate _month;
@@ -128,7 +112,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
           Space.margin,
           Space.x8,
           Space.margin,
-          120,
+          Space.pageEnd,
         ),
         children: [
           SheetHeader(
@@ -146,7 +130,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${_months[_month.month - 1]} ${_month.year}',
+                        '${monthName(_month.month)} ${_month.year}',
                         style: t.headline,
                       ),
                     ),
@@ -185,7 +169,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                     for (var i = 0; i < 7; i++)
                       Center(
                         child: Text(
-                          _dayLetters[(weekStart0 + i) % 7],
+                          weekdayLetter(weekStart0 + i),
                           style: t.caption.copyWith(letterSpacing: 0),
                         ),
                       ),
@@ -236,7 +220,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),
@@ -282,7 +266,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         : off
         ? colors.muted
         : colors.ink;
-    final name = '${date.day} ${_months[date.month - 1]}';
+    final name = '${date.day} ${monthName(date.month)}';
     return Semantics(
       label: isDone
           ? '$name, already done'
@@ -358,10 +342,10 @@ class _Legend extends StatelessWidget {
         height: 10,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(Corner.tick),
         ),
       ),
-      const SizedBox(width: 5),
+      const SizedBox(width: Space.x4),
       Text(label, style: context.type.label.weight(FontWeight.w600)),
     ],
   );

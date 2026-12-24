@@ -223,7 +223,7 @@ class TendChip extends StatelessWidget {
       duration: Fade.state,
       curve: Curves.easeInOut,
       height: Dim.chip,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: Space.x16),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: Corner.radius(Corner.pill),
@@ -646,7 +646,7 @@ class _TodaySkeletonState extends State<TodaySkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: Fade.pulse,
   );
   Timer? _delay;
   bool _show = false;
@@ -654,7 +654,7 @@ class _TodaySkeletonState extends State<TodaySkeleton>
   @override
   void initState() {
     super.initState();
-    _delay = Timer(const Duration(milliseconds: 300), () {
+    _delay = Timer(Fade.skeletonDelay, () {
       if (!mounted) return;
       setState(() => _show = true);
       if (!reduceMotion(context)) _pulse.repeat(reverse: true);
@@ -681,7 +681,7 @@ class _TodaySkeletonState extends State<TodaySkeleton>
     );
     Widget tile(int i) => Container(
       height: Dim.tile,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(Space.x16),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: Corner.radius(Corner.lg),
@@ -818,9 +818,7 @@ class RollingText extends StatelessWidget {
           for (var i = 0; i < chars.length; i++)
             ClipRect(
               child: AnimatedSwitcher(
-                duration: reduce
-                    ? Fade.standard
-                    : const Duration(milliseconds: 320),
+                duration: reduce ? Fade.standard : Fade.roll,
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) {

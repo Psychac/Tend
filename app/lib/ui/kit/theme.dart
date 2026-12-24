@@ -233,5 +233,5 @@ const pagePadding = EdgeInsets.fromLTRB(
   Space.margin,
   Space.x8,
   Space.margin,
-  120,
+  Space.pageEnd,
 );

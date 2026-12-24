@@ -30,7 +30,7 @@ class AccountCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(header: true, child: Text('Account', style: t.headline)),
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.x2),
             Text(
               signedIn
                   ? 'Signed in. Your things are kept in your account, so '

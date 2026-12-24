@@ -146,7 +146,7 @@ class _ImportScreenState extends State<ImportScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
-                vertical: 28,
+                vertical: Space.x24,
               ),
               decoration: BoxDecoration(
                 color: colors.card,
@@ -167,9 +167,9 @@ class _ImportScreenState extends State<ImportScreen> {
                       painter: _FileGlyph(colors.accentText),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Space.x8),
                   Text('Choose a backup file', style: t.title3),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: Space.x2),
                   Text('tend-backup-….json', style: t.subhead),
                 ],
               ),
@@ -259,7 +259,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.x16,
-                      vertical: 14,
+                      vertical: Space.x16,
                     ),
                     decoration: BoxDecoration(
                       border: Border(bottom: BorderSide(color: colors.rowLine)),
@@ -273,7 +273,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(Space.x16),
                 child: Text(
                   notes.isEmpty ? 'All of it was new.' : notes.join(' '),
                   style: t.subhead,
@@ -334,7 +334,7 @@ class _Verdict extends StatelessWidget {
       child: TendCard(
         padding: const EdgeInsets.symmetric(
           horizontal: Space.x16,
-          vertical: 24,
+          vertical: Space.x24,
         ),
         child: Column(
           children: [
@@ -343,7 +343,9 @@ class _Verdict extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ok ? ItemPalette.of('green') : const Color(0xFFFFE9D6),
+                color: ok
+                    ? ItemPalette.of('green')
+                    : context.colors.warningTint,
               ),
               alignment: Alignment.center,
               child: ok

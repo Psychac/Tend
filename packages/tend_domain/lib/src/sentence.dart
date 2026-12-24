@@ -1,20 +1,6 @@
+import 'calendar_words.dart';
 import 'local_date.dart';
 import 'schedule.dart';
-
-const _weekdayLong = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-const _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
-];
 
 /// Relative when close ("today", "tomorrow", "Tue"), absolute otherwise.
 String formatDate(LocalDate date, LocalDate today) {
@@ -22,16 +8,16 @@ String formatDate(LocalDate date, LocalDate today) {
   if (diff == 0) return 'today';
   if (diff == 1) return 'tomorrow';
   if (diff == -1) return 'yesterday';
-  if (diff > 1 && diff <= 6) return _weekdayShort[date.isoWeekday - 1];
-  final md = '${date.day} ${_months[date.month - 1]}';
-  if (diff > 0) return '${_weekdayShort[date.isoWeekday - 1]} $md';
+  if (diff > 1 && diff <= 6) return weekdayShort(date.isoWeekday);
+  final md = '${date.day} ${monthShort(date.month)}';
+  if (diff > 0) return '${weekdayShort(date.isoWeekday)} $md';
   return md;
 }
 
 /// A date in plain words with no relative part: "Tue 1 Dec". For sentences
 /// that must not change from day to day.
 String plainDate(LocalDate date) =>
-    '${_weekdayShort[date.isoWeekday - 1]} ${date.day} ${_months[date.month - 1]}';
+    '${weekdayShort(date.isoWeekday)} ${date.day} ${monthShort(date.month)}';
 
 /// "3 days ago", "yesterday", "today".
 String daysAgo(LocalDate then, LocalDate today) {
@@ -73,16 +59,16 @@ String scheduleSentence(Schedule schedule) {
           : 'Every ${rule.n} ${_unitWord(rule.unit, rule.n)}';
       final a = rule.anchor;
       return switch (rule.unit) {
-        EveryUnit.week => '$base on ${_weekdayLong[a.isoWeekday - 1]}',
+        EveryUnit.week => '$base on ${weekdayName(a.isoWeekday)}',
         // N6: say which day, so "Every year" is not left without its date.
         EveryUnit.month => '$base on the ${_ordinal(a.day)}',
-        EveryUnit.year => '$base on ${a.day} ${_months[a.month - 1]}',
+        EveryUnit.year => '$base on ${a.day} ${monthShort(a.month)}',
         EveryUnit.day => base,
       };
     case Weekdays():
       if (rule.days.length == 7) return 'Every day';
       final days = rule.days.toList()..sort();
-      return 'Every ${days.map((d) => _weekdayShort[d - 1]).join(', ')}';
+      return 'Every ${days.map(weekdayShort).join(', ')}';
     case MonthDays():
       final days = rule.days.toList()
         ..sort((a, b) {
@@ -96,10 +82,10 @@ String scheduleSentence(Schedule schedule) {
       return 'On the $text of each month';
     case NthWeekday():
       final n = rule.n == -1 ? 'last' : _ordinal(rule.n);
-      return 'The $n ${_weekdayLong[rule.weekday - 1]} of each month';
+      return 'The $n ${weekdayName(rule.weekday)} of each month';
     case YearDates():
       final dates = rule.dates
-          .map((d) => '${d.day} ${_months[d.month - 1]}')
+          .map((d) => '${d.day} ${monthShort(d.month)}')
           .join(', ');
       return 'Every year on $dates';
     case SpecificDates():

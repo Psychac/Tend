@@ -71,30 +71,35 @@ class _EverythingScreenState extends State<EverythingScreen> {
     final noHits = q.isNotEmpty && shown.values.every((l) => l.isEmpty);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.margin, 28, Space.margin, 112),
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x24,
+        Space.margin,
+        Space.pageEnd,
+      ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         Semantics(header: true, child: Text('Everything', style: t.largeTitle)),
-        const SizedBox(height: 2),
+        const SizedBox(height: Space.x2),
         Text(
           total == 0
               ? 'Nothing here yet'
               : '$total ${total == 1 ? 'thing' : 'things'}, sorted by when '
                     'they are due',
-          style: t.subhead.copyWith(fontSize: 14),
+          style: t.intro,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: Space.x16),
         TextField(
           key: const ValueKey('search'),
           controller: _search,
           onChanged: (v) => setState(() => _query = v),
-          style: t.body.copyWith(fontSize: 16),
+          style: t.body,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: 'Search',
             fillColor: colors.card,
             prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: 14, right: 10),
+              padding: const EdgeInsets.only(left: Space.x16, right: Space.x8),
               child: LineIcon.ui(
                 UiIcon.search,
                 size: 20,
@@ -103,7 +108,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
               ),
             ),
             prefixIconConstraints: const BoxConstraints(minWidth: 44),
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(vertical: Space.x16),
           ),
         ),
         if (total == 0 && sections[_Section.finished]!.isEmpty) ...[
@@ -116,7 +121,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
         ],
         for (final s in _Section.values)
           if (shown[s]!.isNotEmpty) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: Space.x16),
             _SectionBlock(
               key: ValueKey('section-${s.name}'),
               section: s,
@@ -315,7 +320,10 @@ class _EverythingRow extends StatelessWidget {
       child: Opacity(
         opacity: dim ? 0.7 : 1,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.x16,
+            vertical: Space.x12,
+          ),
           decoration: BoxDecoration(
             border: last
                 ? null
@@ -335,7 +343,7 @@ class _EverythingRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: Space.x2),
                     Text(
                       versionSentence(view.version),
                       style: t.subhead,

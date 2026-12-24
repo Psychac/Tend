@@ -13,6 +13,9 @@ import 'package:tend_domain/tend_domain.dart'
 
 // ───────────────────────────── Colour ─────────────────────────────
 
+/// The accent, for places outside a theme (the notification colour).
+const brandAccent = Color(0xFFD4462A);
+
 @immutable
 class TendColors extends ThemeExtension<TendColors> {
   const TendColors({
@@ -26,6 +29,7 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.onAccent,
     required this.accentText,
     required this.accentTint,
+    required this.accentTintOpen,
     required this.waitingTint,
     required this.undo,
     required this.on,
@@ -37,6 +41,7 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.dashed,
     required this.muted,
     required this.warning,
+    required this.warningTint,
     required this.danger,
   });
 
@@ -67,6 +72,9 @@ class TendColors extends ThemeExtension<TendColors> {
 
   /// Behind highlighted words.
   final Color accentTint;
+
+  /// Behind a highlighted word whose picker is open.
+  final Color accentTintOpen;
 
   /// The waiting status card.
   final Color waitingTint;
@@ -101,6 +109,9 @@ class TendColors extends ThemeExtension<TendColors> {
   /// A gentle warning ("Check the number?").
   final Color warning;
 
+  /// Behind a warning mark (an import that needs a look).
+  final Color warningTint;
+
   /// Archive and other actions that take something away.
   final Color danger;
 
@@ -120,10 +131,11 @@ class TendColors extends ThemeExtension<TendColors> {
     inkSecondary: Color(0xFF5F6068),
     hairline: Color(0xFFE6E4DE),
     field: Color(0xFFF4F3EF),
-    accent: Color(0xFFD4462A),
+    accent: brandAccent,
     onAccent: Color(0xFFFFFFFF),
     accentText: Color(0xFFB83C22),
     accentTint: Color(0xFFFFF1EC),
+    accentTintOpen: Color(0xFFFFE3D9),
     waitingTint: Color(0xFFFFF1E2),
     undo: Color(0xFFFFB59F),
     on: Color(0xFF18805A),
@@ -135,6 +147,7 @@ class TendColors extends ThemeExtension<TendColors> {
     dashed: Color(0xFFC9C6BD),
     muted: Color(0xFFB8B6AE),
     warning: Color(0xFF9A4A00),
+    warningTint: Color(0xFFFFE9D6),
     danger: Color(0xFFB3261E),
   );
 
@@ -381,6 +394,13 @@ class TendType {
   TextStyle get title2 =>
       _s(22, FontWeight.w800, _ink, height: 1.2, tracking: -0.02);
 
+  /// The sentence that builds an item ("Walk every day"): 24, 700.
+  TextStyle get sentence =>
+      _s(24, FontWeight.w700, _ink, height: 1.5, tracking: -0.01);
+
+  /// A name typed into a big field, and day numbers in a picker: 18, 800.
+  TextStyle get entry => _s(18, FontWeight.w800, _ink, tracking: -0.01);
+
   /// Main buttons and emphasised lines: 17, 800.
   TextStyle get title3 => _s(17, FontWeight.w800, _ink, tracking: -0.01);
 
@@ -399,6 +419,9 @@ class TendType {
   /// Chips and small buttons: 14, 700.
   TextStyle get chip => _s(14, FontWeight.w700, _ink);
 
+  /// The line under a title, and secondary lines on cards: 14, 600.
+  TextStyle get intro => _s(14, FontWeight.w600, _secondary, height: 1.45);
+
   /// Secondary lines: 13, 600.
   TextStyle get subhead => _s(13, FontWeight.w600, _secondary, height: 1.45);
 
@@ -412,7 +435,6 @@ class TendType {
   TextStyle get caption => _s(11, FontWeight.w700, _secondary, tracking: 0.04);
 
   /// Big numbers (counts, streaks): 32, 800, tabular so they don't jitter.
-  /// Sizes 26 to 44 come from [copyWith] on this.
   TextStyle get numeral => _s(
     32,
     FontWeight.w800,
@@ -420,6 +442,12 @@ class TendType {
     height: 1,
     tracking: -0.02,
   ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// The number in a count stepper: 44.
+  TextStyle get numeralLarge => numeral.copyWith(fontSize: 44);
+
+  /// Numbers in a row of stats: 26.
+  TextStyle get numeralSmall => numeral.copyWith(fontSize: 26);
 }
 
 /// Sets a weight on Manrope's variable axis as well as the plain weight, so
@@ -458,6 +486,10 @@ abstract final class Space {
   /// Inside a group.
   static const double inGroup = 12;
 
+  /// Room at the end of a tab page, so the last row clears the tab bar
+  /// and the add button.
+  static const double pageEnd = 120;
+
   /// Smallest tappable size.
   static const double hit = 44;
 }
@@ -485,6 +517,9 @@ abstract final class Dim {
 
   /// Stepper buttons.
   static const double stepper = 52;
+
+  /// The value between two step buttons.
+  static const double stepValue = 64;
 
   /// A folded group's row.
   static const double folded = 52;
@@ -515,6 +550,9 @@ abstract final class Corner {
 
   /// Older name; the screens drop it as they are rebuilt.
   static const double xs = 8;
+
+  /// Thin bars and day marks.
+  static const double tick = 3;
 
   static RoundedRectangleBorder shape(
     double radius, {
@@ -551,6 +589,32 @@ abstract final class Fade {
   static const state = Duration(milliseconds: 180);
   static const fill = Duration(milliseconds: 250);
   static const draw = Duration(milliseconds: 300);
+
+  /// A group growing or shrinking as rows come and go.
+  static const resize = Duration(milliseconds: 300);
+
+  /// A digit rolling to its new value.
+  static const roll = Duration(milliseconds: 320);
+
+  /// The done tick's small pop.
+  static const pop = Duration(milliseconds: 350);
+
+  /// A progress bar moving to its new value.
+  static const progress = Duration(milliseconds: 400);
+
+  /// A list scrolling back to the top when its tab is tapped again.
+  static const scrollTop = Duration(milliseconds: 450);
+
+  /// The day ring filling to its new value.
+  static const ring = Duration(milliseconds: 600);
+
+  /// How long loading waits before showing the skeleton, so a quick load
+  /// never flashes it.
+  static const skeletonDelay = Duration(milliseconds: 300);
+
+  /// One breath of the loading skeleton.
+  static const pulse = Duration(milliseconds: 1200);
+
   static const curve = Cubic(0.2, 0, 0, 1);
   static const curveExit = Cubic(0.4, 0, 1, 1);
 

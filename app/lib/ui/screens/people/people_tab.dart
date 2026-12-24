@@ -48,7 +48,12 @@ class _PeopleTabState extends State<PeopleTab> {
 
     return ListView(
       primary: true,
-      padding: const EdgeInsets.fromLTRB(Space.margin, 28, Space.margin, 110),
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x24,
+        Space.margin,
+        Space.pageEnd,
+      ),
       children: [
         Semantics(header: true, child: Text('People', style: t.largeTitle)),
         for (final w in social.waiting) ...[
@@ -153,7 +158,7 @@ class _WaitingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('$who wants to share', style: t.headline),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: Space.x2),
                     Text(
                       '“${p.itemName ?? ''}” · we each do it',
                       style: t.subhead,
@@ -245,7 +250,7 @@ class _TogetherCard extends StatelessWidget {
                               : '${v.item.name} with $partner',
                           style: t.callout,
                         ),
-                        const SizedBox(height: 1),
+                        const SizedBox(height: Space.x2),
                         Text(togetherLine(v), style: t.subhead),
                       ],
                     ),
@@ -277,11 +282,7 @@ class _TogetherCard extends StatelessWidget {
 /// "Waiting for them to join".
 String togetherLine(TogetherView v) {
   if (v.waiting) return 'Waiting for them to join';
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-    'August', 'September', 'October', 'November', 'December',
-  ];
-  final month = months[v.month.month - 1];
+  final month = monthName(v.month.month);
   return v.goal == null
       ? '${v.total} between you · $month'
       : '${v.total} of ${v.goal!.perMonth} between you · $month';
@@ -377,7 +378,7 @@ class _LatelyCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       latelyText(l, me),
-                      style: t.body.copyWith(fontSize: 14, height: 1.4),
+                      style: t.intro.copyWith(color: context.colors.ink),
                     ),
                   ),
                   Text(latelyWhen(l, today, now), style: t.label),
@@ -398,13 +399,8 @@ String latelyWhen(LatelyLine l, LocalDate today, DateTime now) {
     return h < 1 ? 'Now' : '${h}h';
   }
   if (days == 1) return 'Yest';
-  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  if (days < 7) return week[l.on.isoWeekday - 1];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${l.on.day} ${months[l.on.month - 1]}';
+  if (days < 7) return weekdayShort(l.on.isoWeekday);
+  return '${l.on.day} ${monthShort(l.on.month)}';
 }
 
 class _Face extends StatelessWidget {
@@ -425,15 +421,12 @@ class _Face extends StatelessWidget {
       child: Column(
         children: [
           avatar,
-          const SizedBox(height: 6),
+          const SizedBox(height: Space.x8),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.type.label.copyWith(
-              color: context.colors.ink,
-              fontSize: 13,
-            ),
+            style: context.type.label.copyWith(color: context.colors.ink),
           ),
         ],
       ),

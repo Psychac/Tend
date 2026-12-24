@@ -228,7 +228,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
             key: ValueKey('part-${part ?? 'anytime'}'),
             onTap: () => _pickPart(part),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: Fade.state,
               padding: const EdgeInsets.all(Space.x16),
               decoration: BoxDecoration(
                 color: colors.card,
@@ -245,7 +245,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                     part == null ? 'Anytime' : slotLabel(part),
                     style: t.callout,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: Space.x2),
                   Text(
                     part == null ? 'No set time' : _partSubs[part]!,
                     style: t.subhead,
@@ -364,7 +364,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Remind me', style: t.headline),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: Space.x2),
                         Text(remindSub, style: t.subhead),
                       ],
                     ),
@@ -441,7 +441,10 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                     Container(
                       width: 10,
                       height: 10,
-                      margin: const EdgeInsets.only(top: 5, right: Space.x12),
+                      margin: const EdgeInsets.only(
+                        top: Space.x4,
+                        right: Space.x12,
+                      ),
                       decoration: BoxDecoration(
                         color: colors.accent,
                         shape: BoxShape.circle,
@@ -466,7 +469,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                 const SizedBox(height: Space.x12),
                 Row(
                   children: [
-                    const SizedBox(width: 22),
+                    const SizedBox(width: Space.x24),
                     Text(
                       'Done',
                       style: t.callout.copyWith(color: colors.accentText),
@@ -558,7 +561,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),

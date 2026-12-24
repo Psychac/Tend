@@ -272,7 +272,7 @@ class _PauseSheetState extends State<_PauseSheet> {
         Text(
           'While paused it leaves Today, sends no reminders, and nothing '
           'counts as missed. Your streak waits.',
-          style: t.subhead.copyWith(fontSize: 14),
+          style: t.intro,
         ),
         const SizedBox(height: Space.x16),
         RadioCard(

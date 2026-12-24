@@ -24,33 +24,9 @@ const _groupTitles = {
   TodayGroup.anytime: 'Anytime',
 };
 
-const _weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 /// "Friday 4 December".
 String dateLine(LocalDate d) =>
-    '${_weekdays[d.weekday0]} ${d.day} ${_monthNames[d.month - 1]}';
+    '${weekdayName(d.weekday0)} ${d.day} ${monthName(d.month)}';
 
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
@@ -68,7 +44,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final c = TendScope.of(context);
     if (!c.loaded) {
       return ListView(
-        padding: const EdgeInsets.only(bottom: 120),
+        padding: const EdgeInsets.only(bottom: Space.pageEnd),
         children: [
           ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
           const SizedBox(height: Space.x16),
@@ -113,7 +89,7 @@ class _TodayScreenState extends State<TodayScreen> {
         Space.margin,
         Space.x24,
         Space.margin,
-        112,
+        Space.pageEnd,
       ),
       children: [
         _Header(date: dateLine(c.today), left: left, done: done, total: total),
@@ -208,9 +184,7 @@ class _Group extends StatelessWidget {
     final left = rows.where((r) => !r.isDone).length;
     final allDone = left == 0;
     return AnimatedSize(
-      duration: reduceMotion(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
+      duration: reduceMotion(context) ? Duration.zero : Fade.resize,
       curve: Curves.easeOut,
       alignment: Alignment.topCenter,
       child: allDone && !opened
@@ -413,7 +387,7 @@ class _FirstRunState extends State<FirstRun> {
             Space.margin,
             Space.x32,
             Space.margin,
-            180,
+            Space.pageEnd + Dim.button,
           ),
           children: [
             Text(dateLine(c.today), style: t.subhead),
@@ -543,7 +517,7 @@ class _PresetTile extends StatelessWidget {
         child: AnimatedContainer(
           duration: fill,
           constraints: const BoxConstraints(minHeight: 96),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(Space.x16),
           decoration: BoxDecoration(
             color: picked ? hue : c.card,
             borderRadius: Corner.radius(Corner.lg),
@@ -580,12 +554,12 @@ class _PresetTile extends StatelessWidget {
                           ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: Space.x8),
                 Text(
                   preset.name,
                   style: t.callout.copyWith(color: picked ? c.card : c.ink),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.x2),
                 Text(
                   scheduleSentence(def.schedule),
                   style: t.subhead.copyWith(
@@ -765,7 +739,7 @@ class _AmountCardState extends State<AmountCard> {
             onPlus: () => setState(() => _add += 1),
           ),
           if (target > 0) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: Space.x16),
             ProgressBar(
               value: total / target,
               color: hue,
@@ -773,7 +747,7 @@ class _AmountCardState extends State<AmountCard> {
               height: 6,
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: Space.x16),
           Row(
             children: [
               for (final q in [2, 5])
@@ -806,7 +780,7 @@ class _AmountCardState extends State<AmountCard> {
                   .copyWith(color: colors.warning),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: Space.x16),
           TendButton(
             key: const ValueKey('amount-save'),
             tone: TendButtonTone.ink,

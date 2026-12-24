@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
@@ -34,21 +35,6 @@ enum _Part {
   once,
 }
 
-const _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _monthShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 const _nthWords = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 /// Days in [month], counting February as 29 so 29 February can be picked
@@ -229,12 +215,12 @@ class _HowOftenState extends State<_HowOften> {
   String _unitWord(EveryUnit u, int n) => '${u.name}${n == 1 ? '' : 's'}';
 
   String _dateWord(LocalDate d) =>
-      '${_weekdayShort[d.isoWeekday - 1]} ${d.day} ${_monthShort[d.month - 1]}';
+      '${weekdayShort(d.isoWeekday)} ${d.day} ${monthShort(d.month)}';
 
   /// The sentence for the kind on show, as words and tappable parts.
   List<Widget> _parts() {
-    Widget word(String text) => _Text(text);
-    Widget part(_Part p, String text, {VoidCallback? onTap}) => _Slot(
+    Widget word(String text) => _SentenceText(text);
+    Widget part(_Part p, String text, {VoidCallback? onTap}) => SentenceWord(
       key: ValueKey('part-${p.name}'),
       text: text,
       open: _open == p,
@@ -258,7 +244,7 @@ class _HowOftenState extends State<_HowOften> {
             ? 'weekdays'
             : sorted.isEmpty
             ? 'pick days'
-            : sorted.map((d) => _weekdayShort[d - 1]).join(', ');
+            : sorted.map(weekdayShort).join(', ');
         return [word('Every'), part(_Part.days, names)];
       case _Kind.times:
         return [
@@ -274,7 +260,7 @@ class _HowOftenState extends State<_HowOften> {
             word('Each month on the'),
             part(_Part.mdays, days.map(_ordinal).join(', ')),
             word('·'),
-            _Slot(
+            SentenceWord(
               key: const ValueKey('month-mode'),
               text: 'or a weekday',
               open: false,
@@ -288,9 +274,9 @@ class _HowOftenState extends State<_HowOften> {
         return [
           word('Each month on the'),
           part(_Part.nth, _nth == -1 ? 'last' : _nthWords[_nth - 1]),
-          part(_Part.nthDay, _weekdayShort[_nthDay - 1]),
+          part(_Part.nthDay, weekdayShort(_nthDay)),
           word('·'),
-          _Slot(
+          SentenceWord(
             key: const ValueKey('month-mode'),
             text: 'or dates',
             open: false,
@@ -304,7 +290,7 @@ class _HowOftenState extends State<_HowOften> {
         return [
           word('Every year on'),
           part(_Part.yDay, '$_yearDay'),
-          part(_Part.yMonth, _monthShort[_yearMonth - 1]),
+          part(_Part.yMonth, monthShort(_yearMonth)),
         ];
       case _Kind.once:
         return [
@@ -355,7 +341,7 @@ class _HowOftenState extends State<_HowOften> {
           'Tap the days',
           _Choices<int>(
             values: const [1, 2, 3, 4, 5, 6, 7],
-            label: (d) => _weekdayShort[d - 1],
+            label: weekdayShort,
             isOn: _days.contains,
             onPick: (d) =>
                 _set(() => _days.contains(d) ? _days.remove(d) : _days.add(d)),
@@ -404,7 +390,7 @@ class _HowOftenState extends State<_HowOften> {
           'Which day?',
           _Choices<int>(
             values: const [1, 2, 3, 4, 5, 6, 7],
-            label: (d) => _weekdayShort[d - 1],
+            label: weekdayShort,
             isOn: (d) => d == _nthDay,
             onPick: (d) => _set(() => _nthDay = d),
           ),
@@ -414,7 +400,7 @@ class _HowOftenState extends State<_HowOften> {
           'Month',
           _Choices<int>(
             values: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-            label: (m) => _monthShort[m - 1],
+            label: monthShort,
             isOn: (m) => m == _yearMonth,
             onPick: (m) => _set(() {
               _yearMonth = m;
@@ -590,7 +576,7 @@ class _HowOftenState extends State<_HowOften> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),
@@ -627,8 +613,6 @@ class ComingUp extends StatelessWidget {
 
   /// A 15/800 "Coming up" heading off the card, rather than a small label.
   final bool bigHeading;
-
-  static const _dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   @override
   Widget build(BuildContext context) {
@@ -673,18 +657,20 @@ class ComingUp extends StatelessWidget {
                   Expanded(
                     child: i < dates.length
                         ? Container(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: Space.x8,
+                            ),
                             decoration: BoxDecoration(
                               color: boxColor ?? colors.paper,
                               borderRadius: Corner.radius(Corner.sm),
                             ),
                             child: Column(
                               children: [
-                                Text(_dow[dates[i].weekday0], style: t.caption),
                                 Text(
-                                  '${dates[i].day}',
-                                  style: t.title3.copyWith(fontSize: 18),
+                                  weekdayShort(dates[i].weekday0),
+                                  style: t.caption,
                                 ),
+                                Text('${dates[i].day}', style: t.entry),
                               ],
                             ),
                           )
@@ -764,7 +750,7 @@ class _Pill extends StatelessWidget {
         child: AnimatedContainer(
           duration: Fade.state,
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: Space.x16),
           decoration: BoxDecoration(
             color: on ? colors.ink : colors.paper,
             borderRadius: Corner.radius(radius),
@@ -855,21 +841,21 @@ class _MonthGrid extends StatelessWidget {
       final cells = <Widget>[];
       var used = 0;
       for (var d = start; d < start + 7 && d <= 31; d++) {
-        if (cells.isNotEmpty) cells.add(const SizedBox(width: 6));
+        if (cells.isNotEmpty) cells.add(const SizedBox(width: Space.x8));
         cells.add(Expanded(child: cell(d, '$d')));
         used++;
       }
       if (start + 7 > 31) {
         // The last row: the remaining days, then "Last day" over four cells.
         cells
-          ..add(const SizedBox(width: 6))
+          ..add(const SizedBox(width: Space.x8))
           ..add(Expanded(flex: 4, child: cell(MonthDays.lastDay, 'Last day')));
         used += 4;
       }
       if (used < 7) {
         cells.add(Spacer(flex: 7 - used));
       }
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: 6));
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: Space.x8));
       rows.add(Row(children: cells));
       if (start + 7 > 31) break;
     }
@@ -892,32 +878,18 @@ class _Stepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    Widget button(String text, String label, VoidCallback? onTap) => Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.92,
-        semanticLabel: label,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: colors.paper,
-            borderRadius: Corner.radius(Corner.md),
-          ),
-          alignment: Alignment.center,
-          child: ExcludeSemantics(
-            child: Text(text, style: context.type.title2),
-          ),
-        ),
-      ),
+    Widget button(String text, String label, VoidCallback? onTap) => StepButton(
+      text: text,
+      label: label,
+      onTap: onTap,
+      size: StepSize.medium,
+      fill: context.colors.paper,
     );
     return Row(
       children: [
         button('−', 'Fewer', value > min ? () => onChanged(value - 1) : null),
         SizedBox(
-          width: 64,
+          width: Dim.stepValue,
           child: Text(
             '$value',
             textAlign: TextAlign.center,
@@ -930,61 +902,12 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-class _Text extends StatelessWidget {
-  const _Text(this.text);
+/// Plain words in the sentence, between the tappable ones.
+class _SentenceText extends StatelessWidget {
+  const _SentenceText(this.text);
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: context.type.title2
-        .copyWith(fontSize: 24, height: 1.6)
-        .weight(FontWeight.w700),
-  );
-}
-
-/// A tappable part of the sentence.
-class _Slot extends StatelessWidget {
-  const _Slot({
-    super.key,
-    required this.text,
-    required this.open,
-    required this.onTap,
-  });
-  final String text;
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.97,
-      semanticLabel: '$text, ${open ? 'open' : 'tap to change'}',
-      child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: Fade.state,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: open ? const Color(0xFFFFE3D9) : colors.accentTint,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            text,
-            style: context.type.title2
-                .copyWith(
-                  fontSize: 24,
-                  height: 1.6,
-                  color: colors.accentText,
-                  decoration: TextDecoration.underline,
-                  decorationStyle: TextDecorationStyle.dotted,
-                  decorationColor: colors.accentText,
-                )
-                .weight(FontWeight.w700),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      Text(text, style: context.type.sentence);
 }

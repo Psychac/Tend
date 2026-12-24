@@ -70,7 +70,7 @@ class ItemDetailScreen extends StatelessWidget {
             Space.margin,
             Space.x4,
             Space.margin,
-            140,
+            Space.pageEnd + Space.x20,
           ),
           children: [
             if (together != null) ...[
@@ -78,12 +78,12 @@ class ItemDetailScreen extends StatelessWidget {
               const SizedBox(height: Space.x12),
             ],
             IconSquare(iconKey: item.icon, colourKey: item.colour, size: 52),
-            const SizedBox(height: 10),
+            const SizedBox(height: Space.x8),
             Semantics(
               header: true,
               child: Text(item.name, style: t.largeTitle),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Space.x8),
             Text(
               [
                 if (together != null && !together.waiting)
@@ -95,7 +95,7 @@ class ItemDetailScreen extends StatelessWidget {
               style: t.body.copyWith(color: colors.inkSecondary),
             ),
             if (cover != null) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
               _PausedCard(
                 text: cover.to == null
                     ? 'Paused until you resume'
@@ -116,23 +116,23 @@ class ItemDetailScreen extends StatelessWidget {
                 style: t.footnote,
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: Space.x16),
             if (together != null) ...[
               TogetherSection(view: together, me: social!.me),
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
             ] else if (social != null && !archived) ...[
               AddSomeoneEntry(item: item),
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
             ],
             if (habit) ...[
               _Stats(view: v),
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
               _Calendar(item: item, view: v),
             ] else ...[
               _StatusCard(view: v, doneToday: doneEntry != null),
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
               _DoneBefore(item: item, view: v),
-              const SizedBox(height: 18),
+              const SizedBox(height: Space.x16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.x4),
                 child: Text(
@@ -154,7 +154,7 @@ class ItemDetailScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.margin,
-            14,
+            Space.x16,
             Space.margin,
             Space.x12,
           ),
@@ -166,9 +166,7 @@ class ItemDetailScreen extends StatelessWidget {
                       'Archived. It is off Today and Everything; its history '
                       'is kept.',
                       textAlign: TextAlign.center,
-                      style: t.subhead
-                          .weight(FontWeight.w700)
-                          .copyWith(fontSize: 14),
+                      style: t.intro.weight(FontWeight.w700),
                     ),
                     const SizedBox(height: Space.x8),
                     TendButton(
@@ -332,7 +330,7 @@ class _PausedCard extends StatelessWidget {
             color: colors.inkSecondary,
             strokeWidth: 2.4,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: Space.x8),
           Expanded(
             child: Text(
               text,
@@ -347,7 +345,7 @@ class _PausedCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: Space.x16,
-                  vertical: 14,
+                  vertical: Space.x16,
                 ),
                 child: Text(
                   'Resume',
@@ -358,7 +356,7 @@ class _PausedCard extends StatelessWidget {
               ),
             )
           else
-            const SizedBox(height: 52),
+            const SizedBox(height: Space.x48),
         ],
       ),
     );
@@ -391,12 +389,11 @@ class _Stats extends StatelessWidget {
             children: [
               RollingText(
                 value,
-                style: t.numeral.copyWith(
-                  fontSize: 26,
+                style: t.numeralSmall.copyWith(
                   color: filled ? colors.card : colors.ink,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: Space.x2),
               Text(
                 label,
                 style: t.label.copyWith(
@@ -431,21 +428,6 @@ class _Stats extends StatelessWidget {
     return 'day';
   }
 }
-
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 /// Five weeks ending this week, starting on the week-start day (N4). Done
 /// days in the item's colour, missed grey, paused dashed, today outlined.
@@ -494,10 +476,9 @@ class _Calendar extends StatelessWidget {
         .map((v) => v.effectiveFrom)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     final hue = ItemPalette.of(item.colour);
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final title = start.month == end.month
-        ? _monthNames[start.month - 1]
-        : '${_monthNames[start.month - 1]} – ${_monthNames[end.month - 1]}';
+        ? monthName(start.month)
+        : '${monthName(start.month)} – ${monthName(end.month)}';
 
     return TendCard(
       child: Column(
@@ -522,7 +503,7 @@ class _Calendar extends StatelessWidget {
               for (var i = 0; i < 7; i++)
                 Center(
                   child: Text(
-                    letters[(weekStart - 1 + i) % 7],
+                    weekdayLetter(weekStart + i),
                     style: t.caption.copyWith(letterSpacing: 0),
                   ),
                 ),
@@ -564,7 +545,7 @@ class _Calendar extends StatelessWidget {
                       key: ValueKey('grid-${day.toIso()}'),
                       decoration: BoxDecoration(
                         color: bg,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(Corner.xs),
                         border: isToday && !isDone
                             ? Border.all(color: hue, width: 2)
                             : null,
@@ -576,7 +557,7 @@ class _Calendar extends StatelessWidget {
                       ),
                     );
                     return Semantics(
-                      label: '${day.day} ${_monthNames[day.month - 1]}, $kind',
+                      label: '${day.day} ${monthName(day.month)}, $kind',
                       button: missed,
                       excludeSemantics: true,
                       child: GestureDetector(
@@ -622,7 +603,7 @@ class _Key extends StatelessWidget {
       height: 10,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(Corner.tick),
       ),
     );
     return Row(
@@ -631,7 +612,7 @@ class _Key extends StatelessWidget {
         dashed == null
             ? box
             : CustomPaint(foregroundPainter: _DashedBox(dashed!), child: box),
-        const SizedBox(width: 5),
+        const SizedBox(width: Space.x4),
         Text(label, style: context.type.label.weight(FontWeight.w600)),
       ],
     );
@@ -646,7 +627,7 @@ class _DashedBox extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = RRect.fromRectAndRadius(
       (Offset.zero & size).deflate(0.5),
-      Radius.circular(size.shortestSide < 20 ? 3 : 9),
+      Radius.circular(size.shortestSide < 20 ? Corner.tick : Corner.xs),
     );
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -719,8 +700,7 @@ class _StatusCard extends StatelessWidget {
             const SizedBox(height: Space.x4),
             Text(
               line,
-              style: t.subhead.copyWith(
-                fontSize: 14,
+              style: t.intro.copyWith(
                 color: filled
                     ? colors.card.withValues(alpha: 0.9)
                     : bg == colors.waitingTint
@@ -835,8 +815,6 @@ class _ComingUp extends StatelessWidget {
   const _ComingUp({required this.view});
   final ItemView view;
 
-  static const _days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
@@ -844,7 +822,7 @@ class _ComingUp extends StatelessWidget {
     final dates = c.nextDatesOf(view);
     if (dates.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: Space.x16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -874,7 +852,7 @@ class _ComingUp extends StatelessWidget {
                                 Text(
                                   dates[i] == c.today
                                       ? 'Today'
-                                      : _days[dates[i].weekday0],
+                                      : weekdayShort(dates[i].weekday0),
                                   style: t.caption.copyWith(letterSpacing: 0),
                                 ),
                                 Text('${dates[i].day}', style: t.title3),

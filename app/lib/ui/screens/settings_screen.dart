@@ -61,7 +61,7 @@ class SettingsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(header: true, child: Text(title, style: t.headline)),
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.x2),
             Text(explain, style: t.subhead.copyWith(height: 1.45)),
             const SizedBox(height: Space.x12),
             body,
@@ -69,12 +69,6 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
-
-    const weekNames = {
-      DateTime.monday: 'Monday',
-      DateTime.sunday: 'Sunday',
-      DateTime.saturday: 'Saturday',
-    };
 
     return Scaffold(
       appBar: AppBar(
@@ -113,7 +107,7 @@ class SettingsScreen extends StatelessWidget {
                 DateTime.saturday,
               ],
               selected: s.weekStart,
-              label: (d) => weekNames[d] ?? '$d',
+              label: (d) => weekdayName(d.toInt()),
               onSelect: (d) => c.saveSettings(s.copyWith(weekStart: d.toInt())),
             ),
           ),
@@ -236,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Reminders', style: t.headline),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: Space.x2),
                               Text(
                                 s.reminders
                                     ? 'On. Each thing sets its own in More '
