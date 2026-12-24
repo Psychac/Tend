@@ -186,7 +186,9 @@ class SyncEngine {
 
   /// Runs sync rounds: pushes everything waiting, then pulls until done
   /// (9.6), again while another isolate asked for one meanwhile. Never
-  /// throws: failures are in the result.
+  /// throws: failures are in the result, and anything unexpected (a
+  /// database error, a malformed page) is a needs-attention result that
+  /// backs off like an offline round (QS22).
   ///
   /// Safe to call while a call is running (QS20): the second joins it and
   /// asks for one more round, so what it was called for is sent too.
@@ -195,24 +197,47 @@ class SyncEngine {
       _again = true;
       return running;
     }
-    final run = _sync();
+    final run = _guarded();
     _running = run;
-    try {
-      return await run;
-    } finally {
-      _running = null;
-      // Asked for after the last round had already decided to stop.
-      if (_again) {
-        _again = false;
-        unawaited(sync());
-      }
+    final result = await run;
+    _running = null;
+    // Asked for after the last round had already decided to stop. A failed
+    // round has its retry time, which covers the request; running at once
+    // would skip the backoff.
+    if (_again) {
+      _again = false;
+      if (result.retryAfter == null) unawaited(sync());
     }
+    return result;
   }
 
   Future<SyncResult>? _running;
 
   /// A call to [sync] came while one was running.
   bool _again = false;
+
+  /// [_sync], with any throw turned into a result.
+  Future<SyncResult> _guarded() async {
+    try {
+      return await _sync();
+    } catch (e) {
+      _failures = math.min(_failures + 1, 30);
+      var status = SyncStatus(SyncState.needsAttention, error: '$e');
+      try {
+        final counts = await _counted(SyncState.needsAttention);
+        status = SyncStatus(
+          SyncState.needsAttention,
+          pending: counts.pending,
+          quarantined: counts.quarantined,
+          error: '$e',
+        );
+      } catch (_) {
+        // The database itself failed: report without counts.
+      }
+      _report(status);
+      return SyncResult(status, retryAfter: tuning.backoff(_failures));
+    }
+  }
 
   Future<SyncResult> _sync() async {
     if (await readLocalState(db, accountIdKey) == null) {
@@ -502,11 +527,19 @@ class SyncEngine {
       case PulledRow():
         return await _applyRow(tx, c, unsent);
       case PulledRemoval(table: PulledRemoval.itemPurged):
-        return await _forgetItem(tx, c.itemId ?? c.rowId, purged: true);
+        final removed = await _forgetItem(
+          tx,
+          c.itemId ?? c.rowId,
+          purged: true,
+        );
+        await _reread(tx, unsent);
+        return removed;
       case PulledRemoval(table: 'item_access'):
         await tx.execute('DELETE FROM item_access WHERE id = ?', [c.rowId]);
         final itemId = c.itemId ?? c.rowId.split(':').first;
-        return {'item_access', ...await _forgetItem(tx, itemId, purged: false)};
+        final removed = await _forgetItem(tx, itemId, purged: false);
+        await _reread(tx, unsent);
+        return {'item_access', ...removed};
       case PulledRemoval():
         final table = _table(c.table);
         if (table == null) return const {};
@@ -527,13 +560,22 @@ class SyncEngine {
 
   /// The rows with changes not yet acknowledged (TX69), read once per
   /// transaction as "table/id" (QS15). Applying pulled changes never adds
-  /// to the outbox, so the set stays true while they are applied.
+  /// to the outbox, but forgetting an item or replacing an entry takes
+  /// from it: those re-read the set ([_reread]) so later changes in the
+  /// same page are not skipped for changes that are gone (QS21).
   Future<Set<String>> _unsentRows(SqlRunner tx) async => {
     for (final r in await tx.getAll(
       'SELECT DISTINCT table_name, row_id FROM sync_outbox',
     ))
       '${r['table_name']}/${r['row_id']}',
   };
+
+  Future<void> _reread(SqlRunner tx, Set<String> unsent) async {
+    final now = await _unsentRows(tx);
+    unsent
+      ..clear()
+      ..addAll(now);
+  }
 
   /// Whether the local row of [c] is in [unsent].
   bool _isUnsent(Set<String> unsent, PulledChange c) {
@@ -576,6 +618,7 @@ class SyncEngine {
       for (final d in dup) {
         await _replaceEntry(tx, d['id'] as String, c.id);
       }
+      if (dup.isNotEmpty) await _reread(tx, unsent);
     }
     final names = [
       'id',

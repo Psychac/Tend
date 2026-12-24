@@ -372,6 +372,29 @@ void main() {
       },
     );
 
+    test('QS21 a row pulled after its item was forgotten in the same page '
+        'is stored, not skipped for the forgotten unsent change', () async {
+      final a = await saved(); // items/i1 waits in the outbox
+      final item = Map<String, Object?>.of((await a.rows('items')).single);
+      final engine = SyncEngine(
+        a.db,
+        _OnePage([
+          // Removed from the item, then let back in, in one page.
+          const PulledRemoval(
+            table: 'item_access',
+            rowId: 'i1:u1',
+            itemId: 'i1',
+          ),
+          PulledRow(table: 'items', row: item),
+        ]),
+        owner: 'main',
+        clock: () => t0,
+      );
+      await engine.sync();
+      expect(await a.ids('items'), ['i1']);
+      expect(await a.store.outbox(), isEmpty);
+    });
+
     test('a removed row is removed, and the change is announced', () async {
       final (a, b) = await inSync(backup: with_(base(), tags: [tag('t1')]));
       expect(await b.ids('tags'), ['t1']);
@@ -527,6 +550,46 @@ void main() {
     });
   });
 
+  group('never throws (QS22)', () {
+    test('an unexpected error is a needs-attention result that backs off, '
+        'with the lease released', () async {
+      final a = await saved();
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'main',
+        clock: () => t0,
+        beforeRound: () async => throw StateError('not a SyncError'),
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.needsAttention);
+      expect(result.status.error, contains('not a SyncError'));
+      expect(result.status.pending, greaterThan(0));
+      expect(result.retryAfter, const Duration(seconds: 2));
+      expect(await readLocalState(a.db, SyncEngine.leaseKey), isNull);
+    });
+
+    test('a call joined to a failed round waits for the retry, not a round '
+        'at once', () async {
+      final a = await saved();
+      var rounds = 0;
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'main',
+        clock: () => t0,
+        beforeRound: () async {
+          rounds++;
+          throw const SyncError.transient('no network');
+        },
+      );
+      final results = await Future.wait([engine.sync(), engine.sync()]);
+      await Future<void>.delayed(Duration.zero);
+      expect(rounds, 1);
+      expect(results.first.retryAfter, const Duration(seconds: 2));
+    });
+  });
+
   group('the lease (TX84)', () {
     test(
       'another isolate\'s live lease: skip and ask it to run again',
@@ -549,4 +612,20 @@ void main() {
       expect(await readLocalState(a.db, SyncEngine.leaseKey), isNull);
     });
   });
+}
+
+/// A server with one page to pull, that refuses every push, so the pull
+/// runs with the local changes still waiting.
+class _OnePage implements SyncServer {
+  _OnePage(this.changes);
+
+  final List<PulledChange> changes;
+
+  @override
+  Future<void> push(List<PushChange> changes) async =>
+      throw const SyncError.refused('refused on purpose', code: '23514');
+
+  @override
+  Future<PullPage> pull(String? cursor) async =>
+      PullPage(changes: changes, cursor: 'c1', done: true);
 }

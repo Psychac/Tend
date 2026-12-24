@@ -306,14 +306,13 @@ class SimPhone {
   Future<AccountMove> signIn() => store.moveToAccount(uid);
 
   /// A sync round. A killed phone restarts, as the app would on its next
-  /// launch; its old lease runs out first (TX84).
+  /// launch; its old lease runs out first (TX84). The engine never throws
+  /// (QS22), so the kill is read from the database, not caught.
   Future<SyncResult> sync() async {
-    try {
-      return await engine.sync();
-    } on Killed {
-      restart();
-      return SyncResult(engine.status, retryAfter: Duration.zero);
-    }
+    final result = await engine.sync();
+    if (!killable.dead) return result;
+    restart();
+    return SyncResult(engine.status, retryAfter: Duration.zero);
   }
 
   void restart() {
