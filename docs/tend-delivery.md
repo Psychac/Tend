@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 6 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate is still to run. v0.2 Together is being planned and built on `feat/tend-v0.2` (section 8).
+As of 24 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared starts on `feat/tend-v0.3` (section 9).
 
 ---
 
@@ -320,13 +320,13 @@ Still to do on Android (small checks; none blocks the trial or v0.2):
 
 The 2-week trial (section 2) starts on the day both phones have 0.1.0 installed; write that date here. The APK and the first-run checklist are ready. Still needed before the friend installs: the one-page install guide (Autostart, battery and floating notifications on HyperOS; "install unknown apps" for the browser it is downloaded with).
 
-- Trial started: _not yet_.
+- Trial started: _never_. 0.2.0 was installed on both phones by 24 Dec 2026, before this trial ran, so the gate was skipped. The v0.2 gate's 2 weeks of use (section 8) is the first trial on two phones.
 - Each person's item count, days used, any lost completion and any 3-day gap (stop rule): record here as the trial runs.
 - v0.2 is installed on the phones only after this gate passes.
 
 **7 Dec 2026: the owner moved on to v0.2.** Still open for v0.1 and not blocking v0.2 work: the install guide, the Reminders switch on the phone, a second phone maker (spike item 4), the widget on the phone (spike item 6), and the 2-week trial. Fixes found there are made on `feat/tend-v1-mobile` and merged forward.
 
-## 8. Status: v0.2 Together
+## 8. Status: v0.2 Together (finalized)
 
 Branch `feat/tend-v0.2`, cut from `feat/tend-v1-mobile` on 7 Dec 2026.
 
@@ -414,9 +414,38 @@ Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` t
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Started 21 Dec: dev project created and all five migrations applied without errors (SQL editor); `app/env/dev.json` made at home. 22 Dec: custom SMTP and the code templates done; sign-in and sync work on the owner's phone. Left: Firebase project |
-| 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Push and cheers built 23 Dec; push reaches the owner's phone open and closed. Left: the invite page, and the two-phone check |
-| 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started |
-| 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Built 23 Dec: 0.2.0 (version code 2002) signed with the release key (same certificate as 0.1.0, checked), published as [Tend 0.2.0](https://github.com/Psychac/Tend/releases/tag/v0.2.0) (tag `v0.2.0`); the invite page deployed to https://tend-6035a.web.app and its download links checked. The two-phone check (step 22) was left for the friend's install call, by the owner's choice. Left: the friend's install, both phones synced |
+| 20 | Owner: create the dev Supabase project (email code sign-in on; run the migrations) and the Firebase project. No PowerSync project | Owner | URL and anon key in the env file | Started 21 Dec: dev project created and all five migrations applied without errors (SQL editor); `app/env/dev.json` made at home. 22 Dec: custom SMTP and the code templates done; sign-in and sync work on the owner's phone. 23 Dec: Firebase project made (push works, step 21). Done |
+| 21 | Push (FCM) sender (decision 12) and receiving it as a sync hint (TX45); cheers; the invite page with the APK and install guide | Home PC | A done on one phone shows on the other within a minute, app closed | Push and cheers built 23 Dec; push reaches the owner's phone open and closed. Invite page deployed 23 Dec (step 23). Left: a done on one phone shown on the other with the app closed, checked in step 22 |
+| 22 | Sync spike items 1 to 7 (tech spec 13) on two phones | Home PC | All pass | Not started. Both phones have 0.2.0 now, so it can run during the gate. Record each item here |
+| 23 | Release 0.2.0: both people export first; the friend installs it on a call | Home PC | Both phones synced; the v0.2 gate starts | Built 23 Dec: 0.2.0 (version code 2002) signed with the release key (same certificate as 0.1.0, checked), published as [Tend 0.2.0](https://github.com/Psychac/Tend/releases/tag/v0.2.0) (tag `v0.2.0`); the invite page deployed to https://tend-6035a.web.app and its download links checked. The two-phone check (step 22) was left for the friend's install call, by the owner's choice. By 24 Dec: the friend installed it and both people are using it. Done |
 
 Suggested order here: 1, 2, 3 (small, unblock everything), then 5 to 8 (the core of the risk), then 10 and 11 (both edits to the draft schema), then 14 to 19. Step 4 can wait until the phone is at hand. In v0.3, 0.3.0 removes the old `tend.db.v01` file (TX87).
+
+### Finalized 24 Dec 2026
+
+Tend 0.2.0 (tag `v0.2.0` on `feat/tend-v0.2`) is on both phones. `feat/tend-v0.3` was cut from `feat/tend-v0.2` on 24 Dec (0.2.0 plus this status update), so new work goes there. v0.2 fixes go on `feat/tend-v0.2`, ship as 0.2.x and are merged forward (section 1).
+
+Still open for v0.2, none of them blocking v0.3 work:
+
+- Step 22, the two-phone sync spike.
+- Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
+- Step 13, the 90-day removal retention job.
+
+### Stage gate for v0.2
+
+Done when (section 2): the friend joins in under 5 minutes unaided, the Together habit syncs both ways, push arrives, and 2 weeks of use.
+
+- Trial started: by 24 Dec 2026 (both phones on 0.2.0). Earliest pass: about 7 Jan 2027.
+- Friend's join time, unaided or not: _record_.
+- Together habit syncing both ways: _record_.
+- Push arriving on both phones, app open and closed: _record_.
+- Each person's item count, days used, any lost or duplicated completion and any 3-day gap (stop rule): record here as the trial runs.
+- v0.3 is installed on the phones only after this gate passes.
+
+## 9. Status: v0.3 Shared
+
+Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 24 Dec 2026. Not planned yet. Known so far:
+
+- Gate (section 2): an offline double completion reconciles to one, all sync conflict tests pass (tech spec 9.2, TX62), reminders clear by push, and 2 weeks of use.
+- 0.3.0 removes the old `tend.db.v01` file (TX87).
+- Anyone becomes selectable in Add someone (UX spec 3.9).
