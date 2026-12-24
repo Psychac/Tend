@@ -608,16 +608,16 @@ _When? _timeFor(
 
   DateTime at(LocalDate d, String time) => localToInstant(d, time, zone, zones);
 
-  _When build(LocalDate d, String time, {String? slot}) {
-    var instant = at(d, time);
+  // [offset] is the reminder's lead ("an hour before" is -60). It is part
+  // of the instant before the day is chosen, so a catch-up never lands in
+  // the past, and is kept on the catch-up day (QS35, TX41).
+  _When build(LocalDate d, String time, {String? slot, int offset = 0}) {
+    DateTime fire(LocalDate on) => at(on, time).add(Duration(minutes: offset));
+    var instant = fire(d);
     // Overdue and still unmet: the next time this reminder comes round.
     if (catchUp && !instant.isAfter(now) && d.isBefore(localToday)) {
-      var catchUp = localToday;
-      instant = at(catchUp, time);
-      if (!instant.isAfter(now)) {
-        catchUp = catchUp.addDays(1);
-        instant = at(catchUp, time);
-      }
+      instant = fire(localToday);
+      if (!instant.isAfter(now)) instant = fire(localToday.addDays(1));
     }
     return _When(instant, slot, time);
   }
@@ -627,19 +627,14 @@ _When? _timeFor(
       return build(day, rule.time);
     case AtSlot():
       if (!o.slots.contains(rule.slot) && o.slots.isNotEmpty) return null;
-      final w = build(day, slotClock(rule.slot, s), slot: rule.slot);
-      if (rule.offsetMinutes == 0) return w;
-      return _When(
-        w.instant.add(Duration(minutes: rule.offsetMinutes)),
-        w.slot,
-        w.clock,
+      return build(
+        day,
+        slotClock(rule.slot, s),
+        slot: rule.slot,
+        offset: rule.offsetMinutes,
       );
     case RelativeToDue():
-      final base = at(day, baseTime).add(Duration(minutes: rule.offsetMinutes));
-      if (catchUp && !base.isAfter(now) && day.isBefore(localToday)) {
-        return build(day, baseTime);
-      }
-      return _When(base, null, baseTime);
+      return build(day, baseTime, offset: rule.offsetMinutes);
     case DayBefore():
       // A warning for the day before; once that day has passed it has
       // nothing left to warn about, so it is never carried forward.

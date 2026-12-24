@@ -573,6 +573,37 @@ void main() {
       );
     });
 
+    test('QS35 TX41 an overdue reminder with a lead keeps it, and is never '
+        'placed in the past', () {
+      final it = itemOn(
+        const Schedule(AfterCompletion(1, EveryUnit.week), slots: ['08:00']),
+        from: '2026-11-01',
+      );
+      final at = DateTime.utc(2026, 11, 16, 7, 30);
+      // An hour before 08:00 is 07:00, gone at 07:30: tomorrow's, not
+      // today's in the past.
+      final slot = plan(
+        [it],
+        [reminder(it, const AtSlot('08:00', offsetMinutes: -60))],
+        at: at,
+      );
+      expect(iso(slot.single), '2026-11-17T07:00:00.000Z');
+      // An hour before 08:00 at 06:30: still today, with its lead.
+      final early = plan(
+        [it],
+        [reminder(it, const AtSlot('08:00', offsetMinutes: -60))],
+        at: DateTime.utc(2026, 11, 16, 6, 30),
+      );
+      expect(iso(early.single), '2026-11-16T07:00:00.000Z');
+      // Relative to due keeps its offset on the catch-up day.
+      final relative = plan(
+        [it],
+        [reminder(it, const RelativeToDue(-60))],
+        at: at,
+      );
+      expect(iso(relative.single), '2026-11-17T07:00:00.000Z');
+    });
+
     test('a completed one-off is not reminded', () {
       final it = itemOn(
         Schedule(OneTime(d('2026-11-20')), startOn: d('2026-11-01')),
