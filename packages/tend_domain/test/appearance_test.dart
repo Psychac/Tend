@@ -1,24 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-class _Zones implements ZoneResolver {
-  @override
-  Duration offsetAt(String zone, DateTime instant) => Duration.zero;
-}
-
-int _id = 0;
-
-WriteContext _ctx() => WriteContext(
-  userId: 'u1',
-  deviceId: 'd1',
-  deviceZone: 'UTC',
-  clock: FixedClock(DateTime.utc(2026, 12, 5, 9)),
-  zones: _Zones(),
-  newId: () => 'a${++_id}',
-);
-
-Schedule _daily() =>
-    Schedule(Every(1, EveryUnit.day, LocalDate.parse('2026-12-05')));
+import 'support/fixtures.dart';
 
 Item _item({String? colour, String? icon, String? presetId, String? name}) =>
     Item(
@@ -26,11 +9,15 @@ Item _item({String? colour, String? icon, String? presetId, String? name}) =>
       name: name ?? 'Thing',
       timezone: 'UTC',
       createdBy: 'u1',
-      createdAt: DateTime.utc(2026, 12, 5),
+      createdAt: t0,
       presetId: presetId,
       colour: colour,
       icon: icon,
     );
+
+/// [it] as read back from a row saved before colours and icons.
+Item _oldRow(Item it) =>
+    Item.fromRow({...it.toRow(), 'colour': null, 'icon': null});
 
 void main() {
   group('palette and icons (AP1)', () {
@@ -69,16 +56,16 @@ void main() {
   group('a new item\'s look (AP2)', () {
     test('AP2 a preset item takes the preset\'s colour and icon', () {
       final water = presets.firstWhere((p) => p.id == 'water');
-      final n = createFromPreset(_ctx(), water).require;
+      final n = createFromPreset(ctx(), water).require;
       expect(n.item.colour, water.colour);
       expect(n.item.icon, water.icon);
     });
 
     test('AP2 a picked colour and icon win over the preset\'s', () {
       final n = createItem(
-        _ctx(),
+        ctx(),
         name: 'Water',
-        schedule: _daily(),
+        schedule: daily(),
         presetId: 'water',
         colour: 'coral',
         icon: 'heart',
@@ -91,9 +78,9 @@ void main() {
       'AP2 with no preset the colour is the least used among active items',
       () {
         final n = createItem(
-          _ctx(),
+          ctx(),
           name: 'Practise guitar',
-          schedule: _daily(),
+          schedule: daily(),
           coloursInUse: ['rose', 'blue', 'amber', 'rose'],
         ).require;
         expect(n.item.colour, 'violet');
@@ -123,16 +110,8 @@ void main() {
     });
 
     test('AP2 an item saved before colours gets a steady one', () {
-      final a = Item.fromRow({
-        ..._item().toRow(),
-        'colour': null,
-        'icon': null,
-      });
-      final b = Item.fromRow({
-        ..._item().toRow(),
-        'colour': null,
-        'icon': null,
-      });
+      final a = _oldRow(_item());
+      final b = _oldRow(_item());
       expect(a.colour, b.colour);
       expect(isKnownColour(a.colour), isTrue);
       expect(a.colour, colourForOldItem('item-1'));
@@ -140,11 +119,7 @@ void main() {
 
     test('AP2 an old preset item gets the preset\'s look', () {
       final gym = presets.firstWhere((p) => p.id == 'gym');
-      final it = Item.fromRow({
-        ..._item(presetId: 'gym').toRow(),
-        'colour': null,
-        'icon': null,
-      });
+      final it = _oldRow(_item(presetId: 'gym'));
       expect(it.colour, gym.colour);
       expect(it.icon, gym.icon);
     });

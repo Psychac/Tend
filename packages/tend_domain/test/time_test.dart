@@ -1,65 +1,58 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-/// Kolkata at +05:30, and a test zone that springs forward at 01:00 UTC on
-/// 29 Mar 2026 (local 02:00 becomes 03:00).
-class FakeZones implements ZoneResolver {
-  @override
-  Duration offsetAt(String zone, DateTime instant) => switch (zone) {
-    'Asia/Kolkata' => const Duration(hours: 5, minutes: 30),
-    'Europe/Test' =>
-      instant.isBefore(DateTime.utc(2026, 3, 29, 1))
-          ? const Duration(hours: 1)
-          : const Duration(hours: 2),
-    _ => Duration.zero,
-  };
-}
-
-final zones = FakeZones();
-
-DateTime next(DateTime at, String zone, {int dayStartHour = 0}) =>
-    nextDayStart(at, zone, zones, UserSettings(dayStartHour: dayStartHour));
+import 'support/fixtures.dart';
 
 void main() {
   group('the next day start (T1, TX10)', () {
-    test('T1 midnight in UTC', () {
-      expect(
-        next(DateTime.utc(2026, 11, 17, 9), 'UTC'),
+    // (name, now, zone, day start hour, expected next day start)
+    final cases = [
+      (
+        'T1 midnight in UTC',
+        DateTime.utc(2026, 11, 17, 9),
+        'UTC',
+        0,
         DateTime.utc(2026, 11, 18),
-      );
-    });
-
-    test('T1 exactly at the turn, the next one is a day later', () {
-      expect(
-        next(DateTime.utc(2026, 11, 18), 'UTC'),
+      ),
+      (
+        'T1 exactly at the turn, the next one is a day later',
+        DateTime.utc(2026, 11, 18),
+        'UTC',
+        0,
         DateTime.utc(2026, 11, 19),
-      );
-    });
-
-    test('T1 the zone offset and the day start hour both count', () {
-      // 01:30 on 18 Nov in Kolkata, before a 04:00 day start: still the
-      // 17th, which ends at 04:00 local, 22:30 UTC.
-      expect(
-        next(DateTime.utc(2026, 11, 17, 20), 'Asia/Kolkata', dayStartHour: 4),
+      ),
+      // 01:30 on 18 Nov in Kolkata, before a 04:00 day start: still the 17th,
+      // which ends at 04:00 local, 22:30 UTC.
+      (
+        'T1 the zone offset and the day start hour both count',
+        DateTime.utc(2026, 11, 17, 20),
+        'Asia/Kolkata',
+        4,
         DateTime.utc(2026, 11, 17, 22, 30),
-      );
-    });
-
-    test('T1 the night clocks go forward, midnight still turns the day', () {
-      expect(
-        next(DateTime.utc(2026, 3, 28, 12), 'Europe/Test'),
+      ),
+      (
+        'T1 the night clocks go forward, midnight still turns the day',
+        DateTime.utc(2026, 3, 28, 12),
+        'Europe/Test',
+        0,
         DateTime.utc(2026, 3, 28, 23),
-      );
-    });
-
-    test('T1 when the start hour is skipped, the day turns at the jump', () {
+      ),
       // Day start 02:00 local, which does not exist on 29 Mar: the day turns
       // when the clock jumps to 03:00, at 01:00 UTC.
-      expect(
-        next(DateTime.utc(2026, 3, 28, 12), 'Europe/Test', dayStartHour: 2),
+      (
+        'T1 when the start hour is skipped, the day turns at the jump',
+        DateTime.utc(2026, 3, 28, 12),
+        'Europe/Test',
+        2,
         DateTime.utc(2026, 3, 29, 1),
-      );
-    });
+      ),
+    ];
+    for (final (name, at, zone, hour, want) in cases) {
+      test(name, () {
+        final s = UserSettings(dayStartHour: hour);
+        expect(nextDayStart(at, zone, zones, s), want);
+      });
+    }
 
     test('T1 it is always the first instant of the next tracking date', () {
       for (final zone in ['UTC', 'Asia/Kolkata', 'Europe/Test']) {
@@ -72,6 +65,7 @@ void main() {
           ) {
             final today = occurredOnFor(at, zone, zones, s);
             final turn = nextDayStart(at, zone, zones, s);
+            final justBefore = turn.subtract(const Duration(minutes: 1));
             final why = '$zone $hour $at';
             expect(turn.isAfter(at), isTrue, reason: why);
             expect(
@@ -80,12 +74,7 @@ void main() {
               reason: why,
             );
             expect(
-              occurredOnFor(
-                turn.subtract(const Duration(minutes: 1)),
-                zone,
-                zones,
-                s,
-              ),
+              occurredOnFor(justBefore, zone, zones, s),
               today,
               reason: why,
             );

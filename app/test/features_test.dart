@@ -3,31 +3,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/data/store.dart';
-import 'package:tend/main.dart';
 import 'package:tend/platform/files.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-/// Tuesday 17 Nov 2026, 09:00 UTC.
-final _t0 = DateTime.utc(2026, 11, 17, 9);
-
-LocalDate d(String iso) => LocalDate.parse(iso);
-
-Preset preset(String id) => presets.firstWhere((p) => p.id == id);
-
-Future<TendController> make({
-  DateTime Function()? clock,
-  TendStore? store,
-}) async {
-  final c = TendController(
-    store: store ?? MemoryStore(),
-    timezone: 'UTC',
-    clock: clock ?? () => _t0,
-  );
-  await c.load();
-  return c;
-}
+import 'support/fixtures.dart' as fx show pumpApp;
+import 'support/fixtures.dart' hide pumpApp;
 
 /// Stands in for the file plugin: records saves and hands back [toPick].
 class FakeFiles implements TendFiles {
@@ -58,15 +40,8 @@ Future<TendController> pumpApp(
   DateTime Function()? clock,
   MemoryStore? store,
   TendFiles? files,
-}) async {
-  tester.view.physicalSize = const Size(800, 1600);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final c = await make(clock: clock, store: store);
-  await tester.pumpWidget(TendApp(controller: c, files: files ?? FakeFiles()));
-  await tester.pumpAndSettle();
-  return c;
-}
+}) =>
+    fx.pumpApp(tester, clock: clock, store: store, files: files ?? FakeFiles());
 
 Future<void> openYou(WidgetTester tester) async {
   await tester.tap(find.text('You').last);
@@ -76,14 +51,13 @@ Future<void> openYou(WidgetTester tester) async {
 Future<void> openDetail(WidgetTester tester, Item item) async {
   await tester.tap(find.text('Everything').last);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(ValueKey('every-${item.id}')));
-  await tester.pumpAndSettle();
+  await tapKey(tester, 'every-${item.id}');
 }
 
 void main() {
   group('logging for an earlier day', () {
     test('a missed day becomes done and today is untouched', () async {
-      var now = _t0;
+      var now = t0;
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('walk'));
       now = DateTime.utc(2026, 11, 18, 9); // the next day
@@ -102,7 +76,7 @@ void main() {
     });
 
     test('it can be undone', () async {
-      var now = _t0;
+      var now = t0;
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('walk'));
       now = DateTime.utc(2026, 11, 18, 9);
@@ -112,7 +86,7 @@ void main() {
     });
 
     test('a counted item logs the amount for that day', () async {
-      var now = _t0;
+      var now = t0;
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('water'));
       now = DateTime.utc(2026, 11, 18, 9);
@@ -166,7 +140,7 @@ void main() {
     });
 
     test('a chore done late is recorded against its own period', () async {
-      var now = _t0;
+      var now = t0;
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('plants')); // every 3 days
       now = DateTime.utc(2026, 11, 30, 9);
@@ -184,7 +158,7 @@ void main() {
     test(
       'an item is paused through the end date and then comes back',
       () async {
-        var now = _t0;
+        var now = t0;
         final c = await make(clock: () => now);
         final item = await c.addFromPreset(preset('walk'));
         await c.pause(item, until: d('2026-11-19'));
@@ -201,14 +175,14 @@ void main() {
     );
 
     test('L4 open and dated pauses both resume, through yesterday', () async {
-      var now = _t0.subtract(const Duration(days: 3));
+      var now = t0.subtract(const Duration(days: 3));
       final c = await make(clock: () => now);
       final a = await c.addFromPreset(preset('walk'));
       final b = await c.addFromPreset(preset('read'));
       await c.pause(a);
       await c.pause(b, until: d('2026-11-30'));
       expect(c.coveringPause(a)!.to, isNull);
-      now = _t0;
+      now = t0;
       await c.resume(a);
       await c.resume(b);
       final byItem = {for (final p in c.pauses) p.itemId: p};
@@ -216,7 +190,7 @@ void main() {
       expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
       expect(c.pausedItems, isEmpty);
       // Resuming again does not move an end later.
-      now = _t0.add(const Duration(days: 2));
+      now = t0.add(const Duration(days: 2));
       await c.resume(b);
       expect(c.pauses.firstWhere((p) => p.itemId == b.id).to, d('2026-11-16'));
     });
@@ -345,14 +319,14 @@ void main() {
     test(
       'L4 a pause ended sooner elsewhere ends sooner here on import',
       () async {
-        var now = _t0.subtract(const Duration(days: 3));
+        var now = t0.subtract(const Duration(days: 3));
         final a = await make(clock: () => now);
         final item = await a.addFromPreset(preset('walk'));
         await a.pause(item, until: d('2026-11-30'));
         final b = await make(clock: () => now);
         await b.importText(a.exportJson());
 
-        now = _t0;
+        now = t0;
         await b.resume(b.items.single);
         final r = await a.importText(b.exportJson());
         expect(r.pausesEnded, 1);
@@ -376,20 +350,16 @@ void main() {
     testWidgets('Settings: week start and day start are saved', (tester) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('settings')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'settings');
       expect(find.text('Week starts on'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('week-7')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'week-7');
       expect(c.settings.weekStart, DateTime.sunday);
 
-      await tester.tap(find.byKey(const ValueKey('daystart-4')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'daystart-4');
       expect(c.settings.dayStartHour, 4);
 
-      await tester.tap(find.byKey(const ValueKey('lead-3')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'lead-3');
       expect(c.settings.oneOffLeadDays, 3);
     });
 
@@ -398,8 +368,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('settings')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'settings');
 
       Future<void> tap(String key) async {
         final chip = find.byKey(ValueKey(key));
@@ -427,8 +396,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('settings')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'settings');
       final toggle = find.byKey(const ValueKey('clock24-switch'));
       await tester.scrollUntilVisible(toggle, 200);
       expect(find.text('Times show as 8:30 pm.'), findsOneWidget);
@@ -443,8 +411,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('settings')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'settings');
       final toggle = find.byKey(const ValueKey('reminders-switch'));
       await tester.scrollUntilVisible(toggle, 200);
       expect(find.textContaining('Each thing sets its own'), findsOneWidget);
@@ -481,12 +448,10 @@ void main() {
 
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('import')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import');
       await tester.enterText(find.byKey(const ValueKey('import-field')), text);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-go')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import-go');
       expect(find.text('New things'), findsOneWidget);
       expect(find.text('Times done'), findsOneWidget);
       expect(find.text('1'), findsNWidgets(2));
@@ -499,12 +464,10 @@ void main() {
       // Again: nothing new.
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import');
       await tester.enterText(find.byKey(const ValueKey('import-field')), text);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-go')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import-go');
       expect(find.textContaining('Nothing new'), findsOneWidget);
     });
 
@@ -513,8 +476,7 @@ void main() {
       final c = await pumpApp(tester, files: files);
       await c.addFromPreset(preset('gym'));
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('export')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'export');
       expect(files.saved.keys.single, 'tend-backup-2026-11-17.json');
       expect(find.text('Saved tend-backup-2026-11-17.json'), findsOneWidget);
 
@@ -529,15 +491,13 @@ void main() {
       final files = FakeFiles()..cancel = true;
       await pumpApp(tester, files: files);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('export')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'export');
       expect(find.byType(SnackBar), findsNothing);
 
       files
         ..cancel = false
         ..failWith = Exception('no');
-      await tester.tap(find.byKey(const ValueKey('export')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'export');
       expect(find.textContaining('Couldn’t save the file'), findsOneWidget);
     });
 
@@ -548,17 +508,14 @@ void main() {
 
       final c = await pumpApp(tester, files: files);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('import')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-file')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import');
+      await tapKey(tester, 'import-file');
       expect(find.text('New things'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
       expect(c.items.single.name, 'Go to the gym');
 
       // See Today goes back to the Today tab.
-      await tester.tap(find.byKey(const ValueKey('see-today')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'see-today');
       expect(find.byKey(const ValueKey('this-week')), findsNothing);
       expect(find.text('Go to the gym'), findsOneWidget);
     });
@@ -569,19 +526,15 @@ void main() {
       final files = FakeFiles()..failWith = const FormatException('bad utf8');
       final c = await pumpApp(tester, files: files);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('import')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-file')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import');
+      await tapKey(tester, 'import-file');
       expect(find.textContaining('could not be read'), findsOneWidget);
 
       files
         ..failWith = null
         ..toPick = '{"hello": 1}';
-      await tester.tap(find.byKey(const ValueKey('import-retry')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-file')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import-retry');
+      await tapKey(tester, 'import-file');
       expect(find.byKey(const ValueKey('import-result')), findsOneWidget);
       expect(c.items, isEmpty);
     });
@@ -591,21 +544,19 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tester.tap(find.byKey(const ValueKey('import')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import');
       await tester.enterText(
         find.byKey(const ValueKey('import-field')),
         'not json',
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-go')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'import-go');
       expect(find.textContaining('not a Tend export'), findsOneWidget);
       expect(c.items, isEmpty);
     });
 
     testWidgets('detail: log it for another day', (tester) async {
-      var now = _t0;
+      var now = t0;
       final c = await pumpApp(tester, clock: () => now);
       final item = await c.addFromPreset(preset('walk'));
       now = DateTime.utc(2026, 11, 18, 9);
@@ -613,16 +564,12 @@ void main() {
       await tester.pumpAndSettle();
 
       await openDetail(tester, item);
-      await tester.tap(find.byKey(const ValueKey('item-menu')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu-earlier')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-earlier');
       expect(find.text('Pick a day'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('log-day-2026-11-17')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'log-day-2026-11-17');
       expect(find.textContaining('It counts for yesterday'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('log-save')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'log-save');
       expect(c.entries.single.occurredOn, d('2026-11-17'));
       expect(find.textContaining('Logged Walk for yesterday'), findsOneWidget);
 
@@ -640,8 +587,7 @@ void main() {
       await tester.longPress(find.text('Walk'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('action-earlier')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('action-edit')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'action-edit');
       expect(find.text('Edit'), findsWidgets);
       expect(find.byKey(const ValueKey('name-field')), findsOneWidget);
     });
@@ -655,18 +601,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await openDetail(tester, item);
-      await tester.tap(find.byKey(const ValueKey('item-menu')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu-pause')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pause-until')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pause-pick')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-pause');
+      await tapKey(tester, 'pause-until');
+      await tapKey(tester, 'pause-pick');
       await tester.tap(find.text('OK')); // a week from today
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pause-confirm')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'pause-confirm');
       expect(find.textContaining('Paused until'), findsWidgets);
       expect(find.text('Resume'), findsOneWidget); // can end early (L4)
       expect(c.coveringPause(item)!.to, d('2026-11-24'));
@@ -685,8 +626,7 @@ void main() {
       await c.pause(item, until: d('2026-11-24'));
       await tester.pumpAndSettle();
       await openDetail(tester, item);
-      await tester.tap(find.byKey(const ValueKey('resume')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'resume');
       expect(c.isPaused(item), isFalse);
       // Started today and ended today: it covers no days at all.
       expect(c.pauses.single.covers(d('2026-11-17')), isFalse);
@@ -697,17 +637,12 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       await tester.pumpAndSettle();
       await openDetail(tester, item);
-      await tester.tap(find.byKey(const ValueKey('item-menu')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu-pause')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pause-open')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pause-confirm')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-pause');
+      await tapKey(tester, 'pause-open');
+      await tapKey(tester, 'pause-confirm');
       expect(c.isPaused(item), isTrue);
-      await tester.tap(find.byKey(const ValueKey('resume')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'resume');
       expect(c.isPaused(item), isFalse);
     });
 

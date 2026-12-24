@@ -6,6 +6,8 @@ import 'package:tend/data/sqlite_store.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend_data/tend_data.dart';
 
+import 'support/fixtures.dart' show make;
+
 /// Upgrading a phone from 0.1.0 (tech spec TX87): the app opens its
 /// database where v0.1's `tend.db` lies, a real v0.1.0 file written by
 /// v0.1.0's own code (`tool/v01_fixture/make.sh`).
@@ -34,11 +36,8 @@ void main() {
     return s;
   }
 
-  Future<TendController> controllerOver(SqliteStore s) async {
-    final c = TendController(store: s, timezone: 'UTC', clock: () => t0);
-    await c.load();
-    return c;
-  }
+  Future<TendController> controllerOver(SqliteStore s) =>
+      make(store: s, clock: () => t0);
 
   test('TX87 an upgraded phone keeps its things and retires tend.db', () async {
     File(fixture).copySync(old());

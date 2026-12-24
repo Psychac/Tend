@@ -1,11 +1,12 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
+import 'support/fixtures.dart' show d, count, ver;
+
 /// Together (domain spec 12.3) and what others did lately, over the rows a
 /// phone receives (tech spec 9.4).
 
 final t0 = DateTime.utc(2026, 12, 1, 8);
-LocalDate d(String iso) => LocalDate.parse(iso);
 
 Item gym(String id, String by) => Item(
   id: id,
@@ -103,17 +104,21 @@ Cheer cheer(String id, String from, String to, String at) => Cheer(
   sentAt: DateTime.parse(at),
 );
 
-TogetherView view(
+/// My gym item [id], as Together with [social], or null if it is not.
+TogetherView? together(
   SocialData social, {
+  String id = 'i1',
   List<Entry> mine = const [],
-  String today = '2026-12-10',
 }) => togetherView(
   me: 'u1',
-  item: gym('i1', 'u1'),
+  item: gym(id, 'u1'),
   entries: mine,
   social: social,
-  today: d(today),
-)!;
+  today: d('2026-12-10'),
+);
+
+TogetherView view(SocialData social, {List<Entry> mine = const []}) =>
+    together(social, mine: mine)!;
 
 void main() {
   group('Together (12.3)', () {
@@ -127,16 +132,7 @@ void main() {
     });
 
     test('SO7 an item in no pairing is not a Together item', () {
-      expect(
-        togetherView(
-          me: 'u1',
-          item: gym('i9', 'u1'),
-          entries: const [],
-          social: pair(),
-          today: d('2026-12-10'),
-        ),
-        isNull,
-      );
+      expect(together(pair(), id: 'i9'), isNull);
     });
 
     test('SO8 the goal counts both people\'s sessions this month', () {
@@ -230,16 +226,7 @@ void main() {
             ),
         ],
       );
-      expect(
-        togetherView(
-          me: 'u1',
-          item: gym('i1', 'u1'),
-          entries: const [],
-          social: ended,
-          today: d('2026-12-10'),
-        ),
-        isNull,
-      );
+      expect(together(ended), isNull);
     });
 
     test('PV2 only the partner\'s entries on their copy count for them', () {
@@ -257,20 +244,10 @@ void main() {
   });
 
   group('the suggested goal (UX 3.9)', () {
-    ItemVersion v(ScheduleRule rule, [Track? track]) => ItemVersion(
-      id: 'v',
-      itemId: 'i',
-      effectiveFrom: d('2026-12-01'),
+    ItemVersion v(ScheduleRule rule, [Track? track]) => ver(
+      Schedule(rule),
+      from: '2026-12-01',
       tracks: [track ?? Track.check()],
-      schedule: Schedule(rule),
-      createdAt: t0,
-      createdBy: 'u1',
-    );
-    Track count(num n) => Track(
-      id: 'main',
-      measurement: const Measurement(MeasureType.count),
-      inputMethod: InputMethod.increment,
-      target: Target(Comparator.atLeast, n),
     );
 
     test('SO8 from how often the person does it, for two', () {

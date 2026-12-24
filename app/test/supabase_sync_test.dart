@@ -69,6 +69,15 @@ http.Response _json(Object? body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json'},
 );
 
+/// A session store holding a session that runs out [left] from now.
+MemorySessionStore _keptFor(Duration left) =>
+    MemorySessionStore()
+      ..value = jsonEncode(_session(DateTime.now().add(left)));
+
+final _throwsTransient = throwsA(
+  isA<SyncError>().having((e) => e.kind, 'kind', SyncErrorKind.transient),
+);
+
 void main() {
   late FakeApi api;
   late SupabaseClient client;
@@ -161,13 +170,7 @@ void main() {
           http.Response('upstream timed out', 504);
       await expectLater(
         SupabaseSyncServer(client).pull(null),
-        throwsA(
-          isA<SyncError>().having(
-            (e) => e.kind,
-            'kind',
-            SyncErrorKind.transient,
-          ),
-        ),
+        _throwsTransient,
       );
     });
 
@@ -175,16 +178,7 @@ void main() {
       final server = SupabaseSyncServer.withRpc(
         (_, _) async => throw const SocketException('unreachable'),
       );
-      await expectLater(
-        server.push(const []),
-        throwsA(
-          isA<SyncError>().having(
-            (e) => e.kind,
-            'kind',
-            SyncErrorKind.transient,
-          ),
-        ),
-      );
+      await expectLater(server.push(const []), _throwsTransient);
     });
 
     test('TX85 which codes are refused for good', () {
@@ -285,20 +279,14 @@ void main() {
     });
 
     test('ready: a fresh session is used as kept, with no refresh', () async {
-      final sessions = MemorySessionStore()
-        ..value = jsonEncode(
-          _session(DateTime.now().add(const Duration(hours: 1))),
-        );
+      final sessions = _keptFor(const Duration(hours: 1));
       await Account(client, sessions).ready();
       expect(api.requests, isEmpty);
       expect(client.auth.currentUser?.id, _uid);
     });
 
     test('ready: a session about to run out is refreshed and kept', () async {
-      final sessions = MemorySessionStore()
-        ..value = jsonEncode(
-          _session(DateTime.now().add(const Duration(minutes: 2))),
-        );
+      final sessions = _keptFor(const Duration(minutes: 2));
       api.routes['POST /auth/v1/token'] = (_) => _json(
         _session(DateTime.now().add(const Duration(hours: 1)), refresh: 'r2'),
       );
@@ -325,24 +313,12 @@ void main() {
         ),
         authOptions: const AuthClientOptions(autoRefreshToken: false),
       );
-      await expectLater(
-        Account(offline, sessions).ready(),
-        throwsA(
-          isA<SyncError>().having(
-            (e) => e.kind,
-            'kind',
-            SyncErrorKind.transient,
-          ),
-        ),
-      );
+      await expectLater(Account(offline, sessions).ready(), _throwsTransient);
       expect(sessions.value, kept);
     });
 
     test('ready: a session ended elsewhere is forgotten', () async {
-      final sessions = MemorySessionStore()
-        ..value = jsonEncode(
-          _session(DateTime.now().subtract(const Duration(minutes: 1))),
-        );
+      final sessions = _keptFor(-const Duration(minutes: 1));
       api.routes['POST /auth/v1/token'] = (_) => _json({
         'code': 'refresh_token_not_found',
         'msg': 'Invalid Refresh Token: Refresh Token Not Found',
@@ -365,10 +341,7 @@ void main() {
     });
 
     test('TX86 signing out forgets the session', () async {
-      final sessions = MemorySessionStore()
-        ..value = jsonEncode(
-          _session(DateTime.now().add(const Duration(hours: 1))),
-        );
+      final sessions = _keptFor(const Duration(hours: 1));
       final account = Account(client, sessions);
       await account.ready();
       api.routes['POST /auth/v1/logout'] = (_) => http.Response('', 204);

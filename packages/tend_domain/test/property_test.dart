@@ -8,64 +8,39 @@ import 'dart:math';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
-final t0 = DateTime.utc(2026, 11, 1);
+import 'support/fixtures.dart';
+
 final from = d('2026-11-01');
 final to = d('2026-11-21');
 final today = d('2026-11-22');
 
-ItemVersion ver(Schedule s, {List<Track>? tracks, Policy? policy}) =>
-    ItemVersion(
-      id: 'v1',
-      itemId: 'i1',
-      effectiveFrom: from,
-      tracks: tracks ?? [Track.check()],
-      schedule: s,
-      policy: policy ?? const Policy(),
-      createdAt: t0,
-      createdBy: 'me',
-    );
-
-Track counted(num n, {Comparator c = Comparator.atLeast}) => Track(
-  id: 'main',
-  measurement: const Measurement(MeasureType.count, step: 1),
-  target: Target(c, n),
-  inputMethod: InputMethod.increment,
-);
+Track counted(num n, {Comparator c = Comparator.atLeast}) =>
+    count(n, c: c, step: 1, agg: Aggregation.sum);
 
 /// The kinds of item the properties run over.
 final kinds = <String, Item>{
-  'daily check': _item(ver(Schedule(Every(1, EveryUnit.day, from)))),
-  'weekly quota': _item(
+  'daily check': item([ver(Schedule(Every(1, EveryUnit.day, from)))]),
+  'weekly quota': item([
     ver(const Schedule(PeriodQuota(QuotaPeriod.week)), tracks: [counted(3)]),
-  ),
-  'weekdays, overdue': _item(
+  ]),
+  'weekdays, overdue': item([
     ver(
       const Schedule(Weekdays({1, 3, 5})),
       policy: const Policy(onMiss: OnMiss.overdue),
     ),
-  ),
-  'limit 2': _item(
+  ]),
+  'limit 2': item([
     ver(
       Schedule(Every(1, EveryUnit.day, from)),
       tracks: [counted(2, c: Comparator.atMost)],
       policy: const Policy(behaviour: Behaviour.avoidLimit),
     ),
-  ),
-  'chore every 5 days': _item(
+  ]),
+  'chore every 5 days': item([
     ver(const Schedule(AfterCompletion(5, EveryUnit.day))),
-  ),
-  'one-off': _item(ver(Schedule(OneTime(d('2026-11-10'))))),
+  ]),
+  'one-off': item([ver(Schedule(OneTime(d('2026-11-10'))))]),
 };
-
-Item _item(ItemVersion v) => Item(
-  id: 'i1',
-  name: 'Thing',
-  timezone: 'UTC',
-  createdBy: 'me',
-  createdAt: t0,
-  versions: [v],
-);
 
 /// A random history of [n] entries. Every entry has its own recordedAt
 /// second; voids name an earlier entry that is not itself a void.
@@ -150,6 +125,20 @@ Entry relogged(Entry e, int second) => Entry.fromRow({
   'recorded_at': formatInstant(t0.add(Duration(seconds: second))),
 });
 
+/// [es], then a void of [e], then [e] logged again.
+List<Entry> voidedAndRelogged(List<Entry> es, Entry e) {
+  final next = 10 * es.length + 1;
+  final undo = Entry.fromRow({
+    ...relogged(e, next).toRow(),
+    'id': 'undo',
+    'idempotency_key': 'undo',
+    'op': 'void',
+    'amount': null,
+    'voids': e.id,
+  });
+  return [...es, undo, relogged(e, next + 1)];
+}
+
 const runsPerKind = 40;
 
 void main() {
@@ -177,18 +166,11 @@ void main() {
             final es = history(rnd, 4 + rnd.nextInt(20));
             final last = es.lastWhere((e) => e.op != EntryOp.void_);
             if (last.id != es.last.id) continue; // keep it last in fold order
-            final want = fingerprint(evaluate(it, es));
-            final next = 10 * es.length + 1;
-            final undo = Entry.fromRow({
-              ...relogged(last, next).toRow(),
-              'id': 'undo',
-              'idempotency_key': 'undo',
-              'op': 'void',
-              'amount': null,
-              'voids': last.id,
-            });
-            final back = [...es, undo, relogged(last, next + 1)];
-            expect(fingerprint(evaluate(it, back)), want, reason: 'run $run');
+            expect(
+              fingerprint(evaluate(it, voidedAndRelogged(es, last))),
+              fingerprint(evaluate(it, es)),
+              reason: 'run $run',
+            );
           }
         },
       );
@@ -215,18 +197,11 @@ void main() {
           ];
           if (live.isEmpty) continue;
           final pick = live[rnd.nextInt(live.length)];
-          final want = fingerprint(evaluate(it, es));
-          final next = 10 * es.length + 1;
-          final undo = Entry.fromRow({
-            ...relogged(pick, next).toRow(),
-            'id': 'undo',
-            'idempotency_key': 'undo',
-            'op': 'void',
-            'amount': null,
-            'voids': pick.id,
-          });
-          final back = [...es, undo, relogged(pick, next + 1)];
-          expect(fingerprint(evaluate(it, back)), want, reason: 'run $run');
+          expect(
+            fingerprint(evaluate(it, voidedAndRelogged(es, pick))),
+            fingerprint(evaluate(it, es)),
+            reason: 'run $run',
+          );
           checked++;
         }
         expect(checked, greaterThan(runsPerKind ~/ 2));

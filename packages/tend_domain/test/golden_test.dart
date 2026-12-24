@@ -8,104 +8,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
-final t0 = DateTime.utc(2026, 1, 1);
-
-// Monday 16 Nov 2026 is the reference week throughout.
-const mon = '2026-11-16';
-const tue = '2026-11-17';
-const wed = '2026-11-18';
-
-class Zones implements ZoneResolver {
-  @override
-  Duration offsetAt(String zone, DateTime instant) => switch (zone) {
-    'Asia/Kolkata' => const Duration(hours: 5, minutes: 30),
-    'America/New_York' => const Duration(hours: -5),
-    _ => Duration.zero,
-  };
-}
-
-ItemVersion ver(
-  Schedule schedule, {
-  String from = '2026-11-01',
-  List<Track>? tracks,
-  Policy policy = const Policy(),
-  String id = 'v1',
-  DateTime? createdAt,
-}) => ItemVersion(
-  id: id,
-  itemId: 'i1',
-  effectiveFrom: d(from),
-  tracks: tracks ?? [Track.check()],
-  schedule: schedule,
-  policy: policy,
-  createdAt: createdAt ?? t0,
-  createdBy: 'me',
-);
-
-Item item(
-  List<ItemVersion> versions, {
-  String zone = 'UTC',
-  ItemMode mode = ItemMode.justMe,
-  List<ItemEvent> events = const [],
-}) => Item(
-  id: 'i1',
-  name: 'Thing',
-  timezone: zone,
-  mode: mode,
-  createdBy: 'me',
-  createdAt: t0,
-  versions: versions,
-  events: events,
-);
-
-int _n = 0;
-Entry en(
-  EntryOp op, {
-  String on = mon,
-  num? amount,
-  String? slot,
-  String? trackId,
-  String? forPeriod,
-  String? voids,
-  String? id,
-  String user = 'me',
-  String device = 'phone',
-  String tz = 'UTC',
-  int? sec,
-  EntrySource source = EntrySource.manual,
-  String? key,
-  DateTime? at,
-}) {
-  final n = ++_n;
-  return Entry(
-    id: id ?? 'e$n',
-    userId: user,
-    deviceId: device,
-    itemId: 'i1',
-    trackId: trackId,
-    op: op,
-    amount: amount,
-    slot: slot,
-    forPeriod: forPeriod == null ? null : d(forPeriod),
-    voids: voids,
-    occurredOn: d(on),
-    occurredAt: at,
-    recordedAt: DateTime.utc(2026, 11, 1).add(Duration(seconds: sec ?? n)),
-    tz: tz,
-    source: source,
-    idempotencyKey: key ?? 'k$n',
-  );
-}
-
-Entry add(num amount, {String on = mon, String? slot, EntrySource? source}) =>
-    en(
-      EntryOp.add,
-      amount: amount,
-      on: on,
-      slot: slot,
-      source: source ?? EntrySource.increment,
-    );
+import 'support/fixtures.dart';
 
 List<EvaluatedPeriod> run(
   Item it,
@@ -152,40 +55,26 @@ List<ValidationIssue> check(
   archived: archived,
 );
 
-Set<String> rules(List<ValidationIssue> issues) => {
-  for (final i in issues) i.rule,
-};
-
-int _id = 0;
-WriteContext ctx(String isoNow) => WriteContext(
-  userId: 'me',
-  deviceId: 'phone',
-  deviceZone: 'UTC',
-  clock: FixedClock(DateTime.parse(isoNow)),
-  zones: Zones(),
-  newId: () => 'id${++_id}',
-);
-
-Schedule daily([String anchor = '2026-11-01']) =>
-    Schedule(Every(1, EveryUnit.day, d(anchor)));
-const weekly = Schedule(PeriodQuota(QuotaPeriod.week));
-
-Track count(
-  num target, {
-  Comparator c = Comparator.atLeast,
-  Aggregation agg = Aggregation.sum,
-  MeasureType type = MeasureType.count,
-  String? unit,
-  InputMethod input = InputMethod.increment,
-}) => Track(
-  id: 'main',
-  measurement: Measurement(type, unit: unit, step: 1),
-  target: Target(c, target, aggregation: agg),
-  inputMethod: input,
-);
-
 void main() {
   group('Q4 worked examples (domain spec 16)', () {
+    // Not built yet (see the header).
+    for (final (name, reason) in const [
+      (
+        'Q4 car service, 10,000 km or 12 months',
+        'Usage and any-of schedules reach the UI at v2 (domain 3.3)',
+      ),
+      (
+        'Q4 morning routine',
+        'Routines are not scheduled (delivery plan section 3)',
+      ),
+      (
+        'Q4 half-marathon by March',
+        'Goals are not scheduled (delivery plan section 3)',
+      ),
+    ]) {
+      test(name, () {}, skip: reason);
+    }
+
     test('Q4 reading Mon/Wed/Fri, 30 min: 20 and 15 by timer complete Monday; '
         'Tuesday is unscheduled', () {
       final v = ver(
@@ -380,12 +269,6 @@ void main() {
       );
     });
 
-    test(
-      'Q4 car service, 10,000 km or 12 months',
-      () {},
-      skip: 'Usage and any-of schedules reach the UI at v2 (domain 3.3)',
-    );
-
     test('Q4 monthly expense report: a missed month is one overdue row; '
         'completing it never touches a streak', () {
       final v = ver(
@@ -405,12 +288,6 @@ void main() {
       expect(done.streak.best, 0);
     });
 
-    test(
-      'Q4 morning routine',
-      () {},
-      skip: 'Routines are not scheduled (delivery plan section 3)',
-    );
-
     test('Q4 mood: periods are tracked; the latest rating each day is shown; '
         'private by default', () {
       const mood = Track(
@@ -427,7 +304,7 @@ void main() {
       final r = at(run(item([v]), es, today: mon, from: mon), mon);
       expect(r.state, PeriodState.tracked);
       // Private even on a shared item (PV1).
-      final c = ctx('2026-11-16T12:00:00Z');
+      final c = ctx(at: DateTime.utc(2026, 11, 16, 12));
       final n = createItem(
         c,
         name: 'Mood',
@@ -449,17 +326,29 @@ void main() {
       ).require;
       expect(e.visibility, EntryVisibility.private);
     });
-
-    test(
-      'Q4 half-marathon by March',
-      () {},
-      skip: 'Goals are not scheduled (delivery plan section 3)',
-    );
   });
 
   group('Q4 edge cases (domain spec 15)', () {
+    // Not built yet (see the header).
+    for (final (name, reason) in const [
+      (
+        'Q4 a dependency or routine-order cycle is rejected',
+        'Dependencies and routines are off or not scheduled (SP1)',
+      ),
+      (
+        'Q4 a linked item archived or purged detaches the step',
+        'R6; routines are not scheduled (delivery plan section 3)',
+      ),
+      (
+        'Q4 a local user creating an account rewrites the user id once (E11)',
+        'Accounts arrive in v0.2',
+      ),
+    ]) {
+      test(name, () {}, skip: reason);
+    }
+
     test('Q4 a target edited mid-week applies from next week', () {
-      final c = ctx('2026-11-18T12:00:00Z'); // a Wednesday
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12)); // a Wednesday
       final n = createItem(
         c,
         name: 'Gym',
@@ -478,13 +367,7 @@ void main() {
     test('Q4 daily to weekly: old periods keep the old schedule, and the '
         'streak runs across the change', () {
       final v1 = ver(daily());
-      final v2 = ver(
-        weekly,
-        from: '2026-11-09',
-        id: 'v2',
-        tracks: [count(1)],
-        createdAt: t0.add(const Duration(days: 1)),
-      );
+      final v2 = ver(weekly, from: '2026-11-09', tracks: [count(1)]);
       final out = run(
         item([v1, v2]),
         [
@@ -511,8 +394,9 @@ void main() {
     });
 
     test('Q4 a same-day set on two devices: the later wins, both stay', () {
-      final a = en(EntryOp.set, amount: 3, device: 'a', sec: 5);
-      final b = en(EntryOp.set, amount: 5, device: 'b', sec: 5);
+      final same = t0.add(const Duration(minutes: 5));
+      final a = en(EntryOp.set, amount: 3, device: 'a', recordedAt: same);
+      final b = en(EntryOp.set, amount: 5, device: 'b', recordedAt: same);
       final log = EntryLog([b, a]);
       expect(log.all, hasLength(2));
       final v = ver(daily(), tracks: [count(8)]);
@@ -683,18 +567,6 @@ void main() {
       expect(at(out, mon).state, PeriodState.completed);
     });
 
-    test(
-      'Q4 a dependency or routine-order cycle is rejected',
-      () {},
-      skip: 'Dependencies and routines are off or not scheduled (SP1)',
-    );
-
-    test(
-      'Q4 a linked item archived or purged detaches the step',
-      () {},
-      skip: 'R6; routines are not scheduled (delivery plan section 3)',
-    );
-
     test('Q4 a limit never logged or confirmed closes unconfirmed', () {
       final v = ver(
         daily(),
@@ -708,7 +580,7 @@ void main() {
     });
 
     test('Q4 a unit change is a new track, never a conversion (V4)', () {
-      final c = ctx('2026-11-16T12:00:00Z');
+      final c = ctx(at: DateTime.utc(2026, 11, 16, 12));
       final n = createItem(
         c,
         name: 'Water',
@@ -774,12 +646,6 @@ void main() {
       final theirs = en(EntryOp.void_, voids: mine.id, user: 'friend');
       expect(rules(check(theirs, v: v, log: [mine])), contains('SY3'));
     });
-
-    test(
-      'Q4 a local user creating an account rewrites the user id once (E11)',
-      () {},
-      skip: 'Accounts arrive in v0.2',
-    );
 
     // A purge by a non-creator is refused by the store: tend_data,
     // store_test.dart, "L3 Q4 only the creator may purge a shared item".

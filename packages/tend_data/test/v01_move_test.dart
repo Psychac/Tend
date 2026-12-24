@@ -38,12 +38,15 @@ void main() {
     }
   }
 
+  TendDataStore storeOn(TendDatabase db) =>
+      TendDataStore(db, newId: newId, clock: () => t0);
+
   Future<(SqliteTendDatabase, TendDataStore)> fresh([
     String name = 'tend.sqlite',
   ]) async {
     final db = await SqliteTendDatabase.open('${dir.path}$sep$name');
     addTearDown(db.close);
-    return (db, TendDataStore(db, newId: newId, clock: () => t0));
+    return (db, storeOn(db));
   }
 
   Future<List<String>> idsOf(SqlRunner db, String table) async => [
@@ -126,7 +129,7 @@ void main() {
     final (db, store) = await fresh();
     await store.open(v01: () async => rows);
     var read = false;
-    final again = TendDataStore(db, newId: newId, clock: () => t0);
+    final again = storeOn(db);
     expect(
       await again.open(
         v01: () async {
@@ -154,7 +157,7 @@ void main() {
     final (db, store) = await fresh();
     await store.open();
     expect(await store.deviceId(), isNot(expected['deviceId']));
-    final again = TendDataStore(db, newId: newId, clock: () => t0);
+    final again = storeOn(db);
     expect(await again.open(v01: () async => rows), V01Move.moved);
     expect(await again.deviceId(), expected['deviceId']);
   });
@@ -168,7 +171,7 @@ void main() {
       "created_at, colour, icon) VALUES ('mine', 'single', 'Mine', 'UTC', "
       "'solo', 'local', '2026-12-20T00:00:00Z', 'teal', 'dot')",
     );
-    final again = TendDataStore(db, newId: newId, clock: () => t0);
+    final again = storeOn(db);
     expect(await again.open(v01: () async => rows), V01Move.notEmpty);
     expect(await idsOf(db, 'items'), ['mine']);
     expect(await idsOf(db, 'entries'), isEmpty);
@@ -195,7 +198,7 @@ void main() {
     }
     expect(await readLocalState(db, movedFromV01Key), isNull);
 
-    final again = TendDataStore(db, newId: newId, clock: () => t0);
+    final again = storeOn(db);
     expect(await again.open(v01: () async => rows), V01Move.moved);
     expect(
       await idsOf(db, 'entries'),
@@ -212,11 +215,7 @@ void main() {
       addTearDown(b.close);
       final results = await Future.wait([
         a.open(v01: () async => rows),
-        TendDataStore(
-          b,
-          newId: newId,
-          clock: () => t0,
-        ).open(v01: () async => rows),
+        storeOn(b).open(v01: () async => rows),
       ]);
       expect(results.toSet(), {V01Move.moved, V01Move.alreadyMoved});
       expect(

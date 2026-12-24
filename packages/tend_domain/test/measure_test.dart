@@ -3,11 +3,11 @@ import 'dart:math';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
+import 'support/fixtures.dart';
+
 final base = DateTime.utc(2026, 11, 19, 8, 0);
-LocalDate d(String iso) => LocalDate.parse(iso);
 
-int _n = 0;
-
+/// An entry on 19 Nov, [sec] after [base], so equal secs tie.
 Entry e({
   String? id,
   EntryOp op = EntryOp.add,
@@ -19,27 +19,18 @@ Entry e({
   String? key,
   String? voids,
   String? forPeriod,
-  String? subItemId,
-}) {
-  final n = ++_n;
-  final eid = id ?? 'e$n';
-  return Entry(
-    id: eid,
-    userId: 'u1',
-    deviceId: device,
-    itemId: 'i1',
-    trackId: trackId,
-    subItemId: subItemId,
-    op: op,
-    amount: amount,
-    occurredOn: d(on),
-    recordedAt: base.add(Duration(seconds: sec)),
-    tz: 'UTC',
-    idempotencyKey: key ?? 'k-$eid',
-    voids: voids,
-    forPeriod: forPeriod == null ? null : d(forPeriod),
-  );
-}
+}) => en(
+  op,
+  id: id,
+  amount: amount,
+  on: on,
+  device: device,
+  trackId: trackId,
+  key: key,
+  voids: voids,
+  forPeriod: forPeriod,
+  recordedAt: base.add(Duration(seconds: sec)),
+);
 
 num day(Iterable<Entry> es, String on, {String track = 't'}) =>
     dayProgress(es, d(on), trackId: track, defaultTrackId: 't');
@@ -186,7 +177,15 @@ void main() {
     });
 
     test('C1 checking a sub-item is not a whole completion', () {
-      expect(hasComplete([e(op: EntryOp.complete, subItemId: 's1')]), isFalse);
+      expect(
+        hasComplete([
+          Entry.fromRow({
+            ...e(op: EntryOp.complete).toRow(),
+            'sub_item_id': 's1',
+          }),
+        ]),
+        isFalse,
+      );
     });
 
     test('E3 a complete for another track does not count for this one', () {

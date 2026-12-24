@@ -8,6 +8,8 @@ import 'package:tend/state/reminders.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import 'support/fixtures.dart' show make;
+
 /// Tuesday 17 Nov 2026, 07:00 UTC: today's 08:00 reminder is still ahead.
 final _t0 = DateTime.utc(2026, 11, 17, 7);
 
@@ -42,11 +44,11 @@ class FakePort implements ReminderPort {
   Future<void> cancel(int id) async => scheduled.remove(id);
 }
 
-Future<(TendController, MemoryStore)> setUp() async {
+Future<(TendController, MemoryStore)> setUp([
+  DateTime Function()? clock,
+]) async {
   final store = MemoryStore();
-  final c = TendController(store: store, timezone: 'UTC', clock: () => _t0);
-  await c.load();
-  return (c, store);
+  return (await make(store: store, clock: clock ?? () => _t0), store);
 }
 
 Future<Item> addMorningItem(TendController c) async => (await c.addItem(
@@ -227,13 +229,7 @@ void main() {
       // phone. With a frozen clock the two versions would tie on time and the
       // random id would pick the winner (versionInEffect).
       var clock = _t0;
-      final store = MemoryStore();
-      final c = TendController(
-        store: store,
-        timezone: 'UTC',
-        clock: () => clock,
-      );
-      await c.load();
+      final (c, store) = await setUp(() => clock);
       final item = await addMorningItem(c);
       clock = _t0.add(const Duration(seconds: 5));
       final port = FakePort();
@@ -258,9 +254,7 @@ void main() {
     test('holds the reminder that just fired for an hour', () async {
       // 08:01: the 08:00 reminder has just fired.
       final at = DateTime.utc(2026, 11, 17, 8, 1);
-      final store = MemoryStore();
-      final c = TendController(store: store, timezone: 'UTC', clock: () => at);
-      await c.load();
+      final (c, store) = await setUp(() => at);
       final item = await addMorningItem(c);
       final payload = ReminderPayload(
         itemId: item.id,
@@ -288,13 +282,7 @@ void main() {
       'X8 holds it for the snooze length in Settings, and says so',
       () async {
         final at = DateTime.utc(2026, 11, 17, 8, 1);
-        final store = MemoryStore();
-        final c = TendController(
-          store: store,
-          timezone: 'UTC',
-          clock: () => at,
-        );
-        await c.load();
+        final (c, store) = await setUp(() => at);
         await c.saveSettings(c.settings.copyWith(snoozeMinutes: 30));
         final item = await addMorningItem(c);
         final payload = ReminderPayload(

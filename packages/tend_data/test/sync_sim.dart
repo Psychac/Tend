@@ -5,7 +5,7 @@ import 'package:tend_data/testing.dart';
 import 'package:test/test.dart';
 
 import 'sqlite_database.dart';
-import 'store_test.dart' show nid, t0;
+import 'support/fixtures.dart' show nid, t0;
 
 /// The sync simulation harness (TX62): phones with real SQLite databases and
 /// [SyncEngine]s, talking to one [FakeSyncServer] over a network that can

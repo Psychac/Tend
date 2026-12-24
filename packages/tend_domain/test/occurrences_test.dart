@@ -1,30 +1,17 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-final t0 = DateTime.utc(2026, 11, 1);
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart' hide ver;
+import 'support/fixtures.dart' as fx show ver;
 
-int _v = 0;
-
+/// Versions here start on 1 Jan 2026 unless told otherwise.
 ItemVersion ver(
   Schedule schedule, {
   String from = '2026-01-01',
   List<Track>? tracks,
   Policy policy = const Policy(),
   String? id,
-}) {
-  final n = ++_v;
-  return ItemVersion(
-    id: id ?? 'v$n',
-    itemId: 'i1',
-    effectiveFrom: d(from),
-    tracks: tracks ?? [Track.check()],
-    schedule: schedule,
-    policy: policy,
-    createdAt: t0.add(Duration(seconds: n)),
-    createdBy: 'u1',
-  );
-}
+}) => fx.ver(schedule, from: from, tracks: tracks, policy: policy, id: id);
 
 List<Occurrence> occ(
   List<ItemVersion> versions,
@@ -46,6 +33,37 @@ List<Occurrence> occ(
 List<String> starts(List<Occurrence> os) => [
   for (final o in os) o.periodStart.toIso(),
 ];
+
+/// One test per case: one version on [schedule], the period starts from
+/// [from] to [to], given [completions].
+void startsCases(
+  List<
+    (
+      String name,
+      Schedule schedule,
+      String from,
+      String to,
+      List<String> starts,
+    )
+  >
+  cases, {
+  String? versionFrom,
+  List<String> Function(String name)? completions,
+}) {
+  for (final (name, schedule, from, to, want) in cases) {
+    test(name, () {
+      final os = occ(
+        [ver(schedule, from: versionFrom ?? '2026-01-01')],
+        from,
+        to,
+        completions: [
+          for (final c in completions?.call(name) ?? const <String>[]) d(c),
+        ],
+      );
+      expect(starts(os), want);
+    });
+  }
+}
 
 OccurrenceOverride override(
   String original,
@@ -97,63 +115,43 @@ void main() {
       expect(os.single.dueOn, d('2026-11-02'));
     });
 
-    test('S1 Q5 monthly keeps the anchor day and clamps at month end', () {
-      final os = occ(
-        [ver(Schedule(Every(1, EveryUnit.month, d('2026-01-31'))))],
+    startsCases([
+      (
+        'S1 Q5 monthly keeps the anchor day and clamps at month end',
+        Schedule(Every(1, EveryUnit.month, d('2026-01-31'))),
         '2026-01-01',
         '2026-05-01',
-      );
-      expect(starts(os), [
-        '2026-01-31',
-        '2026-02-28',
-        '2026-03-31',
-        '2026-04-30',
-      ]);
-    });
-
-    test('S1 Q5 a leap year gives 29 February', () {
-      final os = occ(
-        [ver(Schedule(Every(1, EveryUnit.month, d('2028-01-31'))))],
+        ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'],
+      ),
+      (
+        'S1 Q5 a leap year gives 29 February',
+        Schedule(Every(1, EveryUnit.month, d('2028-01-31'))),
         '2028-02-01',
         '2028-02-29',
-      );
-      expect(starts(os), ['2028-01-31', '2028-02-29']);
-    });
-
-    test(
-      'S1 Q5 yearly from 29 February lands on 28 February in common years',
-      () {
-        final os = occ(
-          [ver(Schedule(Every(1, EveryUnit.year, d('2028-02-29'))))],
-          '2028-01-01',
-          '2031-12-31',
-        );
-        expect(starts(os), [
-          '2028-02-29',
-          '2029-02-28',
-          '2030-02-28',
-          '2031-02-28',
-        ]);
-      },
-    );
-
-    test('6.3 a period that began before the range is still returned', () {
-      final os = occ(
-        [ver(Schedule(Every(1, EveryUnit.week, d('2026-11-02'))))],
+        ['2028-01-31', '2028-02-29'],
+      ),
+      (
+        'S1 Q5 yearly from 29 February lands on 28 February in common years',
+        Schedule(Every(1, EveryUnit.year, d('2028-02-29'))),
+        '2028-01-01',
+        '2031-12-31',
+        ['2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28'],
+      ),
+      (
+        '6.3 a period that began before the range is still returned',
+        Schedule(Every(1, EveryUnit.week, d('2026-11-02'))),
         '2026-11-12',
         '2026-11-12',
-      );
-      expect(starts(os), ['2026-11-09']);
-    });
-
-    test('6.1 nothing is generated before the anchor', () {
-      final os = occ(
-        [ver(Schedule(Every(1, EveryUnit.day, d('2026-11-10'))))],
+        ['2026-11-09'],
+      ),
+      (
+        '6.1 nothing is generated before the anchor',
+        Schedule(Every(1, EveryUnit.day, d('2026-11-10'))),
         '2026-11-01',
         '2026-11-11',
-      );
-      expect(starts(os), ['2026-11-10', '2026-11-11']);
-    });
+        ['2026-11-10', '2026-11-11'],
+      ),
+    ]);
 
     test('S7 generation is deterministic for the same inputs', () {
       final vs = [ver(Schedule(Every(3, EveryUnit.day, d('2026-11-01'))))];
@@ -165,122 +163,79 @@ void main() {
   });
 
   group('calendar kinds (6.1)', () {
-    test('6.1 Weekdays uses ISO numbers', () {
-      final os = occ(
-        [
-          ver(const Schedule(Weekdays({1, 3, 5}))),
-        ],
+    startsCases([
+      (
+        '6.1 Weekdays uses ISO numbers',
+        const Schedule(Weekdays({1, 3, 5})),
         '2026-11-16',
         '2026-11-22',
-      );
-      expect(starts(os), ['2026-11-16', '2026-11-18', '2026-11-20']);
-    });
-
-    test('6.1 MonthDays includes the last day of each month', () {
-      final os = occ(
-        [
-          ver(const Schedule(MonthDays({1, MonthDays.lastDay}))),
-        ],
+        ['2026-11-16', '2026-11-18', '2026-11-20'],
+      ),
+      (
+        '6.1 MonthDays includes the last day of each month',
+        const Schedule(MonthDays({1, MonthDays.lastDay})),
         '2026-02-01',
         '2026-03-31',
-      );
-      expect(starts(os), [
-        '2026-02-01',
-        '2026-02-28',
-        '2026-03-01',
-        '2026-03-31',
-      ]);
-    });
-
-    test('S1 MonthDays 31 clamps to the last day of a shorter month', () {
-      final os = occ(
-        [
-          ver(const Schedule(MonthDays({31}))),
-        ],
+        ['2026-02-01', '2026-02-28', '2026-03-01', '2026-03-31'],
+      ),
+      (
+        'S1 MonthDays 31 clamps to the last day of a shorter month',
+        const Schedule(MonthDays({31})),
         '2026-04-01',
         '2026-04-30',
-      );
-      expect(starts(os), ['2026-04-30']);
-    });
-
-    test('6.1 NthWeekday second Tuesday', () {
-      final os = occ(
-        [ver(const Schedule(NthWeekday(2, DateTime.tuesday)))],
+        ['2026-04-30'],
+      ),
+      (
+        '6.1 NthWeekday second Tuesday',
+        const Schedule(NthWeekday(2, DateTime.tuesday)),
         '2026-11-01',
         '2026-12-31',
-      );
-      expect(starts(os), ['2026-11-10', '2026-12-08']);
-    });
-
-    test('6.1 NthWeekday last Friday', () {
-      final os = occ(
-        [ver(const Schedule(NthWeekday(-1, DateTime.friday)))],
+        ['2026-11-10', '2026-12-08'],
+      ),
+      (
+        '6.1 NthWeekday last Friday',
+        const Schedule(NthWeekday(-1, DateTime.friday)),
         '2026-11-01',
         '2026-12-31',
-      );
-      expect(starts(os), ['2026-11-27', '2026-12-25']);
-    });
-
-    test('6.1 a fifth weekday that does not exist is skipped', () {
-      final os = occ(
-        [ver(const Schedule(NthWeekday(5, DateTime.friday)))],
+        ['2026-11-27', '2026-12-25'],
+      ),
+      (
+        '6.1 a fifth weekday that does not exist is skipped',
+        const Schedule(NthWeekday(5, DateTime.friday)),
         '2026-11-01',
         '2026-11-30',
-      );
-      expect(os, isEmpty);
-    });
-
-    test('6.1 YearDates repeat every year', () {
-      final os = occ(
-        [
-          ver(const Schedule(YearDates([YearDate(12, 25)]))),
-        ],
+        [],
+      ),
+      (
+        '6.1 YearDates repeat every year',
+        const Schedule(YearDates([YearDate(12, 25)])),
         '2026-01-01',
         '2027-12-31',
-      );
-      expect(starts(os), ['2026-12-25', '2027-12-25']);
-    });
-
-    test('S1 YearDates 29 Feb falls on 28 Feb in common years', () {
-      final os = occ(
-        [
-          ver(const Schedule(YearDates([YearDate(2, 29)]))),
-        ],
+        ['2026-12-25', '2027-12-25'],
+      ),
+      (
+        'S1 YearDates 29 Feb falls on 28 Feb in common years',
+        const Schedule(YearDates([YearDate(2, 29)])),
         '2027-01-01',
         '2028-12-31',
-      );
-      expect(starts(os), ['2027-02-28', '2028-02-29']);
-    });
-
-    test('6.1 SpecificDates gives exactly the listed dates in range', () {
-      final os = occ(
-        [
-          ver(
-            Schedule(
-              SpecificDates([
-                d('2026-12-24'),
-                d('2026-11-20'),
-                d('2027-01-01'),
-              ]),
-            ),
-          ),
-        ],
+        ['2027-02-28', '2028-02-29'],
+      ),
+      (
+        '6.1 SpecificDates gives exactly the listed dates in range',
+        Schedule(
+          SpecificDates([d('2026-12-24'), d('2026-11-20'), d('2027-01-01')]),
+        ),
         '2026-11-01',
         '2026-12-31',
-      );
-      expect(starts(os), ['2026-11-20', '2026-12-24']);
-    });
+        ['2026-11-20', '2026-12-24'],
+      ),
+    ]);
   });
 
   group('PeriodQuota (6.1, S2, S3)', () {
     test('S2 a weekly quota is one occurrence per week', () {
       final os = occ(
-        [
-          ver(
-            const Schedule(PeriodQuota(QuotaPeriod.week)),
-            from: '2026-11-02',
-          ),
-        ],
+        [ver(weekly, from: '2026-11-02')],
         '2026-11-02',
         '2026-11-22',
       );
@@ -290,12 +245,7 @@ void main() {
 
     test('S3 a quota is due at the end of its period', () {
       final os = occ(
-        [
-          ver(
-            const Schedule(PeriodQuota(QuotaPeriod.week)),
-            from: '2026-11-02',
-          ),
-        ],
+        [ver(weekly, from: '2026-11-02')],
         '2026-11-02',
         '2026-11-08',
       );
@@ -304,12 +254,7 @@ void main() {
 
     test('4.5 the week starts on the weekStart setting', () {
       final os = occ(
-        [
-          ver(
-            const Schedule(PeriodQuota(QuotaPeriod.week)),
-            from: '2026-11-01',
-          ),
-        ],
+        [ver(weekly, from: '2026-11-01')],
         '2026-11-01',
         '2026-11-07',
         weekStart: DateTime.sunday,
@@ -365,16 +310,6 @@ void main() {
       expect(os.last.periodEnd, isNull);
     });
 
-    test('S6 completions chain from the previous completion', () {
-      final os = occ(
-        [ver(const Schedule(rule), from: '2026-11-01')],
-        '2026-11-01',
-        '2027-01-31',
-        completions: [d('2026-11-03'), d('2026-11-20')],
-      );
-      expect(starts(os), ['2026-11-01', '2026-11-17', '2026-12-04']);
-    });
-
     test('S6 CH1 doing it again before it is due restarts from then', () {
       final os = occ(
         [ver(const Schedule(rule), from: '2026-11-01')],
@@ -387,54 +322,69 @@ void main() {
       expect(os.first.periodEnd, d('2026-11-25'));
     });
 
-    test(
-      'S6 CH1 the air filter: done 1 Mar and again 20 May is due 18 Aug',
-      () {
-        final os = occ(
-          [
-            ver(
-              const Schedule(AfterCompletion(90, EveryUnit.day)),
-              from: '2026-01-01',
-            ),
-          ],
-          '2026-01-01',
-          '2026-12-31',
-          completions: [d('2026-03-01'), d('2026-05-20')],
-        );
-        expect(starts(os), ['2026-01-01', '2026-08-18']);
-      },
-    );
-
-    test('S6 several early completions chain to the latest', () {
-      final os = occ(
-        [
-          ver(
-            const Schedule(AfterCompletion(7, EveryUnit.day)),
-            from: '2026-11-01',
-          ),
-        ],
-        '2026-11-01',
-        '2026-12-31',
-        completions: [
-          d('2026-11-01'),
-          d('2026-11-06'),
-          d('2026-11-10'),
-          d('2026-11-20'),
-        ],
-      );
+    // The completions for each case below, by name.
+    final completed = {
+      'S6 completions chain from the previous completion': [
+        '2026-11-03',
+        '2026-11-20',
+      ],
+      'S6 CH1 the air filter: done 1 Mar and again 20 May is due 18 Aug': [
+        '2026-03-01',
+        '2026-05-20',
+      ],
       // 1 → 8; 6 → 13; 10 → 17; 20 is late for 17 and closes it → 27.
-      expect(starts(os), ['2026-11-01', '2026-11-17', '2026-11-27']);
-    });
-
-    test('S6 doing it late pushes the whole cadence later', () {
-      final os = occ(
-        [ver(const Schedule(rule), from: '2026-11-01')],
+      'S6 several early completions chain to the latest': [
         '2026-11-01',
-        '2027-01-31',
-        completions: [d('2026-11-30')],
-      );
-      expect(starts(os), ['2026-11-01', '2026-12-14']);
-    });
+        '2026-11-06',
+        '2026-11-10',
+        '2026-11-20',
+      ],
+      'S6 doing it late pushes the whole cadence later': ['2026-11-30'],
+      'S1 a monthly interval keeps the completion day, clamped': ['2026-01-31'],
+    };
+    startsCases(
+      [
+        (
+          'S6 completions chain from the previous completion',
+          const Schedule(rule),
+          '2026-11-01',
+          '2027-01-31',
+          ['2026-11-01', '2026-11-17', '2026-12-04'],
+        ),
+        (
+          'S6 several early completions chain to the latest',
+          const Schedule(AfterCompletion(7, EveryUnit.day)),
+          '2026-11-01',
+          '2026-12-31',
+          ['2026-11-01', '2026-11-17', '2026-11-27'],
+        ),
+        (
+          'S6 doing it late pushes the whole cadence later',
+          const Schedule(rule),
+          '2026-11-01',
+          '2027-01-31',
+          ['2026-11-01', '2026-12-14'],
+        ),
+      ],
+      versionFrom: '2026-11-01',
+      completions: (name) => completed[name]!,
+    );
+    startsCases([
+      (
+        'S6 CH1 the air filter: done 1 Mar and again 20 May is due 18 Aug',
+        const Schedule(AfterCompletion(90, EveryUnit.day)),
+        '2026-01-01',
+        '2026-12-31',
+        ['2026-01-01', '2026-08-18'],
+      ),
+      (
+        'S1 a monthly interval keeps the completion day, clamped',
+        const Schedule(AfterCompletion(1, EveryUnit.month)),
+        '2026-01-01',
+        '2026-03-31',
+        ['2026-01-01', '2026-02-28'],
+      ),
+    ], completions: (name) => completed[name]!);
 
     test('S6 voiding a completion recomputes later periods', () {
       final vs = [ver(const Schedule(rule), from: '2026-11-01')];
@@ -449,25 +399,10 @@ void main() {
       expect(without.length, 1);
     });
 
-    test('S1 a monthly interval keeps the completion day, clamped', () {
-      final os = occ(
-        [
-          ver(
-            const Schedule(AfterCompletion(1, EveryUnit.month)),
-            from: '2026-01-01',
-          ),
-        ],
-        '2026-01-01',
-        '2026-03-31',
-        completions: [d('2026-01-31')],
-      );
-      expect(starts(os), ['2026-01-01', '2026-02-28']);
-    });
-
     test(
       'S6 completionDatesOf takes whole completions only, sorted unique',
       () {
-        Entry en(String id, EntryOp op, String on, {String? sub}) => Entry(
+        Entry entry(String id, EntryOp op, String on, {String? sub}) => Entry(
           id: id,
           userId: 'u',
           deviceId: 'd',
@@ -480,11 +415,11 @@ void main() {
           idempotencyKey: id,
         );
         final dates = completionDatesOf([
-          en('a', EntryOp.complete, '2026-11-05'),
-          en('b', EntryOp.complete, '2026-11-02'),
-          en('c', EntryOp.complete, '2026-11-02'),
-          en('d', EntryOp.complete, '2026-11-09', sub: 's1'),
-          en('e', EntryOp.add, '2026-11-12'),
+          entry('a', EntryOp.complete, '2026-11-05'),
+          entry('b', EntryOp.complete, '2026-11-02'),
+          entry('c', EntryOp.complete, '2026-11-02'),
+          entry('d', EntryOp.complete, '2026-11-09', sub: 's1'),
+          entry('e', EntryOp.add, '2026-11-12'),
         ]);
         expect(dates, [d('2026-11-02'), d('2026-11-05')]);
       },
@@ -544,53 +479,35 @@ void main() {
   });
 
   group('modifiers (6.1)', () {
-    test('6.1 startOn delays the first occurrence', () {
-      final os = occ(
-        [
-          ver(
-            Schedule(
-              Every(1, EveryUnit.day, d('2026-11-01')),
-              startOn: d('2026-11-05'),
-            ),
-          ),
-        ],
+    startsCases([
+      (
+        '6.1 startOn delays the first occurrence',
+        Schedule(
+          Every(1, EveryUnit.day, d('2026-11-01')),
+          startOn: d('2026-11-05'),
+        ),
         '2026-11-01',
         '2026-11-06',
-      );
-      expect(starts(os), ['2026-11-05', '2026-11-06']);
-    });
-
-    test('6.1 endOn stops the schedule', () {
-      final os = occ(
-        [
-          ver(
-            Schedule(
-              Every(1, EveryUnit.day, d('2026-11-01')),
-              endOn: d('2026-11-03'),
-            ),
-          ),
-        ],
+        ['2026-11-05', '2026-11-06'],
+      ),
+      (
+        '6.1 endOn stops the schedule',
+        Schedule(
+          Every(1, EveryUnit.day, d('2026-11-01')),
+          endOn: d('2026-11-03'),
+        ),
         '2026-11-01',
         '2026-11-10',
-      );
-      expect(starts(os), ['2026-11-01', '2026-11-02', '2026-11-03']);
-    });
-
-    test('6.1 excluded dates are skipped', () {
-      final os = occ(
-        [
-          ver(
-            Schedule(
-              const Weekdays({1, 2, 3}),
-              excludedDates: [d('2026-11-17')],
-            ),
-          ),
-        ],
+        ['2026-11-01', '2026-11-02', '2026-11-03'],
+      ),
+      (
+        '6.1 excluded dates are skipped',
+        Schedule(const Weekdays({1, 2, 3}), excludedDates: [d('2026-11-17')]),
         '2026-11-16',
         '2026-11-18',
-      );
-      expect(starts(os), ['2026-11-16', '2026-11-18']);
-    });
+        ['2026-11-16', '2026-11-18'],
+      ),
+    ]);
 
     test('6.4 slots travel with the occurrence', () {
       final os = occ(
@@ -636,13 +553,7 @@ void main() {
 
     test('G3 a quota uses the base value, there is no single day', () {
       final os = occ(
-        [
-          ver(
-            const Schedule(PeriodQuota(QuotaPeriod.week)),
-            tracks: tracks,
-            from: '2026-11-16',
-          ),
-        ],
+        [ver(weekly, tracks: tracks, from: '2026-11-16')],
         '2026-11-16',
         '2026-11-22',
       );
@@ -733,12 +644,9 @@ void main() {
     test(
       '6.5 moving a multi-day period keeps its span and sets the due day',
       () {
-        final weekly = ver(
-          const Schedule(PeriodQuota(QuotaPeriod.week)),
-          from: '2026-11-16',
-        );
+        final week = ver(weekly, from: '2026-11-16');
         final os = occ(
-          [weekly],
+          [week],
           '2026-11-16',
           '2026-11-22',
           overrides: [
@@ -752,12 +660,9 @@ void main() {
     );
 
     test('6.5 moving beyond the period grows it to include the new date', () {
-      final weekly = ver(
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        from: '2026-11-16',
-      );
+      final week = ver(weekly, from: '2026-11-16');
       final os = occ(
-        [weekly],
+        [week],
         '2026-11-16',
         '2026-11-30',
         overrides: [
@@ -829,17 +734,13 @@ void main() {
     test(
       'V2 a period already open finishes under the version it started with',
       () {
-        final weekly = ver(
-          const Schedule(PeriodQuota(QuotaPeriod.week)),
-          from: '2026-11-02',
-          id: 'old',
-        );
+        final week = ver(weekly, from: '2026-11-02', id: 'old');
         final next = ver(
-          const Schedule(PeriodQuota(QuotaPeriod.week)),
+          weekly,
           from: '2026-11-18', // mid-week
           id: 'new',
         );
-        final os = occ([weekly, next], '2026-11-16', '2026-11-29');
+        final os = occ([week, next], '2026-11-16', '2026-11-29');
         // The week of 16 Nov began under "old" and finishes under it. The first
         // period starting on or after 18 Nov is the week of 23 Nov.
         expect(
@@ -865,31 +766,37 @@ void main() {
       expect(after, before);
     });
 
-    test('V3 a daily schedule takes a new version from today', () {
-      final v = ver(Schedule(Every(1, EveryUnit.day, d('2026-01-01'))));
-      expect(defaultEffectiveFrom(v, d('2026-11-19')), d('2026-11-19'));
-    });
-
-    test('V3 a weekly schedule takes a new version from next week', () {
-      final v = ver(
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        from: '2026-01-05',
-      );
-      expect(defaultEffectiveFrom(v, d('2026-11-19')), d('2026-11-23'));
-    });
-
-    test('V3 a monthly quota takes a new version from next month', () {
-      final v = ver(
+    for (final (name, schedule, from, want) in [
+      (
+        'V3 a daily schedule takes a new version from today',
+        Schedule(Every(1, EveryUnit.day, d('2026-01-01'))),
+        '2026-01-01',
+        '2026-11-19',
+      ),
+      (
+        'V3 a weekly schedule takes a new version from next week',
+        weekly,
+        '2026-01-05',
+        '2026-11-23',
+      ),
+      (
+        'V3 a monthly quota takes a new version from next month',
         const Schedule(PeriodQuota(QuotaPeriod.month)),
-        from: '2026-01-01',
-      );
-      expect(defaultEffectiveFrom(v, d('2026-11-19')), d('2026-12-01'));
-    });
-
-    test('V3 with no period today the new version starts today', () {
-      final v = ver(const Schedule(AsNeeded()));
-      expect(defaultEffectiveFrom(v, d('2026-11-19')), d('2026-11-19'));
-    });
+        '2026-01-01',
+        '2026-12-01',
+      ),
+      (
+        'V3 with no period today the new version starts today',
+        const Schedule(AsNeeded()),
+        '2026-01-01',
+        '2026-11-19',
+      ),
+    ]) {
+      test(name, () {
+        final v = ver(schedule, from: from);
+        expect(defaultEffectiveFrom(v, d('2026-11-19')), d(want));
+      });
+    }
 
     test('V1 two versions with the same start: the later one wins', () {
       final a = ver(const Schedule(Weekdays({1})), from: '2026-11-01', id: 'a');
@@ -910,27 +817,22 @@ void main() {
       return o;
     }
 
-    test('P1 a one-day period has no grace', () {
-      expect(defaultGraceDays(1), 0);
-    });
-
-    test('P1 7 to 27 days get one day of grace', () {
-      expect(defaultGraceDays(7), 1);
-      expect(defaultGraceDays(27), 1);
-    });
-
-    test('P1 28 days or more get three', () {
-      expect(defaultGraceDays(28), 3);
-      expect(defaultGraceDays(365), 3);
-    });
-
-    test('P1 an open-ended period has none', () {
-      expect(defaultGraceDays(null), 0);
-    });
+    for (final (name, graceByLength) in [
+      ('P1 a one-day period has no grace', {1: 0}),
+      ('P1 7 to 27 days get one day of grace', {7: 1, 27: 1}),
+      ('P1 28 days or more get three', {28: 3, 365: 3}),
+      ('P1 an open-ended period has none', {null: 0}),
+    ]) {
+      test(name, () {
+        graceByLength.forEach((days, grace) {
+          expect(defaultGraceDays(days), grace, reason: '$days days');
+        });
+      });
+    }
 
     test('P1 the version setting overrides the default', () {
       final v = ver(
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
+        weekly,
         policy: const Policy(graceDays: 2),
         from: '2026-01-05',
       );
@@ -939,16 +841,13 @@ void main() {
     });
 
     test('P1 an unset grace derives from the period length', () {
-      final v = ver(
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        from: '2026-01-05',
-      );
+      final v = ver(weekly, from: '2026-01-05');
       final o = occ([v], '2026-11-16', '2026-11-16').first;
       expect(graceDaysFor(v, o), 1);
     });
 
     test('T3 a period stays open for its grace days after its last day', () {
-      final o = one(const Schedule(PeriodQuota(QuotaPeriod.week)));
+      final o = one(weekly);
       expect(o.lastOpenDay(1), d('2026-11-23'));
       expect(o.lastOpenDay(0), d('2026-11-22'));
     });
@@ -963,12 +862,7 @@ void main() {
   group('lookups', () {
     test('6.3 contains and occurrenceContaining find the period', () {
       final os = occ(
-        [
-          ver(
-            const Schedule(PeriodQuota(QuotaPeriod.week)),
-            from: '2026-11-02',
-          ),
-        ],
+        [ver(weekly, from: '2026-11-02')],
         '2026-11-02',
         '2026-11-22',
       );
@@ -1080,12 +974,8 @@ void main() {
     });
 
     group('limits are "at most", building is "at least" (AV2)', () {
-      Track counted(Comparator c, {bool required = true}) => Track(
-        id: c.name,
-        required: required,
-        measurement: const Measurement(MeasureType.count),
-        target: Target(c, 3),
-      );
+      Track counted(Comparator c, {bool required = true}) =>
+          count(3, id: c.name, c: c, required: required);
       final daily = Schedule(Every(1, EveryUnit.day, d('2026-01-01')));
       Set<String> check(Behaviour b, List<Track> tracks) => rules(
         ver(

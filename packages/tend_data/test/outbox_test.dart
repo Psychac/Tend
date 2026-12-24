@@ -2,7 +2,7 @@ import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'store_test.dart'
+import 'support/fixtures.dart'
     show base, d, entry, item, open, refused, t0, version, with_;
 
 /// Changes recorded for upload (tech spec 9.2, TX46, TX70, TX81).

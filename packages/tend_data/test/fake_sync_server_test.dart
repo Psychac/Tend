@@ -37,6 +37,10 @@ List<String> ids(List<PulledChange> changes) => [
     },
 ];
 
+/// A push refused with the Postgres error [code].
+Matcher refusedWith(String code) =>
+    throwsA(isA<SyncError>().having((e) => e.code, 'code', code));
+
 void main() {
   test('TX79 pages: small pages add up to the same as one big page', () async {
     final small = FakeSyncServer(pageSize: 2);
@@ -149,7 +153,7 @@ void main() {
       s.as('u1').push([
         const PushChange(table: 'nope', rowId: 'x', op: OutboxOp.put, data: {}),
       ]),
-      throwsA(isA<SyncError>().having((e) => e.code, 'code', '42P01')),
+      refusedWith('42P01'),
     );
     await expectLater(
       s.as('u1').push([
@@ -160,7 +164,7 @@ void main() {
           data: {'fn': 'drop_everything', 'args': {}},
         ),
       ]),
-      throwsA(isA<SyncError>().having((e) => e.code, 'code', '42883')),
+      refusedWith('42883'),
     );
   });
 

@@ -1,46 +1,20 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart';
 
-Schedule daily() => Schedule(Every(1, EveryUnit.day, d('2026-11-01')));
 Schedule mondays() => const Schedule(Weekdays({DateTime.monday}));
 
-ItemVersion version(Schedule schedule, {String id = 'i1'}) => frozenVersion(
+/// A saved version, made the way the editor makes one.
+ItemVersion version(Schedule schedule) => frozenVersion(
   Structure.simple,
   draftVersion(
-    itemId: id,
+    itemId: 'i1',
     from: d('2026-11-01'),
     schedule: schedule,
     tracks: [Track.check()],
   ),
 );
-
-Item item(Schedule schedule, {String id = 'i1'}) => Item(
-  id: id,
-  structure: Structure.simple,
-  name: 'Thing',
-  timezone: 'UTC',
-  createdBy: 'u',
-  createdAt: DateTime.utc(2026, 11),
-  versions: [version(schedule, id: id)],
-);
-
-int _n = 0;
-Entry done(Item it, String on) {
-  final n = ++_n;
-  return Entry(
-    id: 'e$n',
-    userId: 'u',
-    deviceId: 'd',
-    itemId: it.id,
-    op: EntryOp.complete,
-    occurredOn: d(on),
-    recordedAt: DateTime.utc(2026, 11).add(Duration(seconds: n)),
-    tz: 'UTC',
-    idempotencyKey: 'k$n',
-  );
-}
 
 ItemView view(Item it, String today, [List<Entry> entries = const []]) =>
     buildItemView(it, entries: entries, today: d(today));
@@ -125,7 +99,7 @@ void main() {
     });
 
     test('F18 why a day cannot be logged', () {
-      final bins = item(mondays());
+      final bins = itemOn(mondays());
       final v = view(bins, '2026-11-20');
       expect(
         notLoggableReason(v, d('2026-11-21'), d('2026-11-20')),
@@ -148,10 +122,10 @@ void main() {
 
   group('stats', () {
     test('the week glance counts each due day from the week start', () {
-      final walk = item(daily());
+      final walk = itemOn(daily());
       final v = view(walk, '2026-11-18', [
-        done(walk, '2026-11-16'),
-        done(walk, '2026-11-18'),
+        done('2026-11-16', itemId: walk.id),
+        done('2026-11-18', itemId: walk.id),
       ]);
       final glance = WeekGlance.of(
         [v],
@@ -168,7 +142,7 @@ void main() {
 
     test('T2 the week glance follows the week start', () {
       final glance = WeekGlance.of(
-        [view(item(daily()), '2026-11-18')],
+        [view(itemOn(daily()), '2026-11-18')],
         today: d('2026-11-18'),
         grid: WeekGrid.fixed(0),
       );
@@ -176,11 +150,11 @@ void main() {
     });
 
     test('the month percent counts judged periods only', () {
-      final walk = item(daily());
+      final walk = itemOn(daily());
       expect(monthPercent(view(walk, '2026-11-01')), isNull);
       final v = view(walk, '2026-11-20', [
         for (var day = 1; day <= 15; day++)
-          done(walk, '2026-11-${day.toString().padLeft(2, '0')}'),
+          done('2026-11-${day.toString().padLeft(2, '0')}', itemId: walk.id),
       ]);
       final judged = v.periods.where(
         (p) =>

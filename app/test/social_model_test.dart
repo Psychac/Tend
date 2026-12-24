@@ -1,28 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase/supabase.dart';
-import 'package:tend/data/store.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
 import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import 'support/fixtures.dart' show make, preset;
+
 /// The social model (delivery step 18) over the fake: what the People
 /// screens read, and inviting, joining and leaving (tech spec 9.10).
 
 final _t0 = DateTime.utc(2026, 12, 10, 9);
-Preset preset(String id) => presets.firstWhere((p) => p.id == id);
 
 class Rig {
   Rig._(this.controller, this.fake, this.prefs, this.social);
 
   static Future<Rig> start({bool signedIn = true}) async {
-    final c = TendController(
-      store: MemoryStore(),
-      timezone: 'UTC',
-      clock: () => _t0,
-    );
-    await c.load();
+    final c = await make(clock: () => _t0);
     final fake = FakeSocial(me: c.userId, signedIn: signedIn)
       ..clock = () => _t0;
     final prefs = MemorySocialPrefs();

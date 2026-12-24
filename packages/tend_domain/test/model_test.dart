@@ -3,8 +3,41 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
+import 'support/fixtures.dart' show d;
+
 final t0 = DateTime.utc(2026, 11, 19, 8, 30, 0, 123);
-LocalDate d(String iso) => LocalDate.parse(iso);
+
+/// A version of i1 from 19 Nov.
+ItemVersion version({
+  Schedule schedule = const Schedule(AsNeeded()),
+  Policy policy = const Policy(),
+  Map<String, Object?>? extra,
+}) => ItemVersion(
+  id: 'v1',
+  itemId: 'i1',
+  effectiveFrom: d('2026-11-19'),
+  tracks: [Track.check()],
+  schedule: schedule,
+  policy: policy,
+  extra: extra,
+  createdAt: t0,
+  createdBy: 'u1',
+);
+
+/// A reminder at 07:30.
+Reminder reminder({
+  bool onlyIfUnmet = true,
+  ReminderRepeat? repeat,
+  ReminderSnooze? snooze,
+}) => Reminder(
+  id: 'r',
+  itemId: 'i',
+  rule: const AtTime('07:30'),
+  onlyIfUnmet: onlyIfUnmet,
+  repeat: repeat,
+  snooze: snooze,
+  updatedAt: t0,
+);
 
 Schedule roundTrip(Schedule s) => Schedule.fromJson(
   jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>,
@@ -335,16 +368,10 @@ void main() {
     });
 
     test('V1 a version round trips through its row', () {
-      final v = ItemVersion(
-        id: 'v1',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-19'),
-        tracks: [Track.check()],
+      final v = version(
         schedule: Schedule(Every(1, EveryUnit.week, d('2026-11-19'))),
         policy: const Policy(onMiss: OnMiss.overdue),
         extra: const {'choreIntervalDays': 7},
-        createdAt: t0,
-        createdBy: 'u1',
       );
       final row = v.toRow();
       expect(row['effective_from'], '2026-11-19');
@@ -358,29 +385,13 @@ void main() {
     });
 
     test('V1 a version with no extra stores null', () {
-      final v = ItemVersion(
-        id: 'v1',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-19'),
-        tracks: [Track.check()],
-        schedule: const Schedule(AsNeeded()),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
+      final v = version();
       expect(v.toRow()['extra'], isNull);
       expect(ItemVersion.fromRow(v.toRow()).extra, isNull);
     });
 
     test('V1 a corrupt JSON column fails loudly rather than loading wrong', () {
-      final row = ItemVersion(
-        id: 'v1',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-19'),
-        tracks: [Track.check()],
-        schedule: const Schedule(AsNeeded()),
-        createdAt: t0,
-        createdBy: 'u1',
-      ).toRow()..['tracks'] = '{"not":"a list"}';
+      final row = version().toRow()..['tracks'] = '{"not":"a list"}';
       expect(() => ItemVersion.fromRow(row), throwsFormatException);
     });
   });
@@ -483,30 +494,26 @@ void main() {
       expect(off.covers(p.from.addDays(-1)), isFalse);
     });
 
+    OccurrenceOverride override(OverrideAction action, [LocalDate? to]) =>
+        OccurrenceOverride(
+          id: 'o1',
+          itemId: 'i1',
+          originalPeriodStart: d('2026-12-02'),
+          action: action,
+          newDate: to,
+          createdAt: t0,
+          createdBy: 'u1',
+        );
+
     test('6.5 a move override round trips with its new date', () {
-      final o = OccurrenceOverride(
-        id: 'o1',
-        itemId: 'i1',
-        originalPeriodStart: d('2026-12-02'),
-        action: OverrideAction.move,
-        newDate: d('2026-12-03'),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
+      final o = override(OverrideAction.move, d('2026-12-03'));
       final back = OccurrenceOverride.fromRow(o.toRow());
       expect(back.action, OverrideAction.move);
       expect(back.newDate, d('2026-12-03'));
     });
 
     test('6.5 an exclude override has no new date', () {
-      final o = OccurrenceOverride(
-        id: 'o1',
-        itemId: 'i1',
-        originalPeriodStart: d('2026-12-02'),
-        action: OverrideAction.exclude,
-        createdAt: t0,
-        createdBy: 'u1',
-      );
+      final o = override(OverrideAction.exclude);
       expect(OccurrenceOverride.fromRow(o.toRow()).newDate, isNull);
     });
   });
@@ -657,45 +664,25 @@ void main() {
     });
 
     test('RM2 onlyIfUnmet defaults to true and is stored as 1', () {
-      final r = Reminder(
-        id: 'r',
-        itemId: 'i',
-        rule: const AtTime('07:30'),
-        updatedAt: t0,
-      );
+      final r = reminder();
       expect(r.onlyIfUnmet, isTrue);
       expect(r.toRow()['only_if_unmet'], 1);
     });
 
     test('RM2 onlyIfUnmet false is stored as 0 and read back', () {
-      final r = Reminder(
-        id: 'r',
-        itemId: 'i',
-        rule: const AtTime('07:30'),
-        onlyIfUnmet: false,
-        updatedAt: t0,
-      );
+      final r = reminder(onlyIfUnmet: false);
       expect(r.toRow()['only_if_unmet'], 0);
       expect(Reminder.fromRow(r.toRow()).onlyIfUnmet, isFalse);
     });
 
     test('RM3 repeat and snooze are stored as JSON or null', () {
-      final plain = Reminder(
-        id: 'r',
-        itemId: 'i',
-        rule: const AtTime('07:30'),
-        updatedAt: t0,
-      );
+      final plain = reminder();
       expect(plain.toRow()['repeat'], isNull);
       expect(plain.toRow()['snooze'], isNull);
 
-      final full = Reminder(
-        id: 'r',
-        itemId: 'i',
-        rule: const AtTime('07:30'),
+      final full = reminder(
         repeat: const ReminderRepeat(everyMinutes: 10, times: 3),
         snooze: const ReminderSnooze(minutes: 15),
-        updatedAt: t0,
       );
       final back = Reminder.fromRow(full.toRow());
       expect(back.repeat, const ReminderRepeat(everyMinutes: 10, times: 3));

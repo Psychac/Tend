@@ -1,77 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-final t0 = DateTime.utc(2026, 11, 1);
-LocalDate d(String iso) => LocalDate.parse(iso);
-
-int _n = 0;
-
-ItemVersion ver(
-  Schedule schedule, {
-  String from = '2026-11-01',
-  List<Track>? tracks,
-  Policy policy = const Policy(),
-}) {
-  final n = ++_n;
-  return ItemVersion(
-    id: 'v$n',
-    itemId: 'i$n',
-    effectiveFrom: d(from),
-    tracks: tracks ?? [Track.check()],
-    schedule: schedule,
-    policy: policy,
-    createdAt: t0.add(Duration(seconds: n)),
-    createdBy: 'u',
-  );
-}
-
-/// An item with one version; the version's itemId is the item's id.
-Item item(
-  Schedule schedule, {
-  String name = 'Thing',
-  String from = '2026-11-01',
-  List<Track>? tracks,
-  Policy policy = const Policy(),
-  Structure structure = Structure.simple,
-  List<ItemEvent> events = const [],
-}) {
-  final v = ver(schedule, from: from, tracks: tracks, policy: policy);
-  return Item(
-    id: v.itemId,
-    structure: structure,
-    name: name,
-    timezone: 'UTC',
-    createdBy: 'u',
-    createdAt: t0,
-    versions: [v],
-    events: events,
-  );
-}
-
-Entry en(
-  Item it,
-  EntryOp op, {
-  String on = '2026-11-16',
-  num? amount,
-  String? slot,
-  String? forPeriod,
-}) {
-  final n = ++_n;
-  return Entry(
-    id: 'e$n',
-    userId: 'u',
-    deviceId: 'd',
-    itemId: it.id,
-    op: op,
-    amount: amount,
-    slot: slot,
-    forPeriod: forPeriod == null ? null : d(forPeriod),
-    occurredOn: d(on),
-    recordedAt: t0.add(Duration(seconds: n)),
-    tz: 'UTC',
-    idempotencyKey: 'k$n',
-  );
-}
+import 'support/fixtures.dart';
 
 ItemView view(
   Item it,
@@ -79,15 +9,6 @@ ItemView view(
   List<Entry> entries = const [],
   List<Pause> pauses = const [],
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
-
-Schedule daily() => Schedule(Every(1, EveryUnit.day, d('2026-11-01')));
-
-Track count(num v, {String? unit, MeasureType type = MeasureType.count}) =>
-    Track(
-      id: 'main',
-      measurement: Measurement(type, unit: unit),
-      target: Target(Comparator.atLeast, v),
-    );
 
 void main() {
   group('slots (6.4)', () {
@@ -145,25 +66,29 @@ void main() {
 
   group('item view (11.1)', () {
     test('DV1 a daily habit is due today and open', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final v = view(it, '2026-11-16');
       expect(v.isDue, isTrue);
       expect(v.result!.state, PeriodState.open);
     });
 
     test('DV1 done today means nothing is due', () {
-      final it = item(daily());
-      final v = view(it, '2026-11-16', entries: [en(it, EntryOp.complete)]);
+      final it = itemOn(daily());
+      final v = view(
+        it,
+        '2026-11-16',
+        entries: [en(EntryOp.complete, itemId: it.id)],
+      );
       expect(v.isDue, isFalse);
       expect(v.lastDone, d('2026-11-16'));
     });
 
     test('K1 a streak counts completed days', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final es = [
-        en(it, EntryOp.complete, on: '2026-11-14'),
-        en(it, EntryOp.complete, on: '2026-11-15'),
-        en(it, EntryOp.complete, on: '2026-11-16'),
+        en(EntryOp.complete, itemId: it.id, on: '2026-11-14'),
+        en(EntryOp.complete, itemId: it.id, on: '2026-11-15'),
+        en(EntryOp.complete, itemId: it.id, on: '2026-11-16'),
       ];
       final v = view(it, '2026-11-16', entries: es);
       expect(v.streak.current, 3);
@@ -171,18 +96,18 @@ void main() {
     });
 
     test('K6 a chore keeps no streak', () {
-      final it = item(const Schedule(AfterCompletion(1, EveryUnit.week)));
+      final it = itemOn(const Schedule(AfterCompletion(1, EveryUnit.week)));
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.complete, on: '2026-11-02')],
+        entries: [en(EntryOp.complete, itemId: it.id, on: '2026-11-02')],
       );
       expect(v.streak.current, 0);
       expect(v.streak.best, 0);
     });
 
     test('UX 3.2 when nothing is open the next due date is found', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       // 17 Nov is a Tuesday; the next Monday is 23 Nov.
       final v = view(it, '2026-11-17');
       expect(v.isDue, isFalse);
@@ -190,7 +115,7 @@ void main() {
     });
 
     test('UX 3.2 nextDates lists the coming dates', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       final v = view(it, '2026-11-17');
       expect(nextDates(v, count: 3), [
         d('2026-11-23'),
@@ -200,7 +125,7 @@ void main() {
     });
 
     test('UX 3.2 nextDates puts the open occurrence first', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final v = view(it, '2026-11-16');
       expect(nextDates(v, count: 3), [
         d('2026-11-16'),
@@ -210,7 +135,7 @@ void main() {
     });
 
     test('DV2 F12 nextDates follows the week start setting', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(PeriodQuota(QuotaPeriod.week)),
         tracks: [count(3)],
         from: '2026-11-15',
@@ -231,11 +156,11 @@ void main() {
     });
 
     test('DV2 F12 a chore lists its next due and projects on from there', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(AfterCompletion(2, EveryUnit.week)),
         from: '2026-11-01',
       );
-      final es = [en(it, EntryOp.complete, on: '2026-11-20')];
+      final es = [en(EntryOp.complete, itemId: it.id, on: '2026-11-20')];
       final v = view(it, '2026-11-26', entries: es);
       expect(v.nextDue, d('2026-12-04'));
       expect(nextDates(v, count: 3, entries: es), [
@@ -246,7 +171,7 @@ void main() {
     });
 
     test('DV2 F12 a moved occurrence shows on its new date', () {
-      final it = item(const Schedule(Weekdays({3})), from: '2026-11-01');
+      final it = itemOn(const Schedule(Weekdays({3})), from: '2026-11-01');
       final move = OccurrenceOverride(
         id: 'o',
         itemId: it.id,
@@ -269,7 +194,7 @@ void main() {
     });
 
     test('DV2 F20 an open-ended pause shows no next date', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       final p = Pause(
         id: 'p',
         itemId: it.id,
@@ -281,7 +206,7 @@ void main() {
     });
 
     test('DV2 F20 a dated pause skips the dates it covers', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       final p = Pause(
         id: 'p',
         itemId: it.id,
@@ -302,18 +227,22 @@ void main() {
         recordedAt: t0,
         userId: 'u',
       );
-      final it = item(daily(), events: [ev]);
+      final it = itemOn(daily(), events: [ev]);
       expect(view(it, '2026-11-16').archived, isTrue);
     });
 
     test('UX 3.2 a finished one-off is marked done', () {
-      final it = item(Schedule(OneTime(d('2026-11-20'))));
-      final v = view(it, '2026-11-16', entries: [en(it, EntryOp.complete)]);
+      final it = itemOn(Schedule(OneTime(d('2026-11-20'))));
+      final v = view(
+        it,
+        '2026-11-16',
+        entries: [en(EntryOp.complete, itemId: it.id)],
+      );
       expect(v.done, isTrue);
     });
 
     test('V2 an item that has not started yet shows its first version', () {
-      final it = item(daily(), from: '2026-12-01');
+      final it = itemOn(daily(), from: '2026-12-01');
       final v = view(it, '2026-11-16');
       expect(v.version, it.versions.first);
       expect(v.isDue, isFalse);
@@ -322,7 +251,10 @@ void main() {
     test(
       'TK6 overdue occurrences collapse into one count and a since date',
       () {
-        final it = item(daily(), policy: const Policy(onMiss: OnMiss.overdue));
+        final it = itemOn(
+          daily(),
+          policy: const Policy(onMiss: OnMiss.overdue),
+        );
         final v = view(it, '2026-11-16');
         expect(
           v.overdueCount,
@@ -350,12 +282,12 @@ void main() {
     );
 
     test('DV1 a due item is one row; a done item has none', () {
-      final a = item(daily(), name: 'A');
-      final b = item(daily(), name: 'B');
+      final a = itemOn(daily(), name: 'A');
+      final b = itemOn(daily(), name: 'B');
       final rows = today(
         [a, b],
         '2026-11-16',
-        entries: [en(b, EntryOp.complete)],
+        entries: [en(EntryOp.complete, itemId: b.id)],
       );
       expect(rows.map((r) => r.view.item.name), ['A']);
     });
@@ -370,9 +302,9 @@ void main() {
           );
 
       test('DV1a a thing done today comes back as a done row', () {
-        final a = item(daily(), name: 'A');
-        final b = item(daily(), name: 'B');
-        final done = en(b, EntryOp.complete);
+        final a = itemOn(daily(), name: 'A');
+        final b = itemOn(daily(), name: 'B');
+        final done = en(EntryOp.complete, itemId: b.id);
         final rows = withDone([a, b], [done]);
         expect(rows.map((r) => (r.view.item.name, r.isDone)), [
           ('A', false),
@@ -382,41 +314,30 @@ void main() {
       });
 
       test('DV1a the done row sits in its part of the day', () {
-        final m = item(
+        final m = itemOn(
           Schedule(
             Every(1, EveryUnit.day, d('2026-11-01')),
             slots: ['evening'],
           ),
         );
-        final rows = withDone([m], [en(m, EntryOp.complete)]);
+        final rows = withDone([m], [en(EntryOp.complete, itemId: m.id)]);
         expect(rows.single.group, TodayGroup.evening);
       });
 
       test('DV1a undone, logged for another day, or off: no done row', () {
-        final a = item(daily(), name: 'A');
-        final b = item(daily(), name: 'B');
-        final c = item(daily(), name: 'C');
-        final undone = en(a, EntryOp.complete);
-        final voiding = Entry(
-          id: 'void-1',
-          userId: 'u',
-          deviceId: 'd',
-          itemId: a.id,
-          op: EntryOp.void_,
-          voids: undone.id,
-          occurredOn: d('2026-11-16'),
-          recordedAt: t0.add(const Duration(days: 30)),
-          tz: 'UTC',
-          idempotencyKey: 'kv1',
-        );
+        final a = itemOn(daily(), name: 'A');
+        final b = itemOn(daily(), name: 'B');
+        final c = itemOn(daily(), name: 'C');
+        final undone = en(EntryOp.complete, itemId: a.id);
+        final voiding = en(EntryOp.void_, itemId: a.id, voids: undone.id);
         final rows = withDone(
           [a, b, c],
           [
             undone,
             voiding,
-            en(b, EntryOp.complete, on: '2026-11-15'),
-            en(b, EntryOp.complete),
-            en(c, EntryOp.skip),
+            en(EntryOp.complete, itemId: b.id, on: '2026-11-15'),
+            en(EntryOp.complete, itemId: b.id),
+            en(EntryOp.skip, itemId: c.id),
           ],
         );
         expect(rows.map((r) => (r.view.item.name, r.isDone)), [
@@ -426,17 +347,17 @@ void main() {
       });
 
       test('DV1a a count still under target is a row to do, not done', () {
-        final w = item(daily(), tracks: [count(8)]);
-        final rows = withDone([w], [en(w, EntryOp.add, amount: 3)]);
+        final w = itemOn(daily(), tracks: [count(8)]);
+        final rows = withDone([w], [en(EntryOp.add, itemId: w.id, amount: 3)]);
         expect(rows.single.isDone, isFalse);
       });
 
       test('DV1a off by default, so DV1 is unchanged', () {
-        final a = item(daily());
+        final a = itemOn(daily());
         expect(
           buildToday(
             [a],
-            entries: [en(a, EntryOp.complete)],
+            entries: [en(EntryOp.complete, itemId: a.id)],
             today: d('2026-11-16'),
           ),
           isEmpty,
@@ -445,9 +366,9 @@ void main() {
     });
 
     test('DV1 an empty list means all done for today', () {
-      final a = item(daily());
+      final a = itemOn(daily());
       expect(
-        today([a], '2026-11-16', entries: [en(a, EntryOp.complete)]),
+        today([a], '2026-11-16', entries: [en(EntryOp.complete, itemId: a.id)]),
         isEmpty,
       );
     });
@@ -455,11 +376,11 @@ void main() {
     test('DV1 groups: overdue, morning, afternoon, evening, anytime', () {
       Schedule at(List<String> slots) =>
           Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
-      final anytime = item(daily(), name: 'Anytime');
-      final morning = item(at(['morning']), name: 'Morning');
-      final afternoon = item(at(['14:00']), name: 'Afternoon');
-      final evening = item(at(['evening']), name: 'Evening');
-      final overdue = item(
+      final anytime = itemOn(daily(), name: 'Anytime');
+      final morning = itemOn(at(['morning']), name: 'Morning');
+      final afternoon = itemOn(at(['14:00']), name: 'Afternoon');
+      final evening = itemOn(at(['evening']), name: 'Evening');
+      final overdue = itemOn(
         daily(),
         name: 'Overdue',
         policy: const Policy(onMiss: OnMiss.overdue),
@@ -485,15 +406,15 @@ void main() {
     test('DV1 within a group rows sort by time then name', () {
       Schedule at(String s) =>
           Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: [s]);
-      final b = item(at('09:00'), name: 'b');
-      final a = item(at('09:00'), name: 'A');
-      final early = item(at('07:30'), name: 'z');
+      final b = itemOn(at('09:00'), name: 'b');
+      final a = itemOn(at('09:00'), name: 'A');
+      final early = itemOn(at('07:30'), name: 'z');
       final rows = today([b, a, early], '2026-11-16');
       expect(rows.map((r) => r.view.item.name), ['z', 'A', 'b']);
     });
 
     test('DV1 an item due twice a day has a row per open slot', () {
-      final it = item(
+      final it = itemOn(
         Schedule(
           Every(1, EveryUnit.day, d('2026-11-01')),
           slots: const ['morning', 'evening'],
@@ -510,20 +431,20 @@ void main() {
       rows = today(
         [it],
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 1)],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 1)],
       );
       expect(rows.map((r) => r.slot), ['evening']);
 
       rows = today(
         [it],
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 2)],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 2)],
       );
       expect(rows, isEmpty);
     });
 
     test('S9 per-slot items drop only the slot that was met', () {
-      final it = item(
+      final it = itemOn(
         Schedule(
           Every(1, EveryUnit.day, d('2026-11-01')),
           slots: const ['morning', 'evening'],
@@ -534,20 +455,20 @@ void main() {
       final rows = today(
         [it],
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 1, slot: 'evening')],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 1, slot: 'evening')],
       );
       expect(rows.map((r) => r.slot), ['morning']);
     });
 
     test('DV1 F14 a week still open in its grace day has its own row', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(PeriodQuota(QuotaPeriod.week)),
         tracks: [count(3)],
         from: '2026-11-09',
       );
       final es = [
-        en(it, EntryOp.add, amount: 1, on: '2026-11-10'),
-        en(it, EntryOp.add, amount: 1, on: '2026-11-12'),
+        en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-10'),
+        en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-12'),
       ];
       // Monday 16 Nov: last week (2 of 3) is in its grace day; this week opened.
       final rows = today([it], '2026-11-16', entries: es);
@@ -562,7 +483,7 @@ void main() {
     test(
       'TK6 F14 Done on a collapsed overdue row goes to the oldest period',
       () {
-        final it = item(
+        final it = itemOn(
           daily(),
           policy: const Policy(onMiss: OnMiss.overdue),
           from: '2026-11-10',
@@ -574,7 +495,7 @@ void main() {
     );
 
     test('TK6 overdue occurrences of one item are one row with a count', () {
-      final it = item(
+      final it = itemOn(
         daily(),
         policy: const Policy(onMiss: OnMiss.overdue),
         from: '2026-11-10',
@@ -586,7 +507,7 @@ void main() {
     });
 
     test('S4a overdue rows sort by severity, then oldest first', () {
-      Item late(String name, String from) => item(
+      Item late(String name, String from) => itemOn(
         daily(),
         name: name,
         policy: const Policy(onMiss: OnMiss.overdue),
@@ -601,27 +522,27 @@ void main() {
     });
 
     test('DV1 a one-off appears seven days before it is due', () {
-      final it = item(Schedule(OneTime(d('2026-11-30'))));
+      final it = itemOn(Schedule(OneTime(d('2026-11-30'))));
       expect(today([it], '2026-11-22'), isEmpty);
       expect(today([it], '2026-11-23').length, 1);
     });
 
     test('DV1 the one-off lead time is a setting', () {
-      final it = item(Schedule(OneTime(d('2026-11-30'))));
+      final it = itemOn(Schedule(OneTime(d('2026-11-30'))));
       final s = UserSettings(oneOffLeadDays: 2);
       expect(today([it], '2026-11-27', settings: s), isEmpty);
       expect(today([it], '2026-11-28', settings: s).length, 1);
     });
 
     test('DV1 a one-off with a start date shows from that date', () {
-      final it = item(
+      final it = itemOn(
         Schedule(OneTime(d('2026-12-20')), startOn: d('2026-11-10')),
       );
       expect(today([it], '2026-11-12').length, 1);
     });
 
     test('DV1 a one-off with no due date always shows', () {
-      final it = item(const Schedule(OneTime()));
+      final it = itemOn(const Schedule(OneTime()));
       expect(today([it], '2026-11-12').length, 1);
     });
 
@@ -634,12 +555,12 @@ void main() {
         recordedAt: t0,
         userId: 'u',
       );
-      final it = item(daily(), events: [ev]);
+      final it = itemOn(daily(), events: [ev]);
       expect(today([it], '2026-11-16'), isEmpty);
     });
 
     test('L2 a paused item is not on Today', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final p = Pause(
         id: 'p',
         from: d('2026-11-10'),
@@ -650,7 +571,7 @@ void main() {
     });
 
     test('S5 an item whose period has not opened is not on Today', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       expect(today([it], '2026-11-17'), isEmpty); // a Tuesday
     });
   });
@@ -664,23 +585,23 @@ void main() {
     }) => buildEverything(items, entries: entries, today: d(day), done: done);
 
     test('items sort by next due; due now first', () {
-      final soon = item(const Schedule(Weekdays({1})), name: 'Monday');
-      final now = item(daily(), name: 'Daily');
-      final later = item(const Schedule(Weekdays({4})), name: 'Thursday');
+      final soon = itemOn(const Schedule(Weekdays({1})), name: 'Monday');
+      final now = itemOn(daily(), name: 'Daily');
+      final later = itemOn(const Schedule(Weekdays({4})), name: 'Thursday');
       final out = all([later, soon, now], '2026-11-17');
       expect(out.map((v) => v.item.name), ['Daily', 'Thursday', 'Monday']);
     });
 
     test('items with no schedule come last, most recently logged first', () {
-      final a = item(const Schedule(AsNeeded()), name: 'a');
-      final b = item(const Schedule(AsNeeded()), name: 'b');
-      final x = item(daily(), name: 'x');
+      final a = itemOn(const Schedule(AsNeeded()), name: 'a');
+      final b = itemOn(const Schedule(AsNeeded()), name: 'b');
+      final x = itemOn(daily(), name: 'x');
       final out = all(
         [a, b, x],
         '2026-11-17',
         entries: [
-          en(a, EntryOp.add, amount: 1, on: '2026-11-10'),
-          en(b, EntryOp.add, amount: 1, on: '2026-11-15'),
+          en(EntryOp.add, itemId: a.id, amount: 1, on: '2026-11-10'),
+          en(EntryOp.add, itemId: b.id, amount: 1, on: '2026-11-15'),
         ],
       );
       expect(out.map((v) => v.item.name), ['x', 'b', 'a']);
@@ -697,15 +618,15 @@ void main() {
       );
       expect(
         all([
-          item(daily(), events: [ev]),
+          itemOn(daily(), events: [ev]),
         ], '2026-11-16'),
         isEmpty,
       );
     });
 
     test('DV2 a dropped one-off leaves the list too, and shows under Done', () {
-      final it = item(Schedule(OneTime(d('2026-11-20'))));
-      final es = [en(it, EntryOp.skip)];
+      final it = itemOn(Schedule(OneTime(d('2026-11-20'))));
+      final es = [en(EntryOp.skip, itemId: it.id)];
       expect(all([it], '2026-11-16', entries: es), isEmpty);
       final shown = all([it], '2026-11-16', entries: es, done: true).single;
       expect(shown.dropped, isTrue);
@@ -715,11 +636,11 @@ void main() {
     test(
       'DV2 "not done" on a one-off drops it too (TK2); undoing brings it back',
       () {
-        final it = item(Schedule(OneTime(d('2026-11-20'))));
-        final no = en(it, EntryOp.fail);
+        final it = itemOn(Schedule(OneTime(d('2026-11-20'))));
+        final no = en(EntryOp.fail, itemId: it.id);
         expect(all([it], '2026-11-16', entries: [no]), isEmpty);
         final undo = Entry.fromRow({
-          ...en(it, EntryOp.void_).toRow(),
+          ...en(EntryOp.void_, itemId: it.id).toRow(),
           'voids': no.id,
         });
         expect(all([it], '2026-11-16', entries: [no, undo]), hasLength(1));
@@ -727,7 +648,7 @@ void main() {
     );
 
     test('DV2 a one-off due inside a pause is not dropped', () {
-      final it = item(Schedule(OneTime(d('2026-11-18'))));
+      final it = itemOn(Schedule(OneTime(d('2026-11-18'))));
       final p = Pause(
         id: 'p',
         from: d('2026-11-15'),
@@ -746,9 +667,9 @@ void main() {
     });
 
     test('DV2 overdue comes first, the longest overdue at the top', () {
-      final late = item(Schedule(OneTime(d('2026-11-01'))), name: 'Late');
-      final later = item(Schedule(OneTime(d('2026-11-10'))), name: 'Later');
-      final now = item(daily(), name: 'Daily');
+      final late = itemOn(Schedule(OneTime(d('2026-11-01'))), name: 'Late');
+      final later = itemOn(Schedule(OneTime(d('2026-11-10'))), name: 'Later');
+      final now = itemOn(daily(), name: 'Daily');
       final out = all([now, later, late], '2026-11-16');
       expect(out.map((v) => v.item.name), ['Late', 'Later', 'Daily']);
     });
@@ -756,21 +677,23 @@ void main() {
     test(
       'DV2 never-logged "Just log" items come after logged ones, by name',
       () {
-        final b = item(const Schedule(AsNeeded()), name: 'b');
-        final a = item(const Schedule(AsNeeded()), name: 'a');
-        final logged = item(const Schedule(AsNeeded()), name: 'z');
+        final b = itemOn(const Schedule(AsNeeded()), name: 'b');
+        final a = itemOn(const Schedule(AsNeeded()), name: 'a');
+        final logged = itemOn(const Schedule(AsNeeded()), name: 'z');
         final out = all(
           [b, a, logged],
           '2026-11-17',
-          entries: [en(logged, EntryOp.add, amount: 1, on: '2026-11-10')],
+          entries: [
+            en(EntryOp.add, itemId: logged.id, amount: 1, on: '2026-11-10'),
+          ],
         );
         expect(out.map((v) => v.item.name), ['z', 'a', 'b']);
       },
     );
 
     test('UX 3.2 finished one-offs leave the list and show under Done', () {
-      final it = item(Schedule(OneTime(d('2026-11-20'))));
-      final es = [en(it, EntryOp.complete)];
+      final it = itemOn(Schedule(OneTime(d('2026-11-20'))));
+      final es = [en(EntryOp.complete, itemId: it.id)];
       expect(all([it], '2026-11-16', entries: es), isEmpty);
       expect(all([it], '2026-11-16', entries: es, done: true).length, 1);
     });
@@ -778,11 +701,11 @@ void main() {
 
   group('status line (UX 3.5, DV3)', () {
     test('a frequent item shows its streak', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       expect(statusOf(view(it, '2026-11-16')), const StatusStreak(0, 0));
       final es = [
-        en(it, EntryOp.complete, on: '2026-11-15'),
-        en(it, EntryOp.complete, on: '2026-11-14'),
+        en(EntryOp.complete, itemId: it.id, on: '2026-11-15'),
+        en(EntryOp.complete, itemId: it.id, on: '2026-11-14'),
       ];
       expect(
         statusOf(view(it, '2026-11-16', entries: es)),
@@ -791,11 +714,11 @@ void main() {
     });
 
     test('an infrequent item shows next and last done', () {
-      final it = item(const Schedule(AfterCompletion(2, EveryUnit.week)));
+      final it = itemOn(const Schedule(AfterCompletion(2, EveryUnit.week)));
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.complete, on: '2026-11-02')],
+        entries: [en(EntryOp.complete, itemId: it.id, on: '2026-11-02')],
       );
       // Next due 16 Nov (two weeks after 2 Nov): due today, not overdue.
       expect(statusOf(v), StatusChore(lastDone: d('2026-11-02')));
@@ -803,14 +726,14 @@ void main() {
     });
 
     group('chore status (CH2)', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(AfterCompletion(90, EveryUnit.day)),
         from: '2026-01-01',
       );
       ItemView at(String today) => view(
         it,
         today,
-        entries: [en(it, EntryOp.complete, on: '2026-03-01')],
+        entries: [en(EntryOp.complete, itemId: it.id, on: '2026-03-01')],
       );
 
       test(
@@ -831,7 +754,7 @@ void main() {
       test('CH2 X8 the due soon days come from the settings', () {
         ChoreStatus? on(String today) => buildItemView(
           it,
-          entries: [en(it, EntryOp.complete, on: '2026-03-01')],
+          entries: [en(EntryOp.complete, itemId: it.id, on: '2026-03-01')],
           today: d(today),
           settings: UserSettings(dueSoonDays: 3),
         ).choreStatus;
@@ -843,27 +766,11 @@ void main() {
         final v = ver(
           const Schedule(AfterCompletion(90, EveryUnit.day)),
           from: '2026-01-01',
-        );
-        final withWarn = Item(
-          id: v.itemId,
-          name: 'Filter',
-          timezone: 'UTC',
-          createdBy: 'u',
-          createdAt: t0,
-          versions: [
-            ItemVersion(
-              id: v.id,
-              itemId: v.itemId,
-              effectiveFrom: v.effectiveFrom,
-              tracks: v.tracks,
-              schedule: v.schedule,
-              extra: const {'warnBefore': 14},
-              createdAt: t0,
-              createdBy: 'u',
-            ),
-          ],
-        );
-        final done = [en(withWarn, EntryOp.complete, on: '2026-03-01')];
+        ).copyWith(extra: const {'warnBefore': 14});
+        final withWarn = item([v], id: v.itemId, name: 'Filter');
+        final done = [
+          en(EntryOp.complete, itemId: withWarn.id, on: '2026-03-01'),
+        ];
         expect(
           view(withWarn, '2026-05-16', entries: done).choreStatus,
           ChoreStatus.dueSoon,
@@ -875,20 +782,25 @@ void main() {
       });
 
       test('a habit has no chore status', () {
-        expect(view(item(daily()), '2026-11-16').choreStatus, isNull);
+        expect(view(itemOn(daily()), '2026-11-16').choreStatus, isNull);
       });
     });
 
     test(
       'FP3 a log for a day no longer on the schedule is counted, not judged',
       () {
-        final it = item(const Schedule(Weekdays({1})));
+        final it = itemOn(const Schedule(Weekdays({1})));
         // 17 Nov is a Tuesday: no period starts there.
         final v = view(
           it,
           '2026-11-18',
           entries: [
-            en(it, EntryOp.complete, on: '2026-11-17', forPeriod: '2026-11-17'),
+            en(
+              EntryOp.complete,
+              itemId: it.id,
+              on: '2026-11-17',
+              forPeriod: '2026-11-17',
+            ),
           ],
         );
         expect(v.unmatchedLogs, 1);
@@ -896,14 +808,14 @@ void main() {
     );
 
     test('a count item shows progress with its unit', () {
-      final it = item(
+      final it = itemOn(
         daily(),
         tracks: [count(8, unit: 'glasses', type: MeasureType.quantity)],
       );
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 3)],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 3)],
       );
       expect(
         statusOf(v),
@@ -918,14 +830,14 @@ void main() {
     });
 
     test('a duration item shows minutes', () {
-      final it = item(
+      final it = itemOn(
         daily(),
         tracks: [count(1800, type: MeasureType.duration)],
       );
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 600)],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 600)],
       );
       expect(
         statusOf(v),
@@ -939,7 +851,7 @@ void main() {
     });
 
     test('a quota item shows times this week', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(PeriodQuota(QuotaPeriod.week)),
         tracks: [count(3)],
       );
@@ -947,67 +859,55 @@ void main() {
         it,
         '2026-11-18',
         entries: [
-          en(it, EntryOp.add, amount: 1, on: '2026-11-17'),
-          en(it, EntryOp.add, amount: 1, on: '2026-11-18'),
+          en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-17'),
+          en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-18'),
         ],
       );
       expect(statusOf(v), const StatusQuota(2, 3, QuotaPeriod.week));
     });
 
     test('an item with no schedule shows when it was last logged', () {
-      final it = item(const Schedule(AsNeeded()));
+      final it = itemOn(const Schedule(AsNeeded()));
       expect(statusOf(view(it, '2026-11-16')), const StatusLastLogged(null));
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 1, on: '2026-11-12')],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-12')],
       );
       expect(statusOf(v), StatusLastLogged(d('2026-11-12')));
     });
 
     test('AV1 limit 0 shows days since the last slip', () {
-      final it = item(
+      final it = itemOn(
         daily(),
-        tracks: [
-          const Track(
-            id: 'main',
-            measurement: Measurement(MeasureType.count),
-            target: Target(Comparator.atMost, 0),
-          ),
-        ],
+        tracks: [count(0, c: Comparator.atMost)],
         policy: const Policy(behaviour: Behaviour.avoidLimit),
       );
       expect(statusOf(view(it, '2026-11-16')), const StatusSinceSlip(null));
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 1, on: '2026-11-13')],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 1, on: '2026-11-13')],
       );
       expect(statusOf(v), const StatusSinceSlip(3));
     });
 
     test('7.3 a limit above 0 shows the allowance left', () {
-      final it = item(
+      final it = itemOn(
         daily(),
-        tracks: [
-          const Track(
-            id: 'main',
-            measurement: Measurement(MeasureType.count),
-            target: Target(Comparator.atMost, 3),
-          ),
-        ],
+        tracks: [count(3, c: Comparator.atMost)],
         policy: const Policy(behaviour: Behaviour.avoidLimit),
       );
       final v = view(
         it,
         '2026-11-16',
-        entries: [en(it, EntryOp.add, amount: 1)],
+        entries: [en(EntryOp.add, itemId: it.id, amount: 1)],
       );
       expect(statusOf(v), const StatusLimit(2));
     });
 
     test('TK6 an overdue item says how many and since when', () {
-      final it = item(
+      final it = itemOn(
         daily(),
         policy: const Policy(onMiss: OnMiss.overdue),
         from: '2026-11-10',
@@ -1019,7 +919,7 @@ void main() {
     });
 
     test('S4 a single overdue item says when it was due', () {
-      final it = item(
+      final it = itemOn(
         Schedule(OneTime(d('2026-11-14')), startOn: d('2026-11-01')),
       );
       expect(

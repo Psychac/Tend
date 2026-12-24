@@ -1,7 +1,7 @@
 import 'package:tend_data/tend_data.dart';
 import 'package:test/test.dart';
 
-import 'store_test.dart' show base, entry, open;
+import 'support/fixtures.dart' show base, entry, open;
 
 /// Data version 2: entries written with the `this-device` placeholder get the
 /// phone's real id, in the table and in the queued uploads (found when the

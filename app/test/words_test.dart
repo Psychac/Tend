@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart' show d;
 
 ItemVersion ver(Schedule schedule, {List<Track>? tracks}) => draftVersion(
   itemId: 'i',

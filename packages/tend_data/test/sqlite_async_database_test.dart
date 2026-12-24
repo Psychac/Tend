@@ -15,12 +15,18 @@ void main() {
   var n = 0;
   String newId() => 'id${n++}';
 
+  /// The phone database at [path], with a store opened on it.
+  Future<(SqliteTendDatabase, TendDataStore)> openStore() async {
+    final db = await SqliteTendDatabase.open(path());
+    final store = TendDataStore(db, newId: newId);
+    await store.open();
+    return (db, store);
+  }
+
   test(
     'the store creates its tables in a new file and keeps its device id',
     () async {
-      final db = await SqliteTendDatabase.open(path());
-      final store = TendDataStore(db, newId: newId);
-      await store.open();
+      final (db, store) = await openStore();
       final device = await store.deviceId();
       final tables = await db.getAll(
         "SELECT name FROM sqlite_master WHERE type = 'table'",
@@ -31,17 +37,14 @@ void main() {
       );
       await db.close();
 
-      final again = await SqliteTendDatabase.open(path());
-      final reopened = TendDataStore(again, newId: newId);
-      await reopened.open();
+      final (again, reopened) = await openStore();
       expect(await reopened.deviceId(), device);
       await again.close();
     },
   );
 
   test('TX31 a transaction that throws writes nothing', () async {
-    final db = await SqliteTendDatabase.open(path());
-    await TendDataStore(db, newId: newId).open();
+    final (db, _) = await openStore();
     await expectLater(
       db.transaction((tx) async {
         await tx.execute(
@@ -56,18 +59,14 @@ void main() {
   });
 
   test('a saved backup reads back the same after reopening', () async {
-    final db = await SqliteTendDatabase.open(path());
-    final store = TendDataStore(db, newId: newId);
-    await store.open();
+    final (db, store) = await openStore();
     const data = TendBackup(
       tags: [Tag(id: 't1', name: 'home', createdBy: 'u1')],
     );
     await store.save(data);
     await db.close();
 
-    final again = await SqliteTendDatabase.open(path());
-    final reopened = TendDataStore(again, newId: newId);
-    await reopened.open();
+    final (again, reopened) = await openStore();
     expect((await reopened.load()).tags.single.name, 'home');
     await again.close();
   });

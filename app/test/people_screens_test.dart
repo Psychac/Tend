@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/social/account_controls.dart';
 import 'package:tend/social/fake_social.dart';
@@ -10,13 +9,15 @@ import 'package:tend/ui/kit/kit.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 
+import 'support/fixtures.dart' show make, phoneSize;
+import 'support/fixtures.dart' as fx show preset;
+
 /// The People screens (delivery step 19, UX 3.9) over the fake server: the
 /// People tab, the Together item page, Add someone, an invite, the Today
 /// tile, and the account card in Settings.
 
 /// Thursday 10 Dec 2026, 09:00 UTC.
 final _t0 = DateTime.utc(2026, 12, 10, 9);
-Preset _preset(String id) => presets.firstWhere((p) => p.id == id);
 
 class Rig {
   Rig._(this.controller, this.fake, this.controls, this.social);
@@ -32,15 +33,8 @@ class Rig {
     bool signedIn = true,
     Future<void> Function(Rig r)? setup,
   }) async {
-    tester.view.physicalSize = const Size(800, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final c = TendController(
-      store: MemoryStore(),
-      timezone: 'UTC',
-      clock: () => _t0,
-    );
-    await c.load();
+    phoneSize(tester);
+    final c = await make(clock: () => _t0);
     final fake = FakeSocial(me: c.userId, signedIn: signedIn)
       ..clock = () => _t0;
     final controls = FakeAccountControls(fake);
@@ -63,7 +57,8 @@ class Rig {
     return r;
   }
 
-  Future<Item> add(String preset) => controller.addFromPreset(_preset(preset));
+  Future<Item> add(String preset) =>
+      controller.addFromPreset(fx.preset(preset));
 
   /// [item] done together with Sam, who has joined; the goal is [goal].
   Future<TogetherView> pairWithSam(Item item, {int goal = 20}) async {
@@ -104,12 +99,7 @@ void main() {
     testWidgets('without a social model the app keeps three tabs', (
       tester,
     ) async {
-      final c = TendController(
-        store: MemoryStore(),
-        timezone: 'UTC',
-        clock: () => _t0,
-      );
-      await c.load();
+      final c = await make(clock: () => _t0);
       await tester.pumpWidget(TendApp(controller: c));
       await tester.pumpAndSettle();
       expect(find.text('People'), findsNothing);

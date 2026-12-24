@@ -1,49 +1,30 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart';
 
-class FakeZones implements ZoneResolver {
-  FakeZones([this.offsets = const {}]);
-  final Map<String, Duration> offsets;
-
-  @override
-  Duration offsetAt(String zone, DateTime instant) =>
-      offsets[zone] ?? Duration.zero;
-}
-
-/// 2026-11-16 (a Monday) at 09:00 UTC.
-final now = DateTime.utc(2026, 11, 16, 9, 0);
-
-int _id = 0;
-
-WriteContext ctx({
-  DateTime? at,
-  UserSettings? settings,
-  Map<String, Duration> offsets = const {},
-}) => WriteContext(
-  userId: 'u1',
-  deviceId: 'd1',
-  deviceZone: 'UTC',
-  clock: FixedClock(at ?? now),
-  zones: FakeZones(offsets),
-  newId: () => 'id${++_id}',
-  settings: settings,
-);
+/// 2026-11-16 (a Monday) at 09:00 UTC, the default clock of [ctx].
+final now = DateTime.utc(2026, 11, 16, 9);
 
 NewItem make(
   WriteContext c,
   Schedule schedule, {
   List<Track>? tracks,
   Policy policy = const Policy(),
-  String name = 'Thing',
 }) => createItem(
   c,
-  name: name,
+  name: 'Thing',
   schedule: schedule,
   tracks: tracks,
   policy: policy,
 ).require;
+
+/// [n]'s item with its versions (the first one unless given) and [events].
+Item full(
+  NewItem n, [
+  List<ItemVersion>? versions,
+  List<ItemEvent> events = const [],
+]) => n.item.copyWith(versions: versions ?? [n.version], events: events);
 
 ItemView viewOf(
   NewItem n,
@@ -51,30 +32,78 @@ ItemView viewOf(
   List<Entry> entries = const [],
   List<ItemEvent> events = const [],
 }) => buildItemView(
-  Item(
-    id: n.item.id,
-    structure: n.item.structure,
-    name: n.item.name,
-    timezone: n.item.timezone,
-    mode: n.item.mode,
-    createdBy: n.item.createdBy,
-    createdAt: n.item.createdAt,
-    versions: [n.version],
-    events: events,
-  ),
+  full(n, null, events),
   entries: entries,
   today: c.todayFor(n.item.timezone),
+);
+
+/// markDone on [n] after [es], the entries it already has.
+WriteResult<Entry> mark(
+  WriteContext c,
+  NewItem n, {
+  List<Entry> es = const [],
+  num? amount,
+  LocalDate? onDate,
+  String? slot,
+  String? key,
+  String? performedBy,
+  int? durationSeconds,
+  num? cost,
+  String? note,
+}) => markDone(
+  c,
+  viewOf(n, c, entries: es),
+  itemEntries: es,
+  amount: amount,
+  onDate: onDate,
+  slot: slot,
+  idempotencyKey: key,
+  performedBy: performedBy,
+  durationSeconds: durationSeconds,
+  cost: cost,
+  note: note,
+);
+
+WriteResult<Entry> undo(
+  WriteContext c,
+  NewItem n,
+  String id, {
+  List<Entry> es = const [],
+}) => undoEntry(
+  c,
+  viewOf(n, c, entries: es),
+  itemEntries: es,
+  entryId: id,
+);
+
+WriteResult<List<Entry>> correct(
+  WriteContext c,
+  NewItem n,
+  String id,
+  num amount, {
+  List<Entry> es = const [],
+}) => correctEntry(
+  c,
+  viewOf(n, c, entries: es),
+  itemEntries: es,
+  entryId: id,
+  amount: amount,
 );
 
 Schedule dailySchedule(WriteContext c) =>
     Schedule(Every(1, EveryUnit.day, c.todayFor('UTC')));
 
-Track countTrack(num target, {num? step, InputMethod? input}) => Track(
-  id: 'main',
-  measurement: Measurement(MeasureType.count, step: step),
-  target: Target(Comparator.atLeast, target),
-  inputMethod: input ?? InputMethod.manual,
-);
+Track countTrack(
+  num target, {
+  num? step,
+  InputMethod input = InputMethod.manual,
+}) => count(target, step: step, input: input);
+
+Preset preset(String id) => presets.firstWhere((p) => p.id == id);
+
+Matcher amountOf(int done, int target) => isA<StatusAmount>()
+    .having((s) => s.done, 'done', done)
+    .having((s) => s.target, 'target', target);
 
 void main() {
   group('creating items (4.1, 6)', () {
@@ -101,9 +130,8 @@ void main() {
     });
 
     test('6.1 an invalid schedule is refused', () {
-      final c = ctx();
       final r = createItem(
-        c,
+        ctx(),
         name: 'x',
         schedule: const Schedule(Weekdays({})),
       );
@@ -111,40 +139,23 @@ void main() {
     });
 
     test('T5 the zone defaults to the home zone, then the device zone', () {
+      String zoneOf(WriteContext c, [String? timezone]) => createItem(
+        c,
+        name: 'x',
+        schedule: const Schedule(AsNeeded()),
+        timezone: timezone,
+      ).require.item.timezone;
       expect(
-        createItem(
-          ctx(settings: UserSettings(homeTimezone: 'Asia/Kolkata')),
-          name: 'x',
-          schedule: const Schedule(AsNeeded()),
-        ).require.item.timezone,
+        zoneOf(ctx(settings: UserSettings(homeTimezone: 'Asia/Kolkata'))),
         'Asia/Kolkata',
       );
-      expect(
-        createItem(
-          ctx(),
-          name: 'x',
-          schedule: const Schedule(AsNeeded()),
-        ).require.item.timezone,
-        'UTC',
-      );
-      expect(
-        createItem(
-          ctx(),
-          name: 'x',
-          schedule: const Schedule(AsNeeded()),
-          timezone: 'America/New_York',
-        ).require.item.timezone,
-        'America/New_York',
-      );
+      expect(zoneOf(ctx()), 'UTC');
+      expect(zoneOf(ctx(), 'America/New_York'), 'America/New_York');
     });
 
     test('T5 a new item takes its first day in its own zone', () {
-      final c = ctx(
-        at: DateTime.utc(2026, 11, 16, 20),
-        offsets: {'Asia/Kolkata': const Duration(hours: 5, minutes: 30)},
-      );
       final n = createItem(
-        c,
+        ctx(at: DateTime.utc(2026, 11, 16, 20)),
         name: 'x',
         schedule: const Schedule(AsNeeded()),
         timezone: 'Asia/Kolkata',
@@ -156,11 +167,7 @@ void main() {
       'C3 a quota created mid-week already counts the week it was made in',
       () {
         final c = ctx(at: DateTime.utc(2026, 11, 18, 9)); // Wednesday
-        final n = make(
-          c,
-          const Schedule(PeriodQuota(QuotaPeriod.week)),
-          tracks: [countTrack(3)],
-        );
+        final n = make(c, weekly, tracks: [countTrack(3)]);
         expect(n.version.effectiveFrom, d('2026-11-16'));
         final v = viewOf(n, c);
         expect(v.isDue, isTrue);
@@ -174,11 +181,7 @@ void main() {
         settings: UserSettings(weekStart: DateTime.sunday),
       );
       expect(
-        firstEffectiveFrom(
-          const Schedule(PeriodQuota(QuotaPeriod.week)),
-          d('2026-11-18'),
-          weekStart: DateTime.sunday,
-        ),
+        firstEffectiveFrom(weekly, d('2026-11-18'), weekStart: DateTime.sunday),
         d('2026-11-15'),
       );
       expect(c.settings.weekStart, DateTime.sunday);
@@ -225,72 +228,60 @@ void main() {
     });
 
     test('U3 a preset can make a weekly chore overdue instead of failed', () {
-      final vacuum = createFromPreset(
-        ctx(),
-        presets.firstWhere((p) => p.id == 'vacuum'),
-      ).require;
+      final vacuum = createFromPreset(ctx(), preset('vacuum')).require;
       final info = profileOf(vacuum.item, vacuum.version);
       expect(info.onMiss, OnMiss.overdue);
       expect(info.trackStreak, isFalse);
     });
 
-    test('11.2 "from when I last did it" presets are chores', () {
-      final sheets = createFromPreset(
-        ctx(),
-        presets.firstWhere((p) => p.id == 'bedsheets'),
-      ).require;
-      expect(profileOf(sheets.item, sheets.version).profile, Profile.chore);
-      expect(
-        sheets.version.schedule.rule,
-        const AfterCompletion(2, EveryUnit.week),
-      );
-    });
-
-    test('11.2 drink water is a count of 8 glasses by increment', () {
-      final w = createFromPreset(
-        ctx(),
-        presets.firstWhere((p) => p.id == 'water'),
-      ).require;
-      final t = w.version.tracks.single;
-      expect(t.target!.value, 8);
-      expect(t.measurement.unit, 'glasses');
-      expect(t.inputMethod, InputMethod.increment);
-    });
-
-    test('11.2 the gym preset is three times a week', () {
-      final g = createFromPreset(
-        ctx(),
-        presets.firstWhere((p) => p.id == 'gym'),
-      ).require;
-      expect(g.version.schedule.rule, const PeriodQuota(QuotaPeriod.week));
-      expect(mainTrack(g.version)!.target!.value, 3);
-    });
+    // What a preset makes: (test name, preset id, check of the new item).
+    final presetCases = <(String, String, void Function(NewItem))>[
+      (
+        '11.2 "from when I last did it" presets are chores',
+        'bedsheets',
+        (n) {
+          expect(profileOf(n.item, n.version).profile, Profile.chore);
+          expect(
+            n.version.schedule.rule,
+            const AfterCompletion(2, EveryUnit.week),
+          );
+        },
+      ),
+      (
+        '11.2 drink water is a count of 8 glasses by increment',
+        'water',
+        (n) {
+          final t = n.version.tracks.single;
+          expect(t.target!.value, 8);
+          expect(t.measurement.unit, 'glasses');
+          expect(t.inputMethod, InputMethod.increment);
+        },
+      ),
+      (
+        '11.2 the gym preset is three times a week',
+        'gym',
+        (n) {
+          expect(n.version.schedule.rule, const PeriodQuota(QuotaPeriod.week));
+          expect(mainTrack(n.version)!.target!.value, 3);
+        },
+      ),
+    ];
+    for (final (name, id, check) in presetCases) {
+      test(name, () => check(createFromPreset(ctx(), preset(id)).require));
+    }
 
     test('G2 the gym preset counts days, not taps', () {
       final c = ctx();
-      final g = createFromPreset(
-        c,
-        presets.firstWhere((p) => p.id == 'gym'),
-      ).require;
-      final item = g.item.copy(g.version);
-      final v0 = buildItemView(
-        item,
-        entries: const [],
-        today: c.todayFor('UTC'),
-      );
-      final a = markDone(c, v0, itemEntries: const []).require;
-      final v1 = buildItemView(item, entries: [a], today: c.todayFor('UTC'));
-      final b = markDone(c, v1, itemEntries: [a]).require;
-      final v2 = buildItemView(item, entries: [a, b], today: c.todayFor('UTC'));
+      final g = createFromPreset(c, preset('gym')).require;
+      final a = mark(c, g).require;
+      final b = mark(c, g, es: [a]).require;
+      final v2 = viewOf(g, c, entries: [a, b]);
       expect(v2.current!.result.progress, 1);
       expect(statusOf(v2), const StatusQuota(1, 3, QuotaPeriod.week));
     });
 
     test('11.2 the trash preset is Monday and Thursday, in ISO numbers', () {
-      final t = createFromPreset(
-        ctx(),
-        presets.firstWhere((p) => p.id == 'trash'),
-      ).require;
+      final t = createFromPreset(ctx(), preset('trash')).require;
       expect(t.version.schedule.rule, const Weekdays({1, 4}));
     });
   });
@@ -299,8 +290,7 @@ void main() {
     test('a check item records complete', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
-      final r = markDone(c, viewOf(n, c), itemEntries: const []);
-      final e = r.require;
+      final e = mark(c, n).require;
       expect(e.op, EntryOp.complete);
       expect(e.occurredOn, d('2026-11-16'));
       expect(e.recordedAt, now);
@@ -319,7 +309,7 @@ void main() {
         dailySchedule(c),
         tracks: [countTrack(8, step: 1, input: InputMethod.increment)],
       );
-      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final e = mark(c, n).require;
       expect(e.op, EntryOp.add);
       expect(e.amount, 1);
       expect(e.source, EntrySource.increment);
@@ -328,21 +318,13 @@ void main() {
     test('I2 increment with no step adds 1', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      expect(
-        markDone(c, viewOf(n, c), itemEntries: const []).require.amount,
-        1,
-      );
+      expect(mark(c, n).require.amount, 1);
     });
 
     test('I2 a typed amount adds that amount, recorded as manual', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final e = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 3,
-      ).require;
+      final e = mark(c, n, amount: 3).require;
       expect(e.amount, 3);
       expect(e.source, EntrySource.manual);
     });
@@ -354,16 +336,10 @@ void main() {
         dailySchedule(c),
         tracks: [countTrack(8, input: InputMethod.completeAll)],
       );
-      final all = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final all = mark(c, n).require;
       expect(all.op, EntryOp.complete);
       expect(all.amount, isNull);
-      final typed = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 3,
-      ).require;
-      expect(typed.op, EntryOp.add);
+      expect(mark(c, n, amount: 3).require.op, EntryOp.add);
     });
 
     test(
@@ -375,27 +351,12 @@ void main() {
           dailySchedule(c),
           tracks: [countTrack(2, step: 1, input: InputMethod.increment)],
         );
-        final typed = make(
-          c,
-          dailySchedule(c),
-          tracks: [countTrack(2, input: InputMethod.manual)],
-        );
+        final typed = make(c, dailySchedule(c), tracks: [countTrack(2)]);
         final taps = <Entry>[];
         for (var i = 0; i < 2; i++) {
-          taps.add(
-            markDone(
-              c,
-              viewOf(tapped, c, entries: taps),
-              itemEntries: taps,
-            ).require,
-          );
+          taps.add(mark(c, tapped, es: taps).require);
         }
-        final one = markDone(
-          c,
-          viewOf(typed, c),
-          itemEntries: const [],
-          amount: 2,
-        ).require;
+        final one = mark(c, typed, amount: 2).require;
         final a = viewOf(tapped, c, entries: taps).periods.last.result;
         final b = viewOf(typed, c, entries: [one]).periods.last.result;
         expect(taps.map((e) => e.source).toSet(), {EntrySource.increment});
@@ -414,20 +375,15 @@ void main() {
       );
       final es = <Entry>[];
       for (var i = 0; i < 5; i++) {
-        es.add(markDone(c, viewOf(n, c, entries: es), itemEntries: es).require);
+        es.add(mark(c, n, es: es).require);
       }
-      expect(
-        statusOf(viewOf(n, c, entries: es)),
-        isA<StatusAmount>()
-            .having((s) => s.done, 'done', 5)
-            .having((s) => s.target, 'target', 8),
-      );
+      expect(statusOf(viewOf(n, c, entries: es)), amountOf(5, 8));
     });
 
     test('completing a check item removes it from what is due', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
-      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final e = mark(c, n).require;
       expect(viewOf(n, c, entries: [e]).isDue, isFalse);
     });
 
@@ -436,8 +392,7 @@ void main() {
         at: DateTime.utc(2026, 11, 17, 2, 0),
         settings: UserSettings(dayStartHour: 4),
       );
-      final n = make(c, Schedule(Every(1, EveryUnit.day, d('2026-11-01'))));
-      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final e = mark(c, make(c, daily())).require;
       expect(e.occurredOn, d('2026-11-16'));
     });
 
@@ -446,13 +401,8 @@ void main() {
       () {
         final c = ctx();
         final n = make(c, dailySchedule(c));
-        final live = markDone(c, viewOf(n, c), itemEntries: const []).require;
-        final back = markDone(
-          c,
-          viewOf(n, c),
-          itemEntries: const [],
-          onDate: d('2026-11-15'),
-        ).require;
+        final live = mark(c, n).require;
+        final back = mark(c, n, onDate: d('2026-11-15')).require;
         expect(live.occurredAt, isNotNull);
         expect(back.occurredAt, isNull);
       },
@@ -460,22 +410,15 @@ void main() {
 
     test('E7 a future date is refused', () {
       final c = ctx();
-      final n = make(c, dailySchedule(c));
-      final r = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        onDate: d('2026-11-20'),
-      );
+      final r = mark(c, make(c, dailySchedule(c)), onDate: d('2026-11-20'));
       expect(r.ok, isFalse);
       expect(r.issues.map((i) => i.rule), contains('E7'));
     });
 
     test('FP2 completing an overdue task names its period, so it counts', () {
       final c = ctx();
-      final early = ctx(at: DateTime.utc(2026, 11, 1, 9));
       final n = createItem(
-        early,
+        ctx(at: DateTime.utc(2026, 11, 1, 9)),
         name: 'Pay',
         schedule: Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
       ).require;
@@ -495,28 +438,24 @@ void main() {
         const Schedule(PeriodQuota(QuotaPeriod.month)),
         tracks: [countTrack(1)],
       );
-      final v = viewOf(n, c);
       final next = occurrences(
         itemId: n.item.id,
         versions: [n.version],
         from: d('2026-12-01'),
         to: d('2026-12-31'),
       ).first;
-      final e = markDone(c, v, itemEntries: const [], occurrence: next).require;
+      final e = markDone(
+        c,
+        viewOf(n, c),
+        itemEntries: const [],
+        occurrence: next,
+      ).require;
       expect(e.forPeriod, d('2026-12-01'));
     });
 
     test('6.5 an entry for a moved occurrence still counts for it', () {
       final c = ctx();
       final n = make(c, const Schedule(Weekdays({1, 3})));
-      final item = Item(
-        id: n.item.id,
-        name: 'x',
-        timezone: 'UTC',
-        createdBy: 'u',
-        createdAt: now,
-        versions: [n.version],
-      );
       final move = OccurrenceOverride(
         id: 'o',
         itemId: n.item.id,
@@ -526,20 +465,14 @@ void main() {
         createdAt: now,
         createdBy: 'u',
       );
-      final entry = Entry(
-        id: 'e1',
-        userId: 'u',
-        deviceId: 'd',
+      final entry = en(
+        EntryOp.complete,
         itemId: n.item.id,
-        op: EntryOp.complete,
-        occurredOn: d('2026-11-19'),
-        forPeriod: d('2026-11-18'),
-        recordedAt: now,
-        tz: 'UTC',
-        idempotencyKey: 'k',
+        on: '2026-11-19',
+        forPeriod: '2026-11-18',
       );
       final out = evaluateItem(
-        item: item,
+        item: full(n),
         entries: [entry],
         today: d('2026-11-20'),
         from: d('2026-11-18'),
@@ -551,11 +484,8 @@ void main() {
 
     test('markDone with nothing due is refused', () {
       final c = ctx();
-      final n = make(
-        c,
-        const Schedule(Weekdays({2})),
-      ); // Tuesdays; today is Monday
-      final r = markDone(c, viewOf(n, c), itemEntries: const []);
+      // Tuesdays; today is Monday.
+      final r = mark(c, make(c, const Schedule(Weekdays({2}))));
       expect(r.ok, isFalse);
       expect(r.issues.single.rule, 'DV1');
     });
@@ -582,8 +512,7 @@ void main() {
         schedule: dailySchedule(c),
         mode: ItemMode.shared,
       ).require;
-      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      expect(e.visibility, EntryVisibility.shared);
+      expect(mark(c, n).require.visibility, EntryVisibility.shared);
     });
 
     test('PV1 a rating stays private even on a shared item', () {
@@ -593,20 +522,9 @@ void main() {
         name: 'mood',
         schedule: dailySchedule(c),
         mode: ItemMode.shared,
-        tracks: const [
-          Track(
-            id: 'main',
-            measurement: Measurement(MeasureType.rating),
-            target: Target(Comparator.atLeast, 3),
-          ),
-        ],
+        tracks: [count(3, type: MeasureType.rating, input: InputMethod.manual)],
       ).require;
-      final e = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 4,
-      ).require;
+      final e = mark(c, n, amount: 4).require;
       expect(e.op, EntryOp.set);
       expect(e.visibility, EntryVisibility.private);
     });
@@ -615,19 +533,10 @@ void main() {
       final c = ctx();
       final n = make(
         c,
-        Schedule(
-          Every(1, EveryUnit.day, d('2026-11-01')),
-          slots: const ['morning', 'evening'],
-        ),
+        daily('2026-11-01', const ['morning', 'evening']),
         tracks: [countTrack(2)],
       );
-      final e = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        slot: 'evening',
-      ).require;
-      expect(e.slot, 'evening');
+      expect(mark(c, n, slot: 'evening').require.slot, 'evening');
     });
   });
 
@@ -635,9 +544,8 @@ void main() {
     test('markDone logs an as-needed item as happening today', () {
       final c = ctx();
       final n = make(c, const Schedule(AsNeeded()));
-      final v = viewOf(n, c);
-      expect(v.isDue, isFalse);
-      final e = markDone(c, v, itemEntries: const []).require;
+      expect(viewOf(n, c).isDue, isFalse);
+      final e = mark(c, n).require;
       expect(e.op, EntryOp.complete);
       expect(e.occurredOn, d('2026-11-16'));
       expect(e.forPeriod, isNull);
@@ -650,7 +558,7 @@ void main() {
     test('a count-style as-needed item logs its step', () {
       final c = ctx();
       final n = make(c, const Schedule(AsNeeded()), tracks: [countTrack(1)]);
-      final e = markDone(c, viewOf(n, c), itemEntries: const []).require;
+      final e = mark(c, n).require;
       expect(e.op, EntryOp.add);
       expect(e.amount, 1);
     });
@@ -658,32 +566,31 @@ void main() {
     test('logging again the same day is allowed and each tap is an entry', () {
       final c = ctx();
       final n = make(c, const Schedule(AsNeeded()));
-      final a = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      final b = markDone(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-      ).require;
+      final a = mark(c, n).require;
+      final b = mark(c, n, es: [a]).require;
       expect(a.id, isNot(b.id));
     });
 
     test('a scheduled item with nothing due is still refused', () {
       final c = ctx();
-      final n = make(c, const Schedule(Weekdays({2})));
-      expect(markDone(c, viewOf(n, c), itemEntries: const []).ok, isFalse);
+      expect(mark(c, make(c, const Schedule(Weekdays({2})))).ok, isFalse);
     });
   });
 
   group('period length (P1, U3)', () {
     test('approxPeriodDays', () {
-      expect(approxPeriodDays(Every(1, EveryUnit.day, d('2026-11-01'))), 1);
-      expect(approxPeriodDays(Every(2, EveryUnit.week, d('2026-11-01'))), 14);
-      expect(approxPeriodDays(Every(1, EveryUnit.month, d('2026-11-01'))), 30);
-      expect(approxPeriodDays(const AfterCompletion(3, EveryUnit.day)), 3);
-      expect(approxPeriodDays(const PeriodQuota(QuotaPeriod.week)), 7);
-      expect(approxPeriodDays(const PeriodQuota(QuotaPeriod.month)), 30);
-      expect(approxPeriodDays(const Weekdays({1})), 1);
-      expect(approxPeriodDays(const AsNeeded()), 1);
+      for (final (rule, days) in <(ScheduleRule, int)>[
+        (Every(1, EveryUnit.day, d('2026-11-01')), 1),
+        (Every(2, EveryUnit.week, d('2026-11-01')), 14),
+        (Every(1, EveryUnit.month, d('2026-11-01')), 30),
+        (const AfterCompletion(3, EveryUnit.day), 3),
+        (const PeriodQuota(QuotaPeriod.week), 7),
+        (const PeriodQuota(QuotaPeriod.month), 30),
+        (const Weekdays({1}), 1),
+        (const AsNeeded(), 1),
+      ]) {
+        expect(approxPeriodDays(rule), days, reason: '$rule');
+      }
     });
   });
 
@@ -691,18 +598,8 @@ void main() {
     test('a retry with the same key is refused as a duplicate', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final first = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        idempotencyKey: 'tap-1',
-      ).require;
-      final again = markDone(
-        c,
-        viewOf(n, c, entries: [first]),
-        itemEntries: [first],
-        idempotencyKey: 'tap-1',
-      );
+      final first = mark(c, n, key: 'tap-1').require;
+      final again = mark(c, n, es: [first], key: 'tap-1');
       expect(again.ok, isFalse);
       expect(again.issues.single.rule, 'E8');
     });
@@ -710,12 +607,8 @@ void main() {
     test('two taps without a key are two entries', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      final b = markDone(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-      ).require;
+      final a = mark(c, n).require;
+      final b = mark(c, n, es: [a]).require;
       expect(a.idempotencyKey, isNot(b.idempotencyKey));
     });
 
@@ -751,12 +644,7 @@ void main() {
     test('E1 setProgress replaces the day', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 5,
-      ).require;
+      final a = mark(c, n, amount: 5).require;
       final s = setProgress(
         c,
         viewOf(n, c, entries: [a]),
@@ -764,21 +652,14 @@ void main() {
         amount: 2,
       ).require;
       expect(s.op, EntryOp.set);
-      expect(
-        statusOf(viewOf(n, c, entries: [a, s])),
-        isA<StatusAmount>()
-            .having((s) => s.done, 'done', 2)
-            .having((s) => s.target, 'target', 8),
-      );
+      expect(statusOf(viewOf(n, c, entries: [a, s])), amountOf(2, 8));
     });
 
     test('CH3 markDone records who, how long and what it cost', () {
       final c = ctx();
-      final n = make(c, dailySchedule(c));
-      final e = markDone(
+      final e = mark(
         c,
-        viewOf(n, c),
-        itemEntries: const [],
+        make(c, dailySchedule(c)),
         performedBy: 'the plumber',
         durationSeconds: 5400,
         cost: 1200,
@@ -794,13 +675,7 @@ void main() {
       final c = ctx();
       final n = make(c, dailySchedule(c));
       for (final (secs, cost) in [(-1, null), (null, -5), (null, double.nan)]) {
-        final r = markDone(
-          c,
-          viewOf(n, c),
-          itemEntries: const [],
-          durationSeconds: secs,
-          cost: cost,
-        );
+        final r = mark(c, n, durationSeconds: secs, cost: cost);
         expect(r.ok, isFalse);
         expect(r.issues.map((i) => i.rule), contains('CH3'));
       }
@@ -809,22 +684,15 @@ void main() {
     test('CH3 a correction keeps the record details', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(
+      final a = mark(
         c,
-        viewOf(n, c),
-        itemEntries: const [],
+        n,
         amount: 5,
         performedBy: 'me',
         durationSeconds: 60,
         cost: 3.5,
       ).require;
-      final fixed = correctEntry(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-        entryId: a.id,
-        amount: 3,
-      ).require[1];
+      final fixed = correct(c, n, a.id, 3, es: [a]).require[1];
       expect(
         [fixed.performedBy, fixed.durationSeconds, fixed.cost],
         ['me', 60, 3.5],
@@ -841,88 +709,43 @@ void main() {
     test('E5 undo voids the entry, and the item is due again', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
-      final done = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      final undo = undoEntry(
-        c,
-        viewOf(n, c, entries: [done]),
-        itemEntries: [done],
-        entryId: done.id,
-      ).require;
-      expect(undo.op, EntryOp.void_);
-      expect(undo.voids, done.id);
-      expect(viewOf(n, c, entries: [done, undo]).isDue, isTrue);
+      final done = mark(c, n).require;
+      final u = undo(c, n, done.id, es: [done]).require;
+      expect(u.op, EntryOp.void_);
+      expect(u.voids, done.id);
+      expect(viewOf(n, c, entries: [done, u]).isDue, isTrue);
     });
 
     test('E5 undoing something that does not exist is refused', () {
       final c = ctx();
-      final n = make(c, dailySchedule(c));
-      expect(
-        undoEntry(c, viewOf(n, c), itemEntries: const [], entryId: 'nope').ok,
-        isFalse,
-      );
+      expect(undo(c, make(c, dailySchedule(c)), 'nope').ok, isFalse);
     });
 
     test('E6 a correction is a void plus a superseding entry', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 5,
-      ).require;
-      final pair = correctEntry(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-        entryId: a.id,
-        amount: 3,
-      ).require;
+      final a = mark(c, n, amount: 5).require;
+      final pair = correct(c, n, a.id, 3, es: [a]).require;
       expect(pair.length, 2);
       expect(pair[0].op, EntryOp.void_);
       expect(pair[0].voids, a.id);
       expect(pair[1].supersedes, a.id);
       expect(pair[1].amount, 3);
       expect(pair[1].occurredOn, a.occurredOn);
-      expect(
-        statusOf(viewOf(n, c, entries: [a, ...pair])),
-        isA<StatusAmount>()
-            .having((s) => s.done, 'done', 3)
-            .having((s) => s.target, 'target', 8),
-      );
+      expect(statusOf(viewOf(n, c, entries: [a, ...pair])), amountOf(3, 8));
     });
 
     test('E6 correcting a missing entry is refused', () {
       final c = ctx();
-      final n = make(c, dailySchedule(c));
-      expect(
-        correctEntry(
-          c,
-          viewOf(n, c),
-          itemEntries: const [],
-          entryId: 'x',
-          amount: 1,
-        ).ok,
-        isFalse,
-      );
+      expect(correct(c, make(c, dailySchedule(c)), 'x', 1).ok, isFalse);
     });
 
     test('E5 a second undo of the same entry is refused (a double tap)', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
-      final done = markDone(c, viewOf(n, c), itemEntries: const []).require;
-      final undo = undoEntry(
-        c,
-        viewOf(n, c, entries: [done]),
-        itemEntries: [done],
-        entryId: done.id,
-      ).require;
-      final again = undoEntry(
-        c,
-        viewOf(n, c, entries: [done, undo]),
-        itemEntries: [done, undo],
-        entryId: done.id,
-      );
+      final done = mark(c, n).require;
+      final u = undo(c, n, done.id, es: [done]).require;
+      final again = undo(c, n, done.id, es: [done, u]);
       expect(again.ok, isFalse);
       expect(again.issues.single.rule, 'E5');
     });
@@ -930,25 +753,9 @@ void main() {
     test('E5 E6 correcting an undone entry is refused, not brought back', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 3,
-      ).require;
-      final undo = undoEntry(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-        entryId: a.id,
-      ).require;
-      final r = correctEntry(
-        c,
-        viewOf(n, c, entries: [a, undo]),
-        itemEntries: [a, undo],
-        entryId: a.id,
-        amount: 5,
-      );
+      final a = mark(c, n, amount: 3).require;
+      final u = undo(c, n, a.id, es: [a]).require;
+      final r = correct(c, n, a.id, 5, es: [a, u]);
       expect(r.ok, isFalse);
       expect(r.issues.single.rule, 'E6');
     });
@@ -956,20 +763,9 @@ void main() {
     test('E11 writes never alter an existing entry', () {
       final c = ctx();
       final n = make(c, dailySchedule(c), tracks: [countTrack(8)]);
-      final a = markDone(
-        c,
-        viewOf(n, c),
-        itemEntries: const [],
-        amount: 5,
-      ).require;
+      final a = mark(c, n, amount: 5).require;
       final before = Map<String, Object?>.from(a.toRow());
-      correctEntry(
-        c,
-        viewOf(n, c, entries: [a]),
-        itemEntries: [a],
-        entryId: a.id,
-        amount: 3,
-      );
+      correct(c, n, a.id, 3, es: [a]);
       expect(a.toRow(), before);
     });
   });
@@ -1004,8 +800,7 @@ void main() {
     });
 
     test('L4 resuming twice keeps the earliest end', () {
-      final p = pauseItem(ctx());
-      final once = resumePause(p, d('2026-11-20'));
+      final once = resumePause(pauseItem(ctx()), d('2026-11-20'));
       expect(resumePause(once, d('2026-11-25')).to, d('2026-11-20'));
       expect(resumePause(once, d('2026-11-18')).to, d('2026-11-18'));
     });
@@ -1035,9 +830,8 @@ void main() {
     test(
       'U6 a choice the person made is kept, not replaced by the default',
       () {
-        final c = ctx();
         final v = make(
-          c,
+          ctx(),
           const Schedule(MonthDays({MonthDays.lastDay})),
           policy: const Policy(onMiss: OnMiss.fail, trackStreak: true),
         ).version;
@@ -1051,7 +845,7 @@ void main() {
       final n = make(c, dailySchedule(c));
       final v = editVersion(
         c,
-        n.item.copy(n.version),
+        full(n),
         schedule: const Schedule(MonthDays({1})),
         policy: const Policy(),
       ).require;
@@ -1061,45 +855,43 @@ void main() {
   });
 
   group('a unit change is a new track (V4)', () {
-    Track glasses(num target, {String unit = 'glasses'}) => Track(
-      id: 'main',
-      measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
-      target: Target(Comparator.atLeast, target),
-      inputMethod: InputMethod.increment,
-    );
+    Track glasses(num target, {String unit = 'glasses'}) =>
+        count(target, type: MeasureType.quantity, unit: unit, step: 1);
 
     // Edits are saved a little after the item, as in real use, so the
     // newer version is never decided by a tie.
     final edit = ctx(at: DateTime.utc(2026, 11, 18, 12, 5));
 
-    Item withVersions(NewItem n, List<ItemVersion> vs) => Item(
-      id: n.item.id,
-      structure: n.item.structure,
-      name: n.item.name,
-      timezone: n.item.timezone,
-      createdBy: n.item.createdBy,
-      createdAt: n.item.createdAt,
-      versions: vs,
-    );
+    /// An item of 8 glasses a day, made at noon on 18 Nov.
+    (WriteContext, NewItem) glassesItem() {
+      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+      return (c, make(c, dailySchedule(c), tracks: [glasses(8)]));
+    }
+
+    ItemVersion editTracks(
+      WriteContext at,
+      NewItem n,
+      List<ItemVersion> vs,
+      Track track,
+    ) => editVersion(
+      at,
+      full(n, vs),
+      schedule: n.version.schedule,
+      tracks: [track],
+    ).require;
 
     test('V4 earlier amounts are never re-read in the new unit', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
+      final (c, n) = glassesItem();
       final es = <Entry>[];
       for (var i = 0; i < 3; i++) {
-        es.add(markDone(c, viewOf(n, c, entries: es), itemEntries: es).require);
+        es.add(mark(c, n, es: es).require);
       }
       // 8 glasses a day becomes 2 litres a day, from today.
-      final v = editVersion(
-        edit,
-        withVersions(n, [n.version]),
-        schedule: n.version.schedule,
-        tracks: [glasses(2, unit: 'litres')],
-      ).require;
+      final v = editTracks(edit, n, [n.version], glasses(2, unit: 'litres'));
       expect(v.effectiveFrom, d('2026-11-18'));
       expect(v.tracks.single.id, isNot('main'));
       final view = buildItemView(
-        withVersions(n, [n.version, v]),
+        full(n, [n.version, v]),
         entries: es,
         today: d('2026-11-18'),
       );
@@ -1109,62 +901,49 @@ void main() {
     });
 
     test('V4 changing only the target keeps the track and its entries', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
-      final v = editVersion(
-        edit,
-        withVersions(n, [n.version]),
-        schedule: n.version.schedule,
-        tracks: [glasses(10)],
-      ).require;
-      expect(v.tracks.single.id, 'main');
+      final (_, n) = glassesItem();
+      expect(
+        editTracks(edit, n, [n.version], glasses(10)).tracks.single.id,
+        'main',
+      );
     });
 
     test(
       'V4 a later edit keeps the renamed track, though the caller says main',
       () {
-        final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-        final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
-        final litres = editVersion(
-          edit,
-          withVersions(n, [n.version]),
-          schedule: n.version.schedule,
-          tracks: [glasses(2, unit: 'litres')],
-        ).require;
-        final later = ctx(at: DateTime.utc(2026, 11, 19, 12));
-        final more = editVersion(
-          later,
-          withVersions(n, [n.version, litres]),
-          schedule: n.version.schedule,
-          tracks: [glasses(3, unit: 'litres')],
-        ).require;
+        final (_, n) = glassesItem();
+        final litres = editTracks(edit, n, [
+          n.version,
+        ], glasses(2, unit: 'litres'));
+        final more = editTracks(ctx(at: DateTime.utc(2026, 11, 19, 12)), n, [
+          n.version,
+          litres,
+        ], glasses(3, unit: 'litres'));
         expect(more.tracks.single.id, litres.tracks.single.id);
       },
     );
 
     test('V4 a change of type is a new track too', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c), tracks: [glasses(8)]);
-      final v = editVersion(
-        edit,
-        withVersions(n, [n.version]),
-        schedule: n.version.schedule,
-        tracks: [countTrack(8)],
-      ).require;
-      expect(v.tracks.single.id, isNot('main'));
+      final (_, n) = glassesItem();
+      expect(
+        editTracks(edit, n, [n.version], countTrack(8)).tracks.single.id,
+        isNot('main'),
+      );
     });
   });
 
   group('editing (V1 to V3)', () {
+    final wednesday = DateTime.utc(2026, 11, 18, 12);
+
     test(
       'V3a daily to N times a week on a Wednesday: daily runs to the week end',
       () {
-        final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
+        final c = ctx(at: wednesday);
         final n = make(c, dailySchedule(c));
         final v = editVersion(
           c,
-          n.item.copy(n.version),
-          schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+          full(n),
+          schedule: weekly,
           tracks: [countTrack(3)],
         ).require;
         expect(v.effectiveFrom, d('2026-11-23'));
@@ -1182,34 +961,71 @@ void main() {
       },
     );
 
-    test('V3a daily to monthly quota mid-month starts next month', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c));
-      final v = editVersion(
-        c,
-        n.item.copy(n.version),
-        schedule: const Schedule(PeriodQuota(QuotaPeriod.month)),
-      ).require;
-      expect(v.effectiveFrom, d('2026-12-01'));
-    });
-
-    test('V3 daily to a one-off still starts today', () {
-      final c = ctx(at: DateTime.utc(2026, 11, 18, 12));
-      final n = make(c, dailySchedule(c));
-      final v = editVersion(
-        c,
-        n.item.copy(n.version),
-        schedule: Schedule(OneTime(d('2026-11-30'))),
-      ).require;
-      expect(v.effectiveFrom, d('2026-11-18'));
-    });
+    // When an edit starts: (test name, clock, the item's schedule and
+    // tracks, the new schedule and tracks, the expected first day).
+    final startCases =
+        <
+          (
+            String,
+            DateTime?,
+            Schedule?,
+            List<Track>?,
+            Schedule,
+            List<Track>?,
+            String,
+          )
+        >[
+          (
+            'V3a daily to monthly quota mid-month starts next month',
+            wednesday,
+            null,
+            null,
+            const Schedule(PeriodQuota(QuotaPeriod.month)),
+            null,
+            '2026-12-01',
+          ),
+          (
+            'V3 daily to a one-off still starts today',
+            wednesday,
+            null,
+            null,
+            Schedule(OneTime(d('2026-11-30'))),
+            null,
+            '2026-11-18',
+          ),
+          (
+            'V3 a weekly quota takes an edit from next week',
+            null,
+            weekly,
+            [countTrack(3)],
+            weekly,
+            [countTrack(4)],
+            '2026-11-23',
+          ),
+        ];
+    for (final (name, at, from, tracks, to, newTracks, start) in startCases) {
+      test(name, () {
+        final c = ctx(at: at);
+        final n = make(c, from ?? dailySchedule(c), tracks: tracks);
+        final v = editVersion(
+          c,
+          full(n),
+          schedule: to,
+          tracks: newTracks,
+        ).require;
+        expect(v.effectiveFrom, d(start));
+        if (newTracks != null) {
+          expect(v.tracks.single.target!.value, newTracks.single.target!.value);
+        }
+      });
+    }
 
     test('V3 a daily item takes an edit from today', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
       final v = editVersion(
         c,
-        n.item.copy(n.version),
+        full(n),
         schedule: const Schedule(Weekdays({1, 3})),
       ).require;
       expect(v.effectiveFrom, d('2026-11-16'));
@@ -1217,50 +1033,13 @@ void main() {
       expect(v.id, isNot(n.version.id));
     });
 
-    test('V3 a weekly quota takes an edit from next week', () {
-      final c = ctx();
-      final n = make(
-        c,
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        tracks: [countTrack(3)],
-      );
-      final item = Item(
-        id: n.item.id,
-        name: 'x',
-        timezone: 'UTC',
-        createdBy: 'u',
-        createdAt: now,
-        versions: [n.version],
-      );
-      final v = editVersion(
-        c,
-        item,
-        schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
-        tracks: [countTrack(4)],
-      ).require;
-      expect(v.effectiveFrom, d('2026-11-23'));
-      expect(v.tracks.single.target!.value, 4);
-    });
-
     test('V3 the person may start the edit in the current period', () {
       final c = ctx();
-      final n = make(
-        c,
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        tracks: [countTrack(3)],
-      );
-      final item = Item(
-        id: n.item.id,
-        name: 'x',
-        timezone: 'UTC',
-        createdBy: 'u',
-        createdAt: now,
-        versions: [n.version],
-      );
+      final n = make(c, weekly, tracks: [countTrack(3)]);
       final v = editVersion(
         c,
-        item,
-        schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+        full(n),
+        schedule: weekly,
         effectiveFrom: d('2026-11-16'),
       ).require;
       expect(v.effectiveFrom, d('2026-11-16'));
@@ -1274,17 +1053,9 @@ void main() {
         tracks: [countTrack(8)],
         policy: const Policy(graceDays: 2),
       );
-      final item = Item(
-        id: n.item.id,
-        name: 'x',
-        timezone: 'UTC',
-        createdBy: 'u',
-        createdAt: now,
-        versions: [n.version],
-      );
       final v = editVersion(
         c,
-        item,
+        full(n),
         schedule: const Schedule(Weekdays({1})),
       ).require;
       expect(v.tracks, n.version.tracks);
@@ -1294,49 +1065,29 @@ void main() {
     test('V1 an invalid edit is refused and nothing is appended', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));
-      final r = editVersion(
-        c,
-        n.item.copy(n.version),
-        schedule: const Schedule(Weekdays({})),
-      );
+      final r = editVersion(c, full(n), schedule: const Schedule(Weekdays({})));
       expect(r.ok, isFalse);
     });
 
     test('V2 editing does not re-judge a closed period', () {
       final c = ctx();
-      final n = make(c, Schedule(Every(1, EveryUnit.day, d('2026-11-01'))));
-      final base = n.item.copy(n.version);
+      final n = make(c, daily());
       final edit = editVersion(
         c,
-        base,
+        full(n),
         schedule: const Schedule(Weekdays({1})),
       ).require;
-      final item = Item(
-        id: base.id,
-        name: 'x',
-        timezone: 'UTC',
-        createdBy: 'u',
-        createdAt: now,
-        versions: [n.version, edit],
-      );
-      final before = evaluateItem(
-        item: base,
-        entries: const [],
-        today: d('2026-11-16'),
-        from: d('2026-11-10'),
-        to: d('2026-11-14'),
-      );
-      final after = evaluateItem(
-        item: item,
-        entries: const [],
-        today: d('2026-11-16'),
-        from: d('2026-11-10'),
-        to: d('2026-11-14'),
-      );
-      expect(
-        after.map((p) => p.result.state),
-        before.map((p) => p.result.state),
-      );
+      List<PeriodState> states(Item item) => [
+        for (final p in evaluateItem(
+          item: item,
+          entries: const [],
+          today: d('2026-11-16'),
+          from: d('2026-11-10'),
+          to: d('2026-11-14'),
+        ))
+          p.result.state,
+      ];
+      expect(states(full(n, [n.version, edit])), states(full(n)));
     });
   });
 
@@ -1357,17 +1108,4 @@ void main() {
       expect(() => r.require, throwsStateError);
     });
   });
-}
-
-extension on Item {
-  Item copy(ItemVersion v) => Item(
-    id: id,
-    structure: structure,
-    name: name,
-    timezone: timezone,
-    mode: mode,
-    createdBy: createdBy,
-    createdAt: createdAt,
-    versions: [v],
-  );
 }

@@ -1,8 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
-final t0 = DateTime.utc(2026, 11, 1);
+import 'support/fixtures.dart';
 
 void main() {
   group('week grid (4.5, T2)', () {
@@ -75,43 +74,14 @@ void main() {
   });
 
   group('T2 a week start change never re-judges a closed week', () {
-    final v = ItemVersion(
-      id: 'v1',
-      itemId: 'i1',
-      effectiveFrom: d('2026-11-02'),
-      tracks: [
-        const Track(
-          id: 'c',
-          measurement: Measurement(MeasureType.count),
-          target: Target(Comparator.atLeast, 3),
-        ),
-      ],
-      schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
-      createdAt: t0,
-      createdBy: 'u',
-    );
-    final it = Item(
+    final it = itemOn(
+      weekly,
       id: 'i1',
-      structure: Structure.simple,
       name: 'Gym',
-      timezone: 'UTC',
-      createdBy: 'u',
-      createdAt: t0,
-      versions: [v],
+      from: '2026-11-02',
+      tracks: [count(3, id: 'c')],
     );
-    var n = 0;
-    Entry done(String on) => Entry(
-      id: 'e${++n}',
-      userId: 'u',
-      deviceId: 'd',
-      itemId: 'i1',
-      op: EntryOp.add,
-      amount: 1,
-      occurredOn: d(on),
-      recordedAt: t0.add(Duration(seconds: n)),
-      tz: 'UTC',
-      idempotencyKey: 'k$n',
-    );
+    Entry done(String on) => add(1, on: on, source: EntrySource.manual);
     final entries = [
       done('2026-11-02'),
       done('2026-11-04'),

@@ -8,24 +8,7 @@ import 'package:tend/state/controller.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-/// Tuesday 17 Nov 2026, 09:00 UTC.
-final _t0 = DateTime.utc(2026, 11, 17, 9);
-
-Future<TendController> make({
-  DateTime Function()? clock,
-  TendStore? store,
-  String timezone = 'UTC',
-}) async {
-  final c = TendController(
-    store: store ?? MemoryStore(),
-    timezone: timezone,
-    clock: clock ?? () => _t0,
-  );
-  await c.load();
-  return c;
-}
-
-Preset preset(String id) => presets.firstWhere((p) => p.id == id);
+import 'support/fixtures.dart';
 
 void main() {
   _writePathTests();
@@ -40,7 +23,7 @@ void main() {
     test('the resolver gives real offsets, including daylight saving', () {
       const z = DeviceZones();
       expect(
-        z.offsetAt('Asia/Kolkata', _t0),
+        z.offsetAt('Asia/Kolkata', t0),
         const Duration(hours: 5, minutes: 30),
       );
       expect(
@@ -95,7 +78,7 @@ void main() {
     });
 
     test('a quota item counts to its target, one per day (G2)', () async {
-      var at = _t0; // Tuesday
+      var at = t0; // Tuesday
       final c = await make(clock: () => at);
       final item = await c.addFromPreset(preset('gym'));
       var v = c.viewFor(item);
@@ -489,7 +472,7 @@ void main() {
     test(
       'E8 G3 a double tap on a row writes one entry; a later tap counts',
       () async {
-        var at = _t0;
+        var at = t0;
         final c = await make(clock: () => at);
         final item = await c.addFromPreset(preset('water'));
         await c.markDone(c.viewFor(item));
@@ -532,7 +515,7 @@ void main() {
       await first.addFromPreset(preset('walk'));
       await first.addFromPreset(preset('water'));
 
-      final c = TendController(store: store, timezone: 'UTC', clock: () => _t0);
+      final c = TendController(store: store, timezone: 'UTC', clock: () => t0);
       expect(c.canWrite, isFalse);
       expect(() => c.addFromPreset(preset('read')), throwsStateError);
       await c.load();
@@ -761,7 +744,7 @@ void _viewCacheTests() {
     test(
       'a cached view matches a fresh one after every kind of change',
       () async {
-        var now = _t0;
+        var now = t0;
         final c = await make(clock: () => now);
         final a = await c.addFromPreset(preset('water'));
         await c.addFromPreset(preset('read'));

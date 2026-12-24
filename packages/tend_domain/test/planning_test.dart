@@ -2,65 +2,10 @@ import 'package:tend_domain/src/crc32.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart';
 
-/// Fixed offsets, plus a zone "Europe/Test" that springs forward at
-/// 2026-03-29 01:00 UTC (+1h before, +2h after).
-class FakeZones implements ZoneResolver {
-  @override
-  Duration offsetAt(String zone, DateTime instant) {
-    switch (zone) {
-      case 'Asia/Kolkata':
-        return const Duration(hours: 5, minutes: 30);
-      case 'Europe/Test':
-        return instant.isBefore(DateTime.utc(2026, 3, 29, 1))
-            ? const Duration(hours: 1)
-            : const Duration(hours: 2);
-      default:
-        return Duration.zero;
-    }
-  }
-}
-
-final zones = FakeZones();
-final t0 = DateTime.utc(2026, 11, 1);
 // Monday 16 Nov 2026, 07:00 UTC.
 final now = DateTime.utc(2026, 11, 16, 7, 0);
-
-int _n = 0;
-
-Item item(
-  Schedule schedule, {
-  String name = 'Thing',
-  String zone = 'UTC',
-  String from = '2026-11-01',
-  Policy policy = const Policy(),
-  List<Track>? tracks,
-  List<ItemEvent> events = const [],
-}) {
-  final n = ++_n;
-  final id = 'i$n';
-  return Item(
-    id: id,
-    name: name,
-    timezone: zone,
-    createdBy: 'u',
-    createdAt: t0,
-    versions: [
-      ItemVersion(
-        id: 'v$n',
-        itemId: id,
-        effectiveFrom: d(from),
-        tracks: tracks ?? [Track.check()],
-        schedule: schedule,
-        policy: policy,
-        createdAt: t0,
-        createdBy: 'u',
-      ),
-    ],
-    events: events,
-  );
-}
 
 Reminder reminder(
   Item it,
@@ -76,31 +21,6 @@ Reminder reminder(
   repeat: repeat,
   updatedAt: t0,
 );
-
-Entry entry(
-  Item it,
-  EntryOp op, {
-  String on = '2026-11-16',
-  DateTime? at,
-  String? forPeriod,
-  num? amount,
-}) {
-  final n = ++_n;
-  return Entry(
-    id: 'e$n',
-    userId: 'u',
-    deviceId: 'd',
-    itemId: it.id,
-    op: op,
-    amount: amount,
-    occurredOn: d(on),
-    occurredAt: at,
-    forPeriod: forPeriod == null ? null : d(forPeriod),
-    recordedAt: t0.add(Duration(seconds: n)),
-    tz: 'UTC',
-    idempotencyKey: 'k$n',
-  );
-}
 
 List<PlannedNotification> plan(
   List<Item> items,
@@ -129,10 +49,27 @@ List<PlannedNotification> plan(
   zones: zones,
 );
 
-Schedule daily({List<String> slots = const []}) =>
-    Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
-
 String iso(PlannedNotification p) => formatInstant(p.scheduledFor);
+
+/// When the one notification for [rule], on an item on [schedule], is
+/// planned for; null if none is.
+String? lands(
+  Schedule schedule,
+  ReminderRule rule, {
+  String zone = 'UTC',
+  UserSettings? settings,
+  bool onlyIfUnmet = true,
+  List<(EntryOp, String)> entries = const [],
+}) {
+  final it = itemOn(schedule, zone: zone);
+  final out = plan(
+    [it],
+    [reminder(it, rule, onlyIfUnmet: onlyIfUnmet)],
+    entries: [for (final (op, on) in entries) en(op, itemId: it.id, on: on)],
+    settings: settings,
+  );
+  return out.isEmpty ? null : iso(out.single);
+}
 
 void main() {
   group('time conversion (TX38)', () {
@@ -164,7 +101,7 @@ void main() {
     // forward (Europe/Test, 29 Mar, 02:00 local becomes 03:00) does not
     // stretch or shrink it.
     test('T4 Q5 repeats stay the same number of minutes apart across DST', () {
-      final it = item(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
+      final it = itemOn(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
       final r = reminder(
         it,
         const AtTime('01:30'),
@@ -181,7 +118,7 @@ void main() {
     });
 
     test('T4 an offset before the due time is measured in instants', () {
-      final it = item(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
+      final it = itemOn(marchDaily, zone: 'Europe/Test', from: '2026-03-20');
       // Due at the default 09:00 local on 29 Mar (+2), 07:00 UTC. Eight hours
       // earlier is 23:00 UTC on 28 Mar, which the wall clock shows as 00:00.
       final out = plan(
@@ -201,7 +138,7 @@ void main() {
 
   group('rules (10.1)', () {
     test('atTime plans the next occurrence at that wall-clock time', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final out = plan([it], [reminder(it, const AtTime('09:00'))]);
       expect(out.length, 1);
       expect(iso(out.single), '2026-11-16T09:00:00.000Z');
@@ -210,37 +147,39 @@ void main() {
     });
 
     test('a time already past today moves to tomorrow', () {
-      final it = item(daily());
-      final out = plan([it], [reminder(it, const AtTime('06:00'))]);
-      expect(iso(out.single), '2026-11-17T06:00:00.000Z');
+      expect(lands(daily(), const AtTime('06:00')), '2026-11-17T06:00:00.000Z');
     });
 
     test('atTime uses the item zone, not the device zone', () {
-      final it = item(daily(), zone: 'Asia/Kolkata');
-      final out = plan([it], [reminder(it, const AtTime('09:00'))]);
-      expect(iso(out.single), '2026-11-17T03:30:00.000Z');
+      expect(
+        lands(daily(), const AtTime('09:00'), zone: 'Asia/Kolkata'),
+        '2026-11-17T03:30:00.000Z',
+      );
     });
 
     test('atSlot uses the slot clock and carries the slot', () {
-      final it = item(daily(slots: const ['morning', 'evening']));
+      final it = itemOn(daily('2026-11-01', const ['morning', 'evening']));
       final out = plan([it], [reminder(it, const AtSlot('evening'))]);
       expect(iso(out.single), '2026-11-16T19:00:00.000Z');
       expect(out.single.slot, 'evening');
     });
 
     test('atSlot for a slot the item does not have plans nothing', () {
-      final it = item(daily(slots: const ['morning']));
-      expect(plan([it], [reminder(it, const AtSlot('evening'))]), isEmpty);
+      expect(
+        lands(daily('2026-11-01', const ['morning']), const AtSlot('evening')),
+        isNull,
+      );
     });
 
     test('X8 a day part is reminded at the time the settings give it', () {
-      final it = item(daily(slots: const ['evening']));
-      final out = plan(
-        [it],
-        [reminder(it, const AtSlot('evening'))],
-        settings: UserSettings(eveningTime: '20:30'),
+      expect(
+        lands(
+          daily('2026-11-01', const ['evening']),
+          const AtSlot('evening'),
+          settings: UserSettings(eveningTime: '20:30'),
+        ),
+        '2026-11-16T20:30:00.000Z',
       );
-      expect(iso(out.single), '2026-11-16T20:30:00.000Z');
     });
 
     group('remindersFor: the add screen choice (10.1)', () {
@@ -248,12 +187,12 @@ void main() {
         it,
         it.versions.first,
         choice,
-        newId: () => 'r${++_n}',
+        newId: () => 'r${nextN()}',
         now: t0,
       );
 
       test('at the time: one atSlot per slot', () {
-        final it = item(daily(slots: const ['morning', '20:30']));
+        final it = itemOn(daily('2026-11-01', const ['morning', '20:30']));
         final rs = make(it, const ReminderChoice());
         expect(rs.map((r) => r.rule), [
           const AtSlot('morning'),
@@ -263,7 +202,7 @@ void main() {
       });
 
       test('15 min before fires 15 minutes before the slot', () {
-        final it = item(daily(slots: const ['20:30']));
+        final it = itemOn(daily('2026-11-01', const ['20:30']));
         final rs = make(
           it,
           const ReminderChoice(lead: ReminderLead.quarterBefore),
@@ -273,7 +212,7 @@ void main() {
       });
 
       test('anytime is reminded at the default time, and can lead it', () {
-        final it = item(daily());
+        final it = itemOn(daily());
         expect(
           make(it, const ReminderChoice()).single.rule,
           const RelativeToDue(0),
@@ -286,13 +225,13 @@ void main() {
       });
 
       test('the day before is one reminder at the first time', () {
-        final it = item(daily(slots: const ['20:30', 'morning']));
+        final it = itemOn(daily('2026-11-01', const ['20:30', 'morning']));
         final rs = make(it, const ReminderChoice(lead: ReminderLead.dayBefore));
         expect(rs.single.rule, isA<DayBefore>());
       });
 
       test('off makes none; repeat is carried on every rule', () {
-        final it = item(daily(slots: const ['morning', 'evening']));
+        final it = itemOn(daily('2026-11-01', const ['morning', 'evening']));
         expect(make(it, ReminderChoice.off), isEmpty);
         const again = ReminderRepeat(everyMinutes: 30, times: 3);
         final rs = make(it, const ReminderChoice(repeat: again));
@@ -300,7 +239,7 @@ void main() {
       });
 
       test('a choice reads back from what it made', () {
-        final it = item(daily(slots: const ['evening']));
+        final it = itemOn(daily('2026-11-01', const ['evening']));
         for (final choice in [
           ReminderChoice.off,
           const ReminderChoice(),
@@ -313,14 +252,14 @@ void main() {
         ]) {
           expect(ReminderChoice.of(make(it, choice)), choice);
         }
-        final anytime = item(daily());
+        final anytime = itemOn(daily());
         const c = ReminderChoice(lead: ReminderLead.quarterBefore);
         expect(ReminderChoice.of(make(anytime, c)), c);
       });
 
       test('a new item is reminded when it has a time, not when anytime', () {
         expect(
-          ReminderChoice.defaultFor(daily(slots: const ['evening'])).on,
+          ReminderChoice.defaultFor(daily('2026-11-01', const ['evening'])).on,
           isTrue,
         );
         expect(ReminderChoice.defaultFor(daily()).on, isFalse);
@@ -337,29 +276,32 @@ void main() {
     });
 
     test('relativeToDue offsets from the due time', () {
-      final it = item(daily(slots: const ['evening']));
-      final out = plan([it], [reminder(it, const RelativeToDue(-30))]);
-      expect(iso(out.single), '2026-11-16T18:30:00.000Z');
+      expect(
+        lands(daily('2026-11-01', const ['evening']), const RelativeToDue(-30)),
+        '2026-11-16T18:30:00.000Z',
+      );
     });
 
     test('relativeToDue with no slot offsets from the default time', () {
-      final it = item(daily());
-      final out = plan([it], [reminder(it, const RelativeToDue(60))]);
-      expect(iso(out.single), '2026-11-16T10:00:00.000Z');
+      expect(
+        lands(daily(), const RelativeToDue(60)),
+        '2026-11-16T10:00:00.000Z',
+      );
     });
 
     test('the default reminder time is a setting', () {
-      final it = item(daily());
-      final out = plan(
-        [it],
-        [reminder(it, const RelativeToDue(0))],
-        settings: UserSettings(defaultReminderTime: '08:15'),
+      expect(
+        lands(
+          daily(),
+          const RelativeToDue(0),
+          settings: UserSettings(defaultReminderTime: '08:15'),
+        ),
+        '2026-11-16T08:15:00.000Z',
       );
-      expect(iso(out.single), '2026-11-16T08:15:00.000Z');
     });
 
     test('dayBefore reminds the day before the due day', () {
-      final it = item(const Schedule(Weekdays({3})));
+      final it = itemOn(const Schedule(Weekdays({3})));
       final out = plan([it], [reminder(it, const DayBefore('18:00'))]);
       // Wednesday 18 Nov is due; the day before is Tuesday 17 Nov.
       expect(iso(out.single), '2026-11-17T18:00:00.000Z');
@@ -367,7 +309,7 @@ void main() {
     });
 
     test('v2 rules plan nothing yet', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       expect(plan([it], [reminder(it, const OnTrigger(), id: 'a')]), isEmpty);
       expect(
         plan([it], [reminder(it, const WhenUntilDue(5), id: 'b')]),
@@ -376,7 +318,7 @@ void main() {
     });
 
     test('a weekly quota is reminded on its due day, the last of the week', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(PeriodQuota(QuotaPeriod.week)),
         tracks: const [
           Track(
@@ -398,40 +340,41 @@ void main() {
 
   group('suppression (RM2, RM4, TX43)', () {
     test('RM2 a completed occurrence is not reminded', () {
-      final it = item(daily());
-      final out = plan(
-        [it],
-        [reminder(it, const AtTime('09:00'))],
-        entries: [entry(it, EntryOp.complete)],
-      );
       // Today is done; the plan moves on to tomorrow.
-      expect(iso(out.single), '2026-11-17T09:00:00.000Z');
+
+      expect(
+        lands(
+          daily(),
+          const AtTime('09:00'),
+          entries: [(EntryOp.complete, mon)],
+        ),
+        '2026-11-17T09:00:00.000Z',
+      );
     });
 
     test('RM2 a skipped occurrence is not reminded', () {
-      final it = item(daily());
-      final out = plan(
-        [it],
-        [reminder(it, const AtTime('09:00'))],
-        entries: [entry(it, EntryOp.skip)],
+      expect(
+        lands(daily(), const AtTime('09:00'), entries: [(EntryOp.skip, mon)]),
+        '2026-11-17T09:00:00.000Z',
       );
-      expect(iso(out.single), '2026-11-17T09:00:00.000Z');
     });
 
     test('RM2 onlyIfUnmet false still reminds after completion', () {
-      final it = item(daily());
-      final out = plan(
-        [it],
-        [reminder(it, const AtTime('09:00'), onlyIfUnmet: false)],
-        entries: [entry(it, EntryOp.complete)],
+      expect(
+        lands(
+          daily(),
+          const AtTime('09:00'),
+          entries: [(EntryOp.complete, mon)],
+          onlyIfUnmet: false,
+        ),
+        '2026-11-16T09:00:00.000Z',
       );
-      expect(iso(out.single), '2026-11-16T09:00:00.000Z');
     });
 
     test(
       'RM4 an unmet occurrence stays planned however often it was ignored',
       () {
-        final it = item(daily());
+        final it = itemOn(daily());
         final a = plan([it], [reminder(it, const AtTime('09:00'))]);
         final b = plan([it], [reminder(it, const AtTime('09:00'))]);
         expect(a.map((p) => p.key), b.map((p) => p.key));
@@ -441,10 +384,14 @@ void main() {
     test(
       'TX43 completing an occurrence cancels its notification at the next plan',
       () {
-        final it = item(daily());
+        final it = itemOn(daily());
         final r = reminder(it, const AtTime('09:00'));
         final before = plan([it], [r]);
-        final after = plan([it], [r], entries: [entry(it, EntryOp.complete)]);
+        final after = plan(
+          [it],
+          [r],
+          entries: [en(EntryOp.complete, itemId: it.id)],
+        );
         final diff = diffPlan(after, [
           for (final p in before) ScheduledNotification.of(p),
         ]);
@@ -454,7 +401,7 @@ void main() {
     );
 
     test('L2 a paused item is not reminded', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final p = Pause(
         id: 'p',
         from: d('2026-11-10'),
@@ -471,7 +418,7 @@ void main() {
     });
 
     test('L2 a pause silences reminders even with onlyIfUnmet false', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final p = Pause(
         id: 'p',
         from: d('2026-11-10'),
@@ -497,17 +444,17 @@ void main() {
         recordedAt: t0,
         userId: 'u',
       );
-      final it = item(daily(), events: [ev]);
+      final it = itemOn(daily(), events: [ev]);
       expect(plan([it], [reminder(it, const AtTime('09:00'))]), isEmpty);
     });
 
     test('an item with no reminders plans nothing', () {
-      expect(plan([item(daily())], const []), isEmpty);
+      expect(plan([itemOn(daily())], const []), isEmpty);
     });
 
     test('a reminder for another item is ignored', () {
-      final a = item(daily());
-      final b = item(daily());
+      final a = itemOn(daily());
+      final b = itemOn(daily());
       final out = plan([a], [reminder(b, const AtTime('09:00'))]);
       expect(out, isEmpty);
     });
@@ -515,10 +462,10 @@ void main() {
 
   group('snooze and repeat (RM3)', () {
     test('RM3 a snooze holds the reminder until its time', () {
-      final it = item(daily());
-      final snooze = entry(
-        it,
+      final it = itemOn(daily());
+      final snooze = en(
         EntryOp.snooze,
+        itemId: it.id,
         at: DateTime.utc(2026, 11, 16, 12),
         forPeriod: '2026-11-16',
       );
@@ -531,10 +478,10 @@ void main() {
     });
 
     test('RM3 a snooze does not change the result of the period', () {
-      final it = item(daily());
-      final snooze = entry(
-        it,
+      final it = itemOn(daily());
+      final snooze = en(
         EntryOp.snooze,
+        itemId: it.id,
         at: DateTime.utc(2026, 11, 16, 12),
         forPeriod: '2026-11-16',
       );
@@ -548,10 +495,10 @@ void main() {
     });
 
     test('RM3 snoozing one day does not move another day', () {
-      final it = item(daily());
-      final snooze = entry(
-        it,
+      final it = itemOn(daily());
+      final snooze = en(
         EntryOp.snooze,
+        itemId: it.id,
         at: DateTime.utc(2026, 11, 16, 12),
         forPeriod: '2026-11-16',
       );
@@ -565,7 +512,7 @@ void main() {
     });
 
     test('RM3 a repeat adds follow-ups after the first', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final r = reminder(
         it,
         const AtTime('09:00'),
@@ -581,13 +528,17 @@ void main() {
     });
 
     test('RM3 repeats stop once the occurrence is done', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final r = reminder(
         it,
         const AtTime('09:00'),
         repeat: const ReminderRepeat(everyMinutes: 15, times: 2),
       );
-      final out = plan([it], [r], entries: [entry(it, EntryOp.complete)]);
+      final out = plan(
+        [it],
+        [r],
+        entries: [en(EntryOp.complete, itemId: it.id)],
+      );
       expect(out.first.occurrenceKey, d('2026-11-17'));
     });
 
@@ -598,7 +549,7 @@ void main() {
         deviceZone: 'UTC',
         clock: FixedClock(now),
         zones: zones,
-        newId: () => 'w${++_n}',
+        newId: () => 'w${nextN()}',
       );
       final created = createItem(c, name: 'x', schedule: daily()).require;
       final it = created.item.copyWith(versions: [created.version]);
@@ -623,7 +574,7 @@ void main() {
 
   group('overdue and catch-up', () {
     test('an overdue chore is reminded again at its time each day', () {
-      final it = item(
+      final it = itemOn(
         const Schedule(AfterCompletion(1, EveryUnit.week)),
         from: '2026-11-01',
       );
@@ -638,22 +589,24 @@ void main() {
     });
 
     test('an overdue task past its due date is still reminded', () {
-      final it = item(
-        Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
+      expect(
+        lands(
+          Schedule(OneTime(d('2026-11-10')), startOn: d('2026-11-01')),
+          const AtTime('09:00'),
+        ),
+        '2026-11-16T09:00:00.000Z',
       );
-      final out = plan([it], [reminder(it, const AtTime('09:00'))]);
-      expect(iso(out.single), '2026-11-16T09:00:00.000Z');
     });
 
     test('a completed one-off is not reminded', () {
-      final it = item(
+      final it = itemOn(
         Schedule(OneTime(d('2026-11-20')), startOn: d('2026-11-01')),
       );
       expect(
         plan(
           [it],
           [reminder(it, const AtTime('09:00'))],
-          entries: [entry(it, EntryOp.complete)],
+          entries: [en(EntryOp.complete, itemId: it.id)],
         ),
         isEmpty,
       );
@@ -662,7 +615,7 @@ void main() {
 
   group('reminders off in Settings (UX spec 3.8)', () {
     test('nothing is planned, and the reminders are kept', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final rs = [reminder(it, const AtTime('09:00'))];
       expect(plan([it], rs, settings: UserSettings(reminders: false)), isEmpty);
       // On again: the same reminder plans as before.
@@ -672,27 +625,27 @@ void main() {
 
   group('what the line under the name is built from (UX spec 4)', () {
     test('a set time shows the schedule and that time', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final out = plan([it], [reminder(it, const AtTime('09:00'))]);
       expect(out.single.clock, '09:00');
       expect(out.single.schedule, it.versions.last.schedule);
     });
 
     test('a part of the day shows the time it reminds at', () {
-      final it = item(daily(slots: const ['evening']));
+      final it = itemOn(daily('2026-11-01', const ['evening']));
       final out = plan([it], [reminder(it, const AtSlot('evening'))]);
       expect(out.single.clock, '19:00');
     });
 
     test('a reminder before the time still shows the item\'s own time', () {
-      final it = item(daily(slots: const ['18:30']));
+      final it = itemOn(daily('2026-11-01', const ['18:30']));
       final out = plan([it], [reminder(it, const RelativeToDue(-15))]);
       expect(iso(out.single), '2026-11-16T18:15:00.000Z');
       expect(out.single.clock, '18:30');
     });
 
     test('the day before says tomorrow, with no time', () {
-      final it = item(const Schedule(Weekdays({3})));
+      final it = itemOn(const Schedule(Weekdays({3})));
       final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
       expect(out.single.clock, isNull);
     });
@@ -700,7 +653,7 @@ void main() {
 
   group('rolling horizon (TX41)', () {
     test('TX41 every day in the horizon is planned, not just the next', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final out = plan(
         [it],
         [reminder(it, const AtTime('09:00'))],
@@ -714,7 +667,7 @@ void main() {
     });
 
     test('TX41 maxPerItem keeps only the nearest occurrences', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final out = plan(
         [it],
         [reminder(it, const AtTime('09:00'))],
@@ -727,11 +680,11 @@ void main() {
     });
 
     test('TX41 RM2 a day already done is skipped, the days after are not', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final out = plan(
         [it],
         [reminder(it, const AtTime('09:00'))],
-        entries: [entry(it, EntryOp.complete)],
+        entries: [en(EntryOp.complete, itemId: it.id)],
         maxPerItem: null,
       );
       expect(out.first.occurrenceKey, d('2026-11-17'));
@@ -739,7 +692,7 @@ void main() {
     });
 
     test('TX41 the 48 cap holds across items, nearest first', () {
-      final items = [for (var i = 0; i < 10; i++) item(daily(), name: 'i$i')];
+      final items = [for (var i = 0; i < 10; i++) itemOn(daily(), name: 'i$i')];
       final rs = [
         for (var i = 0; i < 10; i++)
           reminder(items[i], AtTime('1$i:00'), id: 'r$i'),
@@ -753,7 +706,7 @@ void main() {
     });
 
     test('TX41 nothing beyond the horizon is planned', () {
-      final it = item(const Schedule(Weekdays({1})));
+      final it = itemOn(const Schedule(Weekdays({1})));
       // Next Monday is 23 Nov; a 3-day horizon from Monday 16 Nov 10:00 misses it.
       final out = plan(
         [it],
@@ -765,7 +718,7 @@ void main() {
     });
 
     test('TX41 the nearest maxCount are kept', () {
-      final items = [for (var i = 0; i < 10; i++) item(daily(), name: 'i$i')];
+      final items = [for (var i = 0; i < 10; i++) itemOn(daily(), name: 'i$i')];
       final rs = [
         for (var i = 0; i < 10; i++)
           reminder(items[i], AtTime('1${i % 10}:00'), id: 'r$i'),
@@ -777,8 +730,8 @@ void main() {
     });
 
     test('TX41 the plan is ordered by time', () {
-      final a = item(daily(), name: 'a');
-      final b = item(daily(), name: 'b');
+      final a = itemOn(daily(), name: 'a');
+      final b = itemOn(daily(), name: 'b');
       final out = plan(
         [a, b],
         [
@@ -790,7 +743,7 @@ void main() {
     });
 
     test('TX41 several reminders on one item each plan their own next one', () {
-      final it = item(daily(slots: const ['morning', 'evening']));
+      final it = itemOn(daily('2026-11-01', const ['morning', 'evening']));
       final out = plan(
         [it],
         [
@@ -807,7 +760,7 @@ void main() {
     });
 
     test('TX41 with one per item, a passed slot waits for the next day', () {
-      final it = item(daily(slots: const ['morning', 'evening']));
+      final it = itemOn(daily('2026-11-01', const ['morning', 'evening']));
       final out = plan(
         [it],
         [
@@ -825,7 +778,7 @@ void main() {
     test(
       'TX41 over the horizon, both slots of the following days come too',
       () {
-        final it = item(daily(slots: const ['morning', 'evening']));
+        final it = itemOn(daily('2026-11-01', const ['morning', 'evening']));
         final out = plan(
           [it],
           [
@@ -848,11 +801,11 @@ void main() {
     test(
       'RM1 TX39 a done day is not carried to today when onlyIfUnmet is off',
       () {
-        final it = item(daily());
+        final it = itemOn(daily());
         final out = plan(
           [it],
           [reminder(it, const AtTime('09:00'), onlyIfUnmet: false)],
-          entries: [entry(it, EntryOp.complete, on: '2026-11-15')],
+          entries: [en(EntryOp.complete, itemId: it.id, on: '2026-11-15')],
         );
         expect(out.single.occurrenceKey, d('2026-11-16'));
         expect(iso(out.single), '2026-11-16T09:00:00.000Z');
@@ -860,11 +813,11 @@ void main() {
     );
 
     test('an open overdue chore is still reminded again today', () {
-      final it = item(const Schedule(AfterCompletion(7, EveryUnit.day)));
+      final it = itemOn(const Schedule(AfterCompletion(7, EveryUnit.day)));
       final out = plan(
         [it],
         [reminder(it, const AtTime('09:00'))],
-        entries: [entry(it, EntryOp.complete, on: '2026-11-01')],
+        entries: [en(EntryOp.complete, itemId: it.id, on: '2026-11-01')],
       );
       // Due 8 Nov, unmet: reminded today at its time, for the 8 Nov period.
       expect(iso(out.single), '2026-11-16T09:00:00.000Z');
@@ -872,21 +825,23 @@ void main() {
     });
 
     test('a day-before reminder whose day has passed plans nothing', () {
-      final it = item(Schedule(OneTime(d('2026-11-16'))));
-      final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
-      expect(out, isEmpty);
+      expect(
+        lands(Schedule(OneTime(d('2026-11-16'))), const DayBefore('20:00')),
+        isNull,
+      );
     });
 
     test('a day-before reminder still to come is planned', () {
-      final it = item(Schedule(OneTime(d('2026-11-18'))));
-      final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
-      expect(iso(out.single), '2026-11-17T20:00:00.000Z');
+      expect(
+        lands(Schedule(OneTime(d('2026-11-18'))), const DayBefore('20:00')),
+        '2026-11-17T20:00:00.000Z',
+      );
     });
   });
 
   group('keys and ids (TX39)', () {
     test('TX39 the key is stable for the same inputs', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final r = reminder(it, const AtTime('09:00'));
       expect(plan([it], [r]).single.key, plan([it], [r]).single.key);
     });
@@ -916,7 +871,7 @@ void main() {
     });
 
     test('TX39 the id of a planned notification matches its key', () {
-      final it = item(daily());
+      final it = itemOn(daily());
       final p = plan([it], [reminder(it, const AtTime('09:00'))]).single;
       expect(p.id, notificationIdFor(p.key));
     });

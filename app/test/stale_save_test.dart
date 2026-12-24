@@ -6,11 +6,12 @@ import 'package:tend/state/controller.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import 'support/fixtures.dart' show preset, t0;
+
 /// Saves from a screen whose data is older than the database (tech spec
 /// TX82), on the real store and a real file: what happens when a reminder's
 /// Done is written by a background isolate while the app is open, and what
 /// will happen when sync writes rows.
-final _t0 = DateTime.utc(2026, 11, 17, 9);
 
 /// [TendStore] over [TendDataStore], like the app's `SqliteStore` but on a
 /// path of the test's choosing.
@@ -68,12 +69,10 @@ void main() {
   Future<(TendController, _FileStore)> app() async {
     final store = await _FileStore.open(path);
     opened.add(store);
-    final c = TendController(store: store, timezone: 'UTC', clock: () => _t0);
+    final c = TendController(store: store, timezone: 'UTC', clock: () => t0);
     await c.load();
     return (c, store);
   }
-
-  Preset preset(String id) => presets.firstWhere((p) => p.id == id);
 
   test(
     'TX82 a Done written in the background survives the app\'s next save',

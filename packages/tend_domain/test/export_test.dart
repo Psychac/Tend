@@ -4,7 +4,8 @@ import 'package:tend_domain/src/crc32.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+import 'support/fixtures.dart' show d, ver;
+
 final t0 = DateTime.utc(2026, 11, 1, 8);
 final exportedAt = DateTime.utc(2026, 11, 20, 12);
 
@@ -153,6 +154,47 @@ TendBackup sample() => TendBackup.of(
   ),
 );
 
+/// [sample] with [versions] and [entries] added.
+TendBackup sampleWith({
+  List<ItemVersion> versions = const [],
+  List<Entry> entries = const [],
+  Entry Function(Entry)? eachEntry,
+}) {
+  final b = sample();
+  return TendBackup(
+    categories: b.categories,
+    tags: b.tags,
+    items: b.items,
+    versions: [...b.versions, ...versions],
+    events: b.events,
+    entries: [...b.entries.map(eachEntry ?? (e) => e), ...entries],
+    pauses: b.pauses,
+    overrides: b.overrides,
+    reminders: b.reminders,
+    settings: b.settings,
+  );
+}
+
+/// The rows of one section of an exported file.
+List<Map<String, dynamic>> rowsOf(Object? file, String section) =>
+    (((file! as Map<String, Object?>)['data'] as Map<String, dynamic>)[section]
+            as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+
+/// Canonical JSON: keys sorted at every depth, numbers as they are.
+Object? canon(Object? v) {
+  if (v is Map) {
+    final keys = v.keys.cast<String>().toList()..sort();
+    return {for (final k in keys) k: canon(v[k])};
+  }
+  if (v is List) return [for (final e in v) canon(e)];
+  return v;
+}
+
+/// The check an exporter writes for [data]: CRC-32 of canonical JSON.
+String crcOf(Object? data) =>
+    crc32(jsonEncode(canon(data))).toRadixString(16).padLeft(8, '0');
+
 /// Through real JSON text, as a file would be.
 Object? viaText(Map<String, Object?> json) => jsonDecode(jsonEncode(json));
 
@@ -256,26 +298,20 @@ void main() {
     });
 
     test('JSON columns are real JSON in the file, not strings', () {
-      final versions =
-          ((exported()['data'] as Map<String, dynamic>)['versions']
-                  as List<dynamic>)
-              .cast<Map<String, dynamic>>();
+      final versions = rowsOf(exported(), 'versions');
       expect(versions.first['schedule'], isA<Map<String, dynamic>>());
       expect(versions.first['tracks'], isA<List<dynamic>>());
-      final reminders =
-          ((exported()['data'] as Map<String, dynamic>)['reminders']
-                  as List<dynamic>)
-              .cast<Map<String, dynamic>>();
+      final reminders = rowsOf(exported(), 'reminders');
       expect(reminders.single['rule'], isA<Map<String, dynamic>>());
       expect(reminders.single['only_if_unmet'], false);
     });
 
     test('entries are written in fold order (E1)', () {
-      final entries =
-          ((exported()['data'] as Map<String, dynamic>)['entries']
-                  as List<dynamic>)
-              .cast<Map<String, dynamic>>();
-      expect(entries.map((e) => e['id']), ['e1', 'e2', 'e3']);
+      expect(rowsOf(exported(), 'entries').map((e) => e['id']), [
+        'e1',
+        'e2',
+        'e3',
+      ]);
     });
   });
 
@@ -303,26 +339,10 @@ void main() {
         return v;
       }
 
-      TendBackup withWholeAmount() {
-        final b = sample();
-        return TendBackup(
-          categories: b.categories,
-          tags: b.tags,
-          items: b.items,
-          versions: b.versions,
-          events: b.events,
-          entries: [
-            for (final e in b.entries)
-              e.amount == null
-                  ? e
-                  : Entry.fromRow({...e.toRow(), 'amount': 2.0}),
-          ],
-          pauses: b.pauses,
-          overrides: b.overrides,
-          reminders: b.reminders,
-          settings: b.settings,
-        );
-      }
+      TendBackup withWholeAmount() => sampleWith(
+        eachEntry: (e) =>
+            e.amount == null ? e : Entry.fromRow({...e.toRow(), 'amount': 2.0}),
+      );
 
       test('a whole amount is written without a decimal point', () {
         final text = jsonEncode(exported(b: withWholeAmount()));
@@ -341,28 +361,13 @@ void main() {
       test('an older file whose check was made over 1.0 still imports', () {
         final j =
             viaText(exported(b: withWholeAmount())) as Map<String, Object?>;
-        final data = j['data'] as Map<String, Object?>;
-        for (final e
-            in (data['entries'] as List<dynamic>)
-                .cast<Map<String, Object?>>()) {
+        for (final e in rowsOf(j, 'entries')) {
           if (e['amount'] != null) {
             e['amount'] = (e['amount'] as num).toDouble();
           }
         }
         // The old check: keys sorted, numbers left as they were.
-        Object? sorted(Object? v) {
-          if (v is Map) {
-            final keys = v.keys.cast<String>().toList()..sort();
-            return {for (final k in keys) k: sorted(v[k])};
-          }
-          if (v is List) return [for (final e in v) sorted(e)];
-          return v;
-        }
-
-        final oldCrc = crc32(jsonEncode(sorted(data)))
-            .toRadixString(16)
-            .padLeft(8, '0');
-        (j['integrity'] as Map<String, Object?>)['crc32'] = oldCrc;
+        (j['integrity'] as Map<String, Object?>)['crc32'] = crcOf(j['data']);
         expect(importData(j).toAdd.entries, hasLength(3));
       });
     });
@@ -370,14 +375,10 @@ void main() {
     test(
       'U6 a version saved before behaviour was stored gets it on import',
       () {
-        final old = ItemVersion(
+        final old = ver(
+          const Schedule(MonthDays({MonthDays.lastDay})),
           id: 'v-old',
-          itemId: 'i1',
-          effectiveFrom: d('2026-11-01'),
-          tracks: [Track.check()],
-          schedule: const Schedule(MonthDays({MonthDays.lastDay})),
           createdAt: t0,
-          createdBy: 'u1',
         );
         final b = TendBackup(
           items: sample().items.where((i) => i.id == 'i1').toList(),
@@ -607,46 +608,52 @@ void main() {
       },
     );
 
-    test('TX52 a newer format is refused and says to update', () {
-      final j = exported()..['formatVersion'] = formatVersion + 1;
-      expect(fails(viaText(j)).message, contains('Update the app'));
-    });
-
-    test('TX52 an older format with no converter is refused', () {
-      final j = exported()..['formatVersion'] = 0;
-      expect(fails(viaText(j)).message, contains('no longer supported'));
-    });
-
-    test('a missing or non-numeric format version is refused', () {
-      final j = exported()..remove('formatVersion');
-      expect(fails(viaText(j)).message, contains('format version'));
-    });
-
-    test('TX51 a truncated file is detected, nothing imported', () {
+    /// A sample file, as read from text, after [change].
+    Map<String, Object?> fileWith(void Function(Map<String, Object?>) change) {
       final j = viaText(exported()) as Map<String, Object?>;
-      ((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>)
-          .removeLast();
-      expect(fails(j).message, contains('truncated or damaged'));
-    });
+      change(j);
+      return j;
+    }
 
-    test('TX51 a changed value is detected by the hash', () {
-      final j = viaText(exported()) as Map<String, Object?>;
-      (((j['data'] as Map<String, dynamic>)['items'] as List<dynamic>).first
-              as Map<String, dynamic>)['name'] =
-          'Tampered';
-      expect(fails(j).message, contains('truncated or damaged'));
-    });
-
-    test('TX51 a file with its data cut off is refused', () {
-      final j = viaText(exported()) as Map<String, Object?>;
-      j.remove('integrity');
-      expect(fails(j).message, contains('incomplete'));
-    });
-
-    test('a row that refers to an unknown item is refused', () {
-      final b = TendBackup(entries: [entry('e1', 'ghost')]);
-      expect(fails(viaText(exported(b: b))).message, contains('unknown item'));
-    });
+    for (final (name, file, says) in [
+      (
+        'TX52 a newer format is refused and says to update',
+        () => fileWith((j) => j['formatVersion'] = formatVersion + 1),
+        'Update the app',
+      ),
+      (
+        'TX52 an older format with no converter is refused',
+        () => fileWith((j) => j['formatVersion'] = 0),
+        'no longer supported',
+      ),
+      (
+        'a missing or non-numeric format version is refused',
+        () => fileWith((j) => j.remove('formatVersion')),
+        'format version',
+      ),
+      (
+        'TX51 a truncated file is detected, nothing imported',
+        () => fileWith((j) => rowsOf(j, 'entries').removeLast()),
+        'truncated or damaged',
+      ),
+      (
+        'TX51 a changed value is detected by the hash',
+        () => fileWith((j) => rowsOf(j, 'items').first['name'] = 'Tampered'),
+        'truncated or damaged',
+      ),
+      (
+        'TX51 a file with its data cut off is refused',
+        () => fileWith((j) => j.remove('integrity')),
+        'incomplete',
+      ),
+      (
+        'a row that refers to an unknown item is refused',
+        () => viaText(exported(b: TendBackup(entries: [entry('e1', 'ghost')]))),
+        'unknown item',
+      ),
+    ]) {
+      test(name, () => expect(fails(file()).message, contains(says)));
+    }
 
     group('an undo for an entry that is here under another id (G7, E8)', () {
       Entry undoOf(String id, String target) => Entry.fromRow({
@@ -698,15 +705,7 @@ void main() {
     });
 
     test('G6 a version that is not valid refuses the file', () {
-      final bad = ItemVersion(
-        id: 'v-bad',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-01'),
-        tracks: [Track.check()],
-        schedule: const Schedule(Weekdays({})),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
+      final bad = ver(const Schedule(Weekdays({})), id: 'v-bad', createdAt: t0);
       final b = TendBackup(
         items: sample().items.where((i) => i.id == 'i1').toList(),
         versions: [bad],
@@ -728,16 +727,11 @@ void main() {
 
     test('a bad row names its section and position', () {
       final j = viaText(exported()) as Map<String, Object?>;
-      (((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>).first
-              as Map<String, dynamic>)['op'] =
-          'teleport';
+      rowsOf(j, 'entries').first['op'] = 'teleport';
       // Recompute the hash so only the bad row is the problem.
-      final data = j['data'] as Map<String, Object?>;
-      final fixed = exportData(const TendBackup(), exportedAt: exportedAt);
-      expect(fixed, isNotNull);
       j['integrity'] = {
         'counts': (j['integrity'] as Map<String, dynamic>)['counts'],
-        'crc32': _recompute(data),
+        'crc32': crcOf(j['data']),
       };
       final e = fails(j);
       expect(e.message, contains('entries'));
@@ -746,103 +740,65 @@ void main() {
   });
 
   group('privacy (PV1, TX53)', () {
+    Map<String, Object?> shareable([TendBackup? b]) => exportData(
+      b ?? sample(),
+      exportedAt: exportedAt,
+      includePrivate: false,
+    );
+
     test('TX53 a shareable export leaves out private entries', () {
-      final j = exported(includePrivate: false);
-      final entries =
-          ((j['data'] as Map<String, dynamic>)['entries'] as List<dynamic>)
-              .cast<Map<String, dynamic>>();
+      final entries = rowsOf(shareable(), 'entries');
       expect(entries.map((e) => e['id']), ['e1']);
       expect(entries.single['visibility'], 'shared');
     });
 
     test('TX53 a shareable export leaves out settings, reminders, categories, tags', () {
-      final data =
-          exported(includePrivate: false)['data'] as Map<String, dynamic>;
       for (final k in ['settings', 'reminders', 'categories', 'tags']) {
-        expect(data[k], isEmpty, reason: k);
+        expect(rowsOf(shareable(), k), isEmpty, reason: k);
       }
     });
 
     test('PV1 a shareable export carries no notes, on entries or items', () {
-      final data =
-          exported(includePrivate: false)['data'] as Map<String, dynamic>;
-      final entries = (data['entries'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-      final items = (data['items'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-      expect(entries.map((e) => e['note']), everyElement(isNull));
-      expect(items.map((i) => i['notes']), everyElement(isNull));
+      expect(
+        rowsOf(shareable(), 'entries').map((e) => e['note']),
+        everyElement(isNull),
+      );
+      expect(
+        rowsOf(shareable(), 'items').map((i) => i['notes']),
+        everyElement(isNull),
+      );
       // The owner's own backup keeps them.
-      final full = exported()['data'] as Map<String, dynamic>;
-      expect(
-        (full['entries'] as List<dynamic>)
-            .cast<Map<String, dynamic>>()
-            .first['note'],
-        'felt good',
-      );
-      expect(
-        (full['items'] as List<dynamic>)
-            .cast<Map<String, dynamic>>()
-            .first['notes'],
-        'note',
-      );
+      expect(rowsOf(exported(), 'entries').first['note'], 'felt good');
+      expect(rowsOf(exported(), 'items').first['notes'], 'note');
     });
 
     test('PV1 a shareable export carries no cost, though it keeps who and how long', () {
-      final b = sample();
       final record = Entry.fromRow({
         ...entry('e9', 'i1', vis: EntryVisibility.shared, sec: 9).toRow(),
         'performed_by': 'the plumber',
         'duration_seconds': 5400,
         'cost': 1200.5,
       });
-      final withRecord = TendBackup(
-        categories: b.categories,
-        tags: b.tags,
-        items: b.items,
-        versions: b.versions,
-        events: b.events,
-        entries: [...b.entries, record],
-        pauses: b.pauses,
-        overrides: b.overrides,
-        reminders: b.reminders,
-        settings: b.settings,
-      );
-      final shared =
-          exportData(
-                withRecord,
-                exportedAt: exportedAt,
-                includePrivate: false,
-              )['data']
-              as Map<String, dynamic>;
-      final row = (shared['entries'] as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .firstWhere((e) => e['id'] == 'e9');
+      final withRecord = sampleWith(entries: [record]);
+      Map<String, dynamic> e9(Object? file) =>
+          rowsOf(file, 'entries').firstWhere((e) => e['id'] == 'e9');
+      final row = e9(shareable(withRecord));
       expect(row['cost'], isNull);
       expect(row['performed_by'], 'the plumber');
       expect(row['duration_seconds'], 5400);
       // The owner's own backup keeps it.
-      final full =
-          exportData(withRecord, exportedAt: exportedAt)['data']
-              as Map<String, dynamic>;
-      final own = (full['entries'] as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .firstWhere((e) => e['id'] == 'e9');
-      expect(own['cost'], 1200.5);
+      expect(e9(exported(b: withRecord))['cost'], 1200.5);
     });
 
     test('PV1 a shareable export leaves out the amounts of rating tracks', () {
-      final b = sample();
-      final mood = ItemVersion(
+      final mood = ver(
+        Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
         id: 'v-mood',
-        itemId: 'i1',
-        effectiveFrom: d('2026-11-20'),
+        from: '2026-11-20',
         tracks: const [
           Track(id: 'mood', measurement: Measurement(MeasureType.rating)),
         ],
-        schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
         createdAt: t0,
-        createdBy: 'u1',
       );
       final rated = Entry.fromRow({
         ...entry('e9', 'i1', vis: EntryVisibility.shared).toRow(),
@@ -850,30 +806,8 @@ void main() {
         'op': 'set',
         'amount': 4,
       });
-      final withMood = TendBackup(
-        categories: b.categories,
-        tags: b.tags,
-        items: b.items,
-        versions: [...b.versions, mood],
-        events: b.events,
-        entries: [...b.entries, rated],
-        pauses: b.pauses,
-        overrides: b.overrides,
-        reminders: b.reminders,
-        settings: b.settings,
-      );
-      final data =
-          exportData(
-                withMood,
-                exportedAt: exportedAt,
-                includePrivate: false,
-              )['data']
-              as Map<String, dynamic>;
-      final byId = {
-        for (final e
-            in (data['entries'] as List<dynamic>).cast<Map<String, dynamic>>())
-          e['id']: e,
-      };
+      final file = shareable(sampleWith(versions: [mood], entries: [rated]));
+      final byId = {for (final e in rowsOf(file, 'entries')) e['id']: e};
       expect(byId['e9']!['amount'], isNull);
       expect(byId['e1']!['amount'], 1.5); // a count stays
     });
@@ -886,24 +820,8 @@ void main() {
     test(
       'PV1 the full backup keeps private entries (it is the owner\'s backup)',
       () {
-        final entries =
-            (exported()['data'] as Map<String, dynamic>)['entries'] as List;
-        expect(entries.length, 3);
+        expect(rowsOf(exported(), 'entries'), hasLength(3));
       },
     );
   });
-}
-
-String _recompute(Map<String, Object?> data) {
-  // Mirrors the exporter: canonical (sorted-key) JSON, CRC-32, 8 hex digits.
-  Object? canon(Object? v) {
-    if (v is Map) {
-      final keys = v.keys.cast<String>().toList()..sort();
-      return {for (final k in keys) k: canon(v[k])};
-    }
-    if (v is List) return [for (final e in v) canon(e)];
-    return v;
-  }
-
-  return crc32(jsonEncode(canon(data))).toRadixString(16).padLeft(8, '0');
 }

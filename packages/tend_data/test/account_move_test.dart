@@ -2,7 +2,8 @@ import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'store_test.dart';
+import 'sqlite_database.dart';
+import 'support/fixtures.dart';
 
 /// Signing in on a phone used alone (tech spec 9.9): the local-to-account
 /// move (TX49) and one phone, one account (TX86). The harness runs it
@@ -62,6 +63,14 @@ TendBackup everything() => TendBackup(
   settings: SettingRow.of(who, UserSettings(dayStartHour: 4), t0),
 );
 
+/// A store holding [everything], moved to [acct].
+Future<(SqliteTestDatabase, TendDataStore)> moved() async {
+  final (db, s) = await open();
+  await s.save(everything());
+  await s.moveToAccount(acct);
+  return (db, s);
+}
+
 void main() {
   group('the local-to-account move (TX49)', () {
     test('every row becomes the account\'s', () async {
@@ -98,9 +107,7 @@ void main() {
     });
 
     test('every row is queued, parents first, in one transaction', () async {
-      final (_, s) = await open();
-      await s.save(everything());
-      await s.moveToAccount(acct);
+      final (_, s) = await moved();
 
       final out = await s.outbox();
       expect({for (final c in out) c.txId}, hasLength(1));
@@ -137,9 +144,7 @@ void main() {
     });
 
     test('an entry naming one recorded later still goes after it', () async {
-      final (_, s) = await open();
-      await s.save(everything());
-      await s.moveToAccount(acct);
+      final (_, s) = await moved();
       final entries = [
         for (final c in await s.outbox())
           if (c.table == 'entries') c.rowId,
@@ -187,9 +192,7 @@ void main() {
     });
 
     test('after the move, changes are queued as the account\'s', () async {
-      final (_, s) = await open();
-      await s.save(everything());
-      await s.moveToAccount(acct);
+      final (_, s) = await moved();
       final queued = (await s.outbox()).length;
       await s.appendEntries([entry('e4', 'i1', sec: 9)]);
       final out = await s.outbox();
@@ -200,9 +203,7 @@ void main() {
 
   group('one phone, one account (TX86)', () {
     test('signing in again to the same account changes nothing', () async {
-      final (db, s) = await open();
-      await s.save(everything());
-      await s.moveToAccount(acct);
+      final (db, s) = await moved();
       final before = await s.outbox();
       final entries = await db.getAll('SELECT * FROM entries ORDER BY id');
 
@@ -212,9 +213,7 @@ void main() {
     });
 
     test('another account is refused, writing nothing', () async {
-      final (db, s) = await open();
-      await s.save(everything());
-      await s.moveToAccount(acct);
+      final (db, s) = await moved();
       final outbox = (await s.outbox()).length;
 
       final e = await refused(() => s.moveToAccount('someone-else'));
@@ -229,9 +228,7 @@ void main() {
     test(
       'erasing keeps only the device, then another account may sign in',
       () async {
-        final (db, s) = await open();
-        await s.save(everything());
-        await s.moveToAccount(acct);
+        final (db, s) = await moved();
         await s.setLocalState('sync_cursor', '{"from":"9"}');
         final device = await s.deviceId();
 

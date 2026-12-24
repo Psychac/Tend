@@ -6,7 +6,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 import 'sqlite_database.dart';
-import 'store_test.dart' show base, entry, item, open, refused, t0, with_;
+import 'support/fixtures.dart' show base, entry, item, open, refused, t0, with_;
 
 /// The phone's side of sync (tech spec 9.3 to 9.7, TX46, TX48, TX68, TX69,
 /// TX72 to TX85), against [FakeSyncServer].
@@ -85,9 +85,74 @@ class Phone {
 Tag tag(String id, {String name = 'tag'}) =>
     Tag(id: id, name: name, createdBy: 'u1');
 
+Cheer cheer(String id, String pairing) => Cheer(
+  id: id,
+  pairingId: pairing,
+  fromUserId: 'u1',
+  toUserId: 'u2',
+  sentAt: t0,
+);
+
+/// Writes another owner's lease that ends [secs] seconds after t0.
+Future<void> leaseUntil(SqliteTestDatabase db, int secs) => writeLocalState(
+  db,
+  SyncEngine.leaseKey,
+  jsonEncode({
+    'owner': 'background',
+    'until': t0.add(Duration(seconds: secs)).toIso8601String(),
+  }),
+);
+
 void main() {
   late FakeSyncServer server;
   setUp(() => server = FakeSyncServer());
+
+  /// Phone A signed in as u1 with [backup] (base by default) saved.
+  Future<Phone> saved([TendBackup? backup]) async {
+    final a = await Phone.signIn(server, 'u1');
+    await a.store.save(backup ?? base());
+    return a;
+  }
+
+  /// Phone A with [backup] synced, and phone [uid] (another of u1's phones
+  /// by default) after its first round.
+  Future<(Phone, Phone)> inSync({TendBackup? backup, String uid = 'u1'}) async {
+    final a = await saved(backup);
+    final b = await Phone.signIn(server, uid);
+    await a.sync();
+    await b.sync();
+    return (a, b);
+  }
+
+  /// Phone A with base saved and an entry 'bad' the server refuses; [later]
+  /// entries are added after it.
+  Future<Phone> withRefused([List<String> later = const []]) async {
+    final a = await saved();
+    await a.store.appendEntries([entry('bad', 'i1')]);
+    for (final id in later) {
+      await a.store.appendEntries([entry(id, 'i1')]);
+    }
+    a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
+    return a;
+  }
+
+  /// u1's phone with base synced, u2's phone, and the pairing of u1's i1
+  /// with u2's j1.
+  Future<(Phone, Phone, String)> paired() async {
+    final a = await saved();
+    final p = await Phone.signIn(server, 'u2');
+    await a.sync();
+    await server.as('u2').push([
+      PushChange(
+        table: 'items',
+        rowId: 'j1',
+        op: OutboxOp.put,
+        data: item('j1', createdBy: 'u2').toRow(),
+      ),
+    ]);
+    final token = server.createInvite('u1', 'i1', 'together');
+    return (a, p, server.acceptInvite('u2', token, itemId: 'j1')!);
+  }
 
   group('a round', () {
     test('signed out, nothing syncs (TX70)', () async {
@@ -120,18 +185,13 @@ void main() {
     });
 
     test('pulled rows produce no outbox rows', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.sync();
-      await b.sync();
+      final (_, b) = await inSync();
       expect(await b.store.outbox(), isEmpty);
       expect((await b.sync()).pushed, 0);
     });
 
     test('the status goes syncing, then up to date (TX48)', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       final seen = <SyncState>[];
       final sub = a.engine.statuses.listen((s) => seen.add(s.state));
       await a.sync();
@@ -142,8 +202,7 @@ void main() {
     });
 
     test('a second round pulls nothing new: the cursor is kept', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       await a.sync();
       expect(await readLocalState(a.db, SyncEngine.cursorKey), isNotNull);
       final again = await a.sync();
@@ -167,8 +226,7 @@ void main() {
 
   group('upload (TX72 to TX74)', () {
     test('transactions go oldest first, one push each', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       await a.store.appendEntries([entry('e2', 'i1')]);
       final result = await a.sync();
       expect(result.pushed, 2);
@@ -208,8 +266,7 @@ void main() {
     });
 
     test('offline: nothing is lost, and the wait doubles (TX85)', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       a.server.offline = true;
 
       final first = await a.sync();
@@ -227,12 +284,7 @@ void main() {
     });
 
     test('refused once, the round stops and keeps the order', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.store.appendEntries([entry('bad', 'i1')]);
-      await a.store.appendEntries([entry('e3', 'i1')]);
-      a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
-
+      final a = await withRefused(['e3']);
       final result = await a.sync();
       expect(result.pushed, 1);
       expect(server.row('entries', 'e3'), isNull);
@@ -244,12 +296,7 @@ void main() {
     });
 
     test('refused twice, it is quarantined and the rest go on', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.store.appendEntries([entry('bad', 'i1')]);
-      await a.store.appendEntries([entry('e3', 'i1')]);
-      a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
-
+      final a = await withRefused(['e3']);
       await a.sync();
       final second = await a.sync();
       expect(server.row('entries', 'e3'), isNotNull);
@@ -260,10 +307,7 @@ void main() {
     });
 
     test('a quarantined change can be tried again', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.store.appendEntries([entry('bad', 'i1')]);
-      a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
+      final a = await withRefused();
       await a.sync();
       await a.sync();
 
@@ -275,10 +319,7 @@ void main() {
     });
 
     test('a quarantined change can be kept on this phone only', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.store.appendEntries([entry('bad', 'i1')]);
-      a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
+      final a = await withRefused();
       await a.sync();
       await a.sync();
 
@@ -293,8 +334,7 @@ void main() {
   group('download (TX68, TX69, TX76, TX80)', () {
     test('9.4 a pulled append-only row that differs is noted, and the '
         "server's copy kept", () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       await a.sync();
       // The local copy drifts (it never should), and the next pull brings
       // the server's again.
@@ -321,8 +361,7 @@ void main() {
     test(
       'QS20 a call while one runs joins it and asks for one more round',
       () async {
-        final a = await Phone.signIn(server, 'u1');
-        await a.store.save(base());
+        final a = await saved();
         final first = a.sync();
         final second = a.sync();
         final results = await Future.wait([first, second]);
@@ -334,11 +373,7 @@ void main() {
     );
 
     test('a removed row is removed, and the change is announced', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(with_(base(), tags: [tag('t1')]));
-      await a.sync();
-      await b.sync();
+      final (a, b) = await inSync(backup: with_(base(), tags: [tag('t1')]));
       expect(await b.ids('tags'), ['t1']);
 
       await a.store.save(with_(base(), tags: const []));
@@ -353,11 +388,7 @@ void main() {
     });
 
     test('an unsent local change wins over a pulled row (TX69)', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(with_(base(), tags: [tag('t1')]));
-      await a.sync();
-      await b.sync();
+      final (a, b) = await inSync(backup: with_(base(), tags: [tag('t1')]));
 
       // B's rename is refused twice and stays on B; A's rename arrives.
       await b.store.save(with_(base(), tags: [tag('t1', name: 'mine')]));
@@ -372,11 +403,7 @@ void main() {
     });
 
     test('one occurrence done on two phones keeps the first entry', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.sync();
-      await b.sync();
+      final (a, b) = await inSync();
 
       await a.store.appendEntries([entry('ea', 'i1', key: 'same')]);
       await b.store.appendEntries([entry('eb', 'i1', key: 'same')]);
@@ -389,11 +416,7 @@ void main() {
     });
 
     test('a purge reaches the other phone, with its audit line', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await a.sync();
-      await b.sync();
+      final (a, b) = await inSync();
 
       await a.store.purgeItem('i1', userId: 'u1');
       await a.sync();
@@ -408,9 +431,8 @@ void main() {
     });
 
     test('a purge of a shared item reaches its member', () async {
-      final a = await Phone.signIn(server, 'u1');
+      final a = await saved();
       final m = await Phone.signIn(server, 'u2');
-      await a.store.save(base());
       await a.sync();
       final token = server.createInvite('u1', 'i1', 'shared');
       server.acceptInvite('u2', token);
@@ -426,20 +448,7 @@ void main() {
     });
 
     test('leaving Together takes the partner\'s rows away (TX80)', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final p = await Phone.signIn(server, 'u2');
-      await a.store.save(base());
-      await a.sync();
-      await server.as('u2').push([
-        PushChange(
-          table: 'items',
-          rowId: 'j1',
-          op: OutboxOp.put,
-          data: item('j1', createdBy: 'u2').toRow(),
-        ),
-      ]);
-      final token = server.createInvite('u1', 'i1', 'together');
-      final pairing = server.acceptInvite('u2', token, itemId: 'j1')!;
+      final (_, p, pairing) = await paired();
       await p.sync();
       expect(await p.ids('partner_items'), ['i1']);
       expect(await p.ids('items'), ['j1']);
@@ -452,36 +461,17 @@ void main() {
     });
 
     test('SO11 a cheer reaches the partner and stays after leaving', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final p = await Phone.signIn(server, 'u2');
-      await a.store.save(base());
-      await a.sync();
-      await server.as('u2').push([
-        PushChange(
-          table: 'items',
-          rowId: 'j1',
-          op: OutboxOp.put,
-          data: item('j1', createdBy: 'u2').toRow(),
-        ),
-      ]);
-      final token = server.createInvite('u1', 'i1', 'together');
-      final pairing = server.acceptInvite('u2', token, itemId: 'j1')!;
+      final (a, p, pairing) = await paired();
       await a.sync();
 
-      final cheer = Cheer(
-        id: 'c1',
-        pairingId: pairing,
-        fromUserId: 'u1',
-        toUserId: 'u2',
-        sentAt: t0,
-      );
-      await a.store.addCheer(cheer);
-      await a.store.addCheer(cheer); // a second tap adds nothing
+      final c1 = cheer('c1', pairing);
+      await a.store.addCheer(c1);
+      await a.store.addCheer(c1); // a second tap adds nothing
       expect((await a.sync()).pushed, 1);
       await p.sync();
       expect(
         [for (final c in (await p.store.loadSocial()).cheers) c.toRow()],
-        [cheer.toRow()],
+        [c1.toRow()],
       );
 
       server.leavePairing('u2', pairing);
@@ -492,15 +482,7 @@ void main() {
 
       // Once the pairing has ended, the server refuses a new one (TX29a),
       // and the cheer waits as refused instead of blocking other uploads.
-      await a.store.addCheer(
-        Cheer(
-          id: 'c2',
-          pairingId: pairing,
-          fromUserId: 'u1',
-          toUserId: 'u2',
-          sentAt: t0,
-        ),
-      );
+      await a.store.addCheer(cheer('c2', pairing));
       await a.sync(); // a refusal is tried once more before it is set aside
       final after = await a.sync();
       expect(after.status.quarantined, 1);
@@ -508,27 +490,12 @@ void main() {
 
     test('SO11 a cheer is not sent while signed out', () async {
       final (_, s) = await open();
-      final e = await refused(
-        () => s.addCheer(
-          Cheer(
-            id: 'c1',
-            pairingId: 'p1',
-            fromUserId: 'u1',
-            toUserId: 'u2',
-            sentAt: t0,
-          ),
-        ),
-      );
+      final e = await refused(() => s.addCheer(cheer('c1', 'p1')));
       expect(e.rule, 'SO11');
     });
 
     test('a reset replaces what came from the server (9.4)', () async {
-      final a = await Phone.signIn(server, 'u1');
-      final b = await Phone.signIn(server, 'u1');
-      await a.store.save(with_(base(), tags: [tag('t1')]));
-      await a.sync();
-      await b.sync();
-
+      final (a, b) = await inSync(backup: with_(base(), tags: [tag('t1')]));
       await a.store.save(with_(base(), tags: const []));
       await a.sync();
       server.pruneRemovals();
@@ -543,8 +510,7 @@ void main() {
 
   group('before a round (9.9)', () {
     test('runs holding the lease, before anything is sent', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       String? lease;
       final engine = SyncEngine(
         a.db,
@@ -561,8 +527,7 @@ void main() {
     });
 
     test('a failure there ends the call as a failed round', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
+      final a = await saved();
       final engine = SyncEngine(
         a.db,
         a.server,
@@ -583,16 +548,8 @@ void main() {
     test(
       'another isolate\'s live lease: skip and ask it to run again',
       () async {
-        final a = await Phone.signIn(server, 'u1');
-        await a.store.save(base());
-        await writeLocalState(
-          a.db,
-          SyncEngine.leaseKey,
-          jsonEncode({
-            'owner': 'background',
-            'until': t0.add(const Duration(seconds: 30)).toIso8601String(),
-          }),
-        );
+        final a = await saved();
+        await leaseUntil(a.db, 30);
         final result = await a.sync();
         expect(result.skipped, isTrue);
         expect(a.server.pushes, isEmpty);
@@ -601,16 +558,8 @@ void main() {
     );
 
     test('an expired lease is taken over', () async {
-      final a = await Phone.signIn(server, 'u1');
-      await a.store.save(base());
-      await writeLocalState(
-        a.db,
-        SyncEngine.leaseKey,
-        jsonEncode({
-          'owner': 'background',
-          'until': t0.subtract(const Duration(seconds: 1)).toIso8601String(),
-        }),
-      );
+      final a = await saved();
+      await leaseUntil(a.db, -1);
       final result = await a.sync();
       expect(result.skipped, isFalse);
       expect(result.pushed, 1);

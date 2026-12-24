@@ -1,19 +1,10 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
+import 'support/fixtures.dart';
+
 final now = DateTime.utc(2026, 11, 19, 8, 0);
-LocalDate d(String iso) => LocalDate.parse(iso);
 final today = d('2026-11-19');
-
-/// A fixed-offset resolver. Real zones come from the app (TX35).
-class FakeZones implements ZoneResolver {
-  FakeZones(this.offsets);
-  final Map<String, Duration> offsets;
-
-  @override
-  Duration offsetAt(String zone, DateTime instant) =>
-      offsets[zone] ?? Duration.zero;
-}
 
 final version = ItemVersion(
   id: 'v1',
@@ -37,8 +28,7 @@ final version = ItemVersion(
   createdBy: 'u1',
 );
 
-int _n = 0;
-
+/// An add of 1 today, recorded at [now], unless told otherwise.
 Entry entry({
   EntryOp op = EntryOp.add,
   num? amount = 1,
@@ -48,35 +38,34 @@ Entry entry({
   DateTime? recordedAt,
   String? key,
   String? voids,
+  String? id,
   EntryLevel? level,
-}) {
-  final n = ++_n;
-  return Entry(
-    id: 'e$n',
-    userId: 'u1',
-    deviceId: 'd1',
-    itemId: 'i1',
-    trackId: trackId,
-    op: op,
-    amount: amount,
-    occurredOn: d(on),
-    occurredAt: occurredAt,
-    recordedAt: recordedAt ?? now,
-    tz: 'UTC',
-    idempotencyKey: key ?? 'k$n',
-    voids: voids,
-    level: level,
-  );
-}
+}) => en(
+  op,
+  amount: amount,
+  trackId: trackId,
+  on: on,
+  at: occurredAt,
+  recordedAt: recordedAt ?? now,
+  key: key,
+  voids: voids,
+  id: id,
+  level: level,
+);
+
+/// A rating of [amount] on [trackId].
+Entry rate(num amount, {String trackId = 'mood', EntryLevel? level}) =>
+    entry(op: EntryOp.set, trackId: trackId, amount: amount, level: level);
 
 List<ValidationIssue> check(
   Entry e, {
   EntryLog? log,
   bool archived = false,
   UserSettings? settings,
+  ItemVersion? v,
 }) => validateEntry(
   e,
-  version: version,
+  version: v ?? version,
   log: log ?? EntryLog(const []),
   now: now,
   today: today,
@@ -84,15 +73,15 @@ List<ValidationIssue> check(
   archived: archived,
 );
 
-Set<String> rules(List<ValidationIssue> i) => i.map((x) => x.rule).toSet();
+/// One test per case: the rules [check] reports, empty for a pass.
+void cases(List<(String, List<ValidationIssue> Function(), Set<String>)> cs) {
+  for (final (name, run, want) in cs) {
+    test(name, () => expect(rules(run()), want));
+  }
+}
 
 void main() {
   group('tracking date (T1 to T5)', () {
-    final zones = FakeZones({
-      'Asia/Kolkata': const Duration(hours: 5, minutes: 30),
-      'America/New_York': const Duration(hours: -5),
-    });
-
     test('T1 the date is the local date in the item zone', () {
       final late = DateTime.utc(2026, 11, 19, 20, 0); // 01:30 next day in IST
       expect(
@@ -166,13 +155,21 @@ void main() {
   });
 
   group('amounts (E4)', () {
-    test('E4 a valid add passes', () {
-      expect(check(entry(amount: 2)), isEmpty);
-    });
-
-    test('E4 zero is allowed', () {
-      expect(check(entry(amount: 0)), isEmpty);
-    });
+    cases([
+      ('E4 a valid add passes', () => check(entry(amount: 2)), {}),
+      ('E4 zero is allowed', () => check(entry(amount: 0)), {}),
+      (
+        'E4 a rating is bounded by its scale, not by the amount limits',
+        () => check(rate(5)),
+        {},
+      ),
+      (
+        'E4 a negative amount is rejected',
+        () => check(entry(amount: -1)),
+        {'E4'},
+      ),
+      ('E4 NaN is rejected', () => check(entry(amount: double.nan)), {'E4'}),
+    ]);
 
     test('E4 one duration entry holds at most 24 hours by default', () {
       expect(check(entry(amount: 86400)), isEmpty);
@@ -192,17 +189,6 @@ void main() {
       expect(UserSettings.fromKeyValues(const {}).maxCountAmount, 10000);
     });
 
-    test('E4 a rating is bounded by its scale, not by the amount limits', () {
-      expect(
-        check(entry(op: EntryOp.set, amount: 5, trackId: 'mood')),
-        isEmpty,
-      );
-    });
-
-    test('E4 a negative amount is rejected', () {
-      expect(rules(check(entry(amount: -1))), {'E4'});
-    });
-
     test('E4 add, set and reading need an amount', () {
       for (final op in [EntryOp.add, EntryOp.set, EntryOp.reading]) {
         expect(rules(check(entry(op: op, amount: null))), {
@@ -216,222 +202,174 @@ void main() {
         expect(check(entry(op: op, amount: null)), isEmpty, reason: op.name);
       }
     });
-
-    test('E4 NaN is rejected', () {
-      expect(rules(check(entry(amount: double.nan))), {'E4'});
-    });
   });
 
   group('future entries (E7, TX37)', () {
-    test('E7 a past date is accepted (retrospective logging)', () {
-      expect(check(entry(on: '2026-10-01')), isEmpty);
-    });
-
-    test('E7 a future date is rejected', () {
-      expect(rules(check(entry(on: '2026-11-20'))), {'E7'});
-    });
-
-    test('E7 a time within the tolerance of the clock is accepted', () {
-      final at = now.add(const Duration(minutes: 4));
-      expect(check(entry(occurredAt: at)), isEmpty);
-    });
-
-    test('E7 a time beyond the tolerance is rejected', () {
-      final at = now.add(const Duration(minutes: 6));
-      expect(rules(check(entry(occurredAt: at))), {'E7'});
-    });
-
-    test('E7 the tolerance is a setting', () {
-      final at = now.add(const Duration(minutes: 8));
-      final s = UserSettings(futureTolerance: const Duration(minutes: 10));
-      expect(check(entry(occurredAt: at), settings: s), isEmpty);
-    });
-
-    test('E7 a date just past midnight is accepted when within tolerance', () {
-      final at = now.add(const Duration(minutes: 3));
-      expect(check(entry(on: '2026-11-20', occurredAt: at)), isEmpty);
-    });
-
-    test('TX37 recordedAt ahead of the clock beyond tolerance is rejected', () {
-      final e = entry(recordedAt: now.add(const Duration(hours: 1)));
-      expect(rules(check(e)), {'TX37'});
-    });
+    DateTime after(int minutes) => now.add(Duration(minutes: minutes));
+    cases([
+      (
+        'E7 a past date is accepted (retrospective logging)',
+        () => check(entry(on: '2026-10-01')),
+        {},
+      ),
+      (
+        'E7 a future date is rejected',
+        () => check(entry(on: '2026-11-20')),
+        {'E7'},
+      ),
+      (
+        'E7 a time within the tolerance of the clock is accepted',
+        () => check(entry(occurredAt: after(4))),
+        {},
+      ),
+      (
+        'E7 a time beyond the tolerance is rejected',
+        () => check(entry(occurredAt: after(6))),
+        {'E7'},
+      ),
+      (
+        'E7 the tolerance is a setting',
+        () => check(
+          entry(occurredAt: after(8)),
+          settings: UserSettings(futureTolerance: const Duration(minutes: 10)),
+        ),
+        {},
+      ),
+      (
+        'E7 a date just past midnight is accepted when within tolerance',
+        () => check(entry(on: '2026-11-20', occurredAt: after(3))),
+        {},
+      ),
+      (
+        'TX37 recordedAt ahead of the clock beyond tolerance is rejected',
+        () => check(entry(recordedAt: after(60))),
+        {'TX37'},
+      ),
+    ]);
   });
 
   group('voids (E5)', () {
     final target = entry();
     final log = EntryLog([target]);
+    Entry undo(String? of) => entry(op: EntryOp.void_, amount: null, voids: of);
 
-    test('E5 a void of an existing entry passes', () {
-      expect(
-        check(
-          entry(op: EntryOp.void_, amount: null, voids: target.id),
-          log: log,
-        ),
-        isEmpty,
-      );
-    });
-
-    test('E5 a void must name an entry', () {
-      expect(rules(check(entry(op: EntryOp.void_, amount: null))), {'E5'});
-    });
-
-    test('E5 a void of a missing entry is rejected', () {
-      expect(
-        rules(
-          check(
-            entry(op: EntryOp.void_, amount: null, voids: 'zz'),
-            log: log,
-          ),
+    cases([
+      (
+        'E5 a void of an existing entry passes',
+        () => check(undo(target.id), log: log),
+        {},
+      ),
+      ('E5 a void must name an entry', () => check(undo(null)), {'E5'}),
+      (
+        'E5 a void of a missing entry is rejected',
+        () => check(undo('zz'), log: log),
+        {'E5'},
+      ),
+      (
+        'E5 a void cannot be voided',
+        () => check(
+          undo('v1'),
+          log: EntryLog([
+            target,
+            entry(op: EntryOp.void_, amount: null, id: 'v1', voids: target.id),
+          ]),
         ),
         {'E5'},
-      );
-    });
-
-    test('E5 a void cannot be voided', () {
-      final v = Entry(
-        id: 'v1',
-        userId: 'u1',
-        deviceId: 'd1',
-        itemId: 'i1',
-        op: EntryOp.void_,
-        occurredOn: today,
-        recordedAt: now,
-        tz: 'UTC',
-        idempotencyKey: 'kv',
-        voids: target.id,
-      );
-      final l = EntryLog([target, v]);
-      expect(
-        rules(
-          check(
-            entry(op: EntryOp.void_, amount: null, voids: 'v1'),
-            log: l,
-          ),
-        ),
+      ),
+      (
+        'E5 only a void entry may carry voids',
+        () => check(entry(voids: target.id), log: log),
         {'E5'},
-      );
-    });
-
-    test('E5 only a void entry may carry voids', () {
-      expect(rules(check(entry(voids: target.id), log: log)), {'E5'});
-    });
+      ),
+    ]);
   });
 
   group('idempotency (E8)', () {
-    test('E8 a repeated key is rejected', () {
-      final first = entry(key: 'same');
-      expect(rules(check(entry(key: 'same'), log: EntryLog([first]))), {'E8'});
-    });
-
-    test('E8 a new key passes', () {
-      final first = entry(key: 'one');
-      expect(check(entry(key: 'two'), log: EntryLog([first])), isEmpty);
-    });
+    cases([
+      (
+        'E8 a repeated key is rejected',
+        () => check(
+          entry(key: 'same'),
+          log: EntryLog([entry(key: 'same')]),
+        ),
+        {'E8'},
+      ),
+      (
+        'E8 a new key passes',
+        () => check(
+          entry(key: 'two'),
+          log: EntryLog([entry(key: 'one')]),
+        ),
+        {},
+      ),
+    ]);
   });
 
   group('lifecycle (L1)', () {
-    test('L1 an archived item accepts no new entries', () {
-      expect(rules(check(entry(), archived: true)), {'L1'});
-    });
+    cases([
+      (
+        'L1 an archived item accepts no new entries',
+        () => check(entry(), archived: true),
+        {'L1'},
+      ),
+    ]);
   });
 
   group('tracks (5.3, RT1)', () {
-    test('5.3 an unknown track is rejected', () {
-      expect(rules(check(entry(trackId: 'nope'))), {'5.3'});
-    });
-
-    test('5.3 a known track passes', () {
-      expect(check(entry(trackId: 'main')), isEmpty);
-    });
-
-    test('RT1 a rating in range passes', () {
-      expect(
-        check(entry(op: EntryOp.set, trackId: 'mood', amount: 3)),
-        isEmpty,
-      );
-    });
+    cases([
+      (
+        '5.3 an unknown track is rejected',
+        () => check(entry(trackId: 'nope')),
+        {'5.3'},
+      ),
+      ('5.3 a known track passes', () => check(entry(trackId: 'main')), {}),
+      ('RT1 a rating in range passes', () => check(rate(3)), {}),
+      ('RT1 a rating must be a whole number', () => check(rate(2.5)), {'RT1'}),
+      (
+        'RT1 a rating is recorded with set, not add',
+        () => check(entry(trackId: 'mood', amount: 3)),
+        {'RT1'},
+      ),
+    ]);
 
     test('RT1 a rating out of range is rejected', () {
       for (final a in [0, 6]) {
-        expect(
-          rules(check(entry(op: EntryOp.set, trackId: 'mood', amount: a))),
-          {'RT1'},
-          reason: '$a',
-        );
+        expect(rules(check(rate(a))), {'RT1'}, reason: '$a');
       }
     });
 
-    test('RT1 a rating must be a whole number', () {
-      expect(
-        rules(check(entry(op: EntryOp.set, trackId: 'mood', amount: 2.5))),
-        {'RT1'},
-      );
-    });
-
     test('RT1 a custom scale sets the range', () {
-      expect(
-        check(entry(op: EntryOp.set, trackId: 'wide', amount: 9)),
-        isEmpty,
-      );
-      expect(
-        rules(check(entry(op: EntryOp.set, trackId: 'wide', amount: 11))),
-        {'RT1'},
-      );
-    });
-
-    test('RT1 a rating is recorded with set, not add', () {
-      expect(rules(check(entry(op: EntryOp.add, trackId: 'mood', amount: 3))), {
-        'RT1',
-      });
+      expect(check(rate(9, trackId: 'wide')), isEmpty);
+      expect(rules(check(rate(11, trackId: 'wide'))), {'RT1'});
     });
   });
 
   group('minimum level (MV6)', () {
-    test('MV6 a minimum entry on an at-least track with a minimum passes', () {
-      expect(check(entry(trackId: 'main', level: EntryLevel.minimum)), isEmpty);
-    });
-
-    test('MV6 a rating track cannot have a minimum', () {
-      expect(
-        rules(
-          check(
-            entry(
-              op: EntryOp.set,
-              trackId: 'mood',
-              amount: 3,
-              level: EntryLevel.minimum,
-            ),
-          ),
+    cases([
+      (
+        'MV6 a minimum entry on an at-least track with a minimum passes',
+        () => check(entry(trackId: 'main', level: EntryLevel.minimum)),
+        {},
+      ),
+      (
+        'MV6 a rating track cannot have a minimum',
+        () => check(rate(3, level: EntryLevel.minimum)),
+        {'MV6'},
+      ),
+      (
+        'MV6 a track without a minimum target is rejected',
+        () => check(
+          entry(op: EntryOp.complete, amount: null, level: EntryLevel.minimum),
+          v: ver(const Schedule(AsNeeded()), from: '2026-11-19'),
         ),
         {'MV6'},
-      );
-    });
-
-    test('MV6 a track without a minimum target is rejected', () {
-      final v = ItemVersion(
-        id: 'v',
-        itemId: 'i1',
-        effectiveFrom: today,
-        tracks: [Track.check()],
-        schedule: const Schedule(AsNeeded()),
-        createdAt: now,
-        createdBy: 'u1',
-      );
-      final issues = validateEntry(
-        entry(op: EntryOp.complete, amount: null, level: EntryLevel.minimum),
-        version: v,
-        log: EntryLog(const []),
-        now: now,
-        today: today,
-        settings: UserSettings(),
-      );
-      expect(rules(issues), {'MV6'});
-    });
-
-    test('MV6 a full-level entry is always fine', () {
-      expect(check(entry(level: EntryLevel.full)), isEmpty);
-    });
+      ),
+      (
+        'MV6 a full-level entry is always fine',
+        () => check(entry(level: EntryLevel.full)),
+        {},
+      ),
+    ]);
   });
 
   test('every issue carries a rule id and a message', () {

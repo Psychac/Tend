@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend/ui/kit/theme.dart';
 import 'package:tend/ui/screens/reminder_prompt.dart';
 
+import 'support/fixtures.dart';
+
 /// Opens the sheet from a button and records what it returned.
 Future<List<bool>> _open(WidgetTester tester) async {
   final answers = <bool>[];
@@ -31,15 +33,13 @@ void main() {
       expect(find.text('Let Tend remind you?'), findsOneWidget);
       expect(find.textContaining('with a Done button'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('allow-reminders')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'allow-reminders');
       expect(answers, [true]);
     });
 
     testWidgets('Not now goes no further', (tester) async {
       final answers = await _open(tester);
-      await tester.tap(find.byKey(const ValueKey('not-now')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'not-now');
       expect(answers, [false]);
     });
   });

@@ -1,19 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tend/data/store.dart';
 import 'package:tend/platform/today_widget.dart';
-import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-Future<TendController> _make() async {
-  final c = TendController(
-    store: MemoryStore(),
-    timezone: 'UTC',
-    clock: () => DateTime.utc(2026, 11, 17, 9),
-  );
-  await c.load();
-  return c;
-}
+import 'support/fixtures.dart';
 
 Schedule _daily({List<String> slots = const []}) =>
     Schedule(Every(1, EveryUnit.day, LocalDate(2026, 11, 17)), slots: slots);
@@ -21,7 +11,7 @@ Schedule _daily({List<String> slots = const []}) =>
 void main() {
   group('Today widget (stack spike item 6)', () {
     test('nothing yet invites adding something', () async {
-      final c = await _make();
+      final c = await make();
       final d = todayWidgetData(c);
       expect(d['rows'], isEmpty);
       expect(d['count'], '');
@@ -30,7 +20,7 @@ void main() {
     });
 
     test('a tile carries Today\'s look: icon, colour, status', () async {
-      final c = await _make();
+      final c = await make();
       await c.addItem(
         name: 'Walk',
         schedule: _daily(slots: const ['evening']),
@@ -47,7 +37,7 @@ void main() {
     });
 
     test('done stays, filled, after the due ones; the count moves', () async {
-      final c = await _make();
+      final c = await make();
       final a = (await c.addItem(name: 'Plants', schedule: _daily()))!;
       await c.addItem(name: 'Read', schedule: _daily());
       expect(todayWidgetData(c)['count'], '0 of 2 done');
@@ -62,7 +52,7 @@ void main() {
     });
 
     test('at most five tiles, and how many more', () async {
-      final c = await _make();
+      final c = await make();
       for (var i = 0; i < 7; i++) {
         await c.addItem(name: 'Thing $i', schedule: _daily());
       }
@@ -72,7 +62,7 @@ void main() {
     });
 
     test('an unknown icon draws as the fallback', () async {
-      final c = await _make();
+      final c = await make();
       await c.addItem(name: 'Odd', schedule: _daily(), icon: 'nope');
       final row = (todayWidgetData(c)['rows']! as List).single as Map;
       expect(row['icon'], drawnIcon('nope'));

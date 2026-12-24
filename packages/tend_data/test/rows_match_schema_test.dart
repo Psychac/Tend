@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:sqlite3/sqlite3.dart';
-import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
+
+import 'support/fixtures.dart' show openDb, table;
 
 /// The domain rows and the stored tables are defined in two packages. These
 /// tests keep them in step: each entity's row has exactly its table's columns,
@@ -11,20 +11,10 @@ import 'package:test/test.dart';
 final t0 = DateTime.utc(2026, 11, 19, 8, 30, 0, 123);
 final day = LocalDate.parse('2026-11-19');
 
-Table table(String name) => tendSchema.tables.firstWhere((t) => t.name == name);
-
 Set<String> columns(String name) => {
   'id',
   ...table(name).columns.map((c) => c.name),
 };
-
-Database openDb() {
-  final db = sqlite3.openInMemory();
-  for (final sql in createStatements(tendSchema)) {
-    db.execute(sql);
-  }
-  return db;
-}
 
 /// Writes [row] to [tableName] and reads it back as a plain map.
 Map<String, Object?> viaSqlite(String tableName, Map<String, Object?> row) {

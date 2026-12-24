@@ -1,28 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/data/store.dart';
-import 'package:tend/main.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-/// Tuesday 17 Nov 2026, 09:00 UTC.
-final _t0 = DateTime.utc(2026, 11, 17, 9);
-final _daily = Every(1, EveryUnit.day, LocalDate(2026, 11, 17));
+import 'support/fixtures.dart';
 
-Future<TendController> _pump(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(800, 1600);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final c = TendController(
-    store: MemoryStore(),
-    timezone: 'UTC',
-    clock: () => _t0,
-  );
-  await c.load();
-  await tester.pumpWidget(TendApp(controller: c));
-  await tester.pumpAndSettle();
-  return c;
-}
+final _daily = Every(1, EveryUnit.day, LocalDate(2026, 11, 17));
 
 Future<void> _tap(WidgetTester tester, String key) async {
   final f = find.byKey(ValueKey(key));
@@ -56,7 +39,7 @@ void main() {
     testWidgets('anytime has no reminder until one is asked for', (
       tester,
     ) async {
-      await _pump(tester);
+      await pumpApp(tester);
       await _openFor(tester, 'Stretch');
       expect(find.text('Off. It still shows on Today.'), findsOneWidget);
       expect(find.byKey(const ValueKey('reminder-preview')), findsNothing);
@@ -66,7 +49,7 @@ void main() {
     testWidgets('parts of the day go together; a time replaces them', (
       tester,
     ) async {
-      await _pump(tester);
+      await pumpApp(tester);
       await _openFor(tester, 'Teeth');
       await _tap(tester, 'part-morning');
       await _tap(tester, 'part-evening');
@@ -98,7 +81,7 @@ void main() {
     });
 
     testWidgets('the choice is saved as the item\'s reminders', (tester) async {
-      final c = await _pump(tester);
+      final c = await pumpApp(tester);
       await _openFor(tester, 'Pills');
       await _tap(tester, 'add-time');
       expect(find.text('Remind me at'), findsOneWidget); // the clock
@@ -119,7 +102,7 @@ void main() {
     });
 
     testWidgets('off saves no reminder, even with a time', (tester) async {
-      final c = await _pump(tester);
+      final c = await pumpApp(tester);
       await _openFor(tester, 'Read');
       await _tap(tester, 'part-evening');
       await _tap(tester, 'remind-switch');
@@ -133,7 +116,7 @@ void main() {
     });
 
     testWidgets('anytime can be reminded at the default time', (tester) async {
-      final c = await _pump(tester);
+      final c = await pumpApp(tester);
       await _openFor(tester, 'Call home');
       await _tap(tester, 'remind-switch');
       expect(
@@ -150,7 +133,7 @@ void main() {
     testWidgets('editing shows the reminder it has, and keeps it', (
       tester,
     ) async {
-      final c = await _pump(tester);
+      final c = await pumpApp(tester);
       final item = (await c.addItem(
         name: 'Walk',
         schedule: Schedule(_daily, slots: const ['evening']),

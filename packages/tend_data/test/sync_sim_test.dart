@@ -4,23 +4,14 @@ import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'store_test.dart' show d, nid, t0;
+import 'support/fixtures.dart' as fx show item;
+import 'support/fixtures.dart' show d, nid, t0, with_;
 import 'sync_sim.dart';
 
 /// The sync simulation (TX62): every row of tech spec 9.8 and every case
 /// TX62 lists, each without faults and then on several seeds with dropped,
 /// duplicated, delayed and reordered calls; and random runs with killed
 /// phones, after which every phone must hold what a new phone pulls.
-
-Item simItem(String id, String uid) => Item(
-  id: id,
-  name: 'Item $id',
-  timezone: 'Asia/Kolkata',
-  mode: ItemMode.justMe,
-  createdBy: uid,
-  createdAt: t0,
-  presetId: 'water',
-);
 
 ItemVersion simVersion(String itemId, String uid) => ItemVersion(
   id: 'v-$itemId',
@@ -42,23 +33,19 @@ extension Acts on SimPhone {
   Future<void> create(String itemId) async {
     final uid = await me();
     await edit(
-      (b) => TendBackup(
-        categories: b.categories,
-        tags: b.tags,
-        items: [...b.items, simItem(itemId, uid)],
+      (b) => with_(
+        b,
+        items: [
+          ...b.items,
+          fx.item(itemId, createdBy: uid),
+        ],
         versions: [...b.versions, simVersion(itemId, uid)],
-        events: b.events,
-        entries: b.entries,
-        pauses: b.pauses,
-        overrides: b.overrides,
-        reminders: b.reminders,
-        settings: b.settings,
       ),
     );
   }
 
   Future<void> rename(String itemId, {String? name, String? notes}) => edit(
-    (b) => _with(
+    (b) => with_(
       b,
       items: [
         for (final i in b.items)
@@ -67,10 +54,10 @@ extension Acts on SimPhone {
     ),
   );
 
-  Future<void> setTags(List<Tag> tags) => edit((b) => _with(b, tags: tags));
+  Future<void> setTags(List<Tag> tags) => edit((b) => with_(b, tags: tags));
 
   Future<void> setPauses(List<Pause> Function(List<Pause>) f) =>
-      edit((b) => _with(b, pauses: f(b.pauses)));
+      edit((b) => with_(b, pauses: f(b.pauses)));
 
   /// Marks [itemId] done on [day]. The key names the occurrence and the
   /// person, so two phones of one person write one entry (E8).
@@ -124,23 +111,23 @@ extension Acts on SimPhone {
   }
 }
 
-TendBackup _with(
-  TendBackup b, {
-  List<Tag>? tags,
-  List<Item>? items,
-  List<Pause>? pauses,
-}) => TendBackup(
-  categories: b.categories,
-  tags: tags ?? b.tags,
-  items: items ?? b.items,
-  versions: b.versions,
-  events: b.events,
-  entries: b.entries,
-  pauses: pauses ?? b.pauses,
-  overrides: b.overrides,
-  reminders: b.reminders,
-  settings: b.settings,
-);
+/// [phones] sync a few times under the faults (in a new random order each
+/// time if [shuffle]); then the world settles and must have converged.
+Future<void> syncSome(
+  World w,
+  List<SimPhone> phones, {
+  bool shuffle = false,
+}) async {
+  for (var i = 0; i < 4; i++) {
+    for (final p in shuffle ? ([...phones]..shuffle(w.random)) : phones) {
+      w.advance(const Duration(seconds: 3));
+      await p.sync();
+      if (w.chance(0.3)) w.commitOneHeld();
+    }
+  }
+  await w.settle();
+  await expectConverged(w);
+}
 
 /// Two people. u1 has phones a1 and a2 and the items i1 (just me), s1
 /// (shared with u2) and t1 (together with u2's own copy tb1). u2 has the
@@ -174,17 +161,7 @@ class People {
 
   /// Every phone syncs a few times, in random order, under the faults;
   /// then the world settles and must have converged.
-  Future<void> syncAndSettle() async {
-    for (var i = 0; i < 4; i++) {
-      for (final p in [...w.phones]..shuffle(w.random)) {
-        w.advance(const Duration(seconds: 3));
-        await p.sync();
-        if (w.chance(0.3)) w.commitOneHeld();
-      }
-    }
-    await w.settle();
-    await expectConverged(w);
-  }
+  Future<void> syncAndSettle() => syncSome(w, w.phones, shuffle: true);
 
   void offline(List<SimPhone> phones, [bool off = true]) {
     for (final p in phones) {
@@ -440,7 +417,7 @@ void main() {
         final screen = await s.a2.store.load();
         await s.a1.rename('i1', name: 'renamed on a1');
         await s.syncAndSettle();
-        final next = _with(
+        final next = with_(
           screen,
           items: [
             for (final i in screen.items)
@@ -530,19 +507,6 @@ void main() {
       });
 
       // ---- Signing in (9.9, TX49, TX86) --------------------------------
-
-      /// Syncs [phones] a few times under the faults, then settles.
-      Future<void> syncSome(World w, List<SimPhone> phones) async {
-        for (var i = 0; i < 4; i++) {
-          for (final p in phones) {
-            w.advance(const Duration(seconds: 3));
-            await p.sync();
-            if (w.chance(0.3)) w.commitOneHeld();
-          }
-        }
-        await w.settle();
-        await expectConverged(w);
-      }
 
       test('a phone used alone signs in and uploads everything, with no '
           'duplicates (TX49)', () async {

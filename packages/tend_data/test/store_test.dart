@@ -1,137 +1,72 @@
-import 'dart:convert';
-
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 import 'sqlite_database.dart';
+import 'support/fixtures.dart';
 
-LocalDate d(String iso) => LocalDate.parse(iso);
+/// The rule named by the refusal that [f] ends in.
+Future<String> ruleOf(Future<void> Function() f) async =>
+    (await refused(f)).rule;
 
-/// An export as it reads back from its file.
-Object? jsonDecodeExport(Map<String, Object?> j) => jsonDecode(jsonEncode(j));
-final t0 = DateTime.utc(2026, 11, 17, 9);
+/// A store that has saved [b] (the base backup by default).
+Future<(SqliteTestDatabase, TendDataStore, TendBackup)> saved([
+  TendBackup? b,
+]) async {
+  final (db, s) = await open();
+  final data = b ?? base();
+  await s.save(data);
+  return (db, s, data);
+}
 
-int _n = 0;
-String nid() => 'id${++_n}';
-
-Item item(
-  String id, {
-  ItemMode mode = ItemMode.justMe,
-  String createdBy = 'u1',
-  List<String> tags = const [],
-  String? categoryId,
-}) => Item(
-  id: id,
-  name: 'Item $id',
-  timezone: 'Asia/Kolkata',
-  mode: mode,
-  createdBy: createdBy,
-  createdAt: t0,
-  tags: tags,
-  categoryId: categoryId,
-  presetId: 'water',
+ItemEvent archived({String itemId = 'i1'}) => ItemEvent(
+  id: 'ev1',
+  itemId: itemId,
+  kind: ItemEventKind.archive,
+  onDate: d('2026-11-10'),
+  recordedAt: t0,
+  userId: 'u1',
 );
 
-ItemVersion version(
-  String itemId, {
-  String? id,
-  String from = '2026-11-01',
-  Schedule? schedule,
-  List<Track>? tracks,
-}) => ItemVersion(
-  id: id ?? 'v-$itemId',
+/// An override of 18 Nov: excluded, or with [move], moved to 19 Nov.
+OccurrenceOverride override({String itemId = 'i1', bool move = false}) =>
+    OccurrenceOverride(
+      id: 'o1',
+      itemId: itemId,
+      originalPeriodStart: d('2026-11-18'),
+      action: move ? OverrideAction.move : OverrideAction.exclude,
+      newDate: move ? d('2026-11-19') : null,
+      createdAt: t0,
+      createdBy: 'u1',
+    );
+
+Pause pause({
+  String id = 'p1',
+  String? itemId = 'i1',
+  String from = '2026-12-01',
+  LocalDate? to,
+}) => Pause(
+  id: id,
   itemId: itemId,
-  effectiveFrom: d(from),
-  tracks: tracks ?? [Track.check()],
-  schedule: schedule ?? Schedule(Every(1, EveryUnit.day, d('2026-11-01'))),
-  extra: const {'k': 1},
+  from: d(from),
+  to: to,
   createdAt: t0,
   createdBy: 'u1',
 );
 
-Entry entry(
-  String id,
-  String itemId, {
-  String? key,
-  EntryOp op = EntryOp.add,
-  num? amount = 1,
-  String? voids,
-  String? supersedes,
+Reminder reminder(
+  String id, {
+  String itemId = 'i1',
+  ReminderRule rule = const AtSlot('morning'),
+  ReminderRepeat? repeat,
   int sec = 0,
-  String device = 'd1',
-}) => Entry(
+}) => Reminder(
   id: id,
-  userId: 'u1',
-  deviceId: device,
   itemId: itemId,
-  op: op,
-  amount: op == EntryOp.add ? amount : null,
-  occurredOn: d('2026-11-16'),
-  occurredAt: t0,
-  recordedAt: t0.add(Duration(seconds: sec)),
-  tz: 'UTC',
-  idempotencyKey: key ?? 'key-$id',
-  voids: voids,
-  supersedes: supersedes,
-  note: 'n',
+  rule: rule,
+  repeat: repeat,
+  updatedAt: t0.add(Duration(seconds: sec)),
 );
-
-TendBackup base({
-  List<Entry>? entries,
-  List<Item>? items,
-  List<ItemVersion>? versions,
-}) => TendBackup(
-  items: items ?? [item('i1')],
-  versions: versions ?? [version('i1')],
-  entries: entries ?? [entry('e1', 'i1')],
-);
-
-TendBackup with_(
-  TendBackup b, {
-  List<Category>? categories,
-  List<Tag>? tags,
-  List<Item>? items,
-  List<ItemVersion>? versions,
-  List<ItemEvent>? events,
-  List<Entry>? entries,
-  List<Pause>? pauses,
-  List<OccurrenceOverride>? overrides,
-  List<Reminder>? reminders,
-  List<SettingRow>? settings,
-}) => TendBackup(
-  categories: categories ?? b.categories,
-  tags: tags ?? b.tags,
-  items: items ?? b.items,
-  versions: versions ?? b.versions,
-  events: events ?? b.events,
-  entries: entries ?? b.entries,
-  pauses: pauses ?? b.pauses,
-  overrides: overrides ?? b.overrides,
-  reminders: reminders ?? b.reminders,
-  settings: settings ?? b.settings,
-);
-
-Future<(SqliteTestDatabase, TendDataStore)> open({
-  DateTime Function()? clock,
-}) async {
-  final db = SqliteTestDatabase();
-  final store = TendDataStore(db, newId: nid, clock: clock ?? () => t0);
-  await store.open();
-  return (db, store);
-}
-
-Future<StorageViolation> refused(Future<void> Function() f) async {
-  try {
-    await f();
-  } on StorageViolation catch (e) {
-    return e;
-  }
-  fail('expected a StorageViolation');
-}
-
-Future<int> count(SqliteTestDatabase db, String table) async =>
-    (await db.getAll('SELECT COUNT(*) AS n FROM $table')).single['n'] as int;
 
 void main() {
   group('opening (TX21, TX22)', () {
@@ -180,43 +115,14 @@ void main() {
           item('i1', tags: ['t1'], categoryId: 'c1'),
         ],
         versions: [version('i1')],
-        events: [
-          ItemEvent(
-            id: 'ev1',
-            itemId: 'i1',
-            kind: ItemEventKind.archive,
-            onDate: d('2026-11-10'),
-            recordedAt: t0,
-            userId: 'u1',
-          ),
-        ],
+        events: [archived()],
         entries: [entry('e1', 'i1', amount: 1.5)],
-        pauses: [
-          Pause(
-            id: 'p1',
-            from: d('2026-12-01'),
-            createdAt: t0,
-            createdBy: 'u1',
-          ),
-        ],
-        overrides: [
-          OccurrenceOverride(
-            id: 'o1',
-            itemId: 'i1',
-            originalPeriodStart: d('2026-11-18'),
-            action: OverrideAction.move,
-            newDate: d('2026-11-19'),
-            createdAt: t0,
-            createdBy: 'u1',
-          ),
-        ],
+        pauses: [pause(itemId: null)],
+        overrides: [override(move: true)],
         reminders: [
-          Reminder(
-            id: 'r1',
-            itemId: 'i1',
-            rule: const AtSlot('morning'),
+          reminder(
+            'r1',
             repeat: const ReminderRepeat(everyMinutes: 10, times: 2),
-            updatedAt: t0,
           ),
         ],
         settings: SettingRow.of('u1', UserSettings(dayStartHour: 4), t0),
@@ -233,17 +139,14 @@ void main() {
     });
 
     test('saving the same state again changes nothing', () async {
-      final (db, s) = await open();
-      await s.save(base());
+      final (db, s, _) = await saved();
       final before = await count(db, 'entries');
       await s.save(base());
       expect(await count(db, 'entries'), before);
     });
 
     test('new entries are appended', () async {
-      final (db, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (db, s, b) = await saved();
       await s.save(
         with_(b, entries: [...b.entries, entry('e2', 'i1', sec: 1)]),
       );
@@ -264,8 +167,7 @@ void main() {
     });
 
     test('a loaded backup can be saved straight back', () async {
-      final (_, s) = await open();
-      await s.save(base());
+      final (_, s, _) = await saved();
       await s.save(await s.load());
     });
   });
@@ -274,17 +176,8 @@ void main() {
     // `b` is what the screen loaded; something else then writes to the
     // database (a background isolate today, sync later); the screen saves
     // its own change from `b`.
-    Reminder reminder(String id) => Reminder(
-      id: id,
-      itemId: 'i1',
-      rule: const AtSlot('morning'),
-      updatedAt: t0,
-    );
-
     test('rows added underneath are kept', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       await s.appendEntries([entry('e2', 'i1', sec: 1)]);
 
       await s.save(
@@ -298,9 +191,7 @@ void main() {
     test(
       'without a base, the same save is refused (the old behaviour)',
       () async {
-        final (_, s) = await open();
-        final b = base();
-        await s.save(b);
+        final (_, s, b) = await saved();
         await s.appendEntries([entry('e2', 'i1', sec: 1)]);
 
         final e = await refused(
@@ -313,9 +204,7 @@ void main() {
     );
 
     test('only the columns the screen changed are written', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final i1 = b.items.single;
       await s.save(with_(b, items: [i1.copyWith(name: 'Renamed elsewhere')]));
 
@@ -330,9 +219,7 @@ void main() {
     });
 
     test('a column both changed takes the screen\'s value', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final i1 = b.items.single;
       await s.save(with_(b, items: [i1.copyWith(name: 'Elsewhere')]));
 
@@ -395,12 +282,7 @@ void main() {
         final b = with_(base(), reminders: [reminder('r1')]);
         await s.save(b);
         final now = await s.load();
-        final moved = Reminder(
-          id: 'r1',
-          itemId: 'i1',
-          rule: const AtSlot('evening'),
-          updatedAt: t0.add(const Duration(minutes: 1)),
-        );
+        final moved = reminder('r1', rule: const AtSlot('evening'), sec: 60);
         await s.save(with_(now, reminders: [moved]));
 
         await s.save(
@@ -414,9 +296,7 @@ void main() {
     );
 
     test('the rules still apply: removing an entry is refused', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       await s.appendEntries([entry('e2', 'i1', sec: 1)]);
 
       final e = await refused(
@@ -428,9 +308,7 @@ void main() {
 
     test('the rules are checked on the result: an entry for an item purged '
         'underneath is refused', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       await s.purgeItem('i1', userId: 'u1');
 
       final e = await refused(
@@ -443,9 +321,7 @@ void main() {
     });
 
     test('saving the same change twice is harmless (a retry)', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final next = with_(
         b,
         entries: [...b.entries, entry('e2', 'i1', sec: 1)],
@@ -463,84 +339,39 @@ void main() {
 
   group('append-only tables (TX12)', () {
     test('an entry cannot be changed', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final changed = with_(b, entries: [entry('e1', 'i1', amount: 99)]);
-      expect((await refused(() => s.save(changed))).rule, 'TX12');
+      expect(await ruleOf(() => s.save(changed)), 'TX12');
     });
 
     test('an entry cannot be removed', () async {
-      final (db, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (db, s, b) = await saved();
       final e = await refused(() => s.save(with_(b, entries: const [])));
       expect(e.rule, 'TX12');
       expect(await count(db, 'entries'), 1);
     });
 
     test('a version cannot be changed or removed', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final other = version('i1', schedule: const Schedule(Weekdays({1})));
-      expect(
-        (await refused(() => s.save(with_(b, versions: [other])))).rule,
-        'TX12',
-      );
-      expect(
-        (await refused(() => s.save(with_(b, versions: const [])))).rule,
-        'TX12',
-      );
+      expect(await ruleOf(() => s.save(with_(b, versions: [other]))), 'TX12');
+      expect(await ruleOf(() => s.save(with_(b, versions: const []))), 'TX12');
     });
 
     test('an event and an override cannot be changed or removed', () async {
       final (_, s) = await open();
-      final ev = ItemEvent(
-        id: 'ev1',
-        itemId: 'i1',
-        kind: ItemEventKind.archive,
-        onDate: d('2026-11-10'),
-        recordedAt: t0,
-        userId: 'u1',
-      );
-      final ov = OccurrenceOverride(
-        id: 'o1',
-        itemId: 'i1',
-        originalPeriodStart: d('2026-11-18'),
-        action: OverrideAction.exclude,
-        createdAt: t0,
-        createdBy: 'u1',
-      );
-      final b = with_(base(), events: [ev], overrides: [ov]);
+      final b = with_(base(), events: [archived()], overrides: [override()]);
       await s.save(b);
+      expect(await ruleOf(() => s.save(with_(b, events: const []))), 'TX12');
+      expect(await ruleOf(() => s.save(with_(b, overrides: const []))), 'TX12');
       expect(
-        (await refused(() => s.save(with_(b, events: const [])))).rule,
-        'TX12',
-      );
-      expect(
-        (await refused(() => s.save(with_(b, overrides: const [])))).rule,
-        'TX12',
-      );
-      final moved = OccurrenceOverride(
-        id: 'o1',
-        itemId: 'i1',
-        originalPeriodStart: d('2026-11-18'),
-        action: OverrideAction.move,
-        newDate: d('2026-11-19'),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
-      expect(
-        (await refused(() => s.save(with_(b, overrides: [moved])))).rule,
+        await ruleOf(() => s.save(with_(b, overrides: [override(move: true)]))),
         'TX12',
       );
     });
 
     test('a refused save writes nothing at all (TX31)', () async {
-      final (db, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (db, s, b) = await saved();
       // One valid new entry and one illegal change in the same save.
       final bad = with_(
         b,
@@ -561,14 +392,12 @@ void main() {
           entry('e2', 'i1', key: 'same'),
         ],
       );
-      expect((await refused(() => s.save(b))).rule, 'E8');
+      expect(await ruleOf(() => s.save(b)), 'E8');
       expect(await count(db, 'entries'), 0);
     });
 
     test('E8 a new entry reusing a stored key is refused', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final dup = with_(
         b,
         entries: [
@@ -576,15 +405,15 @@ void main() {
           entry('e2', 'i1', key: 'key-e1'),
         ],
       );
-      expect((await refused(() => s.save(dup))).rule, 'E8');
+      expect(await ruleOf(() => s.save(dup)), 'E8');
     });
 
     test('E4 a negative amount is refused', () async {
       final (_, s) = await open();
       expect(
-        (await refused(
+        await ruleOf(
           () => s.save(base(entries: [entry('e1', 'i1', amount: -1)])),
-        )).rule,
+        ),
         'E4',
       );
     });
@@ -622,7 +451,7 @@ void main() {
         'occurred_on': '2026-11-20',
         'occurred_at': null,
       });
-      expect((await refused(() => s.save(base(entries: [later])))).rule, 'E7');
+      expect(await ruleOf(() => s.save(base(entries: [later]))), 'E7');
     });
 
     test('E7 G6 tomorrow in a zone ahead of UTC is not the future', () async {
@@ -657,7 +486,7 @@ void main() {
         'amount': 9,
       });
       expect(
-        (await refused(() => s.save(base(versions: [v], entries: [e])))).rule,
+        await ruleOf(() => s.save(base(versions: [v], entries: [e]))),
         'RT1',
       );
     });
@@ -675,8 +504,7 @@ void main() {
       final (_, s) = await open();
       final v = entry('v1', 'i1', op: EntryOp.void_, voids: 'ghost');
       expect(
-        (await refused(() => s.save(base(entries: [entry('e1', 'i1'), v]))))
-            .rule,
+        await ruleOf(() => s.save(base(entries: [entry('e1', 'i1'), v]))),
         'E5',
       );
     });
@@ -690,8 +518,7 @@ void main() {
         final vv = entry('v2', 'i1', op: EntryOp.void_, voids: 'v1', sec: 2);
         final b = await s.load();
         expect(
-          (await refused(() => s.save(with_(b, entries: [...b.entries, vv]))))
-              .rule,
+          await ruleOf(() => s.save(with_(b, entries: [...b.entries, vv]))),
           'E5',
         );
       },
@@ -701,8 +528,7 @@ void main() {
       final (_, s) = await open();
       final bad = entry('e2', 'i1', supersedes: 'ghost');
       expect(
-        (await refused(() => s.save(base(entries: [entry('e1', 'i1'), bad]))))
-            .rule,
+        await ruleOf(() => s.save(base(entries: [entry('e1', 'i1'), bad]))),
         'E6',
       );
     });
@@ -723,8 +549,7 @@ void main() {
 
   group('appending entries without a full save (tech spec section 1)', () {
     test('a new entry is stored and loads like a saved one', () async {
-      final (db, s) = await open();
-      await s.save(base());
+      final (db, s, _) = await saved();
       await s.appendEntries([entry('e2', 'i1')]);
       expect(await count(db, 'entries'), 2);
       final viaSave = await open();
@@ -738,19 +563,17 @@ void main() {
     });
 
     test('the same entry again is a no-op; changed, it is refused', () async {
-      final (db, s) = await open();
-      await s.save(base());
+      final (db, s, _) = await saved();
       await s.appendEntries([entry('e1', 'i1')]);
       expect(await count(db, 'entries'), 1);
       final changed = entry('e1', 'i1', amount: 2);
-      expect((await refused(() => s.appendEntries([changed]))).rule, 'TX12');
+      expect(await ruleOf(() => s.appendEntries([changed])), 'TX12');
     });
 
     test('TX17 an entry for a missing item is refused', () async {
-      final (db, s) = await open();
-      await s.save(base());
+      final (db, s, _) = await saved();
       expect(
-        (await refused(() => s.appendEntries([entry('e2', 'nope')]))).rule,
+        await ruleOf(() => s.appendEntries([entry('e2', 'nope')])),
         'TX17',
       );
       expect(await count(db, 'entries'), 1);
@@ -759,21 +582,20 @@ void main() {
     test(
       'E8 a stored or repeated key is refused, and nothing is written',
       () async {
-        final (db, s) = await open();
-        await s.save(base());
+        final (db, s, _) = await saved();
         expect(
-          (await refused(
+          await ruleOf(
             () => s.appendEntries([entry('e2', 'i1', key: 'key-e1')]),
-          )).rule,
+          ),
           'E8',
         );
         expect(
-          (await refused(
+          await ruleOf(
             () => s.appendEntries([
               entry('e3', 'i1', key: 'k'),
               entry('e4', 'i1', key: 'k'),
             ]),
-          )).rule,
+          ),
           'E8',
         );
         expect(await count(db, 'entries'), 1);
@@ -795,11 +617,9 @@ void main() {
       // The default limit (10,000) refuses it, on both write paths.
       final (_, plain) = await open();
       await plain.save(b);
-      expect((await refused(() => plain.appendEntries([big]))).rule, 'E4');
+      expect(await ruleOf(() => plain.appendEntries([big])), 'E4');
       expect(
-        (await refused(
-          () => plain.save(with_(b, entries: [...b.entries, big])),
-        )).rule,
+        await ruleOf(() => plain.save(with_(b, entries: [...b.entries, big]))),
         'E4',
       );
 
@@ -821,11 +641,9 @@ void main() {
     });
 
     test('E4 a negative amount is refused', () async {
-      final (_, s) = await open();
-      await s.save(base());
+      final (_, s, _) = await saved();
       expect(
-        (await refused(() => s.appendEntries([entry('e2', 'i1', amount: -1)])))
-            .rule,
+        await ruleOf(() => s.appendEntries([entry('e2', 'i1', amount: -1)])),
         'E4',
       );
     });
@@ -833,26 +651,25 @@ void main() {
     test(
       'E5 an undo needs its target; an undo of an undo is refused',
       () async {
-        final (db, s) = await open();
-        await s.save(base());
+        final (db, s, _) = await saved();
         await s.appendEntries([
           entry('u1', 'i1', op: EntryOp.void_, voids: 'e1'),
         ]);
         expect(await count(db, 'entries'), 2);
         expect(
-          (await refused(
+          await ruleOf(
             () => s.appendEntries([
               entry('u2', 'i1', op: EntryOp.void_, voids: 'gone'),
             ]),
-          )).rule,
+          ),
           'E5',
         );
         expect(
-          (await refused(
+          await ruleOf(
             () => s.appendEntries([
               entry('u3', 'i1', op: EntryOp.void_, voids: 'u1'),
             ]),
-          )).rule,
+          ),
           'E5',
         );
         // The target may come in the same batch.
@@ -865,12 +682,11 @@ void main() {
     );
 
     test('E6 a replacement needs what it replaces', () async {
-      final (_, s) = await open();
-      await s.save(base());
+      final (_, s, _) = await saved();
       expect(
-        (await refused(
+        await ruleOf(
           () => s.appendEntries([entry('e2', 'i1', supersedes: 'gone')]),
-        )).rule,
+        ),
         'E6',
       );
       await s.appendEntries([entry('e3', 'i1', supersedes: 'e1')]);
@@ -878,15 +694,6 @@ void main() {
   });
 
   group('pauses (L4)', () {
-    Pause pause({LocalDate? to, String? itemId = 'i1'}) => Pause(
-      id: 'p1',
-      itemId: itemId,
-      from: d('2026-12-01'),
-      to: to,
-      createdAt: t0,
-      createdBy: 'u1',
-    );
-
     test('an open pause can be closed once', () async {
       final (_, s) = await open();
       final b = with_(base(), pauses: [pause()]);
@@ -919,21 +726,9 @@ void main() {
       final (_, s) = await open();
       final b = with_(base(), pauses: [pause()]);
       await s.save(b);
-      expect(
-        (await refused(() => s.save(with_(b, pauses: const [])))).rule,
-        'L4',
-      );
-      final moved = Pause(
-        id: 'p1',
-        itemId: 'i1',
-        from: d('2026-12-02'),
-        createdAt: t0,
-        createdBy: 'u1',
-      );
-      expect(
-        (await refused(() => s.save(with_(b, pauses: [moved])))).rule,
-        'L4',
-      );
+      expect(await ruleOf(() => s.save(with_(b, pauses: const []))), 'L4');
+      final moved = pause(from: '2026-12-02');
+      expect(await ruleOf(() => s.save(with_(b, pauses: [moved]))), 'L4');
     });
 
     test('a pause for all items has no item', () async {
@@ -945,26 +740,14 @@ void main() {
 
   group('last-write-wins tables', () {
     test('an item can be renamed in place', () async {
-      final (db, s) = await open();
-      final b = base();
-      await s.save(b);
-      final renamed = Item(
-        id: 'i1',
-        name: 'Renamed',
-        timezone: 'Asia/Kolkata',
-        createdBy: 'u1',
-        createdAt: t0,
-        presetId: 'water',
-      );
-      await s.save(with_(b, items: [renamed]));
+      final (db, s, b) = await saved();
+      await s.save(with_(b, items: [b.items.single.copyWith(name: 'Renamed')]));
       expect((await s.load()).items.single.name, 'Renamed');
       expect(await count(db, 'items'), 1);
     });
 
     test('U1 an item\'s structure, zone and creator are fixed', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       Item changed({
         Structure st = Structure.simple,
         String zone = 'Asia/Kolkata',
@@ -982,13 +765,12 @@ void main() {
         changed(zone: 'UTC'),
         changed(by: 'u2'),
       ]) {
-        expect((await refused(() => s.save(with_(b, items: [c])))).rule, 'U1');
+        expect(await ruleOf(() => s.save(with_(b, items: [c]))), 'U1');
       }
     });
 
     test('L3 an item cannot be dropped from a save, only purged', () async {
-      final (db, s) = await open();
-      await s.save(base());
+      final (db, s, _) = await saved();
       final e = await refused(() => s.save(const TendBackup()));
       expect(e.rule, 'L3');
       expect(await count(db, 'items'), 1);
@@ -996,14 +778,17 @@ void main() {
 
     test('reminders are replaced: new ones added, old ones deleted', () async {
       final (db, s) = await open();
-      Reminder r(String id, String slot) =>
-          Reminder(id: id, itemId: 'i1', rule: AtSlot(slot), updatedAt: t0);
       final b = with_(
         base(),
-        reminders: [r('r1', 'morning'), r('r2', 'evening')],
+        reminders: [
+          reminder('r1'),
+          reminder('r2', rule: const AtSlot('evening')),
+        ],
       );
       await s.save(b);
-      await s.save(with_(b, reminders: [r('r3', '08:00')]));
+      await s.save(
+        with_(b, reminders: [reminder('r3', rule: const AtSlot('08:00'))]),
+      );
       expect((await s.load()).reminders.map((r) => r.id), ['r3']);
       expect(await count(db, 'reminders'), 1);
     });
@@ -1012,27 +797,13 @@ void main() {
       final (_, s) = await open();
       final b = with_(
         base(),
-        reminders: [
-          Reminder(
-            id: 'r1',
-            itemId: 'i1',
-            rule: const AtTime('07:00'),
-            updatedAt: t0,
-          ),
-        ],
+        reminders: [reminder('r1', rule: const AtTime('07:00'))],
       );
       await s.save(b);
       await s.save(
         with_(
           b,
-          reminders: [
-            Reminder(
-              id: 'r1',
-              itemId: 'i1',
-              rule: const AtTime('08:00'),
-              updatedAt: t0.add(const Duration(seconds: 1)),
-            ),
-          ],
+          reminders: [reminder('r1', rule: const AtTime('08:00'), sec: 1)],
         ),
       );
       expect((await s.load()).reminders.single.rule, const AtTime('08:00'));
@@ -1113,8 +884,7 @@ void main() {
     test('an entry for an item that does not exist is refused', () async {
       final (_, s) = await open();
       expect(
-        (await refused(() => s.save(base(entries: [entry('e1', 'ghost')]))))
-            .rule,
+        await ruleOf(() => s.save(base(entries: [entry('e1', 'ghost')]))),
         'TX17',
       );
     });
@@ -1126,58 +896,13 @@ void main() {
         final b = base();
         final cases = <TendBackup>[
           with_(b, versions: [...b.versions, version('ghost')]),
-          with_(
-            b,
-            events: [
-              ItemEvent(
-                id: 'ev',
-                itemId: 'ghost',
-                kind: ItemEventKind.archive,
-                onDate: d('2026-11-10'),
-                recordedAt: t0,
-                userId: 'u',
-              ),
-            ],
-          ),
-          with_(
-            b,
-            overrides: [
-              OccurrenceOverride(
-                id: 'o',
-                itemId: 'ghost',
-                originalPeriodStart: d('2026-11-18'),
-                action: OverrideAction.exclude,
-                createdAt: t0,
-                createdBy: 'u',
-              ),
-            ],
-          ),
-          with_(
-            b,
-            reminders: [
-              Reminder(
-                id: 'r',
-                itemId: 'ghost',
-                rule: const AtTime('07:00'),
-                updatedAt: t0,
-              ),
-            ],
-          ),
-          with_(
-            b,
-            pauses: [
-              Pause(
-                id: 'p',
-                itemId: 'ghost',
-                from: d('2026-12-01'),
-                createdAt: t0,
-                createdBy: 'u',
-              ),
-            ],
-          ),
+          with_(b, events: [archived(itemId: 'ghost')]),
+          with_(b, overrides: [override(itemId: 'ghost')]),
+          with_(b, reminders: [reminder('r', itemId: 'ghost')]),
+          with_(b, pauses: [pause(itemId: 'ghost')]),
         ];
         for (final c in cases) {
-          expect((await refused(() => s.save(c))).rule, 'TX17');
+          expect(await ruleOf(() => s.save(c)), 'TX17');
         }
       },
     );
@@ -1187,13 +912,13 @@ void main() {
       () async {
         final (_, s) = await open();
         expect(
-          (await refused(
+          await ruleOf(
             () => s.save(base(items: [item('i1', categoryId: 'nope')])),
-          )).rule,
+          ),
           'TX17',
         );
         expect(
-          (await refused(
+          await ruleOf(
             () => s.save(
               base(
                 items: [
@@ -1201,7 +926,7 @@ void main() {
                 ],
               ),
             ),
-          )).rule,
+          ),
           'TX17',
         );
       },
@@ -1210,14 +935,12 @@ void main() {
     test('an invalid new version is refused', () async {
       final (db, s) = await open();
       final bad = version('i1', schedule: const Schedule(Weekdays({})));
-      expect((await refused(() => s.save(base(versions: [bad])))).rule, 'TX17');
+      expect(await ruleOf(() => s.save(base(versions: [bad]))), 'TX17');
       expect(await count(db, 'item_versions'), 0);
     });
 
     test('a valid version for an existing item is accepted', () async {
-      final (_, s) = await open();
-      final b = base();
-      await s.save(b);
+      final (_, s, b) = await saved();
       final next = version(
         'i1',
         id: 'v2',
@@ -1239,54 +962,18 @@ void main() {
           item('i2'),
         ],
         versions: [version('i1'), version('i2')],
-        events: [
-          ItemEvent(
-            id: 'ev1',
-            itemId: 'i1',
-            kind: ItemEventKind.archive,
-            onDate: d('2026-11-10'),
-            recordedAt: t0,
-            userId: 'u1',
-          ),
-        ],
+        events: [archived()],
         entries: [
           entry('e1', 'i1'),
           entry('e2', 'i1', sec: 1),
           entry('e3', 'i2'),
         ],
         pauses: [
-          Pause(
-            id: 'p1',
-            itemId: 'i1',
-            from: d('2026-12-01'),
-            createdAt: t0,
-            createdBy: 'u1',
-          ),
-          Pause(
-            id: 'p2',
-            from: d('2026-12-01'),
-            createdAt: t0,
-            createdBy: 'u1',
-          ),
+          pause(),
+          pause(id: 'p2', itemId: null),
         ],
-        overrides: [
-          OccurrenceOverride(
-            id: 'o1',
-            itemId: 'i1',
-            originalPeriodStart: d('2026-11-18'),
-            action: OverrideAction.exclude,
-            createdAt: t0,
-            createdBy: 'u1',
-          ),
-        ],
-        reminders: [
-          Reminder(
-            id: 'r1',
-            itemId: 'i1',
-            rule: const AtTime('07:00'),
-            updatedAt: t0,
-          ),
-        ],
+        overrides: [override()],
+        reminders: [reminder('r1', rule: const AtTime('07:00'))],
       );
       await s.save(b);
       return (db, s);
@@ -1350,10 +1037,7 @@ void main() {
       'purging an item that does not exist is refused and logs nothing',
       () async {
         final (_, s) = await filled();
-        expect(
-          (await refused(() => s.purgeItem('ghost', userId: 'u1'))).rule,
-          'L3',
-        );
+        expect(await ruleOf(() => s.purgeItem('ghost', userId: 'u1')), 'L3');
         expect(await s.purgeLog(), isEmpty);
       },
     );
@@ -1365,7 +1049,7 @@ void main() {
           items: [item('i1', mode: ItemMode.shared, createdBy: 'u1')],
         ),
       );
-      expect((await refused(() => s.purgeItem('i1', userId: 'u2'))).rule, 'L3');
+      expect(await ruleOf(() => s.purgeItem('i1', userId: 'u2')), 'L3');
       await s.purgeItem('i1', userId: 'u1');
       expect((await s.load()).items, isEmpty);
     });

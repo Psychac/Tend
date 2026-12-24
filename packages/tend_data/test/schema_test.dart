@@ -3,6 +3,8 @@ import 'package:tend_data/src/backup_tables.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:test/test.dart';
 
+import 'support/fixtures.dart' show openDb, table;
+
 /// Tables tech spec 4.2 marks as stage v0.1.
 const v01Tables = {
   'items',
@@ -123,16 +125,6 @@ const specIndexes = [
   ('items', ['created_by']),
 ];
 
-Table table(String name) => tendSchema.tables.firstWhere((t) => t.name == name);
-
-Database openDb() {
-  final db = sqlite3.openInMemory();
-  for (final sql in createStatements(tendSchema)) {
-    db.execute(sql);
-  }
-  return db;
-}
-
 Object? sampleValue(Column c, int n) => switch (c.type) {
   ColumnType.text => 'v${c.name}$n',
   ColumnType.integer => n,
@@ -158,6 +150,14 @@ void insertRow(
     row.values.toList(),
   );
 }
+
+/// The declared tables that match [test], by name.
+Set<String> namesWhere(bool Function(Table t) test) => {
+  for (final t in tendSchema.tables)
+    if (test(t)) t.name,
+};
+
+final throwsSqlite = throwsA(isA<SqliteException>());
 
 /// The table names in [db].
 Set<String> tableNames(Database db) => {
@@ -190,29 +190,19 @@ class _Runner implements SqlRunner {
 void main() {
   group('table inventory (spec 4.2)', () {
     test('has exactly the v0.1 tables and the v0.2 sync tables', () {
-      expect(tendSchema.tables.map((t) => t.name).toSet(), {
-        ...v01Tables,
-        ...v02SyncTables,
-      });
+      expect(namesWhere((_) => true), {...v01Tables, ...v02SyncTables});
     });
 
     test('only the pull writes the received-only tables (9.2)', () {
-      final received = tendSchema.tables
-          .where((t) => t.kind == TableKind.received)
-          .map((t) => t.name);
-      expect(received.toSet(), receivedTables);
+      expect(namesWhere((t) => t.kind == TableKind.received), receivedTables);
     });
 
     test('does not create tables reserved for later stages (TX18)', () {
-      final names = tendSchema.tables.map((t) => t.name).toSet();
-      expect(names.intersection(laterTables), isEmpty);
+      expect(namesWhere((_) => true).intersection(laterTables), isEmpty);
     });
 
     test('only caches, device state and the outbox are local-only', () {
-      final local = tendSchema.tables
-          .where((t) => t.localOnly)
-          .map((t) => t.name);
-      expect(local.toSet(), {
+      expect(namesWhere((t) => t.localOnly), {
         'period_cache',
         'local_state',
         'scheduled_notifications',
@@ -221,10 +211,7 @@ void main() {
     });
 
     test('TX12 the append-only tables are the ones the spec names', () {
-      final appendOnly = tendSchema.tables
-          .where((t) => t.appendOnly)
-          .map((t) => t.name);
-      expect(appendOnly.toSet(), {
+      expect(namesWhere((t) => t.appendOnly), {
         'item_versions',
         'entries',
         'item_events',
@@ -250,10 +237,7 @@ void main() {
       expect(backup.toSet().length, backup.length);
       expect(
         backup.toSet(),
-        {
-          for (final t in tendSchema.tables)
-            if (t.synced) t.name,
-        }..removeAll({'item_tags', 'cheers'}),
+        namesWhere((t) => t.synced)..removeAll({'item_tags', 'cheers'}),
       );
     });
 
@@ -333,16 +317,11 @@ void main() {
     for (final t in tendSchema.tables) {
       test('${t.name} stores and returns every column', () {
         final db = openDb();
-        final names = ['id', ...t.columns.map((c) => c.name)];
-        final values = ['row-1', for (final c in t.columns) sampleValue(c, 1)];
-        db.execute(
-          'INSERT INTO ${t.name} (${names.join(', ')}) '
-          'VALUES (${List.filled(names.length, '?').join(', ')})',
-          values,
-        );
+        insertRow(db, t, 'row-1');
         final row = db.select('SELECT * FROM ${t.name}').single;
-        for (var i = 0; i < names.length; i++) {
-          expect(row[names[i]], values[i], reason: '${t.name}.${names[i]}');
+        expect(row['id'], 'row-1');
+        for (final c in t.columns) {
+          expect(row[c.name], sampleValue(c, 1), reason: '${t.name}.${c.name}');
         }
       });
     }
@@ -383,7 +362,7 @@ void main() {
       final db = openDb();
       expect(
         () => insertRow(db, table('entries'), 'e1', {'op': null}),
-        throwsA(isA<SqliteException>()),
+        throwsSqlite,
       );
     });
 
@@ -401,11 +380,11 @@ void main() {
       final db = openDb();
       expect(
         () => insertRow(db, table('entries'), 'e1', {'amount': 'lots'}),
-        throwsA(isA<SqliteException>()),
+        throwsSqlite,
       );
       expect(
         () => insertRow(db, table('reminders'), 'r1', {'only_if_unmet': 'yes'}),
-        throwsA(isA<SqliteException>()),
+        throwsSqlite,
       );
     });
 
@@ -414,7 +393,7 @@ void main() {
       insertRow(db, table('entries'), 'e1', {'idempotency_key': 'k'});
       expect(
         () => insertRow(db, table('entries'), 'e2', {'idempotency_key': 'k'}),
-        throwsA(isA<SqliteException>()),
+        throwsSqlite,
       );
     });
 

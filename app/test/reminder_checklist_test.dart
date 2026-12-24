@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/platform/device_settings.dart';
-import 'package:tend/state/controller.dart';
+
+import 'support/fixtures.dart';
 
 /// Stands in for the phone: reports [info], records pages opened and ticks.
 class FakeDevice implements DeviceSettings {
@@ -38,21 +38,13 @@ class FakeDevice implements DeviceSettings {
 }
 
 Future<void> _openChecklist(WidgetTester tester, FakeDevice device) async {
-  tester.view.physicalSize = const Size(800, 1600);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final c = TendController(
-    store: MemoryStore(),
-    timezone: 'UTC',
-    clock: () => DateTime.utc(2026, 11, 17, 9),
-  );
-  await c.load();
+  phoneSize(tester);
+  final c = await make();
   await tester.pumpWidget(TendApp(controller: c, device: device));
   await tester.pumpAndSettle();
   await tester.tap(find.text('You').last);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('settings')));
-  await tester.pumpAndSettle();
+  await tapKey(tester, 'settings');
   final row = find.byKey(const ValueKey('reminder-checklist'));
   await tester.scrollUntilVisible(row, 200);
   await tester.tap(row);
@@ -86,8 +78,7 @@ void main() {
       expect(find.text('Already on.'), findsOneWidget);
       expect(find.byKey(const ValueKey('open-exactAlarms')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('open-autostart')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'open-autostart');
       expect(device.opened, [ChecklistStep.autostart]);
     });
 
@@ -96,11 +87,9 @@ void main() {
     ) async {
       final device = FakeDevice(const DeviceInfo(manufacturer: 'Xiaomi'));
       await _openChecklist(tester, device);
-      await tester.tap(find.byKey(const ValueKey('tick-autostart')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'tick-autostart');
       expect(device.ticks, {ChecklistStep.autostart});
-      await tester.tap(find.byKey(const ValueKey('tick-autostart')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'tick-autostart');
       expect(device.ticks, isEmpty);
     });
 
@@ -109,8 +98,7 @@ void main() {
         ..canOpen = false;
       await _openChecklist(tester, device);
       expect(find.text('Autostart'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('open-notifications')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'open-notifications');
       expect(find.textContaining('Settings, Apps, Tend'), findsOneWidget);
     });
   });
