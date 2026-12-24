@@ -13,8 +13,8 @@ import 'settings.dart';
 import 'time.dart';
 import 'track.dart';
 import 'validate.dart';
-import 'views.dart';
 import 'week_grid.dart';
+import 'write_target.dart';
 
 // Writes are pure (tech spec 3.2): `intent + context -> rows to append`.
 // Repositories only persist what these return, and refuse anything that comes
@@ -94,7 +94,7 @@ EntryVisibility _visibilityFor(Item item, Track? track) {
 
 Entry _buildEntry(
   WriteContext ctx,
-  ItemView view,
+  WriteTarget view,
   Occurrence occurrence,
   EntryOp op, {
   num? amount,
@@ -152,7 +152,7 @@ Entry _buildEntry(
 
 WriteResult<Entry> _validated(
   WriteContext ctx,
-  ItemView view,
+  WriteTarget view,
   Entry entry,
   Iterable<Entry> itemEntries,
 ) {
@@ -170,7 +170,7 @@ WriteResult<Entry> _validated(
 
 /// An as-needed item is never due, so logging it has no occurrence to act on:
 /// the entry is for today (HB3).
-Occurrence? _logOccurrence(WriteContext ctx, ItemView view) {
+Occurrence? _logOccurrence(WriteContext ctx, WriteTarget view) {
   if (view.version.schedule.rule is! AsNeeded) return null;
   final today = ctx.todayFor(view.item.timezone);
   return Occurrence(
@@ -199,7 +199,7 @@ const _noOccurrence = [
 /// [durationSeconds] and [cost] make it a maintenance record (CH3).
 WriteResult<Entry> markDone(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   Occurrence? occurrence,
   String? slot,
@@ -259,7 +259,7 @@ WriteResult<Entry> markDone(
 /// clears the day (E1).
 WriteResult<Entry> setProgress(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   required num amount,
   Occurrence? occurrence,
@@ -287,7 +287,7 @@ WriteResult<Entry> setProgress(
 /// "Not this time" (UX 3.1): skips the occurrence. Neutral for streaks.
 WriteResult<Entry> skipOccurrence(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   Occurrence? occurrence,
   String? idempotencyKey,
@@ -309,7 +309,7 @@ WriteResult<Entry> skipOccurrence(
 /// it. It has no effect on evaluation.
 WriteResult<Entry> snoozeOccurrence(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   required int minutes,
   Occurrence? occurrence,
@@ -332,7 +332,7 @@ WriteResult<Entry> snoozeOccurrence(
 /// The person states they did not do it (E9). A deliberate resolution.
 WriteResult<Entry> failOccurrence(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   Occurrence? occurrence,
   String? idempotencyKey,
@@ -353,7 +353,7 @@ WriteResult<Entry> failOccurrence(
 /// deleted.
 WriteResult<Entry> undoEntry(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   required String entryId,
 }) {
@@ -380,7 +380,7 @@ WriteResult<Entry> undoEntry(
 /// that names it in `supersedes`. Both are appended together.
 WriteResult<List<Entry>> correctEntry(
   WriteContext ctx,
-  ItemView view, {
+  WriteTarget view, {
   required Iterable<Entry> itemEntries,
   required String entryId,
   required num amount,

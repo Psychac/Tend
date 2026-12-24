@@ -10,6 +10,9 @@ enum QuotaPeriod { week, month }
 /// When something is expected (6.1 and 6.2). The kinds that v0.1 does not
 /// generate occurrences for are still modelled so stored data round trips
 /// (SP, spec 3.3): `Usage`, `Triggered` and `AnyOf` reach the UI in v2.
+///
+/// A switch over the kinds names every kind, with no `_` fallback, so adding
+/// a kind makes the compiler point at each place that must decide for it.
 sealed class ScheduleRule with JsonEquality {
   const ScheduleRule();
 

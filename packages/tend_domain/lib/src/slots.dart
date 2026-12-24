@@ -43,7 +43,13 @@ bool allowsManySlots(ScheduleRule rule) => switch (rule) {
   NthWeekday() ||
   YearDates() ||
   SpecificDates() => true,
-  _ => false,
+  PeriodQuota() ||
+  AfterCompletion() ||
+  OneTime() ||
+  AsNeeded() ||
+  Usage() ||
+  Triggered() ||
+  AnyOf() => false,
 };
 
 /// The Today group a slot belongs to (DV1): morning before 12:00, afternoon

@@ -366,3 +366,12 @@ class OccurrenceOverride {
     );
   }
 }
+
+/// The first required track that has a target: the one the status line and
+/// the quick actions are about.
+Track? mainTrack(ItemVersion v) {
+  for (final t in v.tracks) {
+    if (t.required && t.target != null) return t;
+  }
+  return null;
+}

@@ -47,7 +47,16 @@ int approxPeriodDays(ScheduleRule rule) => switch (rule) {
   Every r => _stepDays(r.n, r.unit),
   AfterCompletion r => _stepDays(r.n, r.unit),
   PeriodQuota r => r.period == QuotaPeriod.week ? 7 : 30,
-  _ => 1,
+  Weekdays() ||
+  MonthDays() ||
+  NthWeekday() ||
+  YearDates() ||
+  SpecificDates() ||
+  OneTime() ||
+  AsNeeded() ||
+  Usage() ||
+  Triggered() ||
+  AnyOf() => 1,
 };
 
 /// Roughly how many days apart the occurrences of [rule] fall. This, not
@@ -58,7 +67,15 @@ int approxRecurrenceDays(ScheduleRule rule) => switch (rule) {
   MonthDays r => r.days.isEmpty ? 30 : 30 ~/ r.days.length,
   NthWeekday() => 30,
   YearDates r => r.dates.isEmpty ? 365 : 365 ~/ r.dates.length,
-  _ => approxPeriodDays(rule),
+  Every() ||
+  SpecificDates() ||
+  PeriodQuota() ||
+  AfterCompletion() ||
+  OneTime() ||
+  AsNeeded() ||
+  Usage() ||
+  Triggered() ||
+  AnyOf() => approxPeriodDays(rule),
 };
 
 int _stepDays(int n, EveryUnit u) => switch (u) {
@@ -89,7 +106,12 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
       OneTime() => Profile.task,
       AfterCompletion() || Usage() || Triggered() || AnyOf() => Profile.chore,
       PeriodQuota() || AsNeeded() => Profile.habit,
-      _ =>
+      Every() ||
+      Weekdays() ||
+      MonthDays() ||
+      NthWeekday() ||
+      YearDates() ||
+      SpecificDates() =>
         approxRecurrenceDays(rule) <= policy.habitMaxPeriodDays
             ? Profile.habit
             : Profile.recurringTask,
@@ -108,7 +130,13 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
     Triggered() ||
     AnyOf() ||
     AsNeeded() => true,
-    _ => false,
+    Every() ||
+    Weekdays() ||
+    MonthDays() ||
+    NthWeekday() ||
+    YearDates() ||
+    SpecificDates() ||
+    PeriodQuota() => false,
   };
   return ProfileInfo(
     profile: profile,

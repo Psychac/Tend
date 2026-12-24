@@ -10,26 +10,10 @@ import 'sentence.dart';
 import 'settings.dart';
 import 'slots.dart';
 import 'track.dart';
+import 'write_target.dart';
 
 // Views (11.1): what the app shows, derived from definitions and entries.
 // Pure (Q2): the same inputs give the same views.
-
-/// The first required track that has a target: the one the status line and
-/// the quick actions are about.
-Track? mainTrack(ItemVersion v) {
-  for (final t in v.tracks) {
-    if (t.required && t.target != null) return t;
-  }
-  return null;
-}
-
-/// The version to show now: the one in effect today, or the first if the item
-/// has not started yet (V2).
-ItemVersion currentVersion(Item item, LocalDate today) =>
-    versionInEffect(item.versions, today) ??
-    (item.versions.toList()
-          ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
-        .first;
 
 /// Where a chore stands today (CH2).
 enum ChoreStatus { ok, dueSoon, due, overdue }
@@ -40,7 +24,7 @@ enum ChoreStatus { ok, dueSoon, due, overdue }
 const defaultWarnBeforeDays = 7;
 
 /// Everything the app shows about one item right now.
-class ItemView {
+class ItemView implements WriteTarget {
   const ItemView({
     required this.item,
     required this.version,
@@ -64,7 +48,9 @@ class ItemView {
     this.log,
   });
 
+  @override
   final Item item;
+  @override
   final ItemVersion version;
   final ProfileInfo info;
 
@@ -72,6 +58,7 @@ class ItemView {
   final List<EvaluatedPeriod> periods;
 
   /// The open period the person can act on, or null if nothing is due now.
+  @override
   final EvaluatedPeriod? current;
 
   /// For an item due several times a day, the slots not yet met, in day
@@ -94,7 +81,9 @@ class ItemView {
 
   /// Days since the last entry, for as-needed and avoid items (AV1, HB3).
   final int? daysSince;
+  @override
   final LocalDate today;
+  @override
   final bool archived;
 
   /// A finished one-off, done or dropped (it moves to the Done filter, DV2).
@@ -365,11 +354,6 @@ bool _slotMet(
       ) >=
       share;
 }
-
-/// The date shown for an occurrence: a one-off's due date, otherwise the day
-/// its period starts.
-LocalDate displayDate(Occurrence o) =>
-    o.dueOn != null && o.periodEnd == o.dueOn ? o.dueOn! : o.periodStart;
 
 LocalDate? _nextDue(
   Item item,

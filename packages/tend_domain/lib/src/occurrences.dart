@@ -111,6 +111,19 @@ ItemVersion? versionInEffect(List<ItemVersion> versions, LocalDate date) {
   return best;
 }
 
+/// The version to show now: the one in effect today, or the first if the item
+/// has not started yet (V2).
+ItemVersion currentVersion(Item item, LocalDate today) =>
+    versionInEffect(item.versions, today) ??
+    (item.versions.toList()
+          ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
+        .first;
+
+/// The date shown for an occurrence: a one-off's due date, otherwise the day
+/// its period starts.
+LocalDate displayDate(Occurrence o) =>
+    o.dueOn != null && o.periodEnd == o.dueOn ? o.dueOn! : o.periodStart;
+
 bool _newer(ItemVersion a, ItemVersion b) {
   final byTime = a.createdAt.compareTo(b.createdAt);
   return byTime != 0 ? byTime > 0 : a.id.compareTo(b.id) > 0;
