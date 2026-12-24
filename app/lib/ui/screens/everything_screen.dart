@@ -276,9 +276,9 @@ class _EverythingRow extends StatelessWidget {
     if (view.archived) return ('Archived', colors.inkSecondary);
     if (view.dropped) return ('Skipped', colors.inkSecondary);
     if (c.isPaused(item)) {
-      final until = c.coveringPause(item)?.to;
+      final back = c.backOn(item);
       return (
-        until == null ? 'Paused' : 'Until ${formatDate(until, today)}',
+        back == null ? 'Paused' : 'Until ${formatDate(back, today)}',
         colors.inkSecondary,
       );
     }

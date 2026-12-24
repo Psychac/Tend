@@ -228,11 +228,16 @@ class _Tile extends StatelessWidget {
     if (row.isDone) {
       final c = TendScope.of(context);
       final item = view.item;
-      await c.undo(row.doneEntry!);
+      final undone = row.doneEntry!;
+      await c.undo(undone);
       if (!context.mounted) return;
       showUndo(context, '${item.name} not done', () async {
         final fresh = c.itemById(item.id);
-        if (fresh != null) await c.markDone(c.viewFor(fresh));
+        // Redo what was undone, in its slot (QS31). A done row has no slot
+        // of its own; the entry has.
+        if (fresh != null) {
+          await c.markDone(c.viewFor(fresh), slot: undone.slot);
+        }
       });
       return;
     }
@@ -310,20 +315,14 @@ class _PausedLine extends StatelessWidget {
         Pressable(
           onTap: () async {
             final resumed = [...items];
-            for (final i in resumed) {
-              await c.resume(i);
-            }
+            final ends = await c.resumeAll(resumed);
             if (!context.mounted) return;
             showUndo(
               context,
               resumed.length == 1
                   ? '${resumed.single.name} is back on Today'
                   : '${resumed.length} things are back on Today',
-              () async {
-                for (final i in resumed) {
-                  await c.pause(i);
-                }
-              },
+              () => c.pauseAll(ends),
             );
           },
           dim: 0.4,

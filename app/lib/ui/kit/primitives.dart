@@ -118,7 +118,11 @@ class _PressableState extends State<Pressable>
 /// [TendButtonTone.primary] is the accent (Save, key actions); `ink` is the
 /// dark button inside cards and sheets; `secondary` is the accent tint;
 /// `quiet` sits on the field colour. Disabled shows hairline grey.
-class TendButton extends StatelessWidget {
+///
+/// An [onPressed] that returns a future takes no more taps until it ends,
+/// so a second tap on Save cannot save twice (QS27). It keeps its look
+/// meanwhile, so a quick save does not flash grey.
+class TendButton extends StatefulWidget {
   const TendButton({
     super.key,
     required this.label,
@@ -129,15 +133,35 @@ class TendButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final IconData? icon;
   final TendButtonTone tone;
   final bool expand;
 
   @override
+  State<TendButton> createState() => _TendButtonState();
+}
+
+class _TendButtonState extends State<TendButton> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    if (_busy) return;
+    final done = widget.onPressed?.call();
+    if (done is! Future) return;
+    _busy = true;
+    try {
+      await done;
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final enabled = onPressed != null;
+    final TendButton(:label, :icon, :tone, :expand) = widget;
+    final enabled = widget.onPressed != null;
     final (bg, fg) = !enabled
         ? (c.hairline, c.inkSecondary)
         : switch (tone) {
@@ -147,7 +171,7 @@ class TendButton extends StatelessWidget {
             TendButtonTone.quiet => (c.field, c.ink),
           };
     return Pressable(
-      onTap: onPressed,
+      onTap: enabled ? _press : null, // _press ignores taps while busy
       haptic: true,
       pressedScale: 0.97,
       minSize: Dim.button,

@@ -606,7 +606,12 @@ void main() {
       await tapKey(tester, 'pause-confirm');
       expect(find.textContaining('Paused until'), findsWidgets);
       expect(find.text('Resume'), findsOneWidget); // can end early (L4)
-      expect(c.coveringPause(item)!.to, d('2026-11-24'));
+      // QS29: picked as the day it is back (Monday 30 Nov, the chosen
+      // date), so the pause covers through the Sunday before, not Monday.
+      final pause = c.coveringPause(item)!;
+      expect(pause.to, d('2026-11-29'));
+      expect(pause.covers(d('2026-11-30')), isFalse);
+      expect(c.backOn(item), d('2026-11-30'));
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -614,6 +619,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('paused-line')), findsOneWidget);
       expect(find.textContaining('Paused: Walk'), findsOneWidget);
+    });
+
+    testWidgets('QS30 Undo after Resume on Today pauses each item as it was', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      final walk = await c.addFromPreset(preset('walk'));
+      final read = await c.addFromPreset(preset('read'));
+      await c.addFromPreset(preset('water'));
+      await c.pause(walk, until: d('2026-11-24'));
+      await c.pause(read);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Resume'));
+      await tester.pumpAndSettle();
+      expect(c.pausedItems, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(c.backOn(walk), d('2026-11-25')); // through 24 Nov again
+      expect(c.isPaused(read), isTrue);
+      expect(c.coveringPause(read)!.to, isNull); // still until resumed
+    });
+
+    testWidgets('QS31 redoing an undone tile marks the same time of day', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 11, 17, 20); // both slots open
+      final c = await pumpApp(tester, clock: () => now);
+      final item = (await c.addItem(
+        name: 'Meds',
+        schedule: Schedule(
+          Every(1, EveryUnit.day, d('2026-11-17')),
+          slots: const ['morning', 'evening'],
+        ),
+        tracks: [perSlotTrack(2)], // done once per time of day
+        policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
+      ))!;
+      await c.markDone(c.viewFor(item), slot: 'morning');
+      now = now.add(const Duration(seconds: 1)); // the evening is the latest
+      await c.markDone(c.viewFor(item), slot: 'evening');
+      await tester.pumpAndSettle();
+      final done = c.todayTiles.single; // both done: one done row
+      expect(done.isDone, isTrue);
+
+      now = now.add(const Duration(seconds: 2)); // past the double-tap window
+      await tester.tap(find.textContaining('done · Show')); // open the group
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('tile-${done.key}')));
+      await tester.pumpAndSettle();
+      List<TodayRow> open() => c.todayTiles.where((r) => !r.isDone).toList();
+      expect(open().single.slot, 'evening'); // open again
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(open(), isEmpty); // the evening is done again, not left open
+      expect(c.entries.last.slot, 'evening');
     });
 
     testWidgets('pause until a day: Resume ends it early', (tester) async {

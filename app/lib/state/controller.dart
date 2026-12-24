@@ -283,6 +283,12 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// The pause that covers [item] today, or null (open-ended wins).
   Pause? coveringPause(Item item) => _reads.coveringPause(item);
 
+  /// The day a dated pause covering today gives [item] back: the day after
+  /// its last paused day (`Pause.covers` is inclusive). Null when it is not
+  /// paused or paused until resumed. Screens show this, never the end
+  /// itself (QS29).
+  LocalDate? backOn(Item item) => coveringPause(item)?.to?.addDays(1);
+
   /// Active items that are paused today.
   List<Item> get pausedItems => _reads.pausedItems;
 
@@ -672,17 +678,50 @@ class TendController extends ChangeNotifier implements ReadSource {
     ),
   );
 
-  /// Ends the item's pauses that cover today, open-ended or dated: the item
-  /// is paused through yesterday. One that started today then covers no day
-  /// (L4: an end only moves earlier).
-  Future<void> resume(Item item) => _commit(
+  /// Pauses each item from today through its end, null for "until
+  /// resumed", in one save: Undo after [resumeAll].
+  Future<void> pauseAll(Map<Item, LocalDate?> ends) => _commit(
     _data.copyWith(
       pauses: [
-        for (final p in _data.pauses)
-          p.itemId == item.id && p.covers(today)
-              ? resumePause(p, today.addDays(-1))
-              : p,
+        ..._data.pauses,
+        for (final MapEntry(key: item, value: until) in ends.entries)
+          pauseItem(_ctx, item: item, until: until),
       ],
     ),
   );
+
+  /// Ends the item's pauses that cover today, open-ended or dated: the item
+  /// is paused through yesterday. One that started today then covers no day
+  /// (L4: an end only moves earlier).
+  Future<void> resume(Item item) => resumeAll([item]);
+
+  /// [resume] for several items in one save. Returns how each was paused,
+  /// its latest end or null for "until resumed", so Undo can pause it again
+  /// as it was with [pauseAll] (QS30). The old rows keep their new end (L4
+  /// never moves an end later); Undo adds a pause from today.
+  Future<Map<Item, LocalDate?>> resumeAll(List<Item> items) async {
+    final ids = {for (final i in items) i.id};
+    final ends = <Item, LocalDate?>{};
+    for (final item in items) {
+      final covering = [
+        for (final p in _data.pauses)
+          if (p.itemId == item.id && p.covers(today)) p,
+      ];
+      if (covering.isEmpty) continue;
+      ends[item] = covering.any((p) => p.to == null)
+          ? null
+          : covering.map((p) => p.to!).reduce((a, b) => a.isAfter(b) ? a : b);
+    }
+    await _commit(
+      _data.copyWith(
+        pauses: [
+          for (final p in _data.pauses)
+            ids.contains(p.itemId) && p.covers(today)
+                ? resumePause(p, today.addDays(-1))
+                : p,
+        ],
+      ),
+    );
+    return ends;
+  }
 }

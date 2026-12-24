@@ -195,20 +195,25 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   );
   if (result == null || !context.mounted) return;
   final today = c.today;
-  await c.pause(item, until: result.until);
+  final backOn = result.backOn;
+  // The sheet offers the day it is back; the pause ends the day before,
+  // since a pause covers its last day (QS29).
+  await c.pause(item, until: backOn?.addDays(-1));
   if (!context.mounted) return;
   showUndo(
     context,
-    result.until == null
+    backOn == null
         ? '${item.name} paused'
-        : '${item.name} paused until ${formatDate(result.until!, today)}',
+        : '${item.name} paused until ${formatDate(backOn, today)}',
     () => c.resume(item),
   );
 }
 
 class _PauseChoice {
-  const _PauseChoice(this.until);
-  final LocalDate? until;
+  const _PauseChoice(this.backOn);
+
+  /// The first day it is back on Today; null for "until I resume".
+  final LocalDate? backOn;
 }
 
 class _PauseSheet extends StatefulWidget {
@@ -223,6 +228,8 @@ class _PauseSheet extends StatefulWidget {
 class _PauseSheetState extends State<_PauseSheet> {
   bool _untilDay = true;
   late final List<LocalDate> _quick = _quickDates(widget.today);
+
+  /// The day it is back, not the last paused day.
   late LocalDate _end = _quick[1];
 
   /// Next Monday, the Monday after, and the first Monday of next month.
@@ -251,8 +258,9 @@ class _PauseSheetState extends State<_PauseSheet> {
     final picked = await showDatePicker(
       context: context,
       helpText: 'Back on',
-      initialDate: _asDateTime(widget.today.addDays(7)),
-      firstDate: _asDateTime(widget.today),
+      initialDate: _asDateTime(_end),
+      // Back today would pause nothing.
+      firstDate: _asDateTime(widget.today.addDays(1)),
       lastDate: _asDateTime(widget.today.addDays(365)),
     );
     if (picked == null || !mounted) return;

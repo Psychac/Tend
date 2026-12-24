@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/ui/kit/kit.dart';
@@ -27,6 +29,35 @@ BoxDecoration _tileBox(WidgetTester tester) =>
 
 void main() {
   group('shared widgets (UX spec 8, design files)', () {
+    testWidgets('QS27 a button takes no second tap while its save runs', (
+      tester,
+    ) async {
+      var saves = 0;
+      var pending = Completer<void>();
+      await tester.pumpWidget(
+        _host(
+          TendButton(
+            label: 'Save',
+            onPressed: () {
+              saves++;
+              return pending.future;
+            },
+          ),
+        ),
+      );
+      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(saves, 1);
+
+      pending.complete();
+      await tester.pump();
+      pending = Completer<void>();
+      await tester.tap(find.text('Save'));
+      expect(saves, 2); // free again once the save ended
+      pending.complete();
+    });
+
     testWidgets('a tile is 124 tall, white until done, then its colour', (
       tester,
     ) async {

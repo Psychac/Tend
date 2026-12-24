@@ -99,9 +99,10 @@ class ItemDetailScreen extends StatelessWidget {
             if (cover != null) ...[
               const SizedBox(height: Space.x16),
               _PausedCard(
-                text: cover.to == null
-                    ? 'Paused until you resume'
-                    : 'Paused until ${formatDate(cover.to!, c.today)}',
+                text: switch (c.backOn(item)) {
+                  null => 'Paused until you resume',
+                  final back => 'Paused until ${formatDate(back, c.today)}',
+                },
                 onResume: canResume ? () => c.resume(item) : null,
               ),
             ],

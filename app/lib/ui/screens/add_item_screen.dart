@@ -110,19 +110,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final name = d.name.trim();
     if (name.isEmpty) return;
     final e = widget.existing;
+    final bool saved;
     if (e == null) {
-      await c.addItem(
-        name: name,
-        schedule: d.schedule,
-        tracks: d.tracks,
-        policy: d.policy,
-        presetId: d.preset?.id,
-        colour: d.colour,
-        icon: d.icon,
-        reminder: d.reminder,
-      );
+      saved =
+          await c.addItem(
+            name: name,
+            schedule: d.schedule,
+            tracks: d.tracks,
+            policy: d.policy,
+            presetId: d.preset?.id,
+            colour: d.colour,
+            icon: d.icon,
+            reminder: d.reminder,
+          ) !=
+          null;
     } else {
-      await c.updateItem(
+      saved = await c.updateItem(
         e,
         name: name,
         schedule: d.schedule,
@@ -133,7 +136,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
         reminder: d.reminder,
       );
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    // Close only on success (QS27): a refused definition stays to be fixed.
+    if (saved) {
+      Navigator.of(context).pop();
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Couldn’t save that. Check the schedule and goal.'),
+        ),
+      );
   }
 
   /// The colour and icon on show: the chosen ones, or what a new item gets.
