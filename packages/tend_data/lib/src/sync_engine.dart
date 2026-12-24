@@ -129,7 +129,9 @@ class SyncEngine {
     DateTime Function()? clock,
     this.tuning = const SyncTuning(),
     this.beforeRound,
-  }) : _clock = clock ?? DateTime.now;
+    void Function(String line)? onDiagnostic,
+  }) : _diagnostic = onDiagnostic ?? _ignore,
+       _clock = clock ?? DateTime.now;
 
   final TendDatabase db;
   final SyncServer server;
@@ -140,6 +142,10 @@ class SyncEngine {
 
   /// The engine's numbers: push size, lease, rounds and backoff.
   final SyncTuning tuning;
+
+  /// Takes diagnostic lines: no content, only what happened (TX55).
+  final void Function(String line) _diagnostic;
+  static void _ignore(String line) {}
 
   /// Runs once per call to [sync], holding the lease, before anything is
   /// sent: where the app loads and refreshes the session, so only one
@@ -181,7 +187,34 @@ class SyncEngine {
   /// Runs sync rounds: pushes everything waiting, then pulls until done
   /// (9.6), again while another isolate asked for one meanwhile. Never
   /// throws: failures are in the result.
+  ///
+  /// Safe to call while a call is running (QS20): the second joins it and
+  /// asks for one more round, so what it was called for is sent too.
   Future<SyncResult> sync() async {
+    if (_running case final running?) {
+      _again = true;
+      return running;
+    }
+    final run = _sync();
+    _running = run;
+    try {
+      return await run;
+    } finally {
+      _running = null;
+      // Asked for after the last round had already decided to stop.
+      if (_again) {
+        _again = false;
+        unawaited(sync());
+      }
+    }
+  }
+
+  Future<SyncResult>? _running;
+
+  /// A call to [sync] came while one was running.
+  bool _again = false;
+
+  Future<SyncResult> _sync() async {
     if (await readLocalState(db, accountIdKey) == null) {
       const off = SyncStatus(SyncState.off);
       _report(off);
@@ -224,7 +257,9 @@ class SyncEngine {
           brokenPull = e.message;
           break;
         }
-        if (!await _takeRequest()) break;
+        final again = _again;
+        _again = false;
+        if (!again && !await _takeRequest()) break;
       }
     } finally {
       await _releaseLease();
@@ -547,12 +582,34 @@ class SyncEngine {
       for (final col in table.columns)
         if (c.row.containsKey(col.name)) col.name,
     ];
+    if (table.appendOnly) await _noteConflict(tx, c, names);
     await tx.execute(
       'INSERT OR REPLACE INTO ${c.table} (${names.join(', ')}) '
       'VALUES (${List.filled(names.length, '?').join(', ')})',
       [for (final n in names) _sqlValue(c.row[n])],
     );
     return touched;
+  }
+
+  /// Notes a pulled row of an append-only table that differs from the
+  /// local row with its id (9.4). The server's copy is kept.
+  Future<void> _noteConflict(
+    SqlRunner tx,
+    PulledRow c,
+    List<String> names,
+  ) async {
+    final local = await tx.getAll(
+      'SELECT ${names.join(', ')} FROM ${c.table} WHERE id = ?',
+      [c.id],
+    );
+    if (local.isEmpty) return;
+    final differs = names.any((n) => local.single[n] != _sqlValue(c.row[n]));
+    if (differs) {
+      _diagnostic(
+        'sync: a pulled ${c.table} row differed from the local one; '
+        "kept the server's",
+      );
+    }
   }
 
   /// The local entry [old] gives way to the pulled entry [kept] with the

@@ -291,6 +291,48 @@ void main() {
   });
 
   group('download (TX68, TX69, TX76, TX80)', () {
+    test('9.4 a pulled append-only row that differs is noted, and the '
+        "server's copy kept", () async {
+      final a = await Phone.signIn(server, 'u1');
+      await a.store.save(base());
+      await a.sync();
+      // The local copy drifts (it never should), and the next pull brings
+      // the server's again.
+      await a.db.execute("UPDATE entries SET note = 'drift' WHERE id = 'e1'");
+      await a.db.execute('DELETE FROM local_state WHERE id = ?', [
+        SyncEngine.cursorKey,
+      ]);
+      final lines = <String>[];
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'other',
+        clock: () => t0,
+        onDiagnostic: lines.add,
+      );
+      await engine.sync();
+      expect(lines, [
+        'sync: a pulled entries row differed from the local one; kept the '
+            "server's",
+      ]);
+      expect((await a.rows('entries')).single['note'], 'n');
+    });
+
+    test(
+      'QS20 a call while one runs joins it and asks for one more round',
+      () async {
+        final a = await Phone.signIn(server, 'u1');
+        await a.store.save(base());
+        final first = a.sync();
+        final second = a.sync();
+        final results = await Future.wait([first, second]);
+        expect(identical(results[0], results[1]), isTrue);
+        expect(a.server.pulls, 2); // the round it asked for
+        expect(await a.store.outbox(), isEmpty);
+        expect((await a.sync()).skipped, isFalse);
+      },
+    );
+
     test('a removed row is removed, and the change is announced', () async {
       final a = await Phone.signIn(server, 'u1');
       final b = await Phone.signIn(server, 'u1');

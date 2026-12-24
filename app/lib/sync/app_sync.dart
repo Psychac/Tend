@@ -65,6 +65,9 @@ class WriteWatchingStore implements TendStore {
     SupabaseSyncServer(account.client),
     owner: '$label-${const Uuid().v4()}',
     beforeRound: account.ready,
+    // Until the local error log exists (TX55), diagnostics go to the
+    // debug console; they carry no content.
+    onDiagnostic: debugPrint,
   );
   return (account: account, engine: engine);
 }
