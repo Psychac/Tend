@@ -147,3 +147,38 @@ Database openDb() {
   }
   return db;
 }
+
+ItemEvent archived({String itemId = 'i1'}) => ItemEvent(
+  id: 'ev1',
+  itemId: itemId,
+  kind: ItemEventKind.archive,
+  onDate: d('2026-11-10'),
+  recordedAt: t0,
+  userId: 'u1',
+);
+
+/// An override of 18 Nov: excluded, or with [move], moved to 19 Nov.
+OccurrenceOverride overrideOf({String itemId = 'i1', bool move = false}) =>
+    OccurrenceOverride(
+      id: 'o1',
+      itemId: itemId,
+      originalPeriodStart: d('2026-11-18'),
+      action: move ? OverrideAction.move : OverrideAction.exclude,
+      newDate: move ? d('2026-11-19') : null,
+      createdAt: t0,
+      createdBy: 'u1',
+    );
+
+Pause pause({
+  String id = 'p1',
+  String? itemId = 'i1',
+  String from = '2026-12-01',
+  LocalDate? to,
+}) => Pause(
+  id: id,
+  itemId: itemId,
+  from: d(from),
+  to: to,
+  createdAt: t0,
+  createdBy: 'u1',
+);

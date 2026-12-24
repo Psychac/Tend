@@ -172,15 +172,7 @@ void main() {
 
     test('DV2 F12 a moved occurrence shows on its new date', () {
       final it = itemOn(const Schedule(Weekdays({3})), from: '2026-11-01');
-      final move = OccurrenceOverride(
-        id: 'o',
-        itemId: it.id,
-        originalPeriodStart: d('2026-12-02'),
-        action: OverrideAction.move,
-        newDate: d('2026-12-03'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final move = overrideOf('2026-12-02', to: '2026-12-03', itemId: it.id);
       final v = buildItemView(
         it,
         entries: const [],
@@ -195,38 +187,18 @@ void main() {
 
     test('DV2 F20 an open-ended pause shows no next date', () {
       final it = itemOn(const Schedule(Weekdays({1})));
-      final p = Pause(
-        id: 'p',
-        itemId: it.id,
-        from: d('2026-11-01'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-01', itemId: it.id);
       expect(view(it, '2026-11-17', pauses: [p]).nextDue, isNull);
     });
 
     test('DV2 F20 a dated pause skips the dates it covers', () {
       final it = itemOn(const Schedule(Weekdays({1})));
-      final p = Pause(
-        id: 'p',
-        itemId: it.id,
-        from: d('2026-11-20'),
-        to: d('2026-11-30'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-20', to: '2026-11-30', itemId: it.id);
       expect(view(it, '2026-11-17', pauses: [p]).nextDue, d('2026-12-07'));
     });
 
     test('L1 an archived item is flagged', () {
-      final ev = ItemEvent(
-        id: 'a',
-        itemId: 'x',
-        kind: ItemEventKind.archive,
-        onDate: d('2026-11-10'),
-        recordedAt: t0,
-        userId: 'u',
-      );
+      final ev = archived('2026-11-10', itemId: 'x');
       final it = itemOn(daily(), events: [ev]);
       expect(view(it, '2026-11-16').archived, isTrue);
     });
@@ -539,26 +511,14 @@ void main() {
     });
 
     test('L1 archived items are not on Today', () {
-      final ev = ItemEvent(
-        id: 'a',
-        itemId: 'x',
-        kind: ItemEventKind.archive,
-        onDate: d('2026-11-10'),
-        recordedAt: t0,
-        userId: 'u',
-      );
+      final ev = archived('2026-11-10', itemId: 'x');
       final it = itemOn(daily(), events: [ev]);
       expect(today([it], '2026-11-16'), isEmpty);
     });
 
     test('L2 a paused item is not on Today', () {
       final it = itemOn(daily());
-      final p = Pause(
-        id: 'p',
-        from: d('2026-11-10'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-10');
       expect(today([it], '2026-11-16', pauses: [p]), isEmpty);
     });
 
@@ -600,14 +560,7 @@ void main() {
     });
 
     test('UX 3.2 archived items are left out', () {
-      final ev = ItemEvent(
-        id: 'a',
-        itemId: 'x',
-        kind: ItemEventKind.archive,
-        onDate: d('2026-11-10'),
-        recordedAt: t0,
-        userId: 'u',
-      );
+      final ev = archived('2026-11-10', itemId: 'x');
       expect(
         all([
           itemOn(daily(), events: [ev]),
@@ -641,13 +594,7 @@ void main() {
 
     test('DV2 a one-off due inside a pause is not dropped', () {
       final it = itemOn(Schedule(OneTime(d('2026-11-18'))));
-      final p = Pause(
-        id: 'p',
-        from: d('2026-11-15'),
-        to: d('2026-11-20'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-15', to: '2026-11-20');
       final out = buildEverything(
         [it],
         entries: const [],

@@ -222,6 +222,56 @@ Entry add(
 Entry done(String on, {String itemId = 'i1', String? id}) =>
     en(EntryOp.complete, on: on, itemId: itemId, id: id);
 
+/// A pause from [from], open-ended without [to]. Without [itemId] it
+/// pauses every item.
+Pause pause(String from, {String? to, String? itemId, String id = 'p'}) =>
+    Pause(
+      id: id,
+      itemId: itemId,
+      from: d(from),
+      to: to == null ? null : d(to),
+      createdAt: t0,
+      createdBy: 'u1',
+    );
+
+/// A lifecycle event of [kind] on [on], recorded [sec] seconds after t0.
+ItemEvent event(
+  ItemEventKind kind,
+  String on, {
+  String itemId = 'i1',
+  String? id,
+  int sec = 0,
+}) => ItemEvent(
+  id: id ?? 'ev${nextN()}',
+  itemId: itemId,
+  kind: kind,
+  onDate: d(on),
+  recordedAt: t0.add(Duration(seconds: sec)),
+  userId: 'u1',
+);
+
+/// An archive on [on].
+ItemEvent archived(String on, {String itemId = 'i1', int sec = 0}) =>
+    event(ItemEventKind.archive, on, itemId: itemId, sec: sec);
+
+/// The occurrence starting [original], moved to [to], or excluded without
+/// [to]. Recorded [sec] seconds after t0; a later one wins.
+OccurrenceOverride overrideOf(
+  String original, {
+  String? to,
+  String itemId = 'i1',
+  String? id,
+  int sec = 0,
+}) => OccurrenceOverride(
+  id: id ?? 'o$sec$original',
+  itemId: itemId,
+  originalPeriodStart: d(original),
+  action: to == null ? OverrideAction.exclude : OverrideAction.move,
+  newDate: to == null ? null : d(to),
+  createdAt: t0.add(Duration(seconds: sec)),
+  createdBy: 'u1',
+);
+
 /// The rules named by a validation's issues.
 Set<String> rules(List<ValidationIssue> issues) => {
   for (final i in issues) i.rule,

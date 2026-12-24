@@ -3,7 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
 import 'support/fixtures.dart'
-    show base, d, entry, item, open, refused, t0, version, with_;
+    show base, d, entry, item, open, pause, refused, t0, version, with_;
 
 /// Changes recorded for upload (tech spec 9.2, TX46, TX70, TX81).
 Future<TendDataStore> signedIn() async {
@@ -17,15 +17,6 @@ String ops(List<OutboxChange> changes) =>
 
 Reminder reminder(String id, {String slot = 'morning'}) =>
     Reminder(id: id, itemId: 'i1', rule: AtSlot(slot), updatedAt: t0);
-
-Pause pause({LocalDate? to}) => Pause(
-  id: 'p1',
-  itemId: 'i1',
-  from: d('2026-12-01'),
-  to: to,
-  createdAt: t0,
-  createdBy: 'u1',
-);
 
 void main() {
   group('signed out (TX70)', () {

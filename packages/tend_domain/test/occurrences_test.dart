@@ -65,21 +65,6 @@ void startsCases(
   }
 }
 
-OccurrenceOverride override(
-  String original,
-  OverrideAction action, {
-  String? newDate,
-  int sec = 0,
-}) => OccurrenceOverride(
-  id: 'o$sec$original',
-  itemId: 'i1',
-  originalPeriodStart: d(original),
-  action: action,
-  newDate: newDate == null ? null : d(newDate),
-  createdAt: t0.add(Duration(seconds: sec)),
-  createdBy: 'u1',
-);
-
 void main() {
   group('Every (6.1, 6.3, S1, S3)', () {
     test('S2 daily is one occurrence a day, a one-day period', () {
@@ -572,7 +557,7 @@ void main() {
         [daily],
         '2026-11-16',
         '2026-11-18',
-        overrides: [override('2026-11-17', OverrideAction.exclude)],
+        overrides: [overrideOf('2026-11-17')],
       );
       expect(starts(os), ['2026-11-16', '2026-11-18']);
     });
@@ -583,9 +568,7 @@ void main() {
         [weekdays],
         '2026-11-16',
         '2026-11-22',
-        overrides: [
-          override('2026-11-18', OverrideAction.move, newDate: '2026-11-19'),
-        ],
+        overrides: [overrideOf('2026-11-18', to: '2026-11-19')],
       );
       expect(starts(os), ['2026-11-16', '2026-11-19', '2026-11-20']);
       final moved = os[1];
@@ -600,9 +583,7 @@ void main() {
         [weds],
         '2026-11-26',
         '2026-11-26',
-        overrides: [
-          override('2026-11-25', OverrideAction.move, newDate: '2026-11-26'),
-        ],
+        overrides: [overrideOf('2026-11-25', to: '2026-11-26')],
       );
       expect(starts(os), ['2026-11-26']);
       expect(os.single.key, d('2026-11-25'));
@@ -616,13 +597,8 @@ void main() {
         '2026-11-16',
         '2026-11-22',
         overrides: [
-          override('2026-11-18', OverrideAction.exclude, sec: 1),
-          override(
-            '2026-11-18',
-            OverrideAction.move,
-            newDate: '2026-11-20',
-            sec: 2,
-          ),
+          overrideOf('2026-11-18', sec: 1),
+          overrideOf('2026-11-18', to: '2026-11-20', sec: 2),
         ],
       );
       expect(starts(os), ['2026-11-20']);
@@ -636,9 +612,7 @@ void main() {
           [week],
           '2026-11-16',
           '2026-11-22',
-          overrides: [
-            override('2026-11-16', OverrideAction.move, newDate: '2026-11-18'),
-          ],
+          overrides: [overrideOf('2026-11-16', to: '2026-11-18')],
         );
         expect(os.single.periodStart, d('2026-11-16'));
         expect(os.single.periodEnd, d('2026-11-22'));
@@ -652,22 +626,13 @@ void main() {
         [week],
         '2026-11-16',
         '2026-11-30',
-        overrides: [
-          override('2026-11-16', OverrideAction.move, newDate: '2026-11-25'),
-        ],
+        overrides: [overrideOf('2026-11-16', to: '2026-11-25')],
       );
       expect(os.first.periodEnd, d('2026-11-25'));
     });
 
     test('6.5 overrides for other items are ignored', () {
-      final other = OccurrenceOverride(
-        id: 'x',
-        itemId: 'other',
-        originalPeriodStart: d('2026-11-17'),
-        action: OverrideAction.exclude,
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final other = overrideOf('2026-11-17', itemId: 'other');
       final os = occ([daily], '2026-11-16', '2026-11-18', overrides: [other]);
       expect(os.length, 3);
     });
@@ -679,7 +644,7 @@ void main() {
           [daily],
           '2026-11-16',
           '2026-11-16',
-          overrides: [override('2026-11-16', OverrideAction.exclude)],
+          overrides: [overrideOf('2026-11-16')],
         ),
         isEmpty,
       );

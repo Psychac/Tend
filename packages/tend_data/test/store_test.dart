@@ -19,41 +19,6 @@ Future<(SqliteTestDatabase, TendDataStore, TendBackup)> saved([
   return (db, s, data);
 }
 
-ItemEvent archived({String itemId = 'i1'}) => ItemEvent(
-  id: 'ev1',
-  itemId: itemId,
-  kind: ItemEventKind.archive,
-  onDate: d('2026-11-10'),
-  recordedAt: t0,
-  userId: 'u1',
-);
-
-/// An override of 18 Nov: excluded, or with [move], moved to 19 Nov.
-OccurrenceOverride override({String itemId = 'i1', bool move = false}) =>
-    OccurrenceOverride(
-      id: 'o1',
-      itemId: itemId,
-      originalPeriodStart: d('2026-11-18'),
-      action: move ? OverrideAction.move : OverrideAction.exclude,
-      newDate: move ? d('2026-11-19') : null,
-      createdAt: t0,
-      createdBy: 'u1',
-    );
-
-Pause pause({
-  String id = 'p1',
-  String? itemId = 'i1',
-  String from = '2026-12-01',
-  LocalDate? to,
-}) => Pause(
-  id: id,
-  itemId: itemId,
-  from: d(from),
-  to: to,
-  createdAt: t0,
-  createdBy: 'u1',
-);
-
 Reminder reminder(
   String id, {
   String itemId = 'i1',
@@ -118,7 +83,7 @@ void main() {
         events: [archived()],
         entries: [entry('e1', 'i1', amount: 1.5)],
         pauses: [pause(itemId: null)],
-        overrides: [override(move: true)],
+        overrides: [overrideOf(move: true)],
         reminders: [
           reminder(
             'r1',
@@ -353,12 +318,14 @@ void main() {
 
     test('an event and an override cannot be changed or removed', () async {
       final (_, s) = await open();
-      final b = with_(base(), events: [archived()], overrides: [override()]);
+      final b = with_(base(), events: [archived()], overrides: [overrideOf()]);
       await s.save(b);
       expect(await ruleOf(() => s.save(with_(b, events: const []))), 'TX12');
       expect(await ruleOf(() => s.save(with_(b, overrides: const []))), 'TX12');
       expect(
-        await ruleOf(() => s.save(with_(b, overrides: [override(move: true)]))),
+        await ruleOf(
+          () => s.save(with_(b, overrides: [overrideOf(move: true)])),
+        ),
         'TX12',
       );
     });
@@ -877,7 +844,7 @@ void main() {
         final cases = <TendBackup>[
           with_(b, versions: [...b.versions, version('ghost')]),
           with_(b, events: [archived(itemId: 'ghost')]),
-          with_(b, overrides: [override(itemId: 'ghost')]),
+          with_(b, overrides: [overrideOf(itemId: 'ghost')]),
           with_(b, reminders: [reminder('r', itemId: 'ghost')]),
           with_(b, pauses: [pause(itemId: 'ghost')]),
         ];
@@ -952,7 +919,7 @@ void main() {
           pause(),
           pause(id: 'p2', itemId: null),
         ],
-        overrides: [override()],
+        overrides: [overrideOf()],
         reminders: [reminder('r1', rule: const AtTime('07:00'))],
       );
       await s.save(b);

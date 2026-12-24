@@ -597,13 +597,7 @@ void main() {
 
     test('Q4 a pause over the period end does not undo a met target', () {
       final v = ver(daily());
-      final p = Pause(
-        id: 'p',
-        from: d(mon),
-        to: d(tue),
-        createdAt: t0,
-        createdBy: 'me',
-      );
+      final p = pause(mon, to: tue);
       final out = run(
         item([v]),
         [en(EntryOp.complete)],
@@ -627,12 +621,7 @@ void main() {
     });
 
     test('Q4 a pause resumed on two devices keeps the earliest end (L4)', () {
-      final p = Pause(
-        id: 'p',
-        from: d('2026-11-01'),
-        createdAt: t0,
-        createdBy: 'me',
-      );
+      final p = pause('2026-11-01');
       final first = p.close(d('2026-11-10')).close(d('2026-11-05'));
       final second = p.close(d('2026-11-05')).close(d('2026-11-10'));
       expect(first.to, d('2026-11-05'));

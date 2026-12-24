@@ -392,13 +392,7 @@ void main() {
 
     test('L2 a paused item is not reminded', () {
       final it = itemOn(daily());
-      final p = Pause(
-        id: 'p',
-        from: d('2026-11-10'),
-        to: d('2026-11-20'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-10', to: '2026-11-20');
       final out = plan(
         [it],
         [reminder(it, const AtTime('09:00'))],
@@ -409,12 +403,7 @@ void main() {
 
     test('L2 a pause silences reminders even with onlyIfUnmet false', () {
       final it = itemOn(daily());
-      final p = Pause(
-        id: 'p',
-        from: d('2026-11-10'),
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final p = pause('2026-11-10');
       expect(
         plan(
           [it],
@@ -426,14 +415,7 @@ void main() {
     });
 
     test('L1 an archived item is not reminded', () {
-      final ev = ItemEvent(
-        id: 'a',
-        itemId: 'x',
-        kind: ItemEventKind.archive,
-        onDate: d('2026-11-10'),
-        recordedAt: t0,
-        userId: 'u',
-      );
+      final ev = archived('2026-11-10', itemId: 'x');
       final it = itemOn(daily(), events: [ev]);
       expect(plan([it], [reminder(it, const AtTime('09:00'))]), isEmpty);
     });

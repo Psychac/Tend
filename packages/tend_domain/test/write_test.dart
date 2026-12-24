@@ -456,14 +456,10 @@ void main() {
     test('6.5 an entry for a moved occurrence still counts for it', () {
       final c = ctx();
       final n = make(c, const Schedule(Weekdays({1, 3})));
-      final move = OccurrenceOverride(
-        id: 'o',
+      final move = overrideOf(
+        '2026-11-18',
+        to: '2026-11-19',
         itemId: n.item.id,
-        originalPeriodStart: d('2026-11-18'),
-        action: OverrideAction.move,
-        newDate: d('2026-11-19'),
-        createdAt: now,
-        createdBy: 'u',
       );
       final entry = en(
         EntryOp.complete,

@@ -46,30 +46,6 @@ PeriodState stateOf(
   String on = mon,
 }) => judge(v, es, today: today, on: on).state;
 
-Pause pause(String from, {String? to, String id = 'p', String? itemId}) =>
-    Pause(
-      id: id,
-      itemId: itemId,
-      from: d(from),
-      to: to == null ? null : d(to),
-      createdAt: t0,
-      createdBy: 'u',
-    );
-
-ItemEvent ev(
-  String id,
-  ItemEventKind k, {
-  String on = '2026-11-01',
-  int sec = 0,
-}) => ItemEvent(
-  id: id,
-  itemId: 'i1',
-  kind: k,
-  onDate: d(on),
-  recordedAt: t0.add(Duration(seconds: sec)),
-  userId: 'u',
-);
-
 final everyDay = ver(daily('2026-01-05'));
 final weekOf3 = ver(weekly, tracks: [count(3)]);
 
@@ -367,9 +343,9 @@ void main() {
 
     test('L1 archived spans come from archive and restore events', () {
       final spans = archivedSpans([
-        ev('a', ItemEventKind.archive, sec: 1),
-        ev('b', ItemEventKind.restore, on: '2026-11-10', sec: 2),
-        ev('c', ItemEventKind.archive, on: '2026-11-20', sec: 3),
+        event(ItemEventKind.archive, '2026-11-01', id: 'a', sec: 1),
+        event(ItemEventKind.restore, '2026-11-10', id: 'b', sec: 2),
+        event(ItemEventKind.archive, '2026-11-20', id: 'c', sec: 3),
       ]);
       expect(spans.length, 2);
       expect(spans[0].from, d('2026-11-01'));
@@ -379,27 +355,35 @@ void main() {
     });
 
     test('L1 archive state is the latest archive or restore event', () {
-      final archive = ev('a', ItemEventKind.archive, sec: 1);
+      final archive = event(
+        ItemEventKind.archive,
+        '2026-11-01',
+        id: 'a',
+        sec: 1,
+      );
       expect(isArchived(const []), isFalse);
       expect(isArchived([archive]), isTrue);
       expect(
-        isArchived([archive, ev('b', ItemEventKind.restore, sec: 2)]),
+        isArchived([
+          archive,
+          event(ItemEventKind.restore, '2026-11-01', id: 'b', sec: 2),
+        ]),
         isFalse,
       );
     });
 
     test('L1 restoring on the day it was archived leaves no archived day', () {
       final spans = archivedSpans([
-        ev('a', ItemEventKind.archive, on: '2026-11-10', sec: 1),
-        ev('b', ItemEventKind.restore, on: '2026-11-10', sec: 2),
+        event(ItemEventKind.archive, '2026-11-10', id: 'a', sec: 1),
+        event(ItemEventKind.restore, '2026-11-10', id: 'b', sec: 2),
       ]);
       expect(spans, isEmpty);
     });
 
     test('L1 archive and restore in the same instant: the later one wins', () {
       // Ids sort the other way round on purpose: order given decides.
-      final archive = ev('z', ItemEventKind.archive);
-      final restore = ev('a', ItemEventKind.restore);
+      final archive = event(ItemEventKind.archive, '2026-11-01', id: 'z');
+      final restore = event(ItemEventKind.restore, '2026-11-01', id: 'a');
       expect(isArchived([archive, restore]), isFalse);
       expect(isArchived([restore, archive]), isTrue);
       // Same day: no archived day.
@@ -408,7 +392,7 @@ void main() {
     });
 
     test('L5 goal status events do not affect archive state', () {
-      final e = ev('g', ItemEventKind.achieved);
+      final e = event(ItemEventKind.achieved, '2026-11-01', id: 'g');
       expect(isArchived([e]), isFalse);
       expect(archivedSpans([e]), isEmpty);
     });
@@ -1271,14 +1255,7 @@ void main() {
     });
 
     test('6.5 an excluded occurrence is not expected, so it is not failed', () {
-      final ov = OccurrenceOverride(
-        id: 'o',
-        itemId: 'i1',
-        originalPeriodStart: d(mon),
-        action: OverrideAction.exclude,
-        createdAt: t0,
-        createdBy: 'u',
-      );
+      final ov = overrideOf(mon);
       final out = run(
         item([everyDay]),
         [],
