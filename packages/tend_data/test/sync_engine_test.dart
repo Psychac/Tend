@@ -318,6 +318,52 @@ void main() {
       expect(server.row('entries', 'bad'), isNotNull);
     });
 
+    test('QS26 a change kept on this phone still wins over a pulled copy, '
+        'until it is changed again', () async {
+      final (a, b) = await inSync(backup: with_(base(), tags: [tag('t1')]));
+      await b.store.save(with_(base(), tags: [tag('t1', name: 'mine')]));
+      b.server.refuse = (p) => p.any((c) => c.table == 'tags');
+      await b.sync();
+      await b.sync(); // refused twice: quarantined
+      await b.engine.keepQuarantinedLocal();
+      b.server.refuse = null;
+
+      await a.store.save(with_(base(), tags: [tag('t1', name: 'theirs')]));
+      await a.sync();
+      final result = await b.sync();
+      expect((await b.rows('tags')).single['name'], 'mine'); // kept (TX85)
+      expect(result.status.pending, 0);
+      expect(result.status.quarantined, 0);
+      expect(server.row('tags', 't1')!['name'], 'theirs');
+
+      // Changed again here: that change is sent like any other.
+      await b.store.save(with_(base(), tags: [tag('t1', name: 'again')]));
+      await b.sync();
+      expect(server.row('tags', 't1')!['name'], 'again');
+    });
+
+    test('QS26 an entry kept on this phone survives a reset', () async {
+      final a = await withRefused();
+      await a.sync();
+      await a.sync(); // 'bad' refused twice: quarantined
+      await a.engine.keepQuarantinedLocal();
+      a.server.refuse = null;
+
+      // Another phone removes a row, and the server forgets the removal, so
+      // this phone's next pull starts again from scratch (9.4).
+      final b = await Phone.signIn(server, 'u1');
+      await b.sync();
+      await b.store.save(with_(await b.store.load(), tags: [tag('t9')]));
+      await b.sync();
+      await b.store.save(with_(await b.store.load(), tags: const []));
+      await b.sync();
+      server.pruneRemovals();
+
+      await a.sync();
+      expect(await a.ids('entries'), contains('bad'));
+      expect(server.row('entries', 'bad'), isNull); // still never sent
+    });
+
     test('a quarantined change can be kept on this phone only', () async {
       final a = await withRefused();
       await a.sync();

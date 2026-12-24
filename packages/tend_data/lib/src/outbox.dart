@@ -26,6 +26,12 @@ enum OutboxState {
   /// Refused by the server for good; kept and shown, never sent again on its
   /// own (TX85).
   quarantined,
+
+  /// Refused, and the person chose "Keep on this phone only" (TX85): never
+  /// sent, not counted or shown, but still a local change, so a pull does
+  /// not replace the row and a reset does not sweep it away (TX69, QS26).
+  /// A new change to the same row replaces it and is sent as usual.
+  kept,
 }
 
 /// The local-state key that holds the signed-in account. While it is set,
@@ -159,9 +165,16 @@ class OutboxWriter {
     OutboxOp op,
     Map<String, Object?>? data,
     String? itemId,
-  ) {
+  ) async {
     _seq++;
-    return _tx.execute(
+    // A change made again after "Keep on this phone only": this one is
+    // sent, and the row stops being kept (QS26).
+    await _tx.execute(
+      'DELETE FROM sync_outbox WHERE table_name = ? AND row_id = ? '
+      'AND state = ?',
+      [table, rowId, OutboxState.kept.name],
+    );
+    await _tx.execute(
       'INSERT INTO sync_outbox (id, seq, tx_id, table_name, row_id, op, data, '
       'item_id, created_at, attempts, last_error, state) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)',
@@ -201,8 +214,10 @@ Future<void> rewriteQueuedEntries(
     if (next == null) continue;
     await tx.execute(
       resend
-          ? 'UPDATE sync_outbox SET data = ?, state = ?, attempts = 0, '
-                'last_error = NULL WHERE seq = ?'
+          // A kept change stays kept (QS26): only its data follows.
+          ? 'UPDATE sync_outbox SET data = ?, attempts = 0, last_error = NULL, '
+                "state = CASE WHEN state = 'kept' THEN state ELSE ? END "
+                'WHERE seq = ?'
           : 'UPDATE sync_outbox SET data = ? WHERE seq = ?',
       [jsonEncode(next), if (resend) OutboxState.pending.name, row['seq']],
     );

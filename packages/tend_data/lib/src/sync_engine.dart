@@ -500,9 +500,13 @@ class SyncEngine {
 
   /// "Keep on this phone only": the refused changes are never sent. The
   /// local data stays as it is (TX85).
+  ///
+  /// They stay in the outbox as [OutboxState.kept], so the rows still count
+  /// as changed here: a pulled copy does not replace them and a reset does
+  /// not sweep them away (TX69, QS26).
   Future<void> keepQuarantinedLocal() => db.execute(
-    'DELETE FROM sync_outbox WHERE state = ?',
-    [OutboxState.quarantined.name],
+    'UPDATE sync_outbox SET state = ? WHERE state = ?',
+    [OutboxState.kept.name, OutboxState.quarantined.name],
   );
 
   // ---- Download (9.4, TX68, TX69, TX78 to TX80) ---------------------------
