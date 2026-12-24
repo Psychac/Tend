@@ -1,15 +1,20 @@
 import 'package:tend_domain/tend_domain.dart';
 
-import 'backup_tables.dart';
+import 'account_move.dart' as accounts;
 import 'database.dart';
-import 'ddl.dart';
-import 'item_rows.dart';
 import 'local_state.dart';
-import 'migrations.dart';
+import 'opening.dart';
 import 'outbox.dart';
+import 'purge.dart' as purge;
+import 'reads.dart';
+import 'rebase.dart';
+import 'scheduled_notifications.dart';
 import 'schema.dart';
+import 'social.dart';
+import 'table_writes.dart';
 import 'v01_move.dart';
 import 'violation.dart';
+import 'write_rules.dart';
 
 /// Stores Tend's data in the local database and enforces the rules the schema
 /// cannot (tech spec TX12, TX17, TX23, TX31, TX32).
@@ -29,6 +34,12 @@ import 'violation.dart';
 ///   something that exists.
 ///
 /// A refused save throws [StorageViolation] and writes nothing.
+///
+/// This class is the one door to the data; the work is done in focused
+/// files: [openStore] (opening), [readBackup] (reading), [rebase] (stale
+/// saves), [checkSave] and [AppendRules] (write rules), [applyBackup] (table
+/// writers), `account_move.dart`, `purge.dart`, `social.dart` and
+/// `scheduled_notifications.dart`.
 class TendDataStore {
   TendDataStore(this.db, {required this.newId, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -37,10 +48,7 @@ class TendDataStore {
   final IdGenerator newId;
   final DateTime Function() _clock;
 
-  static const _stateVersion = 'schema_version';
-  static const _stateDevice = 'device_id';
-
-  // ---- Opening ----------------------------------------------------------
+  // ---- Opening and local state -------------------------------------------
 
   /// Prepares the database: brings its tables up to [tendSchema] (the schema
   /// step), records the data version and device id on first use, and runs any
@@ -50,32 +58,8 @@ class TendDataStore {
   /// one; they are moved in one transaction right after the schema step,
   /// before the device id is read or made (TX87). Returns what the move did;
   /// a failed move throws, and the next open tries again.
-  Future<V01Move> open({Future<V01Rows?> Function()? v01}) async {
-    await db.transaction((tx) => applySchema(tx, tendSchema));
-    final move = v01 == null
-        ? V01Move.nothing
-        : await db.transaction((tx) => moveFromV01(tx, v01, now: _clock()));
-    final stored = await localState(_stateVersion);
-    var current = stored == null ? dataVersion : int.parse(stored);
-    if (current > dataVersion) {
-      throw StorageViolation(
-        'TX22',
-        'This data was saved by a newer version of the app '
-            '(data version $current, this app reads $dataVersion).',
-      );
-    }
-    if (stored == null) await setLocalState(_stateVersion, '$dataVersion');
-    if (await localState(_stateDevice) == null) {
-      await setLocalState(_stateDevice, newId());
-    }
-    current = await migrate(
-      current: current,
-      migrations: dataMigrations,
-      transaction: db.transaction,
-      saveVersion: (tx, v) => setLocalState(_stateVersion, '$v', on: tx),
-    );
-    return move;
-  }
+  Future<V01Move> open({Future<V01Rows?> Function()? v01}) =>
+      openStore(db, newId: newId, clock: _clock, v01: v01);
 
   /// The signed-in account, or null while signed out. Changes are recorded
   /// in the outbox only while there is one (TX70).
@@ -95,142 +79,32 @@ class TendDataStore {
   )).isNotEmpty;
 
   /// This device's id, the tie-break for entries (SY6).
-  Future<String> deviceId() async => (await localState(_stateDevice))!;
+  Future<String> deviceId() async => (await localState(deviceIdKey))!;
 
-  Future<String?> localState(String key) async {
-    final rows = await db.getAll('SELECT value FROM local_state WHERE id = ?', [
-      key,
-    ]);
-    return rows.isEmpty ? null : rows.single['value'] as String?;
-  }
+  /// One local-state value, or null.
+  Future<String?> localState(String key) => readLocalState(db, key);
 
   /// Sets one local-state value, through [on] when inside a transaction.
-  Future<void> setLocalState(String key, String value, {SqlRunner? on}) async {
-    final r = on ?? db;
-    final rows = await r.getAll('SELECT id FROM local_state WHERE id = ?', [
-      key,
-    ]);
-    if (rows.isEmpty) {
-      await r.execute(
-        'INSERT INTO local_state (id, key, value) VALUES (?, ?, ?)',
-        [key, key, value],
-      );
-    } else {
-      await r.execute('UPDATE local_state SET value = ? WHERE id = ?', [
-        value,
-        key,
-      ]);
-    }
-  }
+  Future<void> setLocalState(String key, String value, {SqlRunner? on}) =>
+      putLocalState(on ?? db, key, value);
 
-  // ---- Reading ----------------------------------------------------------
+  // ---- Reading ------------------------------------------------------------
 
   /// Everything in the database.
-  Future<TendBackup> load() => _load(db);
-
-  Future<List<Map<String, Object?>>> _rows(SqlRunner r, String table) =>
-      r.getAll('SELECT * FROM $table ORDER BY id');
-
-  Future<TendBackup> _load(SqlRunner r) async {
-    final itemTags = <String, List<String>>{};
-    for (final row in await _rows(r, 'item_tags')) {
-      itemTags
-          .putIfAbsent(row['item_id'] as String, () => [])
-          .add(row['tag_id'] as String);
-    }
-    final items = [
-      for (final row in await _rows(r, 'items'))
-        Item.fromRow(row, tags: [...?itemTags[row['id'] as String]]..sort()),
-    ];
-    return TendBackup(
-      categories: [
-        for (final row in await _rows(r, 'categories')) Category.fromRow(row),
-      ],
-      tags: [for (final row in await _rows(r, 'tags')) Tag.fromRow(row)],
-      items: items,
-      versions: [
-        for (final row in await _rows(r, 'item_versions'))
-          ItemVersion.fromRow(row),
-      ],
-      events: [
-        for (final row in await _rows(r, 'item_events')) ItemEvent.fromRow(row),
-      ],
-      entries: [
-        for (final row in await r.getAll(
-          'SELECT * FROM entries ORDER BY recorded_at, device_id, id',
-        ))
-          Entry.fromRow(row),
-      ],
-      pauses: [for (final row in await _rows(r, 'pauses')) Pause.fromRow(row)],
-      overrides: [
-        for (final row in await _rows(r, 'occurrence_overrides'))
-          OccurrenceOverride.fromRow(row),
-      ],
-      reminders: [
-        for (final row in await _rows(r, 'reminders')) Reminder.fromRow(row),
-      ],
-      settings: [
-        for (final row in await _rows(r, 'settings')) SettingRow.fromRow(row),
-      ],
-    );
-  }
+  Future<TendBackup> load() => readBackup(db);
 
   /// What the phone holds about other people: the received tables (tech
   /// spec 9.2, 9.4), never written here.
-  Future<SocialData> loadSocial() => db.transaction((r) async {
-    final versions = <String, List<Map<String, Object?>>>{};
-    for (final v in await _rows(r, 'partner_item_versions')) {
-      versions.putIfAbsent(v['item_id'] as String, () => []).add(v);
-    }
-    return SocialData(
-      people: [for (final row in await _rows(r, 'people')) Person.fromRow(row)],
-      pairings: [
-        for (final row in await _rows(r, 'pairings')) Pairing.fromRow(row),
-      ],
-      pairingMembers: [
-        for (final row in await _rows(r, 'pairing_members'))
-          PairingMember.fromRow(row),
-      ],
-      itemMembers: [
-        for (final row in await _rows(r, 'item_members'))
-          ItemMember.fromRow(row),
-      ],
-      partnerItems: [
-        for (final row in await _rows(r, 'partner_items'))
-          partnerItemFromRows(row, versions[row['id']] ?? const []),
-      ],
-      sharedEntries: [
-        for (final row in await r.getAll(
-          'SELECT * FROM shared_entries ORDER BY recorded_at, id',
-        ))
-          sharedEntryFromRow(row),
-      ],
-      cheers: [
-        for (final row in await r.getAll(
-          'SELECT * FROM cheers ORDER BY sent_at, id',
-        ))
-          Cheer.fromRow(row),
-      ],
-    );
-  });
+  Future<SocialData> loadSocial() => db.transaction(readSocial);
 
   /// Records a cheer the person sends (SO11) and queues it to upload, in
   /// one transaction. Only while signed in: a cheer goes to someone, so it
   /// means nothing on this phone alone. A repeat of the same cheer adds
   /// nothing; the server checks who may send it (TX29a).
-  Future<void> addCheer(Cheer cheer) => db.transaction((tx) async {
-    final out = await _outbox(tx);
-    if (out == null) {
-      _violate('SO11', 'A cheer is sent only while signed in.');
-    }
-    final was = await tx.getAll('SELECT id FROM cheers WHERE id = ?', [
-      cheer.id,
-    ]);
-    if (was.isNotEmpty) return;
-    await _insert(tx, 'cheers', cheer.toRow(), out);
-  });
+  Future<void> addCheer(Cheer cheer) =>
+      db.transaction((tx) async => recordCheer(tx, cheer, await _outbox(tx)));
 
-  // ---- Writing ----------------------------------------------------------
+  // ---- Writing ------------------------------------------------------------
 
   /// Writes a change, all in one transaction (TX31). Throws
   /// [StorageViolation], writing nothing, if it would break a rule (see the
@@ -250,82 +124,11 @@ class TendDataStore {
   /// made to hold exactly [next]: for a first fill and for tests.
   Future<void> save(TendBackup next, {TendBackup? base}) =>
       db.transaction((tx) async {
-        final current = await _load(tx);
-        final target = base == null ? next : _rebase(current, base, next);
-        _check(current, target);
-        await _apply(tx, current, target, await _outbox(tx));
+        final current = await readBackup(tx);
+        final target = base == null ? next : rebase(current, base, next);
+        await checkSave(current, target, clock: _clock);
+        await applyBackup(tx, current, target, await _outbox(tx));
       });
-
-  /// [current] with the change from [base] to [next] applied (TX82), table
-  /// by table.
-  TendBackup _rebase(TendBackup current, TendBackup base, TendBackup next) {
-    var out = current;
-    for (final t in backupTables) {
-      out = t.put(
-        out,
-        _mergeRows<Object?>(
-          t.of(current),
-          t.of(base),
-          t.of(next),
-          idOf: t.idOf,
-          rowOf: t.mergeRow,
-          fromRow: t.fromMergeRow,
-        ),
-      );
-    }
-    return out;
-  }
-
-  /// One table of [_rebase]. Starts from [current] (in its order, then new
-  /// rows in [next]'s order) and applies the change from [base] to [next]:
-  ///
-  /// - in [base], not in [next]: removed. The table's rules then decide
-  ///   whether a removal is allowed (it is not for append-only rows, items
-  ///   or pauses).
-  /// - not in [base]: [next]'s row. If the database already holds a
-  ///   different row with that id, the table's rules decide.
-  /// - in both and different: the columns that differ are written over the
-  ///   current row. If the row is gone from the database, [next]'s row
-  ///   comes back.
-  /// - in both and the same: whatever the database holds now, or nothing if
-  ///   it is gone.
-  List<T> _mergeRows<T>(
-    List<T> current,
-    List<T> base,
-    List<T> next, {
-    required String Function(T) idOf,
-    required Map<String, Object?> Function(T) rowOf,
-    required T Function(Map<String, Object?>) fromRow,
-  }) {
-    final out = {for (final c in current) idOf(c): c};
-    final before = {for (final b in base) idOf(b): b};
-    final after = {for (final n in next) idOf(n)};
-    for (final id in before.keys) {
-      if (!after.contains(id)) out.remove(id);
-    }
-    for (final n in next) {
-      final id = idOf(n);
-      final was = before[id];
-      if (was == null) {
-        out[id] = n;
-        continue;
-      }
-      final a = rowOf(was);
-      final b = rowOf(n);
-      if (_same(a, b)) continue;
-      final now = out[id];
-      if (now == null) {
-        out[id] = n;
-        continue;
-      }
-      out[id] = fromRow({
-        ...rowOf(now),
-        for (final k in b.keys)
-          if (a[k] != b[k]) k: b[k],
-      });
-    }
-    return out.values.toList();
-  }
 
   /// Adds [entries] without reading the rest of the data back: the fast path
   /// for a tap (tech spec section 1, under 100 ms). The same rules as [save]
@@ -333,480 +136,23 @@ class TendDataStore {
   /// read from the database only for what they touch. All or none are
   /// written. An entry already stored with the same id and content is
   /// skipped, so a retry is harmless.
-  Future<void> appendEntries(Iterable<Entry> entries) => db.transaction((
-    tx,
-  ) async {
-    final out = await _outbox(tx);
-    final batch = entries.toList();
-    final inBatch = {for (final e in batch) e.id: e};
-    final keys = <String, String>{};
-    final versionsByItem = <String, List<ItemVersion>>{};
-    final settings = _settingsOf([
-      for (final row in await _rows(tx, 'settings')) SettingRow.fromRow(row),
-    ]);
-
-    Future<Entry?> stored(String id) async {
-      final rows = await tx.getAll('SELECT * FROM entries WHERE id = ?', [id]);
-      return rows.isEmpty ? null : Entry.fromRow(rows.single);
-    }
-
-    for (final e in batch) {
-      final was = await stored(e.id);
-      if (was != null) {
-        if (!_same(was.toRow(), e.toRow())) {
-          _violate(
-            'TX12',
-            'A row in entries was changed; entries is '
-                'append-only.',
-          );
+  Future<void> appendEntries(Iterable<Entry> entries) =>
+      db.transaction((tx) async {
+        final out = await _outbox(tx);
+        final batch = entries.toList();
+        final rules = await AppendRules.start(tx, batch, clock: _clock);
+        for (final e in batch) {
+          if (await rules.check(e)) {
+            await insertRow(tx, 'entries', e.toRow(), out);
+          }
         }
-        continue;
-      }
-
-      var versions = versionsByItem[e.itemId];
-      if (versions == null) {
-        final items = await tx.getAll('SELECT id FROM items WHERE id = ?', [
-          e.itemId,
-        ]);
-        if (items.isEmpty) {
-          _violate(
-            'TX17',
-            'A row in entries refers to an item that does not exist.',
-          );
-        }
-        versions = versionsByItem[e.itemId] = [
-          for (final row in await tx.getAll(
-            'SELECT * FROM item_versions WHERE item_id = ?',
-            [e.itemId],
-          ))
-            ItemVersion.fromRow(row),
-        ];
-      }
-
-      if (e.amount != null && (e.amount!.isNaN || e.amount!.isNegative)) {
-        _violate('E4', 'An entry has a negative amount.');
-      }
-      final sameKey = await tx.getAll(
-        'SELECT id FROM entries WHERE idempotency_key = ? AND id != ?',
-        [e.idempotencyKey, e.id],
-      );
-      final other = keys[e.idempotencyKey];
-      if (sameKey.isNotEmpty || (other != null && other != e.id)) {
-        _violate(
-          'E8',
-          'Two entries share the idempotency key "${e.idempotencyKey}".',
-        );
-      }
-      keys[e.idempotencyKey] = e.id;
-      if (e.op == EntryOp.void_) {
-        final target = inBatch[e.voids] ?? await stored(e.voids!);
-        if (target == null) {
-          _violate('E5', 'A void refers to an entry that does not exist.');
-        } else if (target.op == EntryOp.void_) {
-          _violate('E5', 'A void cannot itself be voided.');
-        }
-      }
-      if (e.supersedes != null &&
-          !inBatch.containsKey(e.supersedes) &&
-          await stored(e.supersedes!) == null) {
-        _violate('E6', 'An entry replaces one that does not exist.');
-      }
-      _checkNewEntry(e, versions, settings);
-      await _insert(tx, 'entries', e.toRow(), out);
-    }
-  });
-
-  /// The user's saved settings, so entry limits they raised (E4, E7) are the
-  /// ones checked. The store holds one person's settings.
-  static UserSettings _settingsOf(Iterable<SettingRow> rows) =>
-      UserSettings.fromKeyValues({for (final r in rows) r.key: r.value});
-
-  /// The domain's check of a new entry against the version in effect on its
-  /// day (TX17, E4, E7, RT1, MV6, 5.3). Void targets and duplicate keys are
-  /// checked by the caller; two undos of one entry are allowed, since two
-  /// phones can each undo offline once sync exists. The store has no zone
-  /// database, so "today" is the date in the zone furthest ahead (UTC+14):
-  /// no real zone's date is refused as being in the future.
-  void _checkNewEntry(
-    Entry e,
-    List<ItemVersion>? versions,
-    UserSettings settings,
-  ) {
-    if (versions == null || versions.isEmpty) return;
-    final now = _clock().toUtc();
-    final ahead = now.add(const Duration(hours: 14));
-    final latestToday = LocalDate(ahead.year, ahead.month, ahead.day);
-    final version =
-        versionInEffect(versions, e.forPeriod ?? e.occurredOn) ??
-        (versions.toList()
-              ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
-            .first;
-    final issues = [
-      for (final i in validateEntry(
-        e,
-        version: version,
-        log: EntryLog(const []),
-        now: now,
-        today: latestToday,
-        settings: settings,
-      ))
-        if (i.rule != 'E5' && i.rule != 'E8' && i.rule != 'L1') i,
-    ];
-    if (issues.isNotEmpty) {
-      _violate(
-        issues.first.rule,
-        'An entry is not valid: ${issues.first.message}.',
-      );
-    }
-  }
-
-  void _violate(String rule, String message) =>
-      throw StorageViolation(rule, message);
-
-  // Rules over the whole next state (TX17).
-  void _check(TendBackup cur, TendBackup next) {
-    final itemIds = {for (final i in next.items) i.id};
-    final categoryIds = {for (final c in next.categories) c.id};
-    final tagIds = {for (final t in next.tags) t.id};
-
-    void owned(String table, String? id) {
-      if (id != null && !itemIds.contains(id)) {
-        _violate(
-          'TX17',
-          'A row in $table refers to an item that does not exist.',
-        );
-      }
-    }
-
-    for (final i in next.items) {
-      if (i.categoryId != null && !categoryIds.contains(i.categoryId)) {
-        _violate(
-          'TX17',
-          'Item "${i.name}" is in a category that does not exist.',
-        );
-      }
-      for (final t in i.tags) {
-        if (!tagIds.contains(t)) {
-          _violate('TX17', 'Item "${i.name}" has a tag that does not exist.');
-        }
-      }
-    }
-    for (final v in next.versions) {
-      owned('item_versions', v.itemId);
-    }
-    for (final e in next.events) {
-      owned('item_events', e.itemId);
-    }
-    for (final o in next.overrides) {
-      owned('occurrence_overrides', o.itemId);
-    }
-    for (final r in next.reminders) {
-      owned('reminders', r.itemId);
-    }
-    for (final p in next.pauses) {
-      owned('pauses', p.itemId);
-    }
-
-    final entryById = {for (final e in next.entries) e.id: e};
-    final keys = <String, String>{};
-    for (final e in next.entries) {
-      owned('entries', e.itemId);
-      if (e.amount != null && (e.amount!.isNaN || e.amount!.isNegative)) {
-        _violate('E4', 'An entry has a negative amount.');
-      }
-      final other = keys[e.idempotencyKey];
-      if (other != null && other != e.id) {
-        _violate(
-          'E8',
-          'Two entries share the idempotency key "${e.idempotencyKey}".',
-        );
-      }
-      keys[e.idempotencyKey] = e.id;
-      if (e.op == EntryOp.void_) {
-        final target = entryById[e.voids];
-        if (target == null) {
-          _violate('E5', 'A void refers to an entry that does not exist.');
-        } else if (target.op == EntryOp.void_) {
-          _violate('E5', 'A void cannot itself be voided.');
-        }
-      }
-      if (e.supersedes != null && !entryById.containsKey(e.supersedes)) {
-        _violate('E6', 'An entry replaces one that does not exist.');
-      }
-    }
-
-    // New entries must be valid (TX17, E4, E7, RT1, MV6, 5.3): the domain
-    // checks them against the version in effect on their day. Void targets
-    // and duplicate keys are checked above over the whole next state; two
-    // undos of one entry are allowed here, since two phones can each undo
-    // offline once sync exists. The store has no zone database, so "today"
-    // is the date in the zone furthest ahead (UTC+14): no real zone's date
-    // is refused as being in the future.
-    final versionsByItem = <String, List<ItemVersion>>{};
-    for (final v in next.versions) {
-      versionsByItem.putIfAbsent(v.itemId, () => []).add(v);
-    }
-    final knownEntries = {for (final e in cur.entries) e.id};
-    final settings = _settingsOf(next.settings);
-    for (final e in next.entries) {
-      if (knownEntries.contains(e.id)) continue;
-      _checkNewEntry(e, versionsByItem[e.itemId], settings);
-    }
-
-    // New definitions must be valid (TX17): the domain checks them.
-    final knownVersions = {for (final v in cur.versions) v.id};
-    for (final v in next.versions) {
-      if (knownVersions.contains(v.id)) continue;
-      final issues = validateVersion(v);
-      if (issues.isNotEmpty) {
-        _violate('TX17', 'A new version is not valid: ${issues.first}');
-      }
-    }
-
-    // An item's identity is fixed for life (U1, T5).
-    final curItems = {for (final i in cur.items) i.id: i};
-    for (final i in next.items) {
-      final was = curItems[i.id];
-      if (was == null) continue;
-      if (was.structure != i.structure ||
-          was.timezone != i.timezone ||
-          was.createdBy != i.createdBy ||
-          was.createdAt != i.createdAt) {
-        _violate(
-          'U1',
-          'An item\'s structure, zone and creator are fixed when it is made.',
-        );
-      }
-    }
-    for (final i in cur.items) {
-      if (!itemIds.contains(i.id)) {
-        _violate('L3', 'An item is only removed by purging it.');
-      }
-    }
-  }
-
-  bool _same(Map<String, Object?> a, Map<String, Object?> b) {
-    if (a.length != b.length) return false;
-    for (final k in a.keys) {
-      if (!b.containsKey(k) || a[k] != b[k]) return false;
-    }
-    return true;
-  }
+      });
 
   /// The outbox for the transaction [tx], or null while signed out (TX70).
   Future<OutboxWriter?> _outbox(SqlRunner tx) =>
       OutboxWriter.open(tx, txId: newId(), now: _clock());
 
-  /// Inserts [row], and records it in [out] (TX81).
-  Future<void> _insert(
-    SqlRunner r,
-    String table,
-    Map<String, Object?> row, [
-    OutboxWriter? out,
-  ]) async {
-    final names = row.keys.toList();
-    await r.execute(
-      'INSERT INTO $table (${names.join(', ')}) '
-      'VALUES (${List.filled(names.length, '?').join(', ')})',
-      [for (final n in names) row[n]],
-    );
-    await out?.put(table, row);
-  }
-
-  /// Writes the columns of [row] that differ from [old], and records just
-  /// those in [out] (TX81; per-column last write wins, 9.8).
-  Future<void> _update(
-    SqlRunner r,
-    String table,
-    Map<String, Object?> old,
-    Map<String, Object?> row, [
-    OutboxWriter? out,
-  ]) async {
-    final changed = {
-      for (final k in row.keys)
-        if (k != 'id' && old[k] != row[k]) k: row[k],
-    };
-    if (changed.isEmpty) return;
-    final names = changed.keys.toList();
-    await r.execute(
-      'UPDATE $table SET ${names.map((n) => '$n = ?').join(', ')} WHERE id = ?',
-      [for (final n in names) changed[n], row['id']],
-    );
-    await out?.patch(
-      table,
-      row['id'] as String,
-      changed,
-      itemId: OutboxWriter.itemOf(table, row),
-    );
-  }
-
-  /// Deletes the row [old], and records the removal in [out] (TX81).
-  Future<void> _delete(
-    SqlRunner r,
-    String table,
-    Map<String, Object?> old, [
-    OutboxWriter? out,
-  ]) async {
-    final id = old['id'] as String;
-    await r.execute('DELETE FROM $table WHERE id = ?', [id]);
-    await out?.delete(table, id, itemId: OutboxWriter.itemOf(table, old));
-  }
-
-  /// Append-only: insert new rows, refuse any change or removal (TX12).
-  Future<void> _appendOnly<T>(
-    SqlRunner tx, {
-    required String table,
-    required Iterable<T> existing,
-    required Iterable<T> next,
-    required String Function(T) idOf,
-    required Map<String, Object?> Function(T) rowOf,
-    OutboxWriter? out,
-  }) async {
-    final have = {for (final e in existing) idOf(e): e};
-    final want = {for (final n in next) idOf(n): n};
-    for (final id in have.keys) {
-      if (!want.containsKey(id)) {
-        _violate('TX12', 'A row in $table was removed; $table is append-only.');
-      }
-    }
-    for (final n in next) {
-      final was = have[idOf(n)];
-      if (was == null) {
-        await _insert(tx, table, rowOf(n), out);
-      } else if (!_same(rowOf(was), rowOf(n))) {
-        _violate('TX12', 'A row in $table was changed; $table is append-only.');
-      }
-    }
-  }
-
-  /// Last-write-wins: insert new rows, update changed ones, delete missing.
-  Future<void> _lww<T>(
-    SqlRunner tx, {
-    required String table,
-    required Iterable<T> existing,
-    required Iterable<T> next,
-    required String Function(T) idOf,
-    required Map<String, Object?> Function(T) rowOf,
-    bool deleteMissing = true,
-    OutboxWriter? out,
-  }) async {
-    final have = {for (final e in existing) idOf(e): e};
-    final want = {for (final n in next) idOf(n)};
-    if (deleteMissing) {
-      for (final MapEntry(key: id, value: was) in have.entries) {
-        if (!want.contains(id)) await _delete(tx, table, rowOf(was), out);
-      }
-    }
-    for (final n in next) {
-      final was = have[idOf(n)];
-      if (was == null) {
-        await _insert(tx, table, rowOf(n), out);
-      } else if (!_same(rowOf(was), rowOf(n))) {
-        await _update(tx, table, rowOf(was), rowOf(n), out);
-      }
-    }
-  }
-
-  Future<void> _apply(
-    SqlRunner tx,
-    TendBackup cur,
-    TendBackup next,
-    OutboxWriter? out,
-  ) async {
-    // Parents first, so every row has what it points at. Each table's rule
-    // comes from the schema; pauses have their own (L4).
-    for (final t in backupTables) {
-      if (t.name == 'pauses') {
-        await _applyPauses(tx, cur, next, out);
-      } else if (t.table.appendOnly) {
-        await _appendOnly<Object?>(
-          tx,
-          table: t.name,
-          existing: t.of(cur),
-          next: t.of(next),
-          idOf: t.idOf,
-          rowOf: t.toRow,
-          out: out,
-        );
-      } else {
-        await _lww<Object?>(
-          tx,
-          table: t.name,
-          existing: t.of(cur),
-          next: t.of(next),
-          idOf: t.idOf,
-          rowOf: t.toRow,
-          deleteMissing: t.removable,
-          out: out,
-        );
-      }
-      if (t.name == 'items') await _applyItemTags(tx, cur, next, out);
-    }
-  }
-
-  /// Pauses are inserted, and an end may be set or moved earlier (L4).
-  Future<void> _applyPauses(
-    SqlRunner tx,
-    TendBackup cur,
-    TendBackup next,
-    OutboxWriter? out,
-  ) async {
-    final have = {for (final p in cur.pauses) p.id: p};
-    final want = {for (final p in next.pauses) p.id};
-    for (final id in have.keys) {
-      if (!want.contains(id)) {
-        _violate('L4', 'A pause cannot be removed; end it instead.');
-      }
-    }
-    for (final p in next.pauses) {
-      final was = have[p.id];
-      if (was == null) {
-        await _insert(tx, 'pauses', p.toRow(), out);
-        continue;
-      }
-      final a = was.toRow();
-      final b = p.toRow();
-      final onlyEndChanged = _same(
-        {...a}..remove('to_date'),
-        {...b}..remove('to_date'),
-      );
-      if (!onlyEndChanged) {
-        _violate('L4', 'A pause can only have its end date set.');
-      }
-      if (a['to_date'] != b['to_date']) {
-        if (p.to == null || (was.to != null && !p.to!.isBefore(was.to!))) {
-          _violate('L4', 'A pause end can only move earlier.');
-        }
-        await _update(tx, 'pauses', a, b, out);
-      }
-    }
-  }
-
-  Future<void> _applyItemTags(
-    SqlRunner tx,
-    TendBackup cur,
-    TendBackup next,
-    OutboxWriter? out,
-  ) async {
-    final had = {for (final i in cur.items) i.id: i.tags.toSet()};
-    for (final i in next.items) {
-      final before = had[i.id] ?? <String>{};
-      final after = i.tags.toSet();
-      Map<String, Object?> row(String t) => {
-        'id': '${i.id}:$t',
-        'item_id': i.id,
-        'tag_id': t,
-      };
-      for (final t in before.difference(after)) {
-        await _delete(tx, 'item_tags', row(t), out);
-      }
-      for (final t in after.difference(before)) {
-        await _insert(tx, 'item_tags', row(t), out);
-      }
-    }
-  }
-
-  // ---- Accounts (9.9, TX49, TX86) ---------------------------------------
+  // ---- Accounts (9.9, TX49, TX86) -----------------------------------------
 
   /// Makes this phone's data [accountId]'s, on signing in (9.9, TX49), in
   /// one transaction:
@@ -821,185 +167,48 @@ class TendDataStore {
   /// - holding another account's data, it is refused with [StorageViolation]
   ///   `TX86`, writing nothing: two accounts are never merged. The way out is
   ///   to export, then [erase].
-  Future<AccountMove> moveToAccount(String accountId) => db.transaction((
-    tx,
-  ) async {
-    final held = await readLocalState(tx, accountIdKey);
-    if (held == accountId) return AccountMove.alreadyThis;
-    if (held != null) {
-      _violate(
-        'TX86',
-        'This phone holds another account\'s data. Export it, then erase '
-            'this phone\'s data, to sign in as someone else.',
-      );
-    }
-
-    for (final t in tendSchema.tables) {
-      if (t.personColumn case final column?) {
-        await tx.execute('UPDATE ${t.name} SET $column = ?', [accountId]);
-      }
-    }
-    await _moveSettingIds(tx, accountId);
-    // Safe to drop (TX13), and computed for the old id.
-    await tx.execute('DELETE FROM period_cache');
-
-    await writeLocalState(tx, accountIdKey, accountId);
-    final out = (await _outbox(tx))!;
-    final all = await _load(tx);
-    for (final t in backupTables) {
-      final rows = t.name == 'entries' ? _namedFirst(all.entries) : t.of(all);
-      for (final r in rows) {
-        await out.put(t.name, t.toRow(r));
-      }
-      if (t.name == 'items') {
-        for (final i in all.items) {
-          for (final tag in i.tags) {
-            await out.put('item_tags', {
-              'id': '${i.id}:$tag',
-              'item_id': i.id,
-              'tag_id': tag,
-            });
-          }
-        }
-      }
-    }
-    return AccountMove.moved;
-  });
-
-  /// Settings ids are `<user_id>:<key>` (4.2), so they move too. Should two
-  /// people's settings be here (a restored backup), the newest per key stays.
-  Future<void> _moveSettingIds(SqlRunner tx, String accountId) async {
-    final newest = <String, Map<String, Object?>>{};
-    for (final row in await tx.getAll(
-      'SELECT * FROM settings ORDER BY updated_at, id',
-    )) {
-      newest[row['key'] as String] = row;
-    }
-    await tx.execute('DELETE FROM settings');
-    for (final row in newest.values) {
-      await _insert(tx, 'settings', {...row, 'id': '$accountId:${row['key']}'});
-    }
-  }
-
-  /// [entries] in recording order, with every entry after any entry it voids
-  /// or supersedes, so the server has what each one names (9.9).
-  static List<Entry> _namedFirst(List<Entry> entries) {
-    final byId = {for (final e in entries) e.id: e};
-    final done = <String>{};
-    final order = <Entry>[];
-    void add(Entry e) {
-      if (!done.add(e.id)) return;
-      for (final named in [e.voids, e.supersedes]) {
-        final n = byId[named];
-        if (n != null) add(n);
-      }
-      order.add(e);
-    }
-
-    entries.forEach(add);
-    return order;
-  }
+  Future<AccountMove> moveToAccount(String accountId) => db.transaction(
+    (tx) => accounts.moveToAccount(tx, accountId, openOutbox: _outbox),
+  );
 
   /// Erases everything this phone holds, its account included, keeping only
   /// the device id and data version: the way out of TX86, after an export.
   /// Unsent changes are lost, so the app asks first.
-  Future<void> erase() => db.transaction((tx) async {
-    for (final t in tendSchema.tables) {
-      if (t.name == 'local_state') continue;
-      await tx.execute('DELETE FROM ${t.name}');
-    }
-    await tx.execute('DELETE FROM local_state WHERE id NOT IN (?, ?)', [
-      _stateDevice,
-      _stateVersion,
-    ]);
-  });
+  Future<void> erase() => db.transaction(accounts.eraseAll);
 
-  // ---- Purge (L3, TX23, TX24) -------------------------------------------
+  // ---- Purge (L3, TX23, TX24) ---------------------------------------------
 
   /// Deletes an item and everything that belongs to it, in one transaction.
   /// This is the only way history is destroyed (L3). On a shared item only
   /// its creator may purge it. Leaves an audit line with no content (TX24).
-  Future<PurgeRecord> purgeItem(
-    String itemId, {
-    required String userId,
-  }) => db.transaction((tx) async {
-    final items = await tx.getAll('SELECT * FROM items WHERE id = ?', [itemId]);
-    if (items.isEmpty) {
-      _violate('L3', 'There is no such item to purge.');
-    }
-    final item = Item.fromRow(items.single);
-    if (item.mode != ItemMode.justMe && item.createdBy != userId) {
-      _violate('L3', 'Only the person who made a shared item can purge it.');
-    }
-
-    // Every row of the item, received and cached ones too, and its unsent
-    // changes, which would only be refused now.
-    final removed = await deleteItemRows(tx, itemId);
-
-    // Sync (TX81): the server is asked to purge it too. An item the server
-    // never had is already purged there (9.3).
-    final out = await _outbox(tx);
-    if (out != null) {
-      await out.call(
-        'purge_item',
-        {'p_item_id': itemId},
-        table: 'items',
-        rowId: itemId,
-        itemId: itemId,
+  Future<PurgeRecord> purgeItem(String itemId, {required String userId}) =>
+      db.transaction(
+        (tx) => purge.purgeItem(
+          tx,
+          itemId,
+          userId: userId,
+          openOutbox: _outbox,
+          clock: _clock,
+        ),
       );
-    }
-
-    final record = PurgeRecord(
-      itemId: itemId,
-      at: _clock().toUtc(),
-      removed: removed,
-    );
-    await appendPurgeRecord(tx, record);
-    return record;
-  });
 
   /// Every purge so far, oldest first.
   Future<List<PurgeRecord>> purgeLog([SqlRunner? runner]) =>
       readPurgeLog(runner ?? db);
 
-  // ---- Scheduled notifications (TX40) ------------------------------------
+  // ---- Scheduled notifications (TX40) -------------------------------------
 
   /// What the OS was last told to schedule. The plan is diffed against this,
   /// never against the OS itself.
-  Future<List<ScheduledNotification>> scheduledNotifications() async => [
-    for (final row in await db.getAll(
-      'SELECT * FROM scheduled_notifications ORDER BY scheduled_for',
-    ))
-      ScheduledNotification.fromRow(row),
-  ];
+  Future<List<ScheduledNotification>> scheduledNotifications() =>
+      readScheduledNotifications(db);
 
   /// Records that [remove] were cancelled and [add] were scheduled (a changed
   /// one replaces the old row), in one transaction.
   Future<void> recordScheduled({
     Iterable<ScheduledNotification> add = const [],
     Iterable<ScheduledNotification> remove = const [],
-  }) => db.transaction((tx) async {
-    for (final s in [...remove, ...add]) {
-      await tx.execute('DELETE FROM scheduled_notifications WHERE id = ?', [
-        s.key,
-      ]);
-    }
-    for (final s in add) {
-      final row = s.toRow();
-      await tx.execute(
-        'INSERT INTO scheduled_notifications (id, notification_key, '
-        'notification_id, reminder_id, item_id, occurrence_key, scheduled_for) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [
-          row['id'],
-          row['notification_key'],
-          row['notification_id'],
-          row['reminder_id'],
-          row['item_id'],
-          row['occurrence_key'],
-          row['scheduled_for'],
-        ],
-      );
-    }
-  });
+  }) => db.transaction(
+    (tx) => recordScheduledNotifications(tx, add: add, remove: remove),
+  );
 }

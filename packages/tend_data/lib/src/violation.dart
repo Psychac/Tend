@@ -14,3 +14,8 @@ class StorageViolation implements Exception {
   @override
   String toString() => 'StorageViolation([$rule] $message)';
 }
+
+/// Refuses a write: throws [StorageViolation] for [rule] with [message].
+/// Internal to the storage layer; the app sees only the exception.
+Never violate(String rule, String message) =>
+    throw StorageViolation(rule, message);

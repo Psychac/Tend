@@ -14,4 +14,4 @@ export 'src/store.dart';
 export 'src/sync_engine.dart';
 export 'src/sync_server.dart';
 export 'src/v01_move.dart';
-export 'src/violation.dart';
+export 'src/violation.dart' show StorageViolation;
