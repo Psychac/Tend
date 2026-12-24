@@ -2,7 +2,7 @@
 
 **Status:** current. Version 3.10, 6 December 2026 (3.10: a cheer is its own record, never an entry, SO11. 3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
-Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md). It supersedes `archive/tend-model.md` and the data-model and derivation sections of `archive/tend-mvp.md`.
+Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
 ---
 

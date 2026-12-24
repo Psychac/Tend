@@ -11,9 +11,8 @@ Tend is a phone-first Flutter app that remembers everything recurring in your li
 | [design/](design/README.md)                | The screen designs: one clickable file per screen, in the redesign look. How to view, change and build from them                                      |
 | [tend-delivery.md](tend-delivery.md)       | What ships when, and where are we? Stages, gates, not-in-v1, risks, status. Update it when something moves                                             |
 | [tend-build-log.md](tend-build-log.md)     | How was each stage built? Decisions along the way, step tables, measurements, what the phones taught us. A record                                      |
-| [tend-fix-list.md](tend-fix-list.md)       | What is broken or missing in what is built? Bugs and gaps from the 26 Nov review, with fixes and status                                                |
+| [tend-fix-list.md](tend-fix-list.md)       | What is broken or missing in what is built? Open bugs, gaps and code-quality items, with fixes and status                                                |
 | [reference/](reference/)                   | Inputs that rarely change: the [competitor research](reference/habit-apps-research.md) and the general [design standard](reference/design-standard.md) |
-| [archive/](archive/README.md)              | Superseded documents. Reference only                                                                                                                   |
 
 ## Which one wins
 
@@ -25,10 +24,10 @@ If two current docs disagree, fix the doc; do not guess.
 4. **Scope and priority:** the product doc.
 5. **What ships in a stage:** the delivery doc.
 
-Anything in `reference/` informs but does not decide. Anything in `archive/` loses to everything above.
+Anything in `reference/` informs but does not decide.
 
 ## Keeping this tidy
 
 - One topic lives in one doc; other docs link to it instead of repeating it.
 - Rules in the domain spec have stable IDs (for example `[E3]`); cite them rather than restating.
-- When something moves, update [tend-delivery.md](tend-delivery.md). When a doc is replaced, move it to `archive/` with a "superseded by" note.
+- When something moves, update [tend-delivery.md](tend-delivery.md). When a doc is replaced, delete it; git history keeps it. Finished work and history go to [tend-build-log.md](tend-build-log.md), not the live docs.

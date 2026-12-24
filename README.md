@@ -18,7 +18,6 @@ Start at [docs/README.md](docs/README.md).
 | [docs/tend-tech-spec.md](docs/tend-tech-spec.md)        | Stack, storage, sync, notifications, testing                 |
 | [docs/tend-ux-spec.md](docs/tend-ux-spec.md)            | Screens, copy, plain words                                   |
 | [docs/tend-delivery.md](docs/tend-delivery.md)          | Stages, gates, risks and what is done and pending            |
-| [docs/archive/web-pwa/](docs/archive/web-pwa/README.md) | The old web app's spec, audits and decisions. **Superseded** |
 
 ## Where things are
 
@@ -30,7 +29,7 @@ reference-vectors/       Shared JSON test cases for the rules; any implementatio
 ```
 
 The old TypeScript web app was removed from this branch on 30 Nov 2026. It is still on `main`, and in this
-branch's history before that date; its spec is in `docs/archive/web-pwa/`.
+branch's history before that date.
 
 ## Running the Flutter app
 

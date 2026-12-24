@@ -189,7 +189,7 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 
 **Platform must:** give one-tap done from widgets and notifications, fire reminders offline with the app closed, send server push for social items, read health data later, and run on Android and iOS with PC as a secondary screen.
 
-**Provisional stack (changed 17 Nov 2026):** Flutter (Dart), with PowerSync for local-first storage and sync. Distribution is Android first, as an APK. The full stack, options considered, repo layout, sync, self-hosting, encryption and cost are in [tend-tech-spec.md](tend-tech-spec.md).
+**Stack:** Flutter (Dart), SQLite on the phone, hosted Supabase with Tend's own sync (decided 18 Dec 2026). Distribution is Android first, as an APK. The full stack, options considered, repo layout, sync, self-hosting, encryption and cost are in [tend-tech-spec.md](tend-tech-spec.md).
 
 ## 10. v1 (MVP) summary
 
@@ -221,7 +221,7 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 | Tech stack                    | Flutter (Dart), SQLite on the phone; replaces the earlier Expo choice                                            | Decided 18 Dec 2026         |
 | Occurrences                   | Derived from facts, not stored                                                                                   | Provisional                 |
 | Domain model                  | `tend-domain-spec.md` replaces the old tend-model proposal; built from the research                              | Decided                     |
-| Docs structure                | Six live docs: product, domain spec, tech spec, UX spec, delivery, plus README; reference and archive folders    | Decided                     |
+| Docs structure                | Live docs: product, domain, tech and UX specs, delivery, fix list, README; build log as the record; reference   | Decided; archive removed 24 Dec 2026 |
 | Item identity                 | One item; its behaviour profile (habit, task, chore, routine, goal) is derived from the setup, never chosen      | Decided                     |
 | Time zone                     | Each item has its own fixed zone                                                                                 | Decided                     |
 | Facts and periods             | A fact may name its period; done early or late is explicit                                                       | Decided                     |

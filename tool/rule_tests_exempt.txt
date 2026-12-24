@@ -21,8 +21,8 @@ SP4   Principles and scope: statements, nothing to test on their own
 HB2   Principles and scope: statements, nothing to test on their own
 Q1    Principles and scope: statements, nothing to test on their own
 
-# Open gap in fix list 8
-ST1   Open gap in fix list 8
+# Open gap in fix list 1
+ST1   Open gap in fix list 1
 
 # v0.2 and v0.3: accounts, sync and sharing
 SO3   v0.2 and v0.3: accounts, sync and sharing

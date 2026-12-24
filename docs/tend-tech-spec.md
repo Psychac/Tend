@@ -8,7 +8,7 @@ The target technical design for Tend: constraints, stack, architecture, data mod
 
 Rules in this document have IDs (`[TX1]`) so they can be tested and cited. Domain rule IDs (`[E3]`, `[SY2]`) are cited, not restated. Decisions carry a status: **Decided**, **Assumed** (build it, keep it easy to change) or **Open**. All decisions are listed in section 15.
 
-Last updated: 18 Dec 2026 (sync without a sync service: section 9 rewritten, TX68 to TX87; local database on `sqlite_async`). Before that, 6 Dec 2026 (`cheers` table, SO11; the push function is the one server exception, TX45a) and 5 Dec 2026 (item `colour` and `icon` columns; TX67, the look in one tokens file following the design files).
+Last updated: 18 Dec 2026. What changed when is in git history and [tend-build-log.md](tend-build-log.md).
 
 ---
 

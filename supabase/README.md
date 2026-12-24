@@ -2,7 +2,7 @@
 
 The server side of Tend: Postgres tables, rules and functions for Supabase.
 
-> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9); there is nothing else to host. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the build status is in [delivery](../docs/tend-delivery.md) section 8.
+> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9); there is nothing else to host. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the status is in [delivery](../docs/tend-delivery.md) section 8 and the build record in the [build log](../docs/tend-build-log.md) section 2.
 >
 > **These files have run on the dev project (21 Dec 2026, delivery step 20)**, so they are now fixed: every schema change from here is a new migration file, never an edit to these.
 
@@ -89,4 +89,4 @@ The app's outbox uploads local changes through `push`, one local transaction per
 
 ## Not tested yet
 
-The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). On 21 Dec 2026 all five applied without errors on the hosted dev project (pasted into the SQL editor in file-name order). Whether Supabase's own roles, `auth` schema and grants behave as `db.mjs` imitates is checked only once the app signs in and syncs against it (delivery section 8, phone checks).
+The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). On 21 Dec 2026 all five applied without errors on the hosted dev project (pasted into the SQL editor in file-name order). Whether Supabase's own roles, `auth` schema and grants behave as `db.mjs` imitates is checked only once the app signs in and syncs against it (build log section 2, phone checks).
