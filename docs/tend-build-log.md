@@ -541,3 +541,40 @@ HB2, SP1 to SP4, A1, Q1, TX1, TX4, TX7, TX8, TX11, TX15, TX33, TX55, TX58. TX2 a
 - v0.2 and v0.3, accounts, sync and sharing: SY1 to SY6, SO1 to SO10, SC1, PV2, PV3, TX25 to TX29, TX45 to TX49, TX62, TX63.
 - Needs the Android build: TX9, TX34, TX42, TX44, TX54, TX56, TX65, TX66.
 - Caches, not built: AN1, AN2, TX13, TX19, TX20.
+
+## 4. v0.3 Shared
+
+Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` on 24 Dec 2026. Status and plan are in [tend-delivery.md](tend-delivery.md) section 9.
+
+### Test suite cleanup (24 Dec 2026)
+
+The tests had grown to 1,569 Dart tests in about 24,000 lines, plus 95 server tests. They ran in about 75 seconds, so the problem was size, not speed: every helper was copied into each file that used it, so a change to a constructor meant editing a dozen files. Four commits on 24 Dec, each passing `tool/check.sh`:
+
+| Commit | What |
+| ------ | ---- |
+| `be529ec` | One `test/support/fixtures.dart` per package: domain builders (items, versions, entries, tracks, zones, the write context), `tend_data`'s store helpers (moved out of `store_test.dart`, which other tests had been importing) and the app's controller and pump setup. Repeated setup became small helpers per file. Every test name unchanged |
+| `28b12c0` | 48 tests removed that asserted the same behaviour on equivalent input as a test that stays. Four tests that checked nothing new fixed or removed |
+| `366e464` | Shared `pause`, `event`, `archived` and `overrideOf` builders |
+| `f76ff65` | The 47 less certain duplicates settled one by one: 13 removed, 6 merged into the test that covered them, 28 kept |
+
+| | Before | After |
+| - | ------ | ----- |
+| `tend_domain` tests | 820 | 776 |
+| `tend_data` tests | 439 | 429 |
+| App tests | 310 | 301 |
+| Server tests | 95 | 91 |
+| Dart test code | 24,066 lines | 21,707 lines |
+
+How duplicates were judged:
+
+- A test went only if another test asserts the same thing on equivalent input. Same rule on a different edge, input shape or layer is not a duplicate. Where a duplicate had one assertion its cover lacked, the assertion moved into the cover before the duplicate went.
+- In a pair with a test the spec requires (golden TX60, property TX59, reference vectors TX61, sync sim TX62, server TX88, the v0.1 fixture TX21), the other test went. Those tests were never edited to absorb a merge.
+- No rule ID lost its last test name (TX57): 211 rules, 123 named in tests, 88 exempt, as before.
+- Kept on purpose: unit tests that pin down a failure a property, vector or sim run only flags; positive controls; the only direct test of `resumePause`; the week-start regression test for commit `2cb6e32`; and the only checks of the weekly tile's screen-reader label, an import's store write and the never-paired People state.
+
+Found on the way:
+
+- **Four tests checked nothing new.** "RM3 snoozing one day does not move another day" could never see another day (the planner's default of one reminder per item hid it); it now plans the whole week and checks both days. "S6 voiding a completion recomputes later periods" voided nothing. "T2 a stored date is not re-bucketed when settings change" discarded the result it should have checked. A golden test repeated one `expect` line.
+- **Two could not fail for the reason in their name.** "after the move, changes are queued as the account's" could not check the user on a row (outbox rows have no user column). The RLS test "items: nobody deletes one but through purge_item" was refused by the TX25 trigger before RLS was reached. Both removed; the behaviour is covered elsewhere.
+- **Case tables saved less than expected.** `tool/check_rule_tests.dart` reads rule IDs only from a name written in the `test()` or `group()` call, so an ID inside a table row is invisible to it, and a formatted row takes about five lines. Most rule tests keep their own `test('E3 …')` line; shared helpers were the bigger win.
+- **The override builder is `overrideOf`.** A top-level function named `override` in the fixtures hides the `@override` annotation in every file that imports them.
