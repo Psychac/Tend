@@ -5,6 +5,7 @@ import 'entry.dart';
 import 'item.dart';
 import 'local_date.dart';
 import 'measure.dart';
+import 'names.dart';
 import 'profile.dart';
 import 'schedule.dart';
 
@@ -260,7 +261,7 @@ class SocialData {
   List<Person> peopleOf(String me) => [
     for (final p in people)
       if (p.id != me) p,
-  ]..sort((a, b) => a.displayName.compareTo(b.displayName));
+  ]..sort((a, b) => compareNames(a.displayName, b.displayName));
 }
 
 // ---- Together (12.3) --------------------------------------------------------

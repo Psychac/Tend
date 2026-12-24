@@ -15,6 +15,7 @@ export 'src/item.dart';
 export 'src/lifecycle.dart';
 export 'src/local_date.dart';
 export 'src/measure.dart';
+export 'src/names.dart';
 export 'src/occurrences.dart';
 export 'src/organization.dart';
 export 'src/period.dart';

@@ -87,14 +87,10 @@ class TendReads {
   );
 
   /// Archived items, newest name order, for Everything's Archived filter.
-  List<ItemView> get archivedViews =>
-      [
-        for (final i in _items)
-          if (isArchived(i.events)) viewFor(i),
-      ]..sort(
-        (a, b) =>
-            a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()),
-      );
+  List<ItemView> get archivedViews => [
+    for (final i in _items)
+      if (isArchived(i.events)) viewFor(i),
+  ]..sort((a, b) => compareNames(a.item.name, b.item.name));
 
   ItemView viewFor(Item item) => _viewOf(item, entriesOf(item));
 

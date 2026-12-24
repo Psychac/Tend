@@ -4,6 +4,7 @@ import 'item.dart';
 import 'lifecycle.dart';
 import 'local_date.dart';
 import 'measure.dart';
+import 'names.dart';
 import 'occurrences.dart';
 import 'period.dart';
 import 'policy.dart';
@@ -749,9 +750,7 @@ int Function(TodayRow, TodayRow) _todayOrder(LocalDate today, UserSettings s) =>
       }
       final t = _rowClock(a, s).compareTo(_rowClock(b, s));
       if (t != 0) return t;
-      return a.view.item.name.toLowerCase().compareTo(
-        b.view.item.name.toLowerCase(),
-      );
+      return compareNames(a.view.item.name, b.view.item.name);
     };
 
 /// The clock time a row sorts by: its slot's, or '' for an anytime row.
@@ -825,17 +824,19 @@ List<ItemView> buildEverything(
     if (none(a) != none(b)) return none(a) ? 1 : -1;
     if (none(a)) {
       final al = a.lastDone, bl = b.lastDone;
-      if (al == null && bl == null) return a.item.name.compareTo(b.item.name);
+      if (al == null && bl == null) {
+        return compareNames(a.item.name, b.item.name);
+      }
       if (al == null) return 1;
       if (bl == null) return -1;
       return bl.compareTo(al);
     }
     final ad = due(a), bd = due(b);
-    if (ad == null && bd == null) return a.item.name.compareTo(b.item.name);
+    if (ad == null && bd == null) return compareNames(a.item.name, b.item.name);
     if (ad == null) return 1;
     if (bd == null) return -1;
     final c = ad.compareTo(bd);
-    return c != 0 ? c : a.item.name.compareTo(b.item.name);
+    return c != 0 ? c : compareNames(a.item.name, b.item.name);
   });
   return views;
 }

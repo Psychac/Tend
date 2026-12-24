@@ -534,6 +534,15 @@ void main() {
       expect(out.map((v) => v.item.name), ['Daily', 'Thursday', 'Monday']);
     });
 
+    test('QS40 names that tie sort ignoring case', () {
+      final zebra = itemOn(daily(), id: 'z', name: 'Zebra');
+      final apple = itemOn(daily(), id: 'a', name: 'apple');
+      final out = all([zebra, apple], '2026-11-17');
+      expect(out.map((v) => v.item.name), ['apple', 'Zebra']);
+      expect(compareNames('apple', 'Zebra'), lessThan(0));
+      expect(compareNames('Apple', 'apple'), isNot(0)); // always one order
+    });
+
     test('items with no schedule come last, most recently logged first', () {
       final a = itemOn(const Schedule(AsNeeded()), name: 'a');
       final b = itemOn(const Schedule(AsNeeded()), name: 'b');
