@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:tend_domain/tend_domain.dart';
 
+import '../data/store.dart';
 import 'controller.dart';
-import 'store.dart';
 
 /// What the app asks of the operating system for reminders. The Android
 /// version is in `notifications.dart`; tests use a fake.

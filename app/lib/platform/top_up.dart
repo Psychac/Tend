@@ -1,10 +1,10 @@
 import 'package:workmanager/workmanager.dart';
 
+import '../state/reminders.dart';
 import '../sync/app_sync.dart';
 import 'background.dart';
 import 'config.dart';
 import 'notifications.dart';
-import 'reminders.dart';
 import 'today_widget.dart';
 
 /// The periodic top-up of reminders (tech spec TX41, TX42), with a sync

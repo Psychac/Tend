@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../../social/app_social.dart';
-import '../../social/social_server.dart';
-import '../shell.dart';
-import '../tokens.dart';
-import '../widgets.dart';
+import '../../../social/app_social.dart';
+import '../../../social/social_server.dart';
+import '../../kit/primitives.dart';
+import '../../kit/tokens.dart';
+import '../../shell.dart';
 import 'people_kit.dart';
 import 'sign_in_screen.dart';
 
@@ -56,7 +56,7 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
   void _seeToday() {
     final nav = Navigator.of(context);
     nav.popUntil((r) => r.isFirst);
-    Shell.selectTab(nav.context, 0);
+    Shell.selectTab(nav.context, ShellTab.today);
   }
 
   @override

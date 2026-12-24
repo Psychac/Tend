@@ -4,11 +4,11 @@ import 'package:tend_domain/tend_domain.dart';
 import '../social/app_social.dart';
 import '../state/controller.dart';
 import '../state/counting.dart';
-import 'kit.dart';
-import 'log_day_screen.dart';
+import 'kit/kit.dart';
+import 'kit/primitives.dart';
+import 'kit/tokens.dart';
 import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import 'screens/log_day_screen.dart';
 
 /// A short message with Undo, shown for the `undoSeconds` setting (5 seconds
 /// unless changed). Undo, never confirm.

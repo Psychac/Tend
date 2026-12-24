@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 
 /// Bring in a backup (UX spec 3.8, ImportScreen.dc.html; XP3): from a file,
 /// or pasted text. It adds what is new and changes nothing that is here, so

@@ -81,7 +81,7 @@ packages/tend_engagement/  (later) optional gamification; reads entries only
 - [TX1] Dependencies point **inward only**. `tend_domain` imports nothing from Flutter, the database, the network or the platform. Its tests run with plain `dart test`.
 - [TX2] The domain defines the repository **interfaces** it needs (read definitions and entries, append entries); `tend_data` implements them. The app talks to repositories and use cases, never to SQL.
 - [TX3] `tend_engagement` is a separate package so layers 1 to 3 build without it (domain A1). It subscribes to entry events and derived results and never writes entries or definitions.
-- [TX67] **The look lives in one place.** Every colour, type size, spacing step, radius and duration the app uses comes from `app/lib/ui/tokens.dart`, which mirrors UX spec section 8. The palette keys and icon keys (domain AP1) map to drawn values only there. Screens follow the design files in `docs/design/screens/` (UX spec section 9); when a design file and a screen disagree, change the screen, or change the design file first and then the screen.
+- [TX67] **The look lives in one place.** Every colour, type size, spacing step, radius and duration the app uses comes from `app/lib/ui/kit/tokens.dart`, which mirrors UX spec section 8. The palette keys and icon keys (domain AP1) map to drawn values only there. Screens follow the design files in `docs/design/screens/` (UX spec section 9); when a design file and a screen disagree, change the screen, or change the design file first and then the screen.
 
 ### 3.2 `tend_domain` modules
 

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/ui/theme.dart';
-import 'package:tend/ui/tokens.dart';
+import 'package:tend/ui/kit/theme.dart';
+import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 double _contrast(Color a, Color b) {

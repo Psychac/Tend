@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
+import 'package:tend/platform/device_settings.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/device_settings.dart';
-import 'package:tend/state/store.dart';
 
 /// Stands in for the phone: reports [info], records pages opened and ticks.
 class FakeDevice implements DeviceSettings {

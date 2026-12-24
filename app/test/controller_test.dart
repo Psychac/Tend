@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tend/data/store.dart';
+import 'package:tend/platform/zones.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
-import 'package:tend/state/zones.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 09:00 UTC.

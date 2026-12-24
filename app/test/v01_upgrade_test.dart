@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tend/data/sqlite_store.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/sqlite_store.dart';
 import 'package:tend_data/tend_data.dart';
 
 /// Upgrading a phone from 0.1.0 (tech spec TX87): the app opens its

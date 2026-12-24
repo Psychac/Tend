@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/ui/kit.dart';
-import 'package:tend/ui/theme.dart';
-import 'package:tend/ui/tokens.dart';
-import 'package:tend/ui/widgets.dart';
+import 'package:tend/ui/kit/kit.dart';
+import 'package:tend/ui/kit/primitives.dart';
+import 'package:tend/ui/kit/theme.dart';
+import 'package:tend/ui/kit/tokens.dart';
 
 Widget _host(Widget child) => MaterialApp(
   theme: tendTheme(),

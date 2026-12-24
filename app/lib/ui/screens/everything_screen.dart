@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 import 'add_item_screen.dart';
 import 'item_detail_screen.dart';
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
 
 /// Everything (UX spec 3.3, EverythingPage.dc.html): every item in sections
 /// by when it is due, with search.

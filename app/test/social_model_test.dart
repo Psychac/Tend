@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase/supabase.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
 import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// The social model (delivery step 18) over the fake: what the People

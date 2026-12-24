@@ -2,16 +2,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/controller.dart';
-import '../state/item_draft.dart';
-import '../state/when.dart';
+import '../../state/controller.dart';
+import '../../state/item_draft.dart';
+import '../../state/when.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 import 'custom_schedule_sheet.dart';
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
 import 'typed_schedule.dart';
 import 'when_in_day_screen.dart';
-import 'widgets.dart';
 
 /// Add (or edit) an item (UX spec 3.5, AddFlow.dc.html): a name, then one
 /// sentence read back with its schedule and time of day as tappable words.

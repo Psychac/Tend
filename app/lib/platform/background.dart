@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 
-import 'controller.dart';
-import 'sqlite_store.dart';
+import '../data/sqlite_store.dart';
+import '../state/controller.dart';
 import 'zones.dart';
 
 /// Runs [body] with no screen: opens the database, loads a controller over

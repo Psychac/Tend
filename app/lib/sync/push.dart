@@ -5,12 +5,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../platform/background.dart';
+import '../platform/config.dart';
+import '../platform/notifications.dart';
+import '../platform/today_widget.dart';
 import '../social/lately_text.dart';
-import '../state/background.dart';
-import '../state/config.dart';
-import '../state/notifications.dart';
 import '../state/reminders.dart';
-import '../state/today_widget.dart';
 import 'app_sync.dart';
 
 /// Push (tech spec TX45, TX45a). The server sends a data message that only

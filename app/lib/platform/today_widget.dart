@@ -5,12 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../ui/today_screen.dart' show dateLine;
-import '../ui/tokens.dart' show ItemPalette;
+import '../state/controller.dart';
+import '../state/reminders.dart';
+import '../ui/kit/tokens.dart' show ItemPalette;
+import '../ui/screens/today_screen.dart' show dateLine;
 import 'background.dart';
-import 'controller.dart';
 import 'notifications.dart';
-import 'reminders.dart';
 
 /// The home-screen widget's provider class (`TodayWidget.kt`).
 const todayWidgetAndroidName = 'app.tend.tend.TodayWidget';

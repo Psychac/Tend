@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 
 /// What the When in the day screen hands back: the times of day and the
 /// reminder for them.

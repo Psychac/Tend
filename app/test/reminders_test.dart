@@ -1,10 +1,10 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tend/data/store.dart';
+import 'package:tend/platform/notifications.dart';
+import 'package:tend/platform/zones.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/notifications.dart';
 import 'package:tend/state/reminders.dart';
-import 'package:tend/state/store.dart';
-import 'package:tend/state/zones.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 07:00 UTC: today's 08:00 reminder is still ahead.

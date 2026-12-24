@@ -2,17 +2,17 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../social/app_social.dart';
-import '../state/counting.dart';
+import '../../social/app_social.dart';
+import '../../state/counting.dart';
+import '../feedback.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 import 'add_item_screen.dart';
-import 'feedback.dart';
 import 'item_detail_screen.dart';
-import 'kit.dart';
 import 'people/people_kit.dart';
 import 'people/together_section.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
 
 /// Today (UX spec 3.1, TodayRefined.dc.html; first run 3.2,
 /// TodayFirstRun.dc.html).

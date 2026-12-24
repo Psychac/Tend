@@ -41,7 +41,7 @@ Each file is a small HTML page in the Claude design-canvas format:
 
 ## Building the Flutter screens from them
 
-1. `app/lib/ui/tokens.dart` holds the values in UX spec section 8 (tech spec TX67). Change tokens there, never inline.
+1. `app/lib/ui/kit/tokens.dart` holds the values in UX spec section 8 (tech spec TX67). Change tokens there, never inline.
 2. For each screen, read its design file and its UX spec section, then build the screen from tokens and shared widgets: tile, group header, sheet, stepper, chip, Undo message, the add button.
 3. Where a design file and a Flutter screen differ, change the screen to match, or change the design (and the spec) first, then the screen.
 4. Progress goes in [../tend-delivery.md](../tend-delivery.md).

@@ -4,7 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase/supabase.dart';
 import 'package:tend_data/tend_data.dart';
 
-import '../state/config.dart';
+import '../platform/config.dart';
 
 /// Where the signed-in session is kept between launches and between
 /// isolates: secure storage on a phone, never the database or a log (9.9).

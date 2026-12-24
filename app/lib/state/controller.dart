@@ -1,15 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:tend_domain/tend_domain.dart';
 import 'package:tend_domain/tend_domain.dart' as domain show markDone;
+import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
+import '../data/store.dart';
+import '../platform/zones.dart';
 import 'day_clock.dart';
 import 'reads.dart';
-import 'store.dart';
 import 'write_queue.dart';
-import 'zones.dart';
 
 class _FnClock implements Clock {
   const _FnClock(this._now);

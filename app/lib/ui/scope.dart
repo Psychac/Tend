@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../platform/device_settings.dart';
+import '../platform/files.dart';
 import '../state/controller.dart';
-import '../state/device_settings.dart';
-import '../state/files.dart';
 
 /// Gives every screen the controller and rebuilds them when it changes.
 class TendScope extends InheritedNotifier<TendController> {

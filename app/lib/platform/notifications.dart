@@ -3,9 +3,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../state/controller.dart';
+import '../state/reminders.dart';
 import 'background.dart';
-import 'controller.dart';
-import 'reminders.dart';
 
 /// The id of the Done button on a reminder.
 const doneActionId = 'done';

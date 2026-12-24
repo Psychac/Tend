@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tend/data/store.dart';
+import 'package:tend/platform/today_widget.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
-import 'package:tend/state/today_widget.dart';
-import 'package:tend/ui/tokens.dart';
+import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 Future<TendController> _make() async {

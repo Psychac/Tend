@@ -7,14 +7,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
-import 'state/controller.dart';
-import 'state/sqlite_store.dart';
-import 'state/store.dart';
-import 'state/zones.dart';
+import '../data/sqlite_store.dart';
+import '../data/store.dart';
+import '../platform/zones.dart';
+import '../state/controller.dart';
 
 /// Stack spike item 5 (tech spec section 13): measures the budgets in tech
 /// spec section 1 on a phone. Not part of the app. Build it as a release APK
-/// (`flutter build apk --release -t lib/bench_main.dart`), run it, and read
+/// (`flutter build apk --release -t lib/bench/bench_main.dart`), run it, and read
 /// the `tend-bench:` lines from logcat. It uses its own `bench.db`; the
 /// app's `tend.db` is never touched.
 Future<void> main() async {

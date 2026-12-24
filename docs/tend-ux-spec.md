@@ -279,7 +279,7 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 
 ## 8. Visual identity
 
-These are the values `app/lib/ui/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; no dark theme.
+These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; no dark theme.
 
 **Colour**
 

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../state/device_settings.dart';
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../../platform/device_settings.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 
 /// The words for each step; Xiaomi's settings have their own names.
 (String, String) _words(ChecklistStep step, bool xiaomi) => switch (step) {

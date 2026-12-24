@@ -7,8 +7,8 @@ import 'package:supabase/supabase.dart'
     show AuthException, AuthRetryableFetchException;
 import 'package:tend_data/tend_data.dart';
 
+import '../data/sqlite_store.dart';
 import '../state/controller.dart';
-import '../state/sqlite_store.dart';
 import '../sync/app_sync.dart';
 import 'fake_social.dart';
 

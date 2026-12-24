@@ -2,14 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/controller.dart';
+import '../../state/controller.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
+import '../shell.dart';
 import 'import_screen.dart';
-import 'kit.dart';
-import 'scope.dart';
 import 'settings_screen.dart';
-import 'shell.dart';
-import 'tokens.dart';
-import 'widgets.dart';
 
 /// You (UX spec 3.8, YouTab.dc.html): this week at a glance, backups and
 /// settings. Nothing here is needed to start using the app.
@@ -56,7 +56,7 @@ class YouScreen extends StatelessWidget {
                       MaterialPageRoute(builder: (_) => const ImportScreen()),
                     );
                     if (seeToday == true && context.mounted) {
-                      Shell.selectTab(context, 0);
+                      Shell.selectTab(context, ShellTab.today);
                     }
                   },
                 ),

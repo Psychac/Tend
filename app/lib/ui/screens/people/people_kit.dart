@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../social/account_controls.dart';
-import '../../social/social_server.dart';
-import '../tokens.dart';
+import '../../../social/account_controls.dart';
+import '../../../social/social_server.dart';
+import '../../kit/tokens.dart';
 
 /// Shared pieces of the People screens (UX 3.9).
 

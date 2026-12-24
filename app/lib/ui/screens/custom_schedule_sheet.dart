@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/when.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../../state/when.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 
 /// The six kinds of "How often" (UX spec 3.5).
 enum _Kind { every, days, times, month, year, once }

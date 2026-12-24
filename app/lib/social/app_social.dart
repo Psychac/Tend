@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/sqlite_store.dart';
+import '../data/sqlite_store.dart';
 import '../sync/app_sync.dart';
 import 'social_model.dart';
 import 'social_server.dart';

@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/counting.dart';
-import 'feedback.dart';
-import 'kit.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../../state/counting.dart';
+import '../feedback.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 
 /// "I did it on another day" (UX spec 3.2, LogDay.dc.html): a month calendar
 /// of the last 60 days. Done days are filled with the item's colour, missed

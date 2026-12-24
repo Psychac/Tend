@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../social/app_social.dart';
-import '../tokens.dart';
-import '../widgets.dart';
+import '../../../social/app_social.dart';
+import '../../kit/primitives.dart';
+import '../../kit/tokens.dart';
 import 'people_kit.dart';
 
 /// Signs in, if needed, and says whether the person is signed in after.

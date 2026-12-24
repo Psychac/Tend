@@ -6,9 +6,9 @@ import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
-import '../state/config.dart';
-import '../state/sqlite_store.dart';
-import '../state/store.dart';
+import '../data/sqlite_store.dart';
+import '../data/store.dart';
+import '../platform/config.dart';
 import 'account.dart';
 import 'supabase_sync_server.dart';
 import 'sync_scheduler.dart';

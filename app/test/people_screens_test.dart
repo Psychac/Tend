@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/social/account_controls.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
-import 'package:tend/ui/kit.dart';
+import 'package:tend/ui/kit/kit.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 

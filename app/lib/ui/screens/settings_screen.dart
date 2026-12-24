@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../state/reminders.dart';
-import 'kit.dart';
+import '../../state/reminders.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 import 'people/account_card.dart';
 import 'reminder_checklist.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
 
 /// Settings (UX spec 3.8, SettingsScreen.dc.html): the user-level settings
 /// from domain spec 4.6 that the spec shows. They change the future only:

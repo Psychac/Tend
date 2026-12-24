@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../../social/app_social.dart';
-import '../../social/lately_text.dart';
-import '../../social/social_model.dart';
+import '../../../social/app_social.dart';
+import '../../../social/lately_text.dart';
+import '../../../social/social_model.dart';
+import '../../kit/kit.dart';
+import '../../kit/primitives.dart';
+import '../../kit/tokens.dart';
+import '../../scope.dart';
 import '../item_detail_screen.dart';
-import '../kit.dart';
-import '../scope.dart';
-import '../tokens.dart';
-import '../widgets.dart';
 import 'add_someone_screen.dart';
 import 'invite_accept_screen.dart';
 import 'people_kit.dart';

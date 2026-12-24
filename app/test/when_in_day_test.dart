@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 09:00 UTC.

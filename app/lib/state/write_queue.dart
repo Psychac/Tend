@@ -1,6 +1,6 @@
 import 'package:tend_domain/tend_domain.dart';
 
-import 'store.dart';
+import '../data/store.dart';
 
 /// Saves the controller's changes to the [TendStore], one after another in
 /// the order they were made, and keeps what a failed save left unsaved so

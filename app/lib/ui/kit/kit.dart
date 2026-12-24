@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'primitives.dart';
 import 'tokens.dart';
-import 'widgets.dart';
 
 /// The shared pieces of the redesign (UX spec 8, docs/design/screens). Each
 /// names the design file it follows. Screens are built from these and the

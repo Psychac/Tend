@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'kit.dart';
-import 'tokens.dart';
-import 'widgets.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
 
 /// Before Android asks to allow notifications, one plain sentence on why
 /// (UX spec 4). Returns whether the person wants to go on to Android's own

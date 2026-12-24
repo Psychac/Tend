@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../social/app_social.dart';
-import '../state/counting.dart';
+import '../../social/app_social.dart';
+import '../../state/counting.dart';
+import '../feedback.dart';
+import '../kit/kit.dart';
+import '../kit/primitives.dart';
+import '../kit/tokens.dart';
+import '../scope.dart';
 import 'add_item_screen.dart';
-import 'feedback.dart';
-import 'kit.dart';
 import 'people/together_section.dart';
-import 'scope.dart';
-import 'tokens.dart';
-import 'widgets.dart';
 
 /// The item page (UX spec 3.4): a habit (ItemPage.dc.html) shows streaks and
 /// a five-week calendar; a chore, task or one-off (ItemChore.dc.html) shows a

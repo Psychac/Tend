@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tend/state/config.dart';
+import 'package:tend/platform/config.dart';
 
 /// The server config from the env file (tech spec TX56, TX63).
 void main() {

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/state/controller.dart';
-import 'package:tend/state/store.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:tend_domain/tend_domain.dart';
 
