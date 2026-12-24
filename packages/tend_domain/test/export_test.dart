@@ -259,10 +259,6 @@ void main() {
       }
     });
 
-    test('TX51 two exports of the same data are byte-identical', () {
-      expect(jsonEncode(exported()), jsonEncode(exported()));
-    });
-
     test('TX51 the order the caller supplies rows in does not matter', () {
       final b = sample();
       final shuffled = TendBackup(

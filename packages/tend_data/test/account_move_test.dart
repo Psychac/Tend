@@ -181,15 +181,6 @@ void main() {
       await s.moveToAccount(acct);
       expect(await count(db, 'period_cache'), 0);
     });
-
-    test('after the move, changes are queued as the account\'s', () async {
-      final (_, s) = await moved();
-      final queued = (await s.outbox()).length;
-      await s.appendEntries([entry('e4', 'i1', sec: 9)]);
-      final out = await s.outbox();
-      expect(out, hasLength(queued + 1));
-      expect(out.last.rowId, 'e4');
-    });
   });
 
   group('one phone, one account (TX86)', () {

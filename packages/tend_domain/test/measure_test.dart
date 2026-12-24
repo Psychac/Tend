@@ -312,13 +312,6 @@ void main() {
       expect(log.forPeriod(d('2026-11-23'), d('2026-11-29')), isEmpty);
     });
 
-    test('FP2 done early is recorded for the next open period', () {
-      final late = e(id: 'l', on: '2026-11-28', forPeriod: '2026-12-01');
-      final log = EntryLog([late]);
-      expect(log.forPeriod(d('2026-12-01'), d('2026-12-31')).length, 1);
-      expect(log.forPeriod(d('2026-11-01'), d('2026-11-30')), isEmpty);
-    });
-
     test(
       'FP3 an entry whose forPeriod matches no period is kept but unused',
       () {

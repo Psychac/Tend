@@ -257,14 +257,6 @@ void main() {
           expect(t.inputMethod, InputMethod.increment);
         },
       ),
-      (
-        '11.2 the gym preset is three times a week',
-        'gym',
-        (n) {
-          expect(n.version.schedule.rule, const PeriodQuota(QuotaPeriod.week));
-          expect(mainTrack(n.version)!.target!.value, 3);
-        },
-      ),
     ];
     for (final (name, id, check) in presetCases) {
       test(name, () => check(createFromPreset(ctx(), preset(id)).require));

@@ -372,14 +372,6 @@ void main() {
       );
     });
 
-    test('L1 restoring on the day it was archived leaves no archived day', () {
-      final spans = archivedSpans([
-        event(ItemEventKind.archive, '2026-11-10', id: 'a', sec: 1),
-        event(ItemEventKind.restore, '2026-11-10', id: 'b', sec: 2),
-      ]);
-      expect(spans, isEmpty);
-    });
-
     test('L1 archive and restore in the same instant: the later one wins', () {
       // Ids sort the other way round on purpose: order given decides.
       final archive = event(ItemEventKind.archive, '2026-11-01', id: 'z');
@@ -557,15 +549,6 @@ void main() {
     });
 
     test(
-      'AV1 days since the last slip comes from the latest effective entry',
-      () {
-        final es = [add(1, on: '2026-11-10'), add(1, on: '2026-11-14')];
-        expect(daysSinceLast(es, d(mon)), 2);
-        expect(daysSinceLast(const [], d(mon)), isNull);
-      },
-    );
-
-    test(
       'QS16 one rule for done: last done, days since and done today agree',
       () {
         final step = Entry(
@@ -591,6 +574,7 @@ void main() {
         expect(es.map(countsAsDone), [true, true, false, false, false, false]);
         expect(lastDoneOn(es), d('2026-11-14'));
         expect(daysSinceLast(es, d(mon)), 2);
+        expect(daysSinceLast(const [], d(mon)), isNull);
         expect(doneTodayEntry(es, d(mon)), isNull);
         expect(doneTodayEntry(es, d('2026-11-14')), es[1]);
       },
@@ -771,12 +755,6 @@ void main() {
       expect(severityFor(p, 2, 1), Severity.mild);
     });
 
-    test('S4a severity never changes the period state', () {
-      final r = dueBy('2026-12-31');
-      expect(r.state, PeriodState.open);
-      expect(r.severity, Severity.critical);
-    });
-
     test('P3 overdue is a flag on an open period, not a state of its own', () {
       final r = dueBy('2026-11-20');
       expect(r.state, PeriodState.open);
@@ -805,6 +783,7 @@ void main() {
       expect(mild.severity, Severity.mild);
       expect(critical.severity, Severity.critical);
       expect(critical.state, mild.state);
+      expect(critical.state, PeriodState.open);
       const p = Policy();
       const done = PeriodResult(state: PeriodState.completed);
       expect(

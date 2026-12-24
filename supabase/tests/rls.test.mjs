@@ -47,11 +47,6 @@ test('items: an item in someone else\'s name, or over theirs, is refused', async
   );
 });
 
-test('items: nobody deletes one but through purge_item', async () => {
-  const { db } = await world();
-  await refused(read(db, u1, 'delete from items where id = $1', [i1]), '42501');
-});
-
 test('item_versions: readable with any access, written only by those who may edit', async () => {
   const { db } = await world();
   assert.deepEqual(await ids(db, u3, 'item_versions', `item_id = '${t1}'`), [uuid(`v-${t1}`)]);

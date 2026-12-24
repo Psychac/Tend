@@ -790,12 +790,8 @@ void main() {
       );
       final o = occ([v], '2026-11-16', '2026-11-16').first;
       expect(graceDaysFor(v, o), 2);
-    });
-
-    test('P1 an unset grace derives from the period length', () {
-      final v = ver(weekly, from: '2026-01-05');
-      final o = occ([v], '2026-11-16', '2026-11-16').first;
-      expect(graceDaysFor(v, o), 1);
+      final unset = ver(weekly, from: '2026-01-05');
+      expect(graceDaysFor(unset, o), 1);
     });
 
     test('T3 a period stays open for its grace days after its last day', () {

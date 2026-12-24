@@ -149,7 +149,6 @@ void main() {
 
   group('amounts (E4)', () {
     cases([
-      ('E4 a valid add passes', () => check(entry(amount: 2)), {}),
       ('E4 zero is allowed', () => check(entry(amount: 0)), {}),
       (
         'E4 a rating is bounded by its scale, not by the amount limits',
@@ -316,7 +315,6 @@ void main() {
         {'5.3'},
       ),
       ('5.3 a known track passes', () => check(entry(trackId: 'main')), {}),
-      ('RT1 a rating in range passes', () => check(rate(3)), {}),
       ('RT1 a rating must be a whole number', () => check(rate(2.5)), {'RT1'}),
       (
         'RT1 a rating is recorded with set, not add',

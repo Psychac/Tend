@@ -219,12 +219,14 @@ void main() {
             weekStart: DateTime.sunday,
             reminders: false,
             maxCountAmount: 50000,
+            defaultReminderTime: '07:45',
           ),
         );
         expect(c.settings.weekStart, DateTime.sunday);
         expect(c.settings.weekStartChanges, isNotEmpty);
         expect(c.settings.reminders, false);
         expect(c.settings.maxCountAmount, 50000);
+        expect(c.settings.defaultReminderTime, '07:45');
       },
     );
 
@@ -242,12 +244,6 @@ void main() {
       expect(e.occurredOn, d('2026-11-17'));
       await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
       expect(c.entries.single.occurredOn, d('2026-11-17'));
-    });
-
-    test('the default reminder time is stored', () async {
-      final c = await make();
-      await c.saveSettings(c.settings.copyWith(defaultReminderTime: '07:45'));
-      expect(c.settings.defaultReminderTime, '07:45');
     });
   });
 

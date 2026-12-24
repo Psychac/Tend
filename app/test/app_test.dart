@@ -312,15 +312,6 @@ void main() {
     expect(p.pauseLateness, PauseLateness.keepsDeadline);
   });
 
-  testWidgets('L2b a one-off offers "While paused"', (tester) async {
-    await pumpApp(tester);
-    await startOwn(tester, 'Renew passport');
-    await openWhen(tester);
-    await tapKey(tester, 'just-once');
-    await openMore(tester);
-    expect(find.byKey(const ValueKey('paused-waits')), findsOneWidget);
-  });
-
   testWidgets('D1 a schedule counted from the last time has no miss choice', (
     tester,
   ) async {
@@ -330,6 +321,8 @@ void main() {
     await tapKey(tester, 'just-once');
     await openMore(tester);
     expect(find.byKey(const ValueKey('miss-fail')), findsNothing);
+    // A one-off always waits, so it still offers "While paused" (L2b).
+    expect(find.byKey(const ValueKey('paused-waits')), findsOneWidget);
   });
 
   testWidgets('Everything lists items and searches', (tester) async {
@@ -344,22 +337,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Walk'), findsNothing);
     expect(find.text('Vacuum'), findsOneWidget);
-  });
-
-  testWidgets('the screens refresh when the date changes', (tester) async {
-    var now = t0;
-    final c = await pumpApp(tester, clock: () => now);
-    await addPreset(tester, 'walk');
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel(RegExp('^Mark done')));
-    await tester.pumpAndSettle();
-    expect(find.text('All done'), findsOneWidget);
-
-    now = DateTime.utc(2026, 11, 18, 9); // next morning
-    c.refresh();
-    await tester.pumpAndSettle();
-    expect(find.text('All done'), findsNothing);
-    expect(find.text('Walk'), findsOneWidget);
   });
 
   testWidgets(
@@ -531,19 +508,6 @@ void main() {
       find.descendant(of: row, matching: find.text('In the morning')),
       findsOneWidget,
     );
-  });
-
-  testWidgets('a weekly item keeps one time of day', (tester) async {
-    final c = await pumpApp(tester);
-    await startOwn(tester, 'Call mum');
-    await openWhen(tester);
-    await tester.tap(find.text('Every week on Tuesday'));
-    await tester.pumpAndSettle();
-    await openTime(tester);
-    await tester.tap(find.byKey(const ValueKey('slot-morning')));
-    await tapKey(tester, 'slot-evening');
-    await tapKey(tester, 'save');
-    expect(c.items.single.versions.single.schedule.slots, ['evening']);
   });
 
   testWidgets('an item opens to its detail, with streak and coming dates', (

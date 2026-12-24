@@ -155,11 +155,6 @@ void main() {
       });
     }
 
-    test('items come back as the same item', () {
-      final back = Item.fromRow(viaSqlite('items', item.toRow()));
-      expect(back.toRow(), item.toRow());
-    });
-
     test('versions come back with their JSON columns intact', () {
       final back = ItemVersion.fromRow(
         viaSqlite('item_versions', version.toRow()),

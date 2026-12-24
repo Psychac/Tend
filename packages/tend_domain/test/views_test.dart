@@ -455,20 +455,10 @@ void main() {
         final row = today([it], '2026-11-16').single;
         expect(row.view.current!.occurrence.periodStart, d('2026-11-10'));
         expect(row.view.overdueCount, 6);
+        expect(row.overdueCount, 6);
+        expect(row.overdueSince, d('2026-11-10'));
       },
     );
-
-    test('TK6 overdue occurrences of one item are one row with a count', () {
-      final it = itemOn(
-        daily(),
-        policy: const Policy(onMiss: OnMiss.overdue),
-        from: '2026-11-10',
-      );
-      final rows = today([it], '2026-11-16');
-      expect(rows.length, 1);
-      expect(rows.single.overdueCount, 6);
-      expect(rows.single.overdueSince, d('2026-11-10'));
-    });
 
     test('S4a overdue rows sort by severity, then oldest first', () {
       Item late(String name, String from) => itemOn(

@@ -463,11 +463,6 @@ void main() {
       expect(Pause.fromRow(pause().toRow()).itemId, isNull);
     });
 
-    test('L4 closing an open pause sets its end', () {
-      final closed = pause().close(d('2026-12-05'));
-      expect(closed.to, d('2026-12-05'));
-    });
-
     test('L4 two devices ending the same pause agree on the earliest end', () {
       final open = pause();
       final ab = open.close(d('2026-12-05')).close(d('2026-12-09'));

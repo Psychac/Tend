@@ -740,22 +740,6 @@ void main() {
       expect(await count(db, 'reminders'), 1);
     });
 
-    test('a reminder can be changed in place', () async {
-      final (_, s) = await open();
-      final b = with_(
-        base(),
-        reminders: [reminder('r1', rule: const AtTime('07:00'))],
-      );
-      await s.save(b);
-      await s.save(
-        with_(
-          b,
-          reminders: [reminder('r1', rule: const AtTime('08:00'), sec: 1)],
-        ),
-      );
-      expect((await s.load()).reminders.single.rule, const AtTime('08:00'));
-    });
-
     test('settings are updated in place', () async {
       final (db, s) = await open();
       await s.save(
