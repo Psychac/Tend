@@ -41,6 +41,19 @@ First-run onboarding must be seamless for anyone from day one, even though v1 ha
 
 Tend succeeds when people stop keeping recurring things in their heads. Every product decision is judged against that.
 
+### Guiding principles
+
+Every feature, screen and change is checked against these six. If a change breaks one, it needs a stated reason in the decisions log.
+
+1. **Simple.** As simple as possible: the fewest screens, fields, choices and concepts that do the job. If it adds a choice, a screen or a field, it must remove more load than it adds (scope test, section 4).
+2. **Configurable.** Anything that can be configured is configurable by the user, with a sensible default. Defaults are never hard-coded rules (domain [X8]; settings are data, tech spec section 1).
+3. **Extensible.** New item kinds, tracks, strategies and features plug in without rewriting what exists. The engagement layer is an extension on top of the core (domain section 3.1); new tables and columns need no hand-written migration (tech spec [TX18], [TX21]).
+4. **Modular.** Clear layers with one-way dependencies; the domain is a pure Dart package with no Flutter, clock or I/O in it (domain section 3.1, tech spec section 2). One topic lives in one place, in code as in docs.
+5. **Fast and smooth.** Instant response, no jank, no waiting on the network. Budgets: cold start under 1.5 s, mark done under 100 ms offline, Today recompute under 50 ms (tech spec section 1), checked in CI.
+6. **Intuitive.** A new person can use it without instructions and without opening Settings in their first week. Smart defaults first, a few options second, the rest behind More options (domain [X10]; measures below).
+
+Simple and configurable pull against each other; [X10] settles it: everything is configurable in the model, but the interface shows only what most people need.
+
 ### Goals
 
 1. **Lower mental load.** The app decides what is due and when; the person only acts.
