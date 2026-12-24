@@ -38,32 +38,15 @@ Future<V01Move> openStore(
           '(data version $current, this app reads $dataVersion).',
     );
   }
-  if (stored == null) await putLocalState(db, dataVersionKey, '$dataVersion');
+  if (stored == null) await writeLocalState(db, dataVersionKey, '$dataVersion');
   if (await readLocalState(db, deviceIdKey) == null) {
-    await putLocalState(db, deviceIdKey, newId());
+    await writeLocalState(db, deviceIdKey, newId());
   }
   current = await migrate(
     current: current,
     migrations: dataMigrations,
     transaction: db.transaction,
-    saveVersion: (tx, v) => putLocalState(tx, dataVersionKey, '$v'),
+    saveVersion: (tx, v) => writeLocalState(tx, dataVersionKey, '$v'),
   );
   return move;
-}
-
-/// Sets the local-state value [key] to [value]: an update when the row is
-/// there, otherwise an insert.
-Future<void> putLocalState(SqlRunner r, String key, String value) async {
-  final rows = await r.getAll('SELECT id FROM local_state WHERE id = ?', [key]);
-  if (rows.isEmpty) {
-    await r.execute(
-      'INSERT INTO local_state (id, key, value) VALUES (?, ?, ?)',
-      [key, key, value],
-    );
-  } else {
-    await r.execute('UPDATE local_state SET value = ? WHERE id = ?', [
-      value,
-      key,
-    ]);
-  }
 }

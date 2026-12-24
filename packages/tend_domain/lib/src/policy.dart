@@ -77,6 +77,40 @@ class Policy with JsonEquality {
   /// Whether paused days count as days late (L2b).
   final PauseLateness pauseLateness;
 
+  /// A copy with the given fields changed. A field can't be set back to null
+  /// this way.
+  Policy copyWith({
+    Behaviour? behaviour,
+    PartialPolicy? partialPolicy,
+    int? graceDays,
+    int? missTolerance,
+    SlotEvaluation? slotEvaluation,
+    LimitResolution? limitResolution,
+    double? minimumWeight,
+    int? strengthHalfLife,
+    int? habitMaxPeriodDays,
+    OnMiss? onMiss,
+    bool? trackStreak,
+    SeverityBasis? severityBasis,
+    List<int>? severityThresholds,
+    PauseLateness? pauseLateness,
+  }) => Policy(
+    behaviour: behaviour ?? this.behaviour,
+    partialPolicy: partialPolicy ?? this.partialPolicy,
+    graceDays: graceDays ?? this.graceDays,
+    missTolerance: missTolerance ?? this.missTolerance,
+    slotEvaluation: slotEvaluation ?? this.slotEvaluation,
+    limitResolution: limitResolution ?? this.limitResolution,
+    minimumWeight: minimumWeight ?? this.minimumWeight,
+    strengthHalfLife: strengthHalfLife ?? this.strengthHalfLife,
+    habitMaxPeriodDays: habitMaxPeriodDays ?? this.habitMaxPeriodDays,
+    onMiss: onMiss ?? this.onMiss,
+    trackStreak: trackStreak ?? this.trackStreak,
+    severityBasis: severityBasis ?? this.severityBasis,
+    severityThresholds: severityThresholds ?? this.severityThresholds,
+    pauseLateness: pauseLateness ?? this.pauseLateness,
+  );
+
   /// The defaults, written once in the constructor; [Policy.fromJson] fills
   /// missing keys from them.
   static const defaults = Policy();

@@ -180,3 +180,31 @@ class OutboxWriter {
     );
   }
 }
+
+/// Rewrites the data of queued entry uploads: [change] gets each one's
+/// data and returns the new data, or null to leave it. With [resend] a
+/// rewritten upload goes back to pending, to be sent again. Queued uploads
+/// are the one place an entry's stored row is rewritten (TX12): a sync
+/// replace (9.4) and the device-id migration use this.
+Future<void> rewriteQueuedEntries(
+  SqlRunner tx,
+  Map<String, Object?>? Function(Map<String, Object?> data) change, {
+  bool resend = false,
+}) async {
+  for (final row in await tx.getAll(
+    "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
+    'AND data IS NOT NULL',
+  )) {
+    final data = jsonDecode(row['data'] as String);
+    if (data is! Map<String, Object?>) continue;
+    final next = change(data);
+    if (next == null) continue;
+    await tx.execute(
+      resend
+          ? 'UPDATE sync_outbox SET data = ?, state = ?, attempts = 0, '
+                'last_error = NULL WHERE seq = ?'
+          : 'UPDATE sync_outbox SET data = ? WHERE seq = ?',
+      [jsonEncode(next), if (resend) OutboxState.pending.name, row['seq']],
+    );
+  }
+}

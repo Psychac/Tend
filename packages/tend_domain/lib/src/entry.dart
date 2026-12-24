@@ -125,6 +125,67 @@ class Entry {
   final int? durationSeconds;
   final num? cost;
 
+  /// A copy with the given fields changed. A field can't be set back to
+  /// null this way. Entries are never edited (E6): this builds the new
+  /// entry of a correction.
+  Entry copyWith({
+    String? id,
+    String? userId,
+    String? deviceId,
+    String? itemId,
+    String? trackId,
+    String? subItemId,
+    String? meterId,
+    EntryOp? op,
+    num? amount,
+    String? slot,
+    LocalDate? forPeriod,
+    EntryLevel? level,
+    EntryVisibility? visibility,
+    LocalDate? occurredOn,
+    DateTime? occurredAt,
+    DateTime? recordedAt,
+    String? tz,
+    EntrySource? source,
+    String? voids,
+    String? supersedes,
+    String? timerSessionId,
+    String? blockId,
+    String? idempotencyKey,
+    String? note,
+    String? performedBy,
+    int? durationSeconds,
+    num? cost,
+  }) => Entry(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    deviceId: deviceId ?? this.deviceId,
+    itemId: itemId ?? this.itemId,
+    trackId: trackId ?? this.trackId,
+    subItemId: subItemId ?? this.subItemId,
+    meterId: meterId ?? this.meterId,
+    op: op ?? this.op,
+    amount: amount ?? this.amount,
+    slot: slot ?? this.slot,
+    forPeriod: forPeriod ?? this.forPeriod,
+    level: level ?? this.level,
+    visibility: visibility ?? this.visibility,
+    occurredOn: occurredOn ?? this.occurredOn,
+    occurredAt: occurredAt ?? this.occurredAt,
+    recordedAt: recordedAt ?? this.recordedAt,
+    tz: tz ?? this.tz,
+    source: source ?? this.source,
+    voids: voids ?? this.voids,
+    supersedes: supersedes ?? this.supersedes,
+    timerSessionId: timerSessionId ?? this.timerSessionId,
+    blockId: blockId ?? this.blockId,
+    idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+    note: note ?? this.note,
+    performedBy: performedBy ?? this.performedBy,
+    durationSeconds: durationSeconds ?? this.durationSeconds,
+    cost: cost ?? this.cost,
+  );
+
   /// The order entries are folded in (E1): `(recordedAt, deviceId, id)`.
   static int compareForFold(Entry a, Entry b) {
     // To the millisecond, as stored (TX14): finer detail would be lost on a

@@ -79,6 +79,42 @@ class SyncResult {
   final bool skipped;
 }
 
+/// The sync engine's numbers, in one place (tech spec 9.3).
+class SyncTuning {
+  const SyncTuning({
+    this.maxPushSize = 500,
+    this.leaseFor = const Duration(seconds: 60),
+    this.maxRounds = 5,
+    this.firstBackoff = const Duration(seconds: 2),
+    this.maxBackoff = const Duration(minutes: 5),
+    this.refusedRetry = const Duration(seconds: 2),
+  });
+
+  /// The most changes one push carries (TX73).
+  final int maxPushSize;
+
+  /// How long a round's lease holds before another isolate may take it
+  /// (TX84).
+  final Duration leaseFor;
+
+  /// Push-and-pull rounds in one call, while more is asked for.
+  final int maxRounds;
+
+  /// The wait after the first failed round offline; it doubles each time,
+  /// up to [maxBackoff] (TX85).
+  final Duration firstBackoff;
+  final Duration maxBackoff;
+
+  /// The wait before trying again after a first refusal (TX85).
+  final Duration refusedRetry;
+
+  /// The wait after [failures] failed rounds in a row (1 or more).
+  Duration backoff(int failures) {
+    final wait = firstBackoff * (1 << (failures - 1));
+    return wait > maxBackoff ? maxBackoff : wait;
+  }
+}
+
 /// The phone's side of sync (tech spec 9.1 to 9.7): it uploads the outbox
 /// with [SyncServer.push] and applies [SyncServer.pull] pages to the local
 /// tables.
@@ -91,8 +127,7 @@ class SyncEngine {
     this.server, {
     required this.owner,
     DateTime Function()? clock,
-    this.maxPushSize = 500,
-    this.leaseFor = const Duration(seconds: 60),
+    this.tuning = const SyncTuning(),
     this.beforeRound,
   }) : _clock = clock ?? DateTime.now;
 
@@ -103,9 +138,8 @@ class SyncEngine {
   final String owner;
   final DateTime Function() _clock;
 
-  /// The most changes one push carries (TX73).
-  final int maxPushSize;
-  final Duration leaseFor;
+  /// The engine's numbers: push size, lease, rounds and backoff.
+  final SyncTuning tuning;
 
   /// Runs once per call to [sync], holding the lease, before anything is
   /// sent: where the app loads and refreshes the session, so only one
@@ -166,7 +200,11 @@ class SyncEngine {
       } on SyncError catch (e) {
         failure = e;
       }
-      for (var round = 0; failure == null && round < 5; round++) {
+      for (
+        var round = 0;
+        failure == null && round < tuning.maxRounds;
+        round++
+      ) {
         _report(await _counted(SyncState.syncing));
         try {
           try {
@@ -192,14 +230,14 @@ class SyncEngine {
       await _releaseLease();
     }
 
-    // Offline: wait 2 s, doubling to at most 5 min (TX85). Refused for the
-    // first time: try once more soon, when a second refusal quarantines it.
+    // Offline: back off, doubling (TX85). Refused for the first time: try
+    // once more soon, when a second refusal quarantines it.
     final offline = failure?.kind == SyncErrorKind.transient;
-    _failures = offline ? math.min(_failures + 1, 9) : 0;
+    _failures = offline ? math.min(_failures + 1, 30) : 0;
     final retryAfter = offline
-        ? Duration(seconds: math.min(300, 1 << _failures))
+        ? tuning.backoff(_failures)
         : failure != null
-        ? const Duration(seconds: 2)
+        ? tuning.refusedRetry
         : null;
     final counts = await _counted(SyncState.upToDate);
     final state = offline
@@ -257,10 +295,13 @@ class SyncEngine {
   Future<void> _writeLease(SqlRunner tx, DateTime now) => writeLocalState(
     tx,
     leaseKey,
-    jsonEncode({'owner': owner, 'until': now.add(leaseFor).toIso8601String()}),
+    jsonEncode({
+      'owner': owner,
+      'until': now.add(tuning.leaseFor).toIso8601String(),
+    }),
   );
 
-  /// Keeps the lease for another [leaseFor] (each page, TX84).
+  /// Keeps the lease for another [tuning.leaseFor] (each page, TX84).
   Future<void> _renewLease(SqlRunner tx) => _writeLease(tx, _clock().toUtc());
 
   Future<void> _releaseLease() => db.transaction((tx) async {
@@ -292,10 +333,10 @@ class SyncEngine {
     while (true) {
       final batch = await _nextTransaction();
       if (batch.isEmpty) return;
-      for (var start = 0; start < batch.length; start += maxPushSize) {
+      for (var start = 0; start < batch.length; start += tuning.maxPushSize) {
         final part = batch.sublist(
           start,
-          math.min(start + maxPushSize, batch.length),
+          math.min(start + tuning.maxPushSize, batch.length),
         );
         try {
           await server.push([for (final c in part) PushChange.of(c)]);
@@ -530,26 +571,13 @@ class SyncEngine {
         old,
       ]);
     }
-    for (final row in await tx.getAll(
-      "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
-      'AND data IS NOT NULL',
-    )) {
-      final data = (jsonDecode(row['data'] as String) as Map)
-          .cast<String, Object?>();
-      var changed = false;
-      for (final column in const ['voids', 'supersedes']) {
-        if (data[column] == old) {
-          data[column] = kept;
-          changed = true;
-        }
-      }
-      if (!changed) continue;
-      await tx.execute(
-        'UPDATE sync_outbox SET data = ?, state = ?, attempts = 0, '
-        'last_error = NULL WHERE seq = ?',
-        [jsonEncode(data), OutboxState.pending.name, row['seq']],
-      );
-    }
+    await rewriteQueuedEntries(tx, resend: true, (data) {
+      final named = [
+        for (final column in const ['voids', 'supersedes'])
+          if (data[column] == old) column,
+      ];
+      return named.isEmpty ? null : {...data, for (final c in named) c: kept};
+    });
   }
 
   /// JSON from the server as SQLite stores it (TX16): numbers and text as

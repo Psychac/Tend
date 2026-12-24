@@ -86,7 +86,7 @@ class TendDataStore {
 
   /// Sets one local-state value, through [on] when inside a transaction.
   Future<void> setLocalState(String key, String value, {SqlRunner? on}) =>
-      putLocalState(on ?? db, key, value);
+      writeLocalState(on ?? db, key, value);
 
   // ---- Reading ------------------------------------------------------------
 

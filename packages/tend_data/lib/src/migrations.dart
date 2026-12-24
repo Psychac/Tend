@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'database.dart';
+import 'outbox.dart';
 
 /// One ordered data migration (TX21): a rename or semantic change that the
 /// declarative schema cannot express. Adding a column or table needs none.
@@ -52,19 +51,11 @@ Future<void> deviceIdsAreUuids(SqlRunner tx) async {
     ]);
   }
 
-  for (final row in await tx.getAll(
-    "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
-    'AND data IS NOT NULL',
-  )) {
-    final data = jsonDecode(row['data'] as String);
-    if (data is! Map<String, Object?>) continue;
+  await rewriteQueuedEntries(tx, (data) {
     final old = data['device_id'];
-    if (old is! String || _uuid.hasMatch(old)) continue;
-    await tx.execute('UPDATE sync_outbox SET data = ? WHERE seq = ?', [
-      jsonEncode({...data, 'device_id': device}),
-      row['seq'],
-    ]);
-  }
+    if (old is! String || _uuid.hasMatch(old)) return null;
+    return {...data, 'device_id': device};
+  });
 }
 
 /// Brings data from [current] to the latest version in [migrations].

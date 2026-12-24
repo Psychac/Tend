@@ -5,7 +5,6 @@ import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
 import 'period.dart';
-import 'policy.dart';
 import 'profile.dart';
 import 'settings.dart';
 
@@ -107,20 +106,8 @@ ItemVersion frozenVersion(Structure structure, ItemVersion version) {
   final p = version.policy;
   if (p.onMiss != null && p.trackStreak != null) return version;
   final info = profileFor(structure, version);
-  return ItemVersion(
-    id: version.id,
-    itemId: version.itemId,
-    effectiveFrom: version.effectiveFrom,
-    tracks: version.tracks,
-    schedule: version.schedule,
-    policy: Policy.fromJson({
-      ...p.toJson(),
-      'onMiss': info.onMiss.name,
-      'trackStreak': info.trackStreak,
-    }),
-    extra: version.extra,
-    createdAt: version.createdAt,
-    createdBy: version.createdBy,
+  return version.copyWith(
+    policy: p.copyWith(onMiss: info.onMiss, trackStreak: info.trackStreak),
   );
 }
 

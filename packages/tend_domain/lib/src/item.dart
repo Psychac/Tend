@@ -177,6 +177,30 @@ class ItemVersion {
   final DateTime createdAt;
   final String createdBy;
 
+  /// A copy with the given fields changed. Versions are never changed once saved
+  /// (V1); this builds a new one, or a draft.
+  ItemVersion copyWith({
+    String? id,
+    String? itemId,
+    LocalDate? effectiveFrom,
+    List<Track>? tracks,
+    Schedule? schedule,
+    Policy? policy,
+    Map<String, Object?>? extra,
+    DateTime? createdAt,
+    String? createdBy,
+  }) => ItemVersion(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+    tracks: tracks ?? this.tracks,
+    schedule: schedule ?? this.schedule,
+    policy: policy ?? this.policy,
+    extra: extra ?? this.extra,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+  );
+
   /// The row for the `item_versions` table. The four JSON columns are text.
   Map<String, Object?> toRow() => {
     'id': id,

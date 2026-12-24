@@ -411,31 +411,16 @@ WriteResult<List<Entry>> correctEntry(
     onDate: old.occurredOn,
     voids: old.id,
   );
-  final replacement = Entry(
+  final replacement = old.copyWith(
     id: ctx.newId(),
     userId: ctx.userId,
     deviceId: ctx.deviceId,
-    itemId: old.itemId,
-    trackId: old.trackId,
-    subItemId: old.subItemId,
-    meterId: old.meterId,
-    op: old.op,
     amount: amount,
-    slot: old.slot,
-    forPeriod: old.forPeriod,
-    level: old.level,
-    visibility: old.visibility,
-    occurredOn: old.occurredOn,
-    occurredAt: old.occurredAt,
     recordedAt: ctx.now,
     tz: ctx.deviceZone,
     source: EntrySource.manual,
     supersedes: old.id,
     idempotencyKey: ctx.newId(),
-    note: old.note,
-    performedBy: old.performedBy,
-    durationSeconds: old.durationSeconds,
-    cost: old.cost,
   );
   final v = _validated(ctx, view, voided, itemEntries);
   if (!v.ok) return WriteResult.refused(v.issues);

@@ -183,9 +183,22 @@ void main() {
       );
     });
 
+    test('TX85 the backoff doubles up to its cap', () {
+      const t = SyncTuning();
+      expect(t.backoff(1), const Duration(seconds: 2));
+      expect(t.backoff(3), const Duration(seconds: 8));
+      expect(t.backoff(9), const Duration(minutes: 5));
+      expect(t.backoff(30), const Duration(minutes: 5));
+    });
+
     test('a big transaction goes in parts of maxPushSize', () async {
       final a = await Phone.signIn(server, 'u1');
-      final engine = SyncEngine(a.db, a.server, owner: 'x', maxPushSize: 2);
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'x',
+        tuning: const SyncTuning(maxPushSize: 2),
+      );
       await a.store.save(
         base(entries: [for (var i = 0; i < 3; i++) entry('e$i', 'i1')]),
       );

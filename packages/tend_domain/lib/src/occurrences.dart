@@ -285,15 +285,10 @@ LocalDate defaultEffectiveFrom(
   // period around [from] began earlier (daily edited to "3 times a week" on
   // a Wednesday), the old schedule runs on to the end of that period, so no
   // day is left without an expectation.
-  final probe = ItemVersion(
+  final probe = current.copyWith(
     id: '${current.id}~next',
-    itemId: current.itemId,
     effectiveFrom: from.addDays(-400),
-    tracks: current.tracks,
     schedule: next!,
-    policy: current.policy,
-    createdAt: current.createdAt,
-    createdBy: current.createdBy,
   );
   for (final o in _generate(probe, from, from, completions, grid)) {
     if (!o.contains(from) || !o.periodStart.isBefore(from)) continue;
