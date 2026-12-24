@@ -1,4 +1,5 @@
 import 'package:sqlite3/sqlite3.dart';
+import 'package:tend_data/src/backup_tables.dart';
 import 'package:tend_data/tend_data.dart';
 import 'package:test/test.dart';
 
@@ -217,6 +218,43 @@ void main() {
         'scheduled_notifications',
         'sync_outbox',
       });
+    });
+
+    test('TX12 the append-only tables are the ones the spec names', () {
+      final appendOnly = tendSchema.tables
+          .where((t) => t.appendOnly)
+          .map((t) => t.name);
+      expect(appendOnly.toSet(), {
+        'item_versions',
+        'entries',
+        'item_events',
+        'occurrence_overrides',
+        'cheers',
+      });
+      for (final t in tendSchema.tables.where((t) => t.appendOnly)) {
+        expect(t.synced, isTrue, reason: t.name);
+      }
+    });
+
+    test('each person column is a declared text column of its table', () {
+      for (final t in tendSchema.tables) {
+        if (t.personColumn case final c?) {
+          expect(t[c].type, ColumnType.text, reason: t.name);
+        }
+      }
+    });
+
+    test('every synced table but item_tags and cheers is in a backup, once, '
+        'with no other table there', () {
+      final backup = [for (final t in backupTables) t.name];
+      expect(backup.toSet().length, backup.length);
+      expect(
+        backup.toSet(),
+        {
+          for (final t in tendSchema.tables)
+            if (t.synced) t.name,
+        }..removeAll({'item_tags', 'cheers'}),
+      );
     });
 
     test('table and column names are unique', () {

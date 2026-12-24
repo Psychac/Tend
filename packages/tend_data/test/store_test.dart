@@ -1308,6 +1308,21 @@ void main() {
       expect(await count(db, 'item_tags'), 0);
     });
 
+    test('purging also removes what was received about the item', () async {
+      final (db, s) = await filled();
+      await db.execute(
+        'INSERT INTO item_members (id, item_id, user_id, role, joined_at) '
+        "VALUES ('i1:u2', 'i1', 'u2', 'member', '2026-11-16T00:00:00.000Z')",
+      );
+      await db.execute(
+        'INSERT INTO item_members (id, item_id, user_id, role, joined_at) '
+        "VALUES ('i2:u2', 'i2', 'u2', 'member', '2026-11-16T00:00:00.000Z')",
+      );
+      final r = await s.purgeItem('i1', userId: 'u1');
+      expect(r.removed['item_members'], 1);
+      expect(await count(db, 'item_members'), 1);
+    });
+
     test('a pause for all items survives a purge', () async {
       final (_, s) = await filled();
       await s.purgeItem('i1', userId: 'u1');

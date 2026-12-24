@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'database.dart';
+import 'item_rows.dart';
 import 'local_state.dart';
 import 'outbox.dart';
 import 'schema.dart';
@@ -572,29 +573,7 @@ class SyncEngine {
     String itemId, {
     required bool purged,
   }) async {
-    final removed = <String, int>{};
-    Future<void> wipe(String table, String column) async {
-      final rows = await tx.getAll(
-        'SELECT COUNT(*) AS n FROM $table WHERE $column = ?',
-        [itemId],
-      );
-      final n = rows.single['n'] as int;
-      if (n == 0) return;
-      removed[table] = n;
-      await tx.execute('DELETE FROM $table WHERE $column = ?', [itemId]);
-    }
-
-    for (final t in tendSchema.tables) {
-      // Local caches and scheduled reminders of the item go too, as in
-      // TendDataStore.purgeItem; the outbox is done below.
-      if (t.name == 'sync_outbox') continue;
-      if (t.columns.any((c) => c.name == 'item_id')) {
-        await wipe(t.name, 'item_id');
-      }
-    }
-    await wipe('items', 'id');
-    await wipe('partner_items', 'id');
-    await tx.execute('DELETE FROM sync_outbox WHERE item_id = ?', [itemId]);
+    final removed = await deleteItemRows(tx, itemId);
     if (purged && removed.containsKey('items')) {
       await appendPurgeRecord(
         tx,

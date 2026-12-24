@@ -1,6 +1,7 @@
 import 'package:tend_domain/tend_domain.dart' show formatInstant;
 
 import 'outbox.dart';
+import 'schema.dart';
 import 'sync_server.dart';
 
 /// The Tend server in memory, with the same contract as the real `push` and
@@ -118,21 +119,14 @@ class FakeSyncServer {
 
   // ---- Push (9.3) ----------------------------------------------------------
 
-  static const appendOnly = {
-    'item_versions',
-    'item_events',
-    'entries',
-    'occurrence_overrides',
-    'cheers',
+  /// The synced tables, by write rule, as the schema declares them.
+  static final appendOnly = {
+    for (final t in tendSchema.tables)
+      if (t.synced && t.appendOnly) t.name,
   };
-  static const lastWriteWins = {
-    'items',
-    'pauses',
-    'settings',
-    'categories',
-    'tags',
-    'item_tags',
-    'reminders',
+  static final lastWriteWins = {
+    for (final t in tendSchema.tables)
+      if (t.synced && !t.appendOnly) t.name,
   };
 
   Never _refuse(String code, String message, int index) =>

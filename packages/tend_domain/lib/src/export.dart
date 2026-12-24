@@ -71,7 +71,6 @@ class TendBackup {
     settings: settings.toList(),
   );
 
-  /// The items with their versions and events put back.
   /// This data with every version's behaviour written in (U6): versions
   /// saved before it was stored get what it resolves to now, once. Returns
   /// this same object when nothing needed filling.
@@ -95,20 +94,35 @@ class TendBackup {
         }(),
     ];
     if (!changed) return this;
-    return TendBackup(
-      categories: categories,
-      tags: tags,
-      items: items,
-      versions: next,
-      events: events,
-      entries: entries,
-      pauses: pauses,
-      overrides: overrides,
-      reminders: reminders,
-      settings: settings,
-    );
+    return copyWith(versions: next);
   }
 
+  /// This data with the named tables replaced and every other table kept.
+  TendBackup copyWith({
+    List<Category>? categories,
+    List<Tag>? tags,
+    List<Item>? items,
+    List<ItemVersion>? versions,
+    List<ItemEvent>? events,
+    List<Entry>? entries,
+    List<Pause>? pauses,
+    List<OccurrenceOverride>? overrides,
+    List<Reminder>? reminders,
+    List<SettingRow>? settings,
+  }) => TendBackup(
+    categories: categories ?? this.categories,
+    tags: tags ?? this.tags,
+    items: items ?? this.items,
+    versions: versions ?? this.versions,
+    events: events ?? this.events,
+    entries: entries ?? this.entries,
+    pauses: pauses ?? this.pauses,
+    overrides: overrides ?? this.overrides,
+    reminders: reminders ?? this.reminders,
+    settings: settings ?? this.settings,
+  );
+
+  /// The items with their versions and events put back.
   List<Item> get assembledItems => [
     for (final i in items)
       i.copyWith(

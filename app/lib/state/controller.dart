@@ -279,17 +279,12 @@ class TendController extends ChangeNotifier {
         events.isEmpty &&
         reminders.isEmpty;
     return _commit(
-      TendBackup(
-        categories: _data.categories,
-        tags: _data.tags,
+      _data.copyWith(
         items: [..._data.items, ...items],
         versions: [..._data.versions, ...versions],
         events: [..._data.events, ...events],
         entries: [..._data.entries, ...added],
-        pauses: _data.pauses,
-        overrides: _data.overrides,
         reminders: [..._data.reminders, ...reminders],
-        settings: _data.settings,
       ),
       onlyEntries: onlyEntries ? added : null,
     );
@@ -655,15 +650,9 @@ class TendController extends ChangeNotifier {
         : const <Reminder>[];
 
     await _commit(
-      TendBackup(
-        categories: _data.categories,
-        tags: _data.tags,
+      _data.copyWith(
         items: [for (final i in _data.items) i.id == item.id ? renamed : i],
         versions: [..._data.versions, ?version],
-        events: _data.events,
-        entries: _data.entries,
-        pauses: _data.pauses,
-        overrides: _data.overrides,
         reminders: !remake
             ? _data.reminders
             : [
@@ -671,7 +660,6 @@ class TendController extends ChangeNotifier {
                   if (!(r.itemId == item.id && isChosenReminder(r.rule))) r,
                 ...newReminders,
               ],
-        settings: _data.settings,
       ),
     );
     return true;
@@ -878,16 +866,7 @@ class TendController extends ChangeNotifier {
     }
     final rows = SettingRow.of(userId, next, now);
     return _commit(
-      TendBackup(
-        categories: _data.categories,
-        tags: _data.tags,
-        items: _data.items,
-        versions: _data.versions,
-        events: _data.events,
-        entries: _data.entries,
-        pauses: _data.pauses,
-        overrides: _data.overrides,
-        reminders: _data.reminders,
+      _data.copyWith(
         settings: [
           for (final r in _data.settings)
             if (r.userId != userId) r,
@@ -941,20 +920,11 @@ class TendController extends ChangeNotifier {
   /// Pauses an item from today, through [until] if given and open-ended
   /// otherwise (L2).
   Future<void> pause(Item item, {LocalDate? until}) => _commit(
-    TendBackup(
-      categories: _data.categories,
-      tags: _data.tags,
-      items: _data.items,
-      versions: _data.versions,
-      events: _data.events,
-      entries: _data.entries,
+    _data.copyWith(
       pauses: [
         ..._data.pauses,
         pauseItem(_ctx, item: item, until: until),
       ],
-      overrides: _data.overrides,
-      reminders: _data.reminders,
-      settings: _data.settings,
     ),
   );
 
@@ -962,22 +932,13 @@ class TendController extends ChangeNotifier {
   /// is paused through yesterday. One that started today then covers no day
   /// (L4: an end only moves earlier).
   Future<void> resume(Item item) => _commit(
-    TendBackup(
-      categories: _data.categories,
-      tags: _data.tags,
-      items: _data.items,
-      versions: _data.versions,
-      events: _data.events,
-      entries: _data.entries,
+    _data.copyWith(
       pauses: [
         for (final p in _data.pauses)
           p.itemId == item.id && p.covers(today)
               ? resumePause(p, today.addDays(-1))
               : p,
       ],
-      overrides: _data.overrides,
-      reminders: _data.reminders,
-      settings: _data.settings,
     ),
   );
 }

@@ -87,18 +87,30 @@ enum TableKind {
   received,
 }
 
+/// A table, with the rules every layer reads from it: the store's writes,
+/// the account move, the sync engine and the fake server. Declare a rule
+/// here once rather than in a list of table names somewhere else.
 class Table {
   /// A table of the person's own rows, synced once sync is on.
-  const Table(this.name, this.columns, {this.indexes = const []})
-    : kind = TableKind.synced;
+  const Table(
+    this.name,
+    this.columns, {
+    this.indexes = const [],
+    this.appendOnly = false,
+    this.personColumn,
+  }) : kind = TableKind.synced;
 
   /// A table that never leaves the phone: caches and device state (TX13).
   const Table.localOnly(this.name, this.columns, {this.indexes = const []})
-    : kind = TableKind.localOnly;
+    : kind = TableKind.localOnly,
+      appendOnly = false,
+      personColumn = null;
 
   /// A table written only by the pull (tech spec 9.2).
   const Table.received(this.name, this.columns, {this.indexes = const []})
-    : kind = TableKind.received;
+    : kind = TableKind.received,
+      appendOnly = false,
+      personColumn = null;
 
   final String name;
 
@@ -108,7 +120,17 @@ class Table {
   final List<Index> indexes;
   final TableKind kind;
 
+  /// Rows are only ever inserted: never changed or removed by normal
+  /// operation (TX12). Otherwise rows are last-write-wins per column (9.8).
+  /// Synced tables only.
+  final bool appendOnly;
+
+  /// The column naming the person who owns a row, which signing in rewrites
+  /// to the account's id (9.9, TX49). Null for tables with no owner column.
+  final String? personColumn;
+
   bool get localOnly => kind == TableKind.localOnly;
+  bool get synced => kind == TableKind.synced;
 
   /// The column called [column].
   Column operator [](String column) => columns.firstWhere(

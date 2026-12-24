@@ -39,6 +39,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('created_by', ['created_by']),
     ],
+    personColumn: 'created_by',
   ),
 
   // Immutable. schedule, tracks, policy and extra are JSON validated by the
@@ -58,6 +59,8 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item_effective', ['item_id', 'effective_from']),
     ],
+    appendOnly: true,
+    personColumn: 'created_by',
   ),
 
   // Append-only: everything the person did.
@@ -99,6 +102,8 @@ const Schema tendSchema = Schema([
       Index.unique('idempotency', ['idempotency_key']),
       Index.ascending('voids', ['voids']),
     ],
+    appendOnly: true,
+    personColumn: 'user_id',
   ),
 
   // Append-only: archive, restore, goal status changes (L1, L5).
@@ -114,6 +119,8 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item_recorded', ['item_id', 'recorded_at']),
     ],
+    appendOnly: true,
+    personColumn: 'user_id',
   ),
 
   // to_date only moves earlier (L4). A null item_id means all items.
@@ -129,6 +136,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item', ['item_id']),
     ],
+    personColumn: 'created_by',
   ),
 
   // Append-only: move one occurrence (6.5).
@@ -145,6 +153,8 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item', ['item_id']),
     ],
+    appendOnly: true,
+    personColumn: 'created_by',
   ),
 
   // LWW per (user_id, key). The row id is "<user_id>:<key>" because every
@@ -154,16 +164,19 @@ const Schema tendSchema = Schema([
     Column.text('key'),
     Column.text('value'),
     Column.text('updated_at'),
-  ]),
+  ], personColumn: 'user_id'),
 
   Table('categories', [
     Column.text('name'),
     Column.text('color', nullable: true),
     Column.integer('sort_order'),
     Column.text('created_by'),
-  ]),
+  ], personColumn: 'created_by'),
 
-  Table('tags', [Column.text('name'), Column.text('created_by')]),
+  Table('tags', [
+    Column.text('name'),
+    Column.text('created_by'),
+  ], personColumn: 'created_by'),
 
   Table(
     'item_tags',
@@ -206,6 +219,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('pairing', ['pairing_id']),
     ],
+    appendOnly: true,
   ),
 
   Table.localOnly(

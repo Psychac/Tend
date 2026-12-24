@@ -1,9 +1,9 @@
-import 'dart:convert';
-
 import 'package:tend_domain/tend_domain.dart';
 
+import 'backup_tables.dart';
 import 'database.dart';
 import 'ddl.dart';
+import 'item_rows.dart';
 import 'local_state.dart';
 import 'migrations.dart';
 import 'outbox.dart';
@@ -256,95 +256,24 @@ class TendDataStore {
         await _apply(tx, current, target, await _outbox(tx));
       });
 
-  /// [current] with the change from [base] to [next] applied (TX82).
+  /// [current] with the change from [base] to [next] applied (TX82), table
+  /// by table.
   TendBackup _rebase(TendBackup current, TendBackup base, TendBackup next) {
-    List<T> merge<T>(
-      List<T> Function(TendBackup) rows, {
-      required String Function(T) idOf,
-      required Map<String, Object?> Function(T) rowOf,
-      required T Function(Map<String, Object?>) fromRow,
-    }) => _mergeRows(
-      rows(current),
-      rows(base),
-      rows(next),
-      idOf: idOf,
-      rowOf: rowOf,
-      fromRow: fromRow,
-    );
-
-    // An item's tag ids ride along as one more column, so a changed tag set
-    // is merged like any other changed value.
-    Map<String, Object?> itemRow(Item i) => {
-      ...i.toRow(),
-      '_tags': jsonEncode(i.tags),
-    };
-    Item itemFromRow(Map<String, Object?> row) => Item.fromRow(
-      row,
-      tags: [for (final t in jsonDecode(row['_tags'] as String) as List) '$t'],
-    );
-
-    return TendBackup(
-      categories: merge(
-        (d) => d.categories,
-        idOf: (c) => c.id,
-        rowOf: (c) => c.toRow(),
-        fromRow: Category.fromRow,
-      ),
-      tags: merge(
-        (d) => d.tags,
-        idOf: (t) => t.id,
-        rowOf: (t) => t.toRow(),
-        fromRow: Tag.fromRow,
-      ),
-      items: merge(
-        (d) => d.items,
-        idOf: (i) => i.id,
-        rowOf: itemRow,
-        fromRow: itemFromRow,
-      ),
-      versions: merge(
-        (d) => d.versions,
-        idOf: (v) => v.id,
-        rowOf: (v) => v.toRow(),
-        fromRow: ItemVersion.fromRow,
-      ),
-      events: merge(
-        (d) => d.events,
-        idOf: (e) => e.id,
-        rowOf: (e) => e.toRow(),
-        fromRow: ItemEvent.fromRow,
-      ),
-      entries: merge(
-        (d) => d.entries,
-        idOf: (e) => e.id,
-        rowOf: (e) => e.toRow(),
-        fromRow: Entry.fromRow,
-      ),
-      pauses: merge(
-        (d) => d.pauses,
-        idOf: (p) => p.id,
-        rowOf: (p) => p.toRow(),
-        fromRow: Pause.fromRow,
-      ),
-      overrides: merge(
-        (d) => d.overrides,
-        idOf: (o) => o.id,
-        rowOf: (o) => o.toRow(),
-        fromRow: OccurrenceOverride.fromRow,
-      ),
-      reminders: merge(
-        (d) => d.reminders,
-        idOf: (r) => r.id,
-        rowOf: (r) => r.toRow(),
-        fromRow: Reminder.fromRow,
-      ),
-      settings: merge(
-        (d) => d.settings,
-        idOf: (s) => s.id,
-        rowOf: (s) => s.toRow(),
-        fromRow: SettingRow.fromRow,
-      ),
-    );
+    var out = current;
+    for (final t in backupTables) {
+      out = t.put(
+        out,
+        _mergeRows<Object?>(
+          t.of(current),
+          t.of(base),
+          t.of(next),
+          idOf: t.idOf,
+          rowOf: t.mergeRow,
+          fromRow: t.fromMergeRow,
+        ),
+      );
+    }
+    return out;
   }
 
   /// One table of [_rebase]. Starts from [current] (in its order, then new
@@ -784,93 +713,35 @@ class TendDataStore {
     TendBackup next,
     OutboxWriter? out,
   ) async {
-    // Parents first, so every row has what it points at.
-    await _lww(
-      tx,
-      table: 'categories',
-      existing: cur.categories,
-      next: next.categories,
-      idOf: (c) => c.id,
-      rowOf: (c) => c.toRow(),
-      out: out,
-    );
-    await _lww(
-      tx,
-      table: 'tags',
-      existing: cur.tags,
-      next: next.tags,
-      idOf: (t) => t.id,
-      rowOf: (t) => t.toRow(),
-      out: out,
-    );
-    await _lww(
-      tx,
-      table: 'items',
-      existing: cur.items,
-      next: next.items,
-      idOf: (i) => i.id,
-      rowOf: (i) => i.toRow(),
-      deleteMissing: false,
-      out: out,
-    );
-    await _applyItemTags(tx, cur, next, out);
-
-    await _appendOnly(
-      tx,
-      table: 'item_versions',
-      existing: cur.versions,
-      next: next.versions,
-      idOf: (v) => v.id,
-      rowOf: (v) => v.toRow(),
-      out: out,
-    );
-    await _appendOnly(
-      tx,
-      table: 'item_events',
-      existing: cur.events,
-      next: next.events,
-      idOf: (e) => e.id,
-      rowOf: (e) => e.toRow(),
-      out: out,
-    );
-    await _appendOnly(
-      tx,
-      table: 'entries',
-      existing: cur.entries,
-      next: next.entries,
-      idOf: (e) => e.id,
-      rowOf: (e) => e.toRow(),
-      out: out,
-    );
-    await _appendOnly(
-      tx,
-      table: 'occurrence_overrides',
-      existing: cur.overrides,
-      next: next.overrides,
-      idOf: (o) => o.id,
-      rowOf: (o) => o.toRow(),
-      out: out,
-    );
-    await _applyPauses(tx, cur, next, out);
-
-    await _lww(
-      tx,
-      table: 'reminders',
-      existing: cur.reminders,
-      next: next.reminders,
-      idOf: (r) => r.id,
-      rowOf: (r) => r.toRow(),
-      out: out,
-    );
-    await _lww(
-      tx,
-      table: 'settings',
-      existing: cur.settings,
-      next: next.settings,
-      idOf: (s) => s.id,
-      rowOf: (s) => s.toRow(),
-      out: out,
-    );
+    // Parents first, so every row has what it points at. Each table's rule
+    // comes from the schema; pauses have their own (L4).
+    for (final t in backupTables) {
+      if (t.name == 'pauses') {
+        await _applyPauses(tx, cur, next, out);
+      } else if (t.table.appendOnly) {
+        await _appendOnly<Object?>(
+          tx,
+          table: t.name,
+          existing: t.of(cur),
+          next: t.of(next),
+          idOf: t.idOf,
+          rowOf: t.toRow,
+          out: out,
+        );
+      } else {
+        await _lww<Object?>(
+          tx,
+          table: t.name,
+          existing: t.of(cur),
+          next: t.of(next),
+          idOf: t.idOf,
+          rowOf: t.toRow,
+          deleteMissing: t.removable,
+          out: out,
+        );
+      }
+      if (t.name == 'items') await _applyItemTags(tx, cur, next, out);
+    }
   }
 
   /// Pauses are inserted, and an end may be set or moved earlier (L4).
@@ -937,19 +808,6 @@ class TendDataStore {
 
   // ---- Accounts (9.9, TX49, TX86) ---------------------------------------
 
-  /// The person's own tables and the column naming the person in each.
-  static const _personColumns = {
-    'categories': 'created_by',
-    'tags': 'created_by',
-    'items': 'created_by',
-    'item_versions': 'created_by',
-    'item_events': 'user_id',
-    'occurrence_overrides': 'created_by',
-    'pauses': 'created_by',
-    'settings': 'user_id',
-    'entries': 'user_id',
-  };
-
   /// Makes this phone's data [accountId]'s, on signing in (9.9, TX49), in
   /// one transaction:
   ///
@@ -976,8 +834,10 @@ class TendDataStore {
       );
     }
 
-    for (final MapEntry(key: table, value: column) in _personColumns.entries) {
-      await tx.execute('UPDATE $table SET $column = ?', [accountId]);
+    for (final t in tendSchema.tables) {
+      if (t.personColumn case final column?) {
+        await tx.execute('UPDATE ${t.name} SET $column = ?', [accountId]);
+      }
     }
     await _moveSettingIds(tx, accountId);
     // Safe to drop (TX13), and computed for the old id.
@@ -986,30 +846,23 @@ class TendDataStore {
     await writeLocalState(tx, accountIdKey, accountId);
     final out = (await _outbox(tx))!;
     final all = await _load(tx);
-    Future<void> putAll<T>(
-      String table,
-      Iterable<T> rows,
-      Map<String, Object?> Function(T) rowOf,
-    ) async {
+    for (final t in backupTables) {
+      final rows = t.name == 'entries' ? _namedFirst(all.entries) : t.of(all);
       for (final r in rows) {
-        await out.put(table, rowOf(r));
+        await out.put(t.name, t.toRow(r));
+      }
+      if (t.name == 'items') {
+        for (final i in all.items) {
+          for (final tag in i.tags) {
+            await out.put('item_tags', {
+              'id': '${i.id}:$tag',
+              'item_id': i.id,
+              'tag_id': tag,
+            });
+          }
+        }
       }
     }
-
-    await putAll('categories', all.categories, (c) => c.toRow());
-    await putAll('tags', all.tags, (t) => t.toRow());
-    await putAll('items', all.items, (i) => i.toRow());
-    await putAll('item_tags', [
-      for (final i in all.items)
-        for (final t in i.tags) (i.id, t),
-    ], (it) => {'id': '${it.$1}:${it.$2}', 'item_id': it.$1, 'tag_id': it.$2});
-    await putAll('item_versions', all.versions, (v) => v.toRow());
-    await putAll('item_events', all.events, (e) => e.toRow());
-    await putAll('occurrence_overrides', all.overrides, (o) => o.toRow());
-    await putAll('pauses', all.pauses, (p) => p.toRow());
-    await putAll('reminders', all.reminders, (r) => r.toRow());
-    await putAll('settings', all.settings, (s) => s.toRow());
-    await putAll('entries', _namedFirst(all.entries), (e) => e.toRow());
     return AccountMove.moved;
   });
 
@@ -1079,39 +932,14 @@ class TendDataStore {
       _violate('L3', 'Only the person who made a shared item can purge it.');
     }
 
-    final removed = <String, int>{};
-    Future<void> wipe(String table, String where) async {
-      final rows = await tx.getAll('SELECT id FROM $table WHERE $where = ?', [
-        itemId,
-      ]);
-      removed[table] = rows.length;
-      if (rows.isNotEmpty) {
-        await tx.execute('DELETE FROM $table WHERE $where = ?', [itemId]);
-      }
-    }
+    // Every row of the item, received and cached ones too, and its unsent
+    // changes, which would only be refused now.
+    final removed = await deleteItemRows(tx, itemId);
 
-    for (final table in const [
-      'entries',
-      'item_versions',
-      'item_events',
-      'occurrence_overrides',
-      'pauses',
-      'reminders',
-      'item_tags',
-      'period_cache',
-      'scheduled_notifications',
-    ]) {
-      await wipe(table, 'item_id');
-    }
-    await tx.execute('DELETE FROM items WHERE id = ?', [itemId]);
-    removed['items'] = 1;
-
-    // Sync (TX81): the item's unsent changes would only be refused now, so
-    // they go, and the server is asked to purge it too. An item the server
+    // Sync (TX81): the server is asked to purge it too. An item the server
     // never had is already purged there (9.3).
     final out = await _outbox(tx);
     if (out != null) {
-      await tx.execute('DELETE FROM sync_outbox WHERE item_id = ?', [itemId]);
       await out.call(
         'purge_item',
         {'p_item_id': itemId},
