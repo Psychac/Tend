@@ -77,53 +77,67 @@ class Policy with JsonEquality {
   /// Whether paused days count as days late (L2b).
   final PauseLateness pauseLateness;
 
-  factory Policy.fromJson(Map<String, Object?> json) => Policy(
-    behaviour: enumByName(
-      Behaviour.values,
-      json['behaviour'] ?? 'build',
-      'behaviour',
-    ),
-    partialPolicy: enumByName(
-      PartialPolicy.values,
-      json['partialPolicy'] ?? 'neutral',
-      'partial policy',
-    ),
-    graceDays: json['graceDays'] as int?,
-    missTolerance: json['missTolerance'] as int? ?? 1,
-    slotEvaluation: enumByName(
-      SlotEvaluation.values,
-      json['slotEvaluation'] ?? 'total',
-      'slot evaluation',
-    ),
-    limitResolution: enumByName(
-      LimitResolution.values,
-      json['limitResolution'] ?? 'confirm',
-      'limit resolution',
-    ),
-    minimumWeight: (json['minimumWeight'] as num?)?.toDouble() ?? 0.5,
-    strengthHalfLife: json['strengthHalfLife'] as int?,
-    habitMaxPeriodDays: json['habitMaxPeriodDays'] as int? ?? 7,
-    onMiss: json['onMiss'] == null
-        ? null
-        : enumByName(OnMiss.values, json['onMiss'], 'on miss'),
-    trackStreak: json['trackStreak'] as bool?,
-    severityBasis: enumByName(
-      SeverityBasis.values,
-      json['severityBasis'] ?? 'daysLate',
-      'severity basis',
-    ),
-    severityThresholds: [
-      for (final t
-          in (json['severityThresholds'] as List<Object?>? ??
-              const [1, 3, 7, 14]))
-        t as int,
-    ],
-    pauseLateness: enumByName(
-      PauseLateness.values,
-      json['pauseLateness'] ?? 'waits',
-      'pause lateness',
-    ),
-  );
+  /// The defaults, written once in the constructor; [Policy.fromJson] fills
+  /// missing keys from them.
+  static const defaults = Policy();
+
+  factory Policy.fromJson(Map<String, Object?> json) {
+    const d = defaults;
+    T pick<T extends Enum>(
+      List<T> values,
+      String key,
+      T fallback,
+      String what,
+    ) => json[key] == null ? fallback : enumByName(values, json[key], what);
+    return Policy(
+      behaviour: pick(Behaviour.values, 'behaviour', d.behaviour, 'behaviour'),
+      partialPolicy: pick(
+        PartialPolicy.values,
+        'partialPolicy',
+        d.partialPolicy,
+        'partial policy',
+      ),
+      graceDays: json['graceDays'] as int?,
+      missTolerance: json['missTolerance'] as int? ?? d.missTolerance,
+      slotEvaluation: pick(
+        SlotEvaluation.values,
+        'slotEvaluation',
+        d.slotEvaluation,
+        'slot evaluation',
+      ),
+      limitResolution: pick(
+        LimitResolution.values,
+        'limitResolution',
+        d.limitResolution,
+        'limit resolution',
+      ),
+      minimumWeight:
+          (json['minimumWeight'] as num?)?.toDouble() ?? d.minimumWeight,
+      strengthHalfLife: json['strengthHalfLife'] as int?,
+      habitMaxPeriodDays:
+          json['habitMaxPeriodDays'] as int? ?? d.habitMaxPeriodDays,
+      onMiss: json['onMiss'] == null
+          ? null
+          : enumByName(OnMiss.values, json['onMiss'], 'on miss'),
+      trackStreak: json['trackStreak'] as bool?,
+      severityBasis: pick(
+        SeverityBasis.values,
+        'severityBasis',
+        d.severityBasis,
+        'severity basis',
+      ),
+      severityThresholds: switch (json['severityThresholds']) {
+        null => d.severityThresholds,
+        final list => [for (final t in list as List<Object?>) t as int],
+      },
+      pauseLateness: pick(
+        PauseLateness.values,
+        'pauseLateness',
+        d.pauseLateness,
+        'pause lateness',
+      ),
+    );
+  }
 
   @override
   Map<String, Object?> toJson() => {
