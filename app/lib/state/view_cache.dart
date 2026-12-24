@@ -57,7 +57,9 @@ class ViewCache {
   static final _itemKeys = Expando<String>('item fingerprint');
 }
 
-/// What every view depends on: the same lists (by identity) and day.
+/// What every view depends on: the day and these lists. Lists are the same
+/// when identical, or, after a reload made new ones, when their rows are
+/// (QS28), so reading storage again keeps views that did not change.
 class _Context {
   _Context(this.today, this.settingRows, this.pauses, this.overrides);
   final LocalDate today;
@@ -69,9 +71,19 @@ class _Context {
   bool operator ==(Object other) =>
       other is _Context &&
       other.today == today &&
-      identical(other.settingRows, settingRows) &&
-      identical(other.pauses, pauses) &&
-      identical(other.overrides, overrides);
+      _same(other.settingRows, settingRows, (r) => r.toRow()) &&
+      _same(other.pauses, pauses, (p) => p.toRow()) &&
+      _same(other.overrides, overrides, (o) => o.toRow());
+
+  static bool _same<T>(
+    List<T> a,
+    List<T> b,
+    Map<String, Object?> Function(T) row,
+  ) =>
+      identical(a, b) ||
+      (a.length == b.length &&
+          jsonEncode([for (final r in a) row(r)]) ==
+              jsonEncode([for (final r in b) row(r)]));
 
   @override
   int get hashCode => today.hashCode;

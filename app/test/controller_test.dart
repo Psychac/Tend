@@ -329,6 +329,63 @@ void main() {
   });
 
   group('storage and export', () {
+    test(
+      'QS28 resuming after a failed save keeps the change and saves it',
+      () async {
+        final store = _Flaky();
+        final c = await make(store: store);
+        await c.addFromPreset(preset('walk'));
+        expect(c.saveFailed, isTrue);
+
+        await c.resumed(); // the disk is still full
+        expect(c.items.single.name, 'Walk'); // not thrown away
+        expect(c.saveFailed, isTrue); // and the notice is still true
+
+        store.fail = false;
+        await c.resumed(); // tried again first, then nothing else to read
+        expect(c.saveFailed, isFalse);
+        expect((await store.load()).items.single.name, 'Walk');
+      },
+    );
+
+    test(
+      'QS28 Try again after a resume still has the change to send',
+      () async {
+        final store = _Flaky();
+        final c = await make(store: store);
+        await c.addFromPreset(preset('walk'));
+        await c.resumed();
+        store.fail = false;
+        await c.retrySave();
+        expect((await store.load()).items.single.name, 'Walk');
+      },
+    );
+
+    test(
+      'QS28 resuming reads storage again but keeps unchanged views',
+      () async {
+        final store = _Loads();
+        final c = await make(store: store);
+        final item = await c.addFromPreset(preset('walk'));
+        final before = c.viewFor(item);
+        await c.resumed();
+        expect(store.loads, 2); // read again, for a background write
+        expect(identical(c.viewFor(c.itemById(item.id)!), before), isTrue);
+      },
+    );
+
+    test(
+      'QS28 a reload that drops an unsaved change clears its notice',
+      () async {
+        final store = _Flaky();
+        final c = await make(store: store);
+        await c.addFromPreset(preset('walk'));
+        expect(c.saveFailed, isTrue);
+        await c.load();
+        expect(c.saveFailed, isFalse);
+      },
+    );
+
     test('what one session saves the next loads', () async {
       final store = MemoryStore();
       final c = await make(store: store);
@@ -623,6 +680,18 @@ void main() {
       expect(c.previewDates(const Schedule(Weekdays({}))), isEmpty);
     });
   });
+}
+
+/// Counts reads, and like a real store hands back new objects each time.
+class _Loads extends MemoryStore {
+  int loads = 0;
+
+  @override
+  Future<TendBackup> load() async {
+    loads++;
+    final json = jsonEncode(exportData(await super.load(), exportedAt: t0));
+    return importData(jsonDecode(json)).toAdd;
+  }
 }
 
 class _Counting extends MemoryStore {

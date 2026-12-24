@@ -172,6 +172,18 @@ class TendController extends ChangeNotifier implements ReadSource {
     _day.reschedule(); // the day start hour may have changed
   }
 
+  /// Coming back to the app (QS28). Storage is read again for what a
+  /// background isolate wrote meanwhile (a reminder's Done, TX44); views of
+  /// items that did not change are kept. A failed save is tried again
+  /// first: if it fails still, nothing is read, so the change stays on
+  /// screen with its notice and Try again still has it to send.
+  Future<void> resumed() async {
+    if (!loaded) return;
+    if (saveFailed) await retrySave();
+    if (saveFailed) return;
+    await load();
+  }
+
   Future<void> retrySave() async {
     if (canWrite) await _writes.write(_data, from: _data);
   }

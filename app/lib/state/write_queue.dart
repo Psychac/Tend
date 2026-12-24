@@ -35,8 +35,15 @@ class WriteQueue {
   }
 
   /// Forgets what a failed save left unsaved: what was on screen was just
-  /// replaced by what is stored.
-  void dropUnsaved() => _unsavedFrom = null;
+  /// replaced by what is stored, so there is no failure left to show
+  /// (QS28).
+  void dropUnsaved() {
+    _unsavedFrom = null;
+    if (_failed) {
+      _failed = false;
+      onFailedChanged();
+    }
+  }
 
   /// Writes the change from [from] to [data] (tech spec TX82): the store
   /// applies just that change, so rows it gained meanwhile (a reminder's

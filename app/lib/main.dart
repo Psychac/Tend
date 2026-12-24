@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -223,7 +225,7 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     // A Done pressed on a reminder while the app was closed was written by a
     // background isolate; read it back so the screens show it (TX44).
-    widget.controller.load();
+    unawaited(widget.controller.resumed());
     widget.controller.refresh();
     final read = widget.readZone;
     if (read != null) {
