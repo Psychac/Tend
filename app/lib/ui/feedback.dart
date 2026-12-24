@@ -3,7 +3,6 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../social/app_social.dart';
 import '../state/controller.dart';
-import '../state/counting.dart';
 import 'kit/kit.dart';
 import 'kit/primitives.dart';
 import 'kit/tokens.dart';
@@ -326,3 +325,11 @@ class _PauseSheetState extends State<_PauseSheet> {
     );
   }
 }
+
+/// Why a past day could not be logged, in words fit to show (UX spec 3.6).
+String notLoggableText(NotLoggable reason) => switch (reason) {
+  NotLoggable.future => 'That day hasn’t come yet.',
+  NotLoggable.beforeStart => 'That day is before this started.',
+  NotLoggable.notDue => 'It wasn’t due that day.',
+  NotLoggable.other => 'Couldn’t log that day.',
+};

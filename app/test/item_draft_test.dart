@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tend/state/counting.dart';
 import 'package:tend/state/item_draft.dart';
-import 'package:tend/state/when.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// The add screen's rules (UX spec 3.5), without the screen.

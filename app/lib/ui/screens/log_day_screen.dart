@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../../state/counting.dart';
 import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -76,7 +75,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
     if (entry == null) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(c.whyNotLoggedOn(view, date))));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(notLoggableText(c.whyNotLoggable(view, date))),
+          ),
+        );
       return;
     }
     showUndo(

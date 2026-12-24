@@ -290,9 +290,9 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// back (DV1a); null if it is not done today.
   Entry? doneToday(Item item) => _reads.doneToday(item);
 
-  /// Why [markDoneOn] wrote nothing for [date], in words fit to show.
-  String whyNotLoggedOn(ItemView view, LocalDate date) =>
-      _reads.whyNotLoggedOn(view, date);
+  /// Why [markDoneOn] wrote nothing for [date]; the screen words it.
+  NotLoggable whyNotLoggable(ItemView view, LocalDate date) =>
+      notLoggableReason(view, date, today);
 
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
@@ -395,35 +395,14 @@ class TendController extends ChangeNotifier implements ReadSource {
   }) async {
     final item = itemById(given.id) ?? given;
     final current = currentVersion(item, today);
-    // U6: compare the policy as it would be saved, behaviour written in.
-    final wouldSave = policy == null
-        ? null
-        : frozenVersion(
-            item.structure,
-            ItemVersion(
-              id: 'draft',
-              itemId: item.id,
-              effectiveFrom: today,
-              tracks: tracks ?? current.tracks,
-              schedule: schedule,
-              policy: policy,
-              createdAt: now,
-              createdBy: userId,
-            ),
-          ).policy;
-    // V4: compare the tracks as they would be saved, with the current ids.
-    final aligned = tracks == null
-        ? null
-        : alignTracks(current.tracks, tracks, () => 'new');
-    final changed =
-        jsonEncode(schedule.toJson()) !=
-            jsonEncode(current.schedule.toJson()) ||
-        (aligned != null &&
-            jsonEncode([for (final t in aligned) t.toJson()]) !=
-                jsonEncode([for (final t in current.tracks) t.toJson()])) ||
-        (wouldSave != null &&
-            jsonEncode(wouldSave.toJson()) !=
-                jsonEncode(current.policy.toJson()));
+    final changed = definitionChanged(
+      current,
+      item.structure,
+      schedule: schedule,
+      tracks: tracks,
+      policy: policy,
+      today: today,
+    );
 
     ItemVersion? version;
     if (changed) {
@@ -449,14 +428,15 @@ class TendController extends ChangeNotifier implements ReadSource {
     );
     // Reminders are made again when the person changed them, or when the
     // times they hang on changed. With no new choice, the old one carries
-    // over; an anytime item with none that now has times gets the usual
-    // one. Reminders turned off on a timed item stay off.
+    // over (10.1).
     final was = reminderChoiceFor(item);
     final choice =
         reminder ??
-        (!was.on && version != null && current.schedule.slots.isEmpty
-            ? ReminderChoice.defaultFor(schedule)
-            : was);
+        carriedReminder(
+          was,
+          hadTimes: current.schedule.slots.isNotEmpty,
+          schedule: schedule,
+        );
     final remake = version != null || choice != was;
     final newReminders = remake
         ? _remindersFor(renamed, version ?? current, choice)

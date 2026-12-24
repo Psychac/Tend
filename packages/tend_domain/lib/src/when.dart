@@ -1,4 +1,5 @@
-import 'package:tend_domain/tend_domain.dart';
+import 'schedule.dart';
+import 'sentence.dart';
 
 /// What the person picks under "When": a rule, and for "N times a week" the N,
 /// which lives in the item's target rather than its schedule (spec S2).

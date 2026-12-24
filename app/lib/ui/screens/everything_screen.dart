@@ -40,15 +40,6 @@ class _EverythingScreenState extends State<EverythingScreen> {
     super.dispose();
   }
 
-  /// The first day of next week, by the person's week start (T2).
-  LocalDate _nextWeekStart(LocalDate today, int weekStart) {
-    var d = today.addDays(1);
-    while (d.weekday0 != weekStart % 7) {
-      d = d.addDays(1);
-    }
-    return d;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
@@ -58,7 +49,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
     bool hit(ItemView v) => q.isEmpty || v.item.name.toLowerCase().contains(q);
 
     final active = c.everything;
-    final weekEnd = _nextWeekStart(c.today, c.settings.weekStart);
+    final weekEnd = weekStartOf(c.today, c.settings.weekStart).addDays(7);
     final sections = {for (final s in _Section.values) s: <ItemView>[]};
     for (final v in active) {
       final section = c.isPaused(v.item)

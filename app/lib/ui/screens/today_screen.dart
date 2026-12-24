@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
-import '../../state/counting.dart';
 import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';

@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import 'counting.dart';
-import 'when.dart';
-
 /// How an item is counted, as the add screen offers it (UX spec 3.5, More
 /// options).
 enum HowCounted { check, count, amount, time }
@@ -164,10 +161,14 @@ class ItemDraft extends ChangeNotifier {
     final chosen = reminder;
     if (chosen != null) return chosen;
     final loaded = _loadedReminder;
-    // An edit keeps its reminder; one that had no times and none to keep
-    // gets the usual one once it has times (as the controller does).
-    if (loaded != null && (loaded.on || _loadedHadSlots)) return loaded;
-    return ReminderChoice.defaultFor(schedule);
+    // An edit carries its reminder as saving it would.
+    return loaded == null
+        ? ReminderChoice.defaultFor(schedule)
+        : carriedReminder(
+            loaded,
+            hadTimes: _loadedHadSlots,
+            schedule: schedule,
+          );
   }
 
   // ---- Presets ----------------------------------------------------------
@@ -305,15 +306,12 @@ class ItemDraft extends ChangeNotifier {
     final json = {...basePolicy.toJson()}
       ..remove('onMiss')
       ..remove('trackStreak');
-    final version = ItemVersion(
-      id: 'draft',
+    final version = draftVersion(
       itemId: 'draft',
-      effectiveFrom: today,
-      tracks: tracks,
+      from: today,
       schedule: schedule,
+      tracks: tracks,
       policy: Policy.fromJson(json),
-      createdAt: DateTime.utc(2000),
-      createdBy: 'draft',
     );
     return profileFor(structure, version).onMiss;
   }

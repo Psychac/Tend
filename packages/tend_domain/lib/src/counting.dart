@@ -1,4 +1,6 @@
-import 'package:tend_domain/tend_domain.dart';
+import 'item.dart';
+import 'track.dart';
+import 'views.dart';
 
 /// The track an item counts on, if it is counted rather than just checked:
 /// a count, amount or duration with a target.

@@ -149,19 +149,6 @@ class TendReads {
   /// back (DV1a); null if it is not done today.
   Entry? doneToday(Item item) => doneTodayEntry(entriesOf(item), _today);
 
-  /// Why a log for an earlier [date] wrote nothing, in words fit to show.
-  String whyNotLoggedOn(ItemView view, LocalDate date) {
-    if (date.isAfter(_today)) return 'That day hasn’t come yet.';
-    final start = view.item.versions
-        .map((v) => v.effectiveFrom)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
-    if (date.isBefore(start)) return 'That day is before this started.';
-    if (!view.periods.any((p) => p.occurrence.contains(date))) {
-      return 'It wasn’t due that day.';
-    }
-    return 'Couldn’t log that day.';
-  }
-
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
   /// [ctx] is only used to build a draft item; nothing is written.

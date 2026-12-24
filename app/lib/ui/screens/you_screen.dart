@@ -27,7 +27,13 @@ class YouScreen extends StatelessWidget {
         Semantics(header: true, child: Text('You', style: t.largeTitle)),
         const SizedBox(height: Space.x20),
         if (active > 0) ...[
-          _ThisWeek(glance: WeekGlance.of(c)),
+          _ThisWeek(
+            glance: WeekGlance.of(
+              c.activeItems.map(c.viewFor),
+              today: c.today,
+              grid: c.settings.weekGrid,
+            ),
+          ),
           const SizedBox(height: Space.x20),
         ],
         // Until storage is read there is nothing true to save, and bringing
@@ -136,65 +142,8 @@ class YouScreen extends StatelessWidget {
   }
 }
 
-/// This week so far (UX spec 3.8), until the weekly review (DV6) replaces
-/// it: per day, how many things were due and how many of those got done,
-/// with the week's totals.
-class WeekGlance {
-  WeekGlance({
-    required this.days,
-    required this.due,
-    required this.done,
-    required this.onTime,
-    required this.bestStreak,
-  });
-
-  /// From the week's first day to today.
-  final List<LocalDate> days;
-  final Map<LocalDate, int> due;
-  final Map<LocalDate, int> done;
-
-  /// Done on the day it was due, of everything done.
-  final int onTime;
-  final int bestStreak;
-
-  int get doneTotal => done.values.fold(0, (a, b) => a + b);
-
-  bool complete(LocalDate d) => (due[d] ?? 0) > 0 && done[d]! >= due[d]!;
-
-  static WeekGlance of(TendController c) {
-    final today = c.today;
-    final start = weekStartOf(today, c.settings.weekStart);
-    final days = [for (var d = start; !d.isAfter(today); d = d.addDays(1)) d];
-    final due = {for (final d in days) d: 0};
-    final done = {for (final d in days) d: 0};
-    var onTime = 0;
-    var best = 0;
-    for (final item in c.activeItems) {
-      final view = c.viewFor(item);
-      if (view.streak.best > best) best = view.streak.best;
-      for (final p in view.periods) {
-        final day = p.occurrence.dueOn;
-        if (day == null || !due.containsKey(day)) continue;
-        final state = p.result.state;
-        if (state == PeriodState.skipped || state == PeriodState.upcoming) {
-          continue;
-        }
-        due[day] = due[day]! + 1;
-        if (state == PeriodState.completed) {
-          done[day] = done[day]! + 1;
-          if (p.result.daysLate == 0) onTime++;
-        }
-      }
-    }
-    return WeekGlance(
-      days: days,
-      due: due,
-      done: done,
-      onTime: onTime,
-      bestStreak: best,
-    );
-  }
-
+/// The words for the week so far (UX spec 3.8).
+extension WeekGlanceLine on WeekGlance {
   /// One plain, kind line about the week.
   String line() {
     final today = days.last;

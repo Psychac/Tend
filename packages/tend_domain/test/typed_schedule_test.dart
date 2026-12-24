@@ -1,6 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:tend/ui/screens/typed_schedule.dart';
 import 'package:tend_domain/tend_domain.dart';
+import 'package:test/test.dart';
 
 void main() {
   final today = LocalDate.parse('2026-11-24');

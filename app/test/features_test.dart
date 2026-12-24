@@ -141,8 +141,8 @@ void main() {
       expect(await c.markDoneOn(c.viewFor(item), d('2026-11-10')), isNull);
       expect(c.entries, isEmpty);
       expect(
-        c.whyNotLoggedOn(c.viewFor(item), d('2026-11-10')),
-        'That day is before this started.',
+        c.whyNotLoggable(c.viewFor(item), d('2026-11-10')),
+        NotLoggable.beforeStart,
       );
     });
 
@@ -155,7 +155,7 @@ void main() {
       // Created Tue 17 Nov, a day it is not due.
       final v = c.viewFor(item);
       expect(await c.markDoneOn(v, d('2026-11-17')), isNull);
-      expect(c.whyNotLoggedOn(v, d('2026-11-17')), 'It wasn’t due that day.');
+      expect(c.whyNotLoggable(v, d('2026-11-17')), NotLoggable.notDue);
     });
 
     test('a future day is refused', () async {

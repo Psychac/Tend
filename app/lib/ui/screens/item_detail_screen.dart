@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
-import '../../state/counting.dart';
 import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -371,33 +370,12 @@ class _Stats extends StatelessWidget {
   const _Stats({required this.view});
   final ItemView view;
 
-  /// Completed out of the periods judged this month so far; skipped ones do
-  /// not count either way. Null before any is judged.
-  int? _monthPercent() {
-    final today = view.today;
-    var done = 0;
-    var judged = 0;
-    for (final p in view.periods) {
-      final start = p.occurrence.periodStart;
-      if (start.year != today.year || start.month != today.month) continue;
-      switch (p.result.state) {
-        case PeriodState.completed:
-          done++;
-          judged++;
-        case PeriodState.partial || PeriodState.failed:
-          judged++;
-        default:
-      }
-    }
-    return judged == 0 ? null : (done * 100 / judged).round();
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final t = context.type;
     final hue = ItemPalette.of(view.item.colour);
-    final month = _monthPercent();
+    final month = monthPercent(view);
     Widget stat(String value, String label, {bool filled = false}) => Expanded(
       child: Container(
         padding: const EdgeInsets.all(Space.x12),
@@ -489,7 +467,9 @@ class _Calendar extends StatelessWidget {
     if (entry == null) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(c.whyNotLoggedOn(view, day))));
+        ..showSnackBar(
+          SnackBar(content: Text(notLoggableText(c.whyNotLoggable(view, day)))),
+        );
       return;
     }
     showUndo(
