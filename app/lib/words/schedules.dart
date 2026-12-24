@@ -1,31 +1,9 @@
-import 'calendar_words.dart';
-import 'local_date.dart';
-import 'schedule.dart';
+import 'package:tend_domain/tend_domain.dart';
 
-/// Relative when close ("today", "tomorrow", "Tue"), absolute otherwise.
-String formatDate(LocalDate date, LocalDate today) {
-  final diff = today.daysUntil(date);
-  if (diff == 0) return 'today';
-  if (diff == 1) return 'tomorrow';
-  if (diff == -1) return 'yesterday';
-  if (diff > 1 && diff <= 6) return weekdayShort(date.isoWeekday);
-  final md = '${date.day} ${monthShort(date.month)}';
-  if (diff > 0) return '${weekdayShort(date.isoWeekday)} $md';
-  return md;
-}
+import 'calendar.dart';
+import 'clock.dart';
 
-/// A date in plain words with no relative part: "Tue 1 Dec". For sentences
-/// that must not change from day to day.
-String plainDate(LocalDate date) =>
-    '${weekdayShort(date.isoWeekday)} ${date.day} ${monthShort(date.month)}';
-
-/// "3 days ago", "yesterday", "today".
-String daysAgo(LocalDate then, LocalDate today) {
-  final n = then.daysUntil(today);
-  if (n <= 0) return 'today';
-  if (n == 1) return 'yesterday';
-  return '$n days ago';
-}
+// Schedules in plain words, never internal terms (UX spec 3.5).
 
 String _unitWord(EveryUnit u, int n) {
   final base = switch (u) {
@@ -121,4 +99,36 @@ String quotaSentence(QuotaPeriod period, num times) {
   if (times == 1) return 'Once a $per';
   final n = times == times.roundToDouble() ? times.toInt() : times;
   return '$n times a $per';
+}
+
+/// The sentence for a version, reading the target for "3 times a week".
+String versionSentence(ItemVersion v) {
+  final rule = v.schedule.rule;
+  final target = mainTrack(v)?.target;
+  return rule is PeriodQuota && target != null
+      ? quotaSentence(rule.period, target.value)
+      : scheduleSentence(v.schedule);
+}
+
+/// Plain words for a pick under "When": "Every week on Tuesday",
+/// "3 times a week".
+extension WhenWords on When {
+  String get sentence {
+    final r = rule;
+    final n = times;
+    return r is PeriodQuota && n != null
+        ? quotaSentence(r.period, n)
+        : scheduleSentence(Schedule(r));
+  }
+}
+
+/// The line a reminder shows under the item's name (UX spec 4): the
+/// schedule and the item's time, "Every day · 8:00 am". A warning the day
+/// before has no [clock]: "Tomorrow, every day".
+String reminderLine(Schedule schedule, {String? clock, bool h24 = false}) {
+  final sentence = scheduleSentence(schedule);
+  if (clock == null) {
+    return 'Tomorrow, ${sentence[0].toLowerCase()}${sentence.substring(1)}';
+  }
+  return '$sentence · ${slotLabel(clock, h24: h24)}';
 }

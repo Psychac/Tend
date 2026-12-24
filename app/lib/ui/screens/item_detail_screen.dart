@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
+import '../../words/words.dart';
 import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -90,7 +91,8 @@ class ItemDetailScreen extends StatelessWidget {
                   togetherSchedules(together)
                 else
                   versionSentence(v.version),
-                if (slots.isNotEmpty) slotsSentence(slots).toLowerCase(),
+                if (slots.isNotEmpty)
+                  slotsSentence(slots, h24: context.clock24).toLowerCase(),
               ].join(' · '),
               style: t.body.copyWith(color: colors.inkSecondary),
             ),

@@ -354,7 +354,14 @@
           }
         ],
         "view": {
-          "status": "6 of 8 glasses today",
+          "status": {
+            "kind": "amount",
+            "done": 6,
+            "target": 8,
+            "type": "quantity",
+            "unit": "glasses",
+            "periodDays": 1
+          },
           "current": "2026-11-16",
           "streak": {
             "current": 1,
@@ -376,7 +383,14 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "6 of 8 glasses today"
+        "status": {
+          "kind": "amount",
+          "done": 6,
+          "target": 8,
+          "type": "quantity",
+          "unit": "glasses",
+          "periodDays": 1
+        }
       }
     ]
   }

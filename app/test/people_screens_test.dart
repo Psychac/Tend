@@ -364,7 +364,11 @@ void main() {
     Future<void> openSettings(WidgetTester tester) async {
       await openTab(tester, 'You');
       await tapKey(tester, 'settings');
-      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account-card')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
     }
 
@@ -398,7 +402,11 @@ void main() {
       );
       await tapKey(tester, 'verify-code');
       expect(r.social.signedIn, isTrue);
-      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account-card')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Up to date'), findsOneWidget);
       expect(find.byKey(const ValueKey('sign-out')), findsOneWidget);
@@ -431,7 +439,11 @@ void main() {
       await tapKey(tester, 'sign-out');
       await tapKey(tester, 'sign-out-confirm');
       expect(r.social.signedIn, isFalse);
-      await tester.ensureVisible(find.byKey(const ValueKey('account-card')));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account-card')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('sign-in')), findsOneWidget);
     });

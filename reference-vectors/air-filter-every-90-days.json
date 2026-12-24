@@ -124,7 +124,11 @@
           }
         ],
         "view": {
-          "status": "Due soon, Mon 8 Jun · last done 10 Mar",
+          "status": {
+            "kind": "chore",
+            "next": "2026-06-08",
+            "lastDone": "2026-03-10"
+          },
           "streak": {
             "current": 0,
             "best": 0

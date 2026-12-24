@@ -231,6 +231,7 @@ Every default in this specification is a setting. Settings that change how a per
 | `dueSoonDays`                                               | user                | 7                                                 | CH2        |
 | `snoozeMinutes`                                             | user                | 60                                                | RM3        |
 | `undoSeconds`                                               | user                | 5                                                 | UX spec    |
+| `clock24`                                                   | user                | false (12-hour clock)                             | UX spec    |
 | `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user                | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
 | `suggestRaiseAfter`, `suggestShrinkAfter`                   | user                | 21 periods, 3 of the last 5                       | DV4        |
 | `features`: `dependencies`, `calendarBlocks`, `priority`    | user                | off (hidden)                                      | SP1        |

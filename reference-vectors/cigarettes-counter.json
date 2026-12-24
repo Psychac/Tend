@@ -158,7 +158,10 @@
           }
         ],
         "view": {
-          "status": "Last: 2 days ago",
+          "status": {
+            "kind": "lastLogged",
+            "lastDone": "2026-11-14"
+          },
           "streak": {
             "current": 0,
             "best": 0

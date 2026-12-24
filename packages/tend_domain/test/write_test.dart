@@ -262,7 +262,8 @@ void main() {
         ctx(),
         presets.firstWhere((p) => p.id == 'gym'),
       ).require;
-      expect(versionSentence(g.version), '3 times a week');
+      expect(g.version.schedule.rule, const PeriodQuota(QuotaPeriod.week));
+      expect(mainTrack(g.version)!.target!.value, 3);
     });
 
     test('G2 the gym preset counts days, not taps', () {
@@ -282,7 +283,7 @@ void main() {
       final b = markDone(c, v1, itemEntries: [a]).require;
       final v2 = buildItemView(item, entries: [a, b], today: c.todayFor('UTC'));
       expect(v2.current!.result.progress, 1);
-      expect(statusLine(v2), '1 of 3 this week');
+      expect(statusOf(v2), const StatusQuota(1, 3, QuotaPeriod.week));
     });
 
     test('11.2 the trash preset is Monday and Thursday, in ISO numbers', () {
@@ -415,7 +416,12 @@ void main() {
       for (var i = 0; i < 5; i++) {
         es.add(markDone(c, viewOf(n, c, entries: es), itemEntries: es).require);
       }
-      expect(statusLine(viewOf(n, c, entries: es)), '5 of 8 today');
+      expect(
+        statusOf(viewOf(n, c, entries: es)),
+        isA<StatusAmount>()
+            .having((s) => s.done, 'done', 5)
+            .having((s) => s.target, 'target', 8),
+      );
     });
 
     test('completing a check item removes it from what is due', () {
@@ -635,7 +641,10 @@ void main() {
       expect(e.op, EntryOp.complete);
       expect(e.occurredOn, d('2026-11-16'));
       expect(e.forPeriod, isNull);
-      expect(statusLine(viewOf(n, c, entries: [e])), 'Last: today');
+      expect(
+        statusOf(viewOf(n, c, entries: [e])),
+        StatusLastLogged(d('2026-11-16')),
+      );
     });
 
     test('a count-style as-needed item logs its step', () {
@@ -755,7 +764,12 @@ void main() {
         amount: 2,
       ).require;
       expect(s.op, EntryOp.set);
-      expect(statusLine(viewOf(n, c, entries: [a, s])), '2 of 8 today');
+      expect(
+        statusOf(viewOf(n, c, entries: [a, s])),
+        isA<StatusAmount>()
+            .having((s) => s.done, 'done', 2)
+            .having((s) => s.target, 'target', 8),
+      );
     });
 
     test('CH3 markDone records who, how long and what it cost', () {
@@ -870,7 +884,12 @@ void main() {
       expect(pair[1].supersedes, a.id);
       expect(pair[1].amount, 3);
       expect(pair[1].occurredOn, a.occurredOn);
-      expect(statusLine(viewOf(n, c, entries: [a, ...pair])), '3 of 8 today');
+      expect(
+        statusOf(viewOf(n, c, entries: [a, ...pair])),
+        isA<StatusAmount>()
+            .having((s) => s.done, 'done', 3)
+            .having((s) => s.target, 'target', 8),
+      );
     });
 
     test('E6 correcting a missing entry is refused', () {

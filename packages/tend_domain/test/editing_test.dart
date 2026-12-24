@@ -191,16 +191,4 @@ void main() {
       expect(monthPercent(v), (15 * 100 / judged.length).round());
     });
   });
-
-  group('calendar words', () {
-    test('Sunday is 7 or 0; the rest match DateTime', () {
-      expect(weekdayName(DateTime.monday), 'Monday');
-      expect(weekdayShort(DateTime.sunday), 'Sun');
-      expect(weekdayShort(0), 'Sun');
-      expect(weekdayLetter(d('2026-11-18').weekday0), 'W');
-      expect(weekdayLetter(8), 'M');
-      expect(monthName(1), 'January');
-      expect(monthShort(12), 'Dec');
-    });
-  });
 }

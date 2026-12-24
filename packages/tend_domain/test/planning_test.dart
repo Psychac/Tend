@@ -670,30 +670,31 @@ void main() {
     });
   });
 
-  group('the line under the name (UX spec 4)', () {
+  group('what the line under the name is built from (UX spec 4)', () {
     test('a set time shows the schedule and that time', () {
       final it = item(daily());
       final out = plan([it], [reminder(it, const AtTime('09:00'))]);
-      expect(out.single.body, 'Every day · 9:00 am');
+      expect(out.single.clock, '09:00');
+      expect(out.single.schedule, it.versions.last.schedule);
     });
 
     test('a part of the day shows the time it reminds at', () {
       final it = item(daily(slots: const ['evening']));
       final out = plan([it], [reminder(it, const AtSlot('evening'))]);
-      expect(out.single.body, 'Every day · 7:00 pm');
+      expect(out.single.clock, '19:00');
     });
 
     test('a reminder before the time still shows the item\'s own time', () {
       final it = item(daily(slots: const ['18:30']));
       final out = plan([it], [reminder(it, const RelativeToDue(-15))]);
       expect(iso(out.single), '2026-11-16T18:15:00.000Z');
-      expect(out.single.body, 'Every day · 6:30 pm');
+      expect(out.single.clock, '18:30');
     });
 
     test('the day before says tomorrow, with no time', () {
       final it = item(const Schedule(Weekdays({3})));
       final out = plan([it], [reminder(it, const DayBefore('20:00'))]);
-      expect(out.single.body, 'Tomorrow, every Wed');
+      expect(out.single.clock, isNull);
     });
   });
 
@@ -936,6 +937,7 @@ void main() {
       occurrenceKey: d('2026-11-16'),
       scheduledFor: at,
       title: 't',
+      schedule: const Schedule(AsNeeded()),
     );
 
     ScheduledNotification sched(PlannedNotification p) =>

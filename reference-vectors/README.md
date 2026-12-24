@@ -4,18 +4,18 @@ Shared test cases for Tend's rules (tech spec TX61). Each file is one case: defi
 
 ## A vector
 
-| Field     | What it holds                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------------- |
-| `id`      | The file name without `.json`                                                                                     |
-| `title`   | What the case shows, in plain words                                                                               |
-| `rules`   | The domain spec rule IDs it exercises                                                                             |
-| `user`    | Whose settings apply                                                                                              |
-| `today`   | The tracking date it is evaluated on                                                                              |
-| `from`    | The first date of the range evaluated                                                                             |
-| `to`      | The last date of the range                                                                                        |
-| `asOf`    | Optional. An instant: entries recorded after it are not known yet (E10). It applies to `periods` only             |
-| `data`    | The inputs, in the `data` block format of an export file (XP): `items`, `versions`, `entries`, `pauses`, `settings` and so on |
-| `expect`  | The results                                                                                                       |
+| Field    | What it holds                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`     | The file name without `.json`                                                                                                 |
+| `title`  | What the case shows, in plain words                                                                                           |
+| `rules`  | The domain spec rule IDs it exercises                                                                                         |
+| `user`   | Whose settings apply                                                                                                          |
+| `today`  | The tracking date it is evaluated on                                                                                          |
+| `from`   | The first date of the range evaluated                                                                                         |
+| `to`     | The last date of the range                                                                                                    |
+| `asOf`   | Optional. An instant: entries recorded after it are not known yet (E10). It applies to `periods` only                         |
+| `data`   | The inputs, in the `data` block format of an export file (XP): `items`, `versions`, `entries`, `pauses`, `settings` and so on |
+| `expect` | The results                                                                                                                   |
 
 In `data`, a field left out of a row means null. Sections with no rows are left out. Every version has its `onMiss` and `trackStreak` written in (U6), so nothing depends on how a reader would fill them.
 
@@ -24,7 +24,7 @@ In `data`, a field left out of a row means null. Sections with no rows are left 
 `expect.items` has one entry per item id:
 
 - **`periods`**: every period in `from` to `to`, in date order. Each has `start`, `end` (left out when open-ended), `due`, `state`, `progress` and `target` (for the first required track), `ratio` (rounded to 4 places), `skipReason`, `overdue`, `daysLate`, `severity`, and `tracks`: every track's value for the period, optional tracks such as a rating included.
-- **`view`**: what the item shows on `today`: `status` (the status line, in English), `current` (the start of the period in progress), `streak`, `nextDue`, `lastDone`, `daysSince`, `overdueCount`, `overdueSince`, `severity`, `done`, `dropped`, `choreStatus` and `unmatchedLogs`.
+- **`view`**: what the item shows on `today`: `status` (the status line as a value: `kind` plus its fields, from `statusOf`; the app puts it into words), `current` (the start of the period in progress), `streak`, `nextDue`, `lastDone`, `daysSince`, `overdueCount`, `overdueSince`, `severity`, `done`, `dropped`, `choreStatus` and `unmatchedLogs`.
 
 `expect.today` lists the rows on the Today screen in order: `item`, `slot`, `group`, `overdueCount`, `overdueSince`, `severity` and `status`.
 

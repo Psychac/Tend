@@ -245,7 +245,12 @@
           }
         ],
         "view": {
-          "status": "0 of 1 this week",
+          "status": {
+            "kind": "quota",
+            "done": 0,
+            "target": 1,
+            "period": "week"
+          },
           "current": "2026-11-16",
           "streak": {
             "current": 4,
@@ -267,7 +272,12 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "0 of 1 this week"
+        "status": {
+          "kind": "quota",
+          "done": 0,
+          "target": 1,
+          "period": "week"
+        }
       }
     ]
   }

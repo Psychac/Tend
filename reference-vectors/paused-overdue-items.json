@@ -208,7 +208,11 @@
           }
         ],
         "view": {
-          "status": "Overdue, was due 8 Nov",
+          "status": {
+            "kind": "overdue",
+            "count": 1,
+            "since": "2026-11-08"
+          },
           "current": "2026-11-08",
           "streak": {
             "current": 0,
@@ -258,7 +262,11 @@
           }
         ],
         "view": {
-          "status": "Overdue, was due 8 Nov",
+          "status": {
+            "kind": "overdue",
+            "count": 1,
+            "since": "2026-11-08"
+          },
           "current": "2026-11-08",
           "streak": {
             "current": 0,
@@ -283,7 +291,11 @@
         "overdueCount": 1,
         "overdueSince": "2026-11-08",
         "severity": "high",
-        "status": "Overdue, was due 8 Nov"
+        "status": {
+          "kind": "overdue",
+          "count": 1,
+          "since": "2026-11-08"
+        }
       },
       {
         "item": "i1",
@@ -291,7 +303,11 @@
         "overdueCount": 1,
         "overdueSince": "2026-11-08",
         "severity": "elevated",
-        "status": "Overdue, was due 8 Nov"
+        "status": {
+          "kind": "overdue",
+          "count": 1,
+          "since": "2026-11-08"
+        }
       }
     ]
   }

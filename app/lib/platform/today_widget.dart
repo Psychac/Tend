@@ -9,6 +9,7 @@ import '../state/controller.dart';
 import '../state/reminders.dart';
 import '../ui/kit/tokens.dart' show ItemPalette;
 import '../ui/screens/today_screen.dart' show dateLine;
+import '../words/words.dart';
 import 'background.dart';
 import 'notifications.dart';
 
@@ -39,7 +40,9 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'item': r.view.item.id,
           'name': r.view.item.name,
           if (r.slot != null) 'slot': r.slot,
-          'meta': r.isDone ? 'Done' : statusLine(r.view, slot: r.slot),
+          'meta': r.isDone
+              ? 'Done'
+              : statusLine(r.view, slot: r.slot, h24: c.settings.clock24),
           'done': r.isDone,
           'icon': drawnIcon(r.view.item.icon),
           'colour': ItemPalette.of(r.view.item.colour).toARGB32(),

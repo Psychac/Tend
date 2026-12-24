@@ -6,6 +6,7 @@ import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/platform/files.dart';
 import 'package:tend/state/controller.dart';
+import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 09:00 UTC.
@@ -419,6 +420,22 @@ void main() {
       expect(c.settings.snoozeMinutes, 30);
       await tap('undo-10');
       expect(c.settings.undoSeconds, 10);
+    });
+
+    testWidgets('QS12 Settings: the 24-hour clock rewords times', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await openYou(tester);
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('clock24-switch'));
+      await tester.scrollUntilVisible(toggle, 200);
+      expect(find.text('Times show as 8:30 pm.'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(c.settings.clock24, isTrue);
+      expect(find.text('Times show as 20:30.'), findsOneWidget);
     });
 
     testWidgets('Settings: reminders switch off for everything', (

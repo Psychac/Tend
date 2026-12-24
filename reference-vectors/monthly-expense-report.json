@@ -129,7 +129,11 @@
           }
         ],
         "view": {
-          "status": "Overdue, was due 31 Oct",
+          "status": {
+            "kind": "overdue",
+            "count": 1,
+            "since": "2026-10-31"
+          },
           "current": "2026-10-31",
           "streak": {
             "current": 0,
@@ -153,7 +157,11 @@
         "overdueCount": 1,
         "overdueSince": "2026-10-31",
         "severity": "critical",
-        "status": "Overdue, was due 31 Oct"
+        "status": {
+          "kind": "overdue",
+          "count": 1,
+          "since": "2026-10-31"
+        }
       }
     ]
   }

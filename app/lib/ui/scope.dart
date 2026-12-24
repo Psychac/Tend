@@ -47,3 +47,9 @@ class TendScope extends InheritedNotifier<TendController> {
       files != oldWidget.files ||
       device != oldWidget.device;
 }
+
+/// The person's clock choice, for wording times (QS12).
+extension ClockOf on BuildContext {
+  /// Whether times show on the 24-hour clock.
+  bool get clock24 => TendScope.read(this).settings.clock24;
+}

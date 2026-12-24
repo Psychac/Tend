@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import '../../state/reminders.dart';
+import '../../words/words.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -199,19 +199,53 @@ class SettingsScreen extends StatelessWidget {
                         (v) => s.copyWith(eveningTime: v),
                       ),
                     ]) ...[
-                  Text(slotLabel(part), style: t.subhead),
+                  Text(slotLabel(part, h24: context.clock24), style: t.subhead),
                   const SizedBox(height: Space.x8),
                   chips<String>(
                     keyPrefix: part,
                     values: values,
                     selected: selected,
                     sort: true,
-                    label: slotLabel,
+                    label: (v) => slotLabel(v, h24: s.clock24),
                     onSelect: (v) => c.saveSettings(save(v)),
                   ),
                   if (part != 'evening') const SizedBox(height: Space.x12),
                 ],
               ],
+            ),
+          ),
+          // How times read everywhere: "8:30 pm" or "20:30" (QS12).
+          Padding(
+            padding: const EdgeInsets.only(top: Space.x16),
+            child: TendCard(
+              child: MergeSemantics(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('24-hour clock', style: t.headline),
+                          const SizedBox(height: Space.x2),
+                          Text(
+                            'Times show as ${slotLabel('20:30', h24: s.clock24)}.',
+                            style: t.subhead,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Space.x12),
+                    Switch(
+                      key: const ValueKey('clock24-switch'),
+                      value: s.clock24,
+                      onChanged: (v) {
+                        HapticFeedback.selectionClick();
+                        c.saveSettings(s.copyWith(clock24: v));
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           // One switch for every reminder (UX spec 3.8); off, nothing is
@@ -266,7 +300,7 @@ class SettingsScreen extends StatelessWidget {
                       values: const ['08:00', '09:00', '12:00', '18:00'],
                       selected: s.defaultReminderTime,
                       sort: true,
-                      label: slotLabel,
+                      label: (v) => slotLabel(v, h24: s.clock24),
                       onSelect: (v) =>
                           c.saveSettings(s.copyWith(defaultReminderTime: v)),
                     ),

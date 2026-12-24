@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
+import '../../words/words.dart';
 import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -265,7 +266,7 @@ class _Tile extends StatelessWidget {
             ? togetherTileLine(partner)
             : row.isDone
             ? 'Done'
-            : statusLine(view, slot: row.slot),
+            : statusLine(view, slot: row.slot, h24: context.clock24),
         done: row.isDone,
         progress: row.isDone
             ? (isCount || countedTrack(view) != null ? 1 : null)
@@ -596,7 +597,7 @@ Future<void> showActions(
           title: item.name,
           subtitle: [
             scheduleSentence(view.version.schedule),
-            if (slot != null) slotLabel(slot),
+            if (slot != null) slotLabel(slot, h24: context.clock24),
           ].join(' · '),
           iconKey: item.icon,
           colourKey: item.colour,
@@ -709,7 +710,7 @@ class _AmountCardState extends State<AmountCard> {
     messenger.showSnackBar(
       undoSnackBar(
         c.settings,
-        'Added ${_n(amount)} ${unitOf(view)}',
+        'Added ${_n(amount)} ${unitWord(view)}',
         () => c.undo(entry),
       ),
     );
@@ -719,7 +720,7 @@ class _AmountCardState extends State<AmountCard> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final t = context.type;
-    final unit = unitOf(widget.view);
+    final unit = unitWord(widget.view);
     final total = _done + _add;
     final target = _target;
     final hue = ItemPalette.of(widget.view.item.colour);

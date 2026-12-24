@@ -70,7 +70,7 @@ Map<String, Object?> outcome(Map<String, Object?> vector) {
           'overdueCount': r.overdueCount,
           'overdueSince': r.overdueSince?.toIso(),
           'severity': r.severity.name,
-          'status': statusLine(r.view, slot: r.slot),
+          'status': statusOf(r.view).toJson(),
         }),
     ],
   };
@@ -117,7 +117,7 @@ Map<String, Object?> _period(
 }
 
 Map<String, Object?> _view(ItemView v) => _dropNulls({
-  'status': statusLine(v),
+  'status': statusOf(v).toJson(),
   'current': v.current?.occurrence.periodStart.toIso(),
   'streak': {'current': v.streak.current, 'best': v.streak.best},
   'nextDue': v.nextDue?.toIso(),

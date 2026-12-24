@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../words/words.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -173,7 +174,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
   String _lower(String s) =>
       s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
-  String get _names => _lower(slotsSentence(_slots));
+  String get _names => _lower(slotsSentence(_slots, h24: context.clock24));
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +194,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
     final remindSub = !_reminder.on
         ? 'Off. It still shows on Today.'
         : _anytime
-        ? 'At ${slotLabel(defaultTime)} (your default in Settings)'
+        ? 'At ${slotLabel(defaultTime, h24: context.clock24)} (your default in Settings)'
         : 'For $_names';
 
     Widget section(String title, Widget body, {Widget? trailing}) => Padding(
@@ -242,7 +243,9 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    part == null ? 'Anytime' : slotLabel(part),
+                    part == null
+                        ? 'Anytime'
+                        : slotLabel(part, h24: context.clock24),
                     style: t.callout,
                   ),
                   const SizedBox(height: Space.x2),
@@ -298,7 +301,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                   onTap: () => _changeTime(time),
                   child: Center(
                     child: Text(
-                      slotLabel(time),
+                      slotLabel(time, h24: context.clock24),
                       textAlign: TextAlign.center,
                       style: t.title3.copyWith(
                         decoration: TextDecoration.underline,

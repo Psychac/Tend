@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../data/store.dart';
+import '../words/words.dart';
 import 'controller.dart';
 
 /// What the app asks of the operating system for reminders. The Android
@@ -14,9 +15,14 @@ abstract class ReminderPort {
   /// whether reminders may be shown.
   Future<bool> ensurePermission();
 
-  /// Schedules [n], replacing any notification with the same id.
-  /// Schedules [n], its snooze button worded [snooze] ("In 1 hour").
-  Future<void> schedule(PlannedNotification n, {required String snooze});
+  /// Schedules [n], replacing any notification with the same id, with
+  /// [body] as the line under the name and its snooze button worded
+  /// [snooze] ("In 1 hour").
+  Future<void> schedule(
+    PlannedNotification n, {
+    required String body,
+    required String snooze,
+  });
 
   /// Cancels the notification with [id], if it is still scheduled.
   Future<void> cancel(int id);
@@ -101,7 +107,11 @@ Future<PlanDiff> reconcileReminders({
     await port.cancel(c.id);
   }
   for (final p in toSchedule) {
-    await port.schedule(p, snooze: snoozeLabel(settings.snoozeMinutes));
+    await port.schedule(
+      p,
+      body: reminderLine(p.schedule, clock: p.clock, h24: settings.clock24),
+      snooze: snoozeLabel(settings.snoozeMinutes),
+    );
   }
   await store.recordScheduled(
     add: [for (final p in toSchedule) ScheduledNotification.of(p)],
@@ -126,14 +136,6 @@ Future<bool> recordDone(
   );
   return entry != null;
 }
-
-/// The words on a reminder's snooze button for [minutes]: "In 1 hour",
-/// "In 30 min" (UX spec 4).
-String snoozeLabel(int minutes) => switch (minutes) {
-  60 => 'In 1 hour',
-  final m when m % 60 == 0 => 'In ${m ~/ 60} hours',
-  final m => 'In $m min',
-};
 
 /// Records a reminder's snooze (RM3): the occurrence's reminders come back
 /// after the `snoozeMinutes` setting. Returns false if nothing was written.

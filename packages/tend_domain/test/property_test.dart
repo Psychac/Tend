@@ -164,7 +164,7 @@ void main() {
           expect(fingerprint(evaluate(it, shuffled)), want, reason: 'run $run');
           final view = buildItemView(it, entries: es, today: today);
           final again = buildItemView(it, entries: shuffled, today: today);
-          expect(statusLine(again), statusLine(view), reason: 'run $run');
+          expect(statusOf(again), statusOf(view), reason: 'run $run');
           expect(again.streak.toString(), view.streak.toString());
         }
       });

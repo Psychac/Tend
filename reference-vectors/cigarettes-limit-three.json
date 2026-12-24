@@ -398,7 +398,10 @@
           }
         ],
         "view": {
-          "status": "2 left",
+          "status": {
+            "kind": "limit",
+            "left": 2
+          },
           "current": "2026-11-17",
           "streak": {
             "current": 3,
@@ -420,7 +423,10 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "2 left"
+        "status": {
+          "kind": "limit",
+          "left": 2
+        }
       }
     ]
   }

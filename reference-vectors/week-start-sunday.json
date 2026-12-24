@@ -85,6 +85,13 @@
         "value": "13:00"
       },
       {
+        "id": "me:clock24",
+        "key": "clock24",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": false
+      },
+      {
         "id": "me:dayStartHour",
         "key": "dayStartHour",
         "updated_at": "2026-01-01T00:00:00.000Z",
@@ -262,7 +269,12 @@
           }
         ],
         "view": {
-          "status": "0 of 3 this week",
+          "status": {
+            "kind": "quota",
+            "done": 0,
+            "target": 3,
+            "period": "week"
+          },
           "current": "2026-11-22",
           "streak": {
             "current": 1,
@@ -284,7 +296,12 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "0 of 3 this week"
+        "status": {
+          "kind": "quota",
+          "done": 0,
+          "target": 3,
+          "period": "week"
+        }
       }
     ]
   }

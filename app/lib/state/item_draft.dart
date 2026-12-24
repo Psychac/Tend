@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../words/words.dart';
+
 /// How an item is counted, as the add screen offers it (UX spec 3.5, More
 /// options).
 enum HowCounted { check, count, amount, time }

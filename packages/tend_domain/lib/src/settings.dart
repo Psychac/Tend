@@ -28,6 +28,7 @@ class UserSettings {
     this.dueSoonDays = defaultDueSoonDays,
     this.snoozeMinutes = defaultSnoozeMinutes,
     this.undoSeconds = defaultUndoSeconds,
+    this.clock24 = false,
   }) {
     if (dayStartHour < 0 || dayStartHour > 23) {
       throw ArgumentError.value(
@@ -158,6 +159,10 @@ class UserSettings {
   /// How long Undo stays on screen after a change. Default 5 seconds.
   final int undoSeconds;
 
+  /// Whether times show on the 24-hour clock ("20:30") rather than the
+  /// 12-hour one ("8:30 pm"). Default false.
+  final bool clock24;
+
   /// Where weeks fall over time: past weeks keep the start they had (T2).
   WeekGrid get weekGrid => WeekGrid(weekStart, weekStartChanges);
 
@@ -199,6 +204,7 @@ class UserSettings {
     'dueSoonDays',
     'snoozeMinutes',
     'undoSeconds',
+    'clock24',
   ];
 
   /// Builds settings from stored key and value pairs. Missing keys take their
@@ -236,6 +242,7 @@ class UserSettings {
       dueSoonDays: values['dueSoonDays'] as int? ?? defaultDueSoonDays,
       snoozeMinutes: values['snoozeMinutes'] as int? ?? defaultSnoozeMinutes,
       undoSeconds: values['undoSeconds'] as int? ?? defaultUndoSeconds,
+      clock24: values['clock24'] as bool? ?? false,
     );
   }
 
@@ -262,6 +269,7 @@ class UserSettings {
     'dueSoonDays': dueSoonDays,
     'snoozeMinutes': snoozeMinutes,
     'undoSeconds': undoSeconds,
+    'clock24': clock24,
   };
 
   UserSettings copyWith({
@@ -284,6 +292,7 @@ class UserSettings {
     int? dueSoonDays,
     int? snoozeMinutes,
     int? undoSeconds,
+    bool? clock24,
   }) => UserSettings(
     homeTimezone: homeTimezone ?? this.homeTimezone,
     dayStartHour: dayStartHour ?? this.dayStartHour,
@@ -304,6 +313,7 @@ class UserSettings {
     dueSoonDays: dueSoonDays ?? this.dueSoonDays,
     snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
     undoSeconds: undoSeconds ?? this.undoSeconds,
+    clock24: clock24 ?? this.clock24,
   );
 }
 

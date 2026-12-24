@@ -225,7 +225,13 @@
           }
         ],
         "view": {
-          "status": "0 of 2 today",
+          "status": {
+            "kind": "amount",
+            "done": 0,
+            "target": 2,
+            "type": "count",
+            "periodDays": 1
+          },
           "current": "2026-11-18",
           "streak": {
             "current": 2,
@@ -247,7 +253,13 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "0 of 2 today"
+        "status": {
+          "kind": "amount",
+          "done": 0,
+          "target": 2,
+          "type": "count",
+          "periodDays": 1
+        }
       }
     ]
   }

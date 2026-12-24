@@ -91,12 +91,9 @@ Track count(num v, {String? unit, MeasureType type = MeasureType.count}) =>
 
 void main() {
   group('slots (6.4)', () {
-    test('S slot clock and labels', () {
+    test('S slot clock', () {
       expect(slotClock('morning'), '08:00');
       expect(slotClock('19:30'), '19:30');
-      expect(slotLabel('morning'), 'Morning');
-      expect(slotLabel('20:30'), '8:30 pm');
-      expect(slotLabel('00:05'), '12:05 am');
     });
 
     test(
@@ -143,105 +140,6 @@ void main() {
       );
       expect(allowsManySlots(const PeriodQuota(QuotaPeriod.week)), isFalse);
       expect(allowsManySlots(const AfterCompletion(1, EveryUnit.day)), isFalse);
-    });
-
-    test('6.4 a slots sentence reads naturally', () {
-      expect(slotsSentence(['morning', 'evening']), 'Morning and evening');
-      expect(
-        slotsSentence(['08:00', '13:00', '20:30']),
-        '8:00 am, 1:00 pm and 8:30 pm',
-      );
-      expect(slotsSentence([]), '');
-    });
-  });
-
-  group('sentences (UX 3.5)', () {
-    String s(ScheduleRule r) => scheduleSentence(Schedule(r));
-
-    test('formatDate is relative when close and absolute otherwise', () {
-      final today = d('2026-11-19');
-      expect(formatDate(d('2026-11-19'), today), 'today');
-      expect(formatDate(d('2026-11-20'), today), 'tomorrow');
-      expect(formatDate(d('2026-11-18'), today), 'yesterday');
-      expect(formatDate(d('2026-11-22'), today), 'Sun');
-      expect(formatDate(d('2026-11-30'), today), 'Mon 30 Nov');
-      expect(formatDate(d('2026-11-10'), today), '10 Nov');
-    });
-
-    test('daysAgo', () {
-      expect(daysAgo(d('2026-11-19'), d('2026-11-19')), 'today');
-      expect(daysAgo(d('2026-11-18'), d('2026-11-19')), 'yesterday');
-      expect(daysAgo(d('2026-11-15'), d('2026-11-19')), '4 days ago');
-    });
-
-    test('Every reads in plain words', () {
-      expect(s(Every(1, EveryUnit.day, d('2026-11-01'))), 'Every day');
-      expect(
-        s(Every(2, EveryUnit.week, d('2026-11-22'))),
-        'Every 2 weeks on Sunday',
-      );
-      expect(
-        s(Every(1, EveryUnit.month, d('2026-11-01'))),
-        'Every month on the 1st',
-      );
-      expect(
-        s(Every(2, EveryUnit.month, d('2026-01-31'))),
-        'Every 2 months on the 31st',
-      );
-      expect(
-        s(Every(1, EveryUnit.year, d('2026-03-14'))),
-        'Every year on 14 Mar',
-      );
-      expect(s(Every(3, EveryUnit.day, d('2026-03-14'))), 'Every 3 days');
-      expect(s(Every(3, EveryUnit.day, d('2026-11-01'))), 'Every 3 days');
-    });
-
-    test('Weekdays', () {
-      expect(s(const Weekdays({1, 2, 3, 4, 5, 6, 7})), 'Every day');
-      expect(s(const Weekdays({5, 1, 3})), 'Every Mon, Wed, Fri');
-    });
-
-    test('MonthDays, NthWeekday and YearDates', () {
-      expect(s(const MonthDays({1, 15})), 'On the 1st, 15th of each month');
-      expect(
-        s(const MonthDays({22, MonthDays.lastDay})),
-        'On the 22nd, last day of each month',
-      );
-      expect(
-        s(const NthWeekday(2, DateTime.tuesday)),
-        'The 2nd Tuesday of each month',
-      );
-      expect(
-        s(const NthWeekday(-1, DateTime.friday)),
-        'The last Friday of each month',
-      );
-      expect(s(const YearDates([YearDate(12, 25)])), 'Every year on 25 Dec');
-    });
-
-    test('the rest', () {
-      expect(s(const PeriodQuota(QuotaPeriod.week)), 'Any days in the week');
-      expect(
-        s(const AfterCompletion(2, EveryUnit.week)),
-        'Every 2 weeks, from when I last did it',
-      );
-      expect(
-        s(const AfterCompletion(1, EveryUnit.month)),
-        'Every month, from when I last did it',
-      );
-      expect(s(const OneTime()), 'Just once');
-      expect(s(OneTime(d('2026-12-01'))), 'Just once, by Tue 1 Dec');
-      expect(s(const AsNeeded()), 'No schedule');
-      expect(s(SpecificDates([d('2026-12-01')])), 'On 1 date');
-    });
-
-    test('a count-per-period habit reads as its target', () {
-      expect(quotaSentence(QuotaPeriod.week, 3), '3 times a week');
-      expect(quotaSentence(QuotaPeriod.month, 1), 'Once a month');
-      final v = ver(
-        const Schedule(PeriodQuota(QuotaPeriod.week)),
-        tracks: [count(3)],
-      );
-      expect(versionSentence(v), '3 times a week');
     });
   });
 
@@ -811,7 +709,7 @@ void main() {
       expect(all([it], '2026-11-16', entries: es), isEmpty);
       final shown = all([it], '2026-11-16', entries: es, done: true).single;
       expect(shown.dropped, isTrue);
-      expect(statusLine(shown), 'Skipped');
+      expect(statusOf(shown), const StatusSkipped());
     });
 
     test(
@@ -881,14 +779,14 @@ void main() {
   group('status line (UX 3.5, DV3)', () {
     test('a frequent item shows its streak', () {
       final it = item(daily());
-      expect(statusLine(view(it, '2026-11-16')), 'Start your streak');
+      expect(statusOf(view(it, '2026-11-16')), const StatusStreak(0, 0));
       final es = [
         en(it, EntryOp.complete, on: '2026-11-15'),
         en(it, EntryOp.complete, on: '2026-11-14'),
       ];
       expect(
-        statusLine(view(it, '2026-11-16', entries: es)),
-        'Streak 2 · best 2',
+        statusOf(view(it, '2026-11-16', entries: es)),
+        const StatusStreak(2, 2),
       );
     });
 
@@ -900,7 +798,7 @@ void main() {
         entries: [en(it, EntryOp.complete, on: '2026-11-02')],
       );
       // Next due 16 Nov (two weeks after 2 Nov): due today, not overdue.
-      expect(statusLine(v), 'Due today · last done 2 Nov');
+      expect(statusOf(v), StatusChore(lastDone: d('2026-11-02')));
       expect(v.choreStatus, ChoreStatus.due);
     });
 
@@ -922,8 +820,8 @@ void main() {
           expect(at('2026-05-22').choreStatus, ChoreStatus.ok);
           expect(at('2026-05-23').choreStatus, ChoreStatus.dueSoon);
           expect(
-            statusLine(at('2026-05-23')),
-            'Due soon, Sat 30 May · last done 1 Mar',
+            statusOf(at('2026-05-23')),
+            StatusChore(next: d('2026-05-30'), lastDone: d('2026-03-01')),
           );
           expect(at('2026-05-30').choreStatus, ChoreStatus.due);
           expect(at('2026-06-02').choreStatus, ChoreStatus.overdue);
@@ -1007,7 +905,16 @@ void main() {
         '2026-11-16',
         entries: [en(it, EntryOp.add, amount: 3)],
       );
-      expect(statusLine(v), '3 of 8 glasses today');
+      expect(
+        statusOf(v),
+        const StatusAmount(
+          done: 3,
+          target: 8,
+          type: MeasureType.quantity,
+          unit: 'glasses',
+          periodDays: 1,
+        ),
+      );
     });
 
     test('a duration item shows minutes', () {
@@ -1020,7 +927,15 @@ void main() {
         '2026-11-16',
         entries: [en(it, EntryOp.add, amount: 600)],
       );
-      expect(statusLine(v), '10 of 30 min today');
+      expect(
+        statusOf(v),
+        const StatusAmount(
+          done: 600,
+          target: 1800,
+          type: MeasureType.duration,
+          periodDays: 1,
+        ),
+      );
     });
 
     test('a quota item shows times this week', () {
@@ -1036,18 +951,18 @@ void main() {
           en(it, EntryOp.add, amount: 1, on: '2026-11-18'),
         ],
       );
-      expect(statusLine(v), '2 of 3 this week');
+      expect(statusOf(v), const StatusQuota(2, 3, QuotaPeriod.week));
     });
 
     test('an item with no schedule shows when it was last logged', () {
       final it = item(const Schedule(AsNeeded()));
-      expect(statusLine(view(it, '2026-11-16')), 'Not logged yet');
+      expect(statusOf(view(it, '2026-11-16')), const StatusLastLogged(null));
       final v = view(
         it,
         '2026-11-16',
         entries: [en(it, EntryOp.add, amount: 1, on: '2026-11-12')],
       );
-      expect(statusLine(v), 'Last: 4 days ago');
+      expect(statusOf(v), StatusLastLogged(d('2026-11-12')));
     });
 
     test('AV1 limit 0 shows days since the last slip', () {
@@ -1062,13 +977,13 @@ void main() {
         ],
         policy: const Policy(behaviour: Behaviour.avoidLimit),
       );
-      expect(statusLine(view(it, '2026-11-16')), 'No slips logged');
+      expect(statusOf(view(it, '2026-11-16')), const StatusSinceSlip(null));
       final v = view(
         it,
         '2026-11-16',
         entries: [en(it, EntryOp.add, amount: 1, on: '2026-11-13')],
       );
-      expect(statusLine(v), '3 days since the last slip');
+      expect(statusOf(v), const StatusSinceSlip(3));
     });
 
     test('7.3 a limit above 0 shows the allowance left', () {
@@ -1088,7 +1003,7 @@ void main() {
         '2026-11-16',
         entries: [en(it, EntryOp.add, amount: 1)],
       );
-      expect(statusLine(v), '2 left');
+      expect(statusOf(v), const StatusLimit(2));
     });
 
     test('TK6 an overdue item says how many and since when', () {
@@ -1097,21 +1012,19 @@ void main() {
         policy: const Policy(onMiss: OnMiss.overdue),
         from: '2026-11-10',
       );
-      expect(statusLine(view(it, '2026-11-16')), 'Overdue ×6, since 10 Nov');
+      expect(
+        statusOf(view(it, '2026-11-16')),
+        StatusOverdue(6, d('2026-11-10')),
+      );
     });
 
     test('S4 a single overdue item says when it was due', () {
       final it = item(
         Schedule(OneTime(d('2026-11-14')), startOn: d('2026-11-01')),
       );
-      expect(statusLine(view(it, '2026-11-16')), 'Overdue, was due 14 Nov');
-    });
-
-    test('a slot row starts with its slot', () {
-      final it = item(daily());
       expect(
-        statusLine(view(it, '2026-11-16'), slot: 'evening'),
-        'Evening · Start your streak',
+        statusOf(view(it, '2026-11-16')),
+        StatusOverdue(1, d('2026-11-14')),
       );
     });
   });

@@ -5,6 +5,7 @@ import 'package:tend/platform/notifications.dart';
 import 'package:tend/platform/zones.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/reminders.dart';
+import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// Tuesday 17 Nov 2026, 07:00 UTC: today's 08:00 reminder is still ahead.
@@ -24,12 +25,18 @@ class FakePort implements ReminderPort {
   }
 
   @override
-  Future<void> schedule(PlannedNotification n, {required String snooze}) async {
+  Future<void> schedule(
+    PlannedNotification n, {
+    required String body,
+    required String snooze,
+  }) async {
     scheduled[n.id] = n;
+    bodies[n.id] = body;
     snoozeLabels[n.id] = snooze;
   }
 
   final snoozeLabels = <int, String>{};
+  final bodies = <int, String>{};
 
   @override
   Future<void> cancel(int id) async => scheduled.remove(id);

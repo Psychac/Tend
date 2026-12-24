@@ -9,7 +9,6 @@ import 'period.dart';
 import 'policy.dart';
 import 'profile.dart';
 import 'schedule.dart';
-import 'sentence.dart';
 import 'settings.dart';
 import 'slots.dart';
 import 'streak.dart';
@@ -837,131 +836,6 @@ List<ItemView> buildEverything(
 
 // ---------------------------------------------------------------------------
 // Status line (UX 3.5, DV3)
-
-String _num(num n) => n == n.roundToDouble() ? n.toInt().toString() : '$n';
-
-/// The sentence for a schedule that also reads the target: "3 times a week".
-String versionSentence(ItemVersion v) {
-  final rule = v.schedule.rule;
-  final track = mainTrack(v);
-  final base = rule is PeriodQuota && track?.target != null
-      ? quotaSentence(rule.period, track!.target!.value)
-      : scheduleSentence(v.schedule);
-  return base;
-}
-
-String _periodWord(Occurrence? o) {
-  final days = o?.lengthDays;
-  if (days == 1) return 'today';
-  if (days != null && days >= 28) return 'this month';
-  if (days != null && days >= 7) return 'this week';
-  return 'this time';
-}
-
-String _amountText(Track t, num value) =>
-    t.measurement.type == MeasureType.duration
-    ? _num((value / 60).round())
-    : _num(value);
-
-String _unitText(Track t) => switch (t.measurement.type) {
-  MeasureType.duration => 'min',
-  _ => t.measurement.unit ?? '',
-};
-
-/// The one plain status line under an item's name. A row for one slot of a
-/// several-times-a-day item starts with that slot ("Evening · Streak 4").
-String statusLine(ItemView v, {String? slot}) {
-  final line = _statusLine(v);
-  return slot == null ? line : '${slotLabel(slot)} · $line';
-}
-
-String _statusLine(ItemView v) {
-  final rule = v.version.schedule.rule;
-  final policy = v.version.policy;
-  final cur = v.current;
-  final track = mainTrack(v.version);
-  final target = cur == null || track == null
-      ? track?.target
-      : cur.occurrence.targets[track.id] ?? track.target;
-
-  if (v.dropped) return 'Skipped';
-
-  if (v.isOverdue) {
-    final since = formatDate(v.overdueSince!, v.today);
-    return v.overdueCount > 1
-        ? 'Overdue ×${v.overdueCount}, since $since'
-        : 'Overdue, was due $since';
-  }
-
-  if (rule is AsNeeded) {
-    return v.lastDone == null
-        ? 'Not logged yet'
-        : 'Last: ${daysAgo(v.lastDone!, v.today)}';
-  }
-
-  if (policy.behaviour == Behaviour.avoidLimit && target != null) {
-    final used = cur?.result.progress ?? 0;
-    if (target.value == 0) {
-      return v.daysSince == null
-          ? 'No slips logged'
-          : '${v.daysSince} days since the last slip';
-    }
-    final left = target.value - used;
-    return left >= 0 ? '${_num(left)} left' : 'Over by ${_num(-left)}';
-  }
-
-  if (policy.behaviour == Behaviour.avoidCounter) {
-    return v.lastDone == null
-        ? 'Not logged yet'
-        : 'Last: ${daysAgo(v.lastDone!, v.today)}';
-  }
-
-  if (rule is PeriodQuota && track != null && target != null) {
-    final done = cur?.result.progress ?? _latestProgress(v);
-    final per = rule.period == QuotaPeriod.week ? 'week' : 'month';
-    return '${_num(done)} of ${_num(target.value)} this $per';
-  }
-
-  final counted =
-      track != null &&
-      target != null &&
-      track.measurement.type != MeasureType.boolean &&
-      track.measurement.type != MeasureType.rating &&
-      cur != null;
-  if (counted) {
-    final unit = _unitText(track);
-    final text =
-        '${_amountText(track, cur.result.progress)} of '
-        '${_amountText(track, target.value)}'
-        '${unit.isEmpty ? '' : ' $unit'} ${_periodWord(cur.occurrence)}';
-    return text;
-  }
-
-  // CH2: a chore says when it is coming up, then when it was last done.
-  final last = v.lastDone == null
-      ? ''
-      : ' · last done ${formatDate(v.lastDone!, v.today)}';
-  if (v.choreStatus == ChoreStatus.due) return 'Due today$last';
-  if (v.choreStatus == ChoreStatus.dueSoon && v.nextDue != null) {
-    return 'Due soon, ${formatDate(v.nextDue!, v.today)}$last';
-  }
-
-  if (v.info.trackStreak) {
-    final st = v.streak;
-    if (st.current == 0 && st.best == 0) return 'Start your streak';
-    return 'Streak ${st.current} · best ${st.best}';
-  }
-
-  final next = cur == null ? v.nextDue : displayDate(cur.occurrence);
-  final nextText = next == null ? '' : 'Next: ${formatDate(next, v.today)}';
-  final lastText = v.lastDone == null
-      ? ''
-      : 'last done ${formatDate(v.lastDone!, v.today)}';
-  return [nextText, lastText].where((e) => e.isNotEmpty).join(' · ');
-}
-
-num _latestProgress(ItemView v) =>
-    v.periods.isEmpty ? 0 : v.periods.last.result.progress;
 
 /// Gives the view of [item] from its own [itemEntries], in place of
 /// [buildItemView] with the same day, settings, pauses and overrides: lets

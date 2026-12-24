@@ -98,12 +98,16 @@ class LocalNotificationsPort implements ReminderPort {
   }
 
   @override
-  Future<void> schedule(PlannedNotification n, {required String snooze}) async {
+  Future<void> schedule(
+    PlannedNotification n, {
+    required String body,
+    required String snooze,
+  }) async {
     final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
       n.id,
       n.title,
-      n.body,
+      body,
       tz.TZDateTime.from(n.scheduledFor, tz.UTC),
       NotificationDetails(
         android: AndroidNotificationDetails(

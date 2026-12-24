@@ -127,7 +127,13 @@
           }
         ],
         "view": {
-          "status": "5 of 8 today",
+          "status": {
+            "kind": "amount",
+            "done": 5,
+            "target": 8,
+            "type": "count",
+            "periodDays": 1
+          },
           "current": "2026-11-16",
           "streak": {
             "current": 0,
@@ -149,7 +155,13 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "5 of 8 today"
+        "status": {
+          "kind": "amount",
+          "done": 5,
+          "target": 8,
+          "type": "count",
+          "periodDays": 1
+        }
       }
     ]
   }

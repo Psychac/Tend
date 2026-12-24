@@ -77,23 +77,3 @@ TodayGroup groupOfSlot(String? slot, [UserSettings? settings]) {
   if (hour < s.eveningStartHour) return TodayGroup.afternoon;
   return TodayGroup.evening;
 }
-
-/// "Morning", "Afternoon", "Evening" or a 12-hour time such as "8:30 pm".
-String slotLabel(String slot) {
-  if (isDayPart(slot)) return slot[0].toUpperCase() + slot.substring(1);
-  if (!isTimeSlot(slot)) return slot;
-  final h = int.parse(slot.substring(0, 2));
-  final m = slot.substring(3);
-  final h12 = h % 12 == 0 ? 12 : h % 12;
-  return '$h12:$m ${h < 12 ? 'am' : 'pm'}';
-}
-
-/// "Morning and evening", "8:00 am, 1:00 pm and 8:30 pm".
-String slotsSentence(List<String> slots) {
-  final labels = [for (final s in slots) isDayPart(s) ? s : slotLabel(s)];
-  if (labels.isEmpty) return '';
-  final text = labels.length == 1
-      ? labels.first
-      : '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
-  return text[0].toUpperCase() + text.substring(1);
-}

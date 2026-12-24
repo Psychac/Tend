@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../social/app_social.dart';
 import '../state/controller.dart';
+import '../words/words.dart';
 import 'kit/kit.dart';
 import 'kit/primitives.dart';
 import 'kit/tokens.dart';
@@ -59,7 +60,9 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
               '${together.goal!.perMonth}.';
   }
   final after = c.viewFor(view.item);
-  if (after.isDue) return '${view.item.name}: ${statusLine(after)}';
+  if (after.isDue) {
+    return '${view.item.name}: ${statusLine(after, h24: c.settings.clock24)}';
+  }
   return 'Done: ${view.item.name}';
 }
 
@@ -76,7 +79,7 @@ Future<num?> askAmount(BuildContext context, ItemView view) =>
       context: context,
       isScrollControlled: true,
       builder: (_) => AmountSheet(
-        unit: unitOf(view),
+        unit: unitWord(view),
         wholeOnly: countedTrack(view)?.measurement.type == MeasureType.count,
       ),
     );

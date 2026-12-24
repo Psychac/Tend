@@ -112,7 +112,11 @@
           }
         ],
         "view": {
-          "status": "Start your streak",
+          "status": {
+            "kind": "streak",
+            "current": 0,
+            "best": 0
+          },
           "streak": {
             "current": 0,
             "best": 0

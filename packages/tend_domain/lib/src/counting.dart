@@ -19,8 +19,8 @@ Track? countedTrack(ItemView view) {
 bool countsEachTap(ItemView view, {String? slot}) =>
     slot == null && countedTrack(view) != null;
 
-/// The word for what is counted: "glasses", or "times" when none was set.
-String unitOf(ItemView view) => countedTrack(view)?.measurement.unit ?? 'times';
+/// What is counted ("glasses"), or null when no unit was set.
+String? unitOf(ItemView view) => countedTrack(view)?.measurement.unit;
 
 /// The track for "N times a week": a count with a target of [times], one tap
 /// adds one (spec S2).

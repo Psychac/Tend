@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../state/controller.dart';
 import '../../state/item_draft.dart';
+import '../../words/words.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -145,7 +146,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   String _timeWord() {
     final slots = _draft.shownSlots;
     if (slots.isEmpty) return 'anytime';
-    final s = slotsSentence(slots);
+    final s = slotsSentence(slots, h24: context.clock24);
     final lower = s[0].toLowerCase() + s.substring(1);
     return slots.every(isDayPart) ? 'in the $lower' : 'at $lower';
   }
@@ -157,7 +158,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final anytime = _draft.shownSlots.isEmpty;
     if (!r.on) return anytime ? 'None, pick a time' : 'Off';
     final time = anytime
-        ? 'at ${slotLabel(TendScope.read(context).settings.defaultReminderTime)}'
+        ? 'at ${slotLabel(TendScope.read(context).settings.defaultReminderTime, h24: context.clock24)}'
         : _timeWord();
     return switch (r.lead) {
       ReminderLead.atTheTime => _cap(time),
@@ -530,14 +531,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
               for (final part in dayParts)
                 TendChip(
                   key: ValueKey('slot-$part'),
-                  label: slotLabel(part),
+                  label: slotLabel(part, h24: context.clock24),
                   selected: slots.contains(part),
                   onTap: () => _toggleSlot(part),
                 ),
               for (final time in slots.where(isTimeSlot))
                 TendChip(
                   key: ValueKey('slot-$time'),
-                  label: slotLabel(time),
+                  label: slotLabel(time, h24: context.clock24),
                   selected: true,
                   onTap: () => _toggleSlot(time),
                 ),

@@ -182,7 +182,11 @@
           }
         ],
         "view": {
-          "status": "Streak 2 · best 2",
+          "status": {
+            "kind": "streak",
+            "current": 2,
+            "best": 2
+          },
           "current": "2026-11-16",
           "streak": {
             "current": 2,
@@ -204,7 +208,11 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "Streak 2 · best 2"
+        "status": {
+          "kind": "streak",
+          "current": 2,
+          "best": 2
+        }
       }
     ]
   }

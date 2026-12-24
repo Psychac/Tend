@@ -305,10 +305,10 @@ void main() {
         'Q4 the allowance counts down 2, 1, 0; at 0 the day is complete',
         () {
           final es = <Entry>[];
-          for (final left in ['2 left', '1 left']) {
+          for (final left in [2, 1]) {
             es.add(add(1));
             expect(day(es).state, PeriodState.open);
-            expect(statusLine(view(item([v]), es, mon)), left);
+            expect(statusOf(view(item([v]), es, mon)), StatusLimit(left));
           }
           es.add(add(1));
           expect(day(es).state, PeriodState.completed);

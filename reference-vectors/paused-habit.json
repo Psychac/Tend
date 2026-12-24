@@ -254,7 +254,11 @@
           }
         ],
         "view": {
-          "status": "Streak 4 · best 4",
+          "status": {
+            "kind": "streak",
+            "current": 4,
+            "best": 4
+          },
           "streak": {
             "current": 4,
             "best": 4

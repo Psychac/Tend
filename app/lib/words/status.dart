@@ -1,0 +1,69 @@
+import 'package:tend_domain/tend_domain.dart';
+
+import 'calendar.dart';
+import 'clock.dart';
+
+// The status under an item's name (UX spec 3.1), in words.
+
+String _num(num n) => n == n.roundToDouble() ? n.toInt().toString() : '$n';
+
+/// The words for [status], with dates relative to [today].
+String statusText(ItemStatus status, LocalDate today) {
+  String date(LocalDate d) => formatDate(d, today);
+  String last(LocalDate? d, {String lead = ''}) =>
+      d == null ? '' : '${lead}last done ${date(d)}';
+  return switch (status) {
+    StatusSkipped() => 'Skipped',
+    StatusOverdue(:final count, :final since) =>
+      count > 1
+          ? 'Overdue ×$count, since ${date(since)}'
+          : 'Overdue, was due ${date(since)}',
+    StatusLastLogged(:final lastDone) =>
+      lastDone == null ? 'Not logged yet' : 'Last: ${daysAgo(lastDone, today)}',
+    StatusSinceSlip(:final days) =>
+      days == null ? 'No slips logged' : '$days days since the last slip',
+    StatusLimit(:final left) =>
+      left >= 0 ? '${_num(left)} left' : 'Over by ${_num(-left)}',
+    StatusQuota(:final done, :final target, :final period) =>
+      '${_num(done)} of ${_num(target)} this '
+          '${period == QuotaPeriod.week ? 'week' : 'month'}',
+    StatusAmount() => _amount(status),
+    StatusChore(:final next, :final lastDone) =>
+      next == null
+          ? 'Due today${last(lastDone, lead: ' · ')}'
+          : 'Due soon, ${date(next)}${last(lastDone, lead: ' · ')}',
+    StatusStreak(:final current, :final best) =>
+      current == 0 && best == 0
+          ? 'Start your streak'
+          : 'Streak $current · best $best',
+    StatusNextLast(:final next, :final lastDone) => [
+      if (next != null) 'Next: ${date(next)}',
+      if (lastDone != null) last(lastDone),
+    ].join(' · '),
+  };
+}
+
+String _amount(StatusAmount s) {
+  final minutes = s.type == MeasureType.duration;
+  String amount(num v) => minutes ? _num((v / 60).round()) : _num(v);
+  final unit = minutes ? 'min' : (s.unit ?? '');
+  final days = s.periodDays;
+  final period = switch (days) {
+    1 => 'today',
+    final d? when d >= 28 => 'this month',
+    final d? when d >= 7 => 'this week',
+    _ => 'this time',
+  };
+  return '${amount(s.done)} of ${amount(s.target)}'
+      '${unit.isEmpty ? '' : ' $unit'} $period';
+}
+
+/// The one plain status line under an item's name. A row for one slot of a
+/// several-times-a-day item starts with that slot ("Evening · Streak 4").
+String statusLine(ItemView v, {String? slot, bool h24 = false}) {
+  final line = statusText(statusOf(v), v.today);
+  return slot == null ? line : '${slotLabel(slot, h24: h24)} · $line';
+}
+
+/// What is counted: "glasses", or "times" when no unit was set.
+String unitWord(ItemView view) => unitOf(view) ?? 'times';

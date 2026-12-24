@@ -168,7 +168,11 @@
           }
         ],
         "view": {
-          "status": "Streak 3 · best 3",
+          "status": {
+            "kind": "streak",
+            "current": 3,
+            "best": 3
+          },
           "streak": {
             "current": 3,
             "best": 3

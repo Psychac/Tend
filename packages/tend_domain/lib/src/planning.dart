@@ -10,7 +10,6 @@ import 'occurrences.dart';
 import 'period.dart';
 import 'reminder.dart';
 import 'schedule.dart';
-import 'sentence.dart';
 import 'settings.dart';
 import 'slots.dart';
 import 'time.dart';
@@ -30,7 +29,8 @@ class PlannedNotification {
     this.slot,
     required this.scheduledFor,
     required this.title,
-    this.body = '',
+    required this.schedule,
+    this.clock,
   });
 
   /// Stable: the same reminder for the same occurrence and slot always has the
@@ -50,22 +50,15 @@ class PlannedNotification {
   final DateTime scheduledFor;
   final String title;
 
-  /// The line under the name: its schedule and time ([reminderLine]).
-  final String body;
+  /// The schedule the reminder is for; the app words the line under the
+  /// name from it and [clock] (UX spec 4).
+  final Schedule schedule;
+
+  /// The item's time ("08:00"), or null for a warning the day before.
+  final String? clock;
 
   @override
   String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
-}
-
-/// The line a reminder shows under the item's name (UX spec 4): the schedule
-/// in plain words and the item's time, "Every day · 8:00 am". A warning the
-/// day before has no time: "Tomorrow, every day".
-String reminderLine(Schedule schedule, {String? clock}) {
-  final sentence = scheduleSentence(schedule);
-  if (clock == null) {
-    return 'Tomorrow, ${sentence[0].toLowerCase()}${sentence.substring(1)}';
-  }
-  return '$sentence · ${slotLabel(clock)}';
 }
 
 /// The key of a notification (TX39): item, occurrence, slot, reminder and,
@@ -520,10 +513,8 @@ class _ItemPlan {
           slot: next.slot,
           scheduledFor: at,
           title: item.name,
-          body: reminderLine(
-            versionsById[next.occurrence.versionId]!.schedule,
-            clock: next.clock,
-          ),
+          schedule: versionsById[next.occurrence.versionId]!.schedule,
+          clock: next.clock,
         ),
       );
     }

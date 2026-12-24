@@ -173,7 +173,13 @@
           }
         ],
         "view": {
-          "status": "10 of 30 min today",
+          "status": {
+            "kind": "amount",
+            "done": 600,
+            "target": 1800,
+            "type": "duration",
+            "periodDays": 1
+          },
           "current": "2026-11-18",
           "streak": {
             "current": 1,
@@ -195,7 +201,13 @@
         "group": "anytime",
         "overdueCount": 0,
         "severity": "none",
-        "status": "10 of 30 min today"
+        "status": {
+          "kind": "amount",
+          "done": 600,
+          "target": 1800,
+          "type": "duration",
+          "periodDays": 1
+        }
       }
     ]
   }

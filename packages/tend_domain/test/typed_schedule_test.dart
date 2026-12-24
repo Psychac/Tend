@@ -5,7 +5,6 @@ void main() {
   final today = LocalDate.parse('2026-11-24');
 
   test('reads the simple phrases', () {
-    expect(parseTypedSchedule('daily', today)!.sentence, 'Every day');
     expect(
       parseTypedSchedule('daily', today)!.rule,
       Every(1, EveryUnit.day, today),

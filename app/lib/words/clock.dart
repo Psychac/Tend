@@ -1,0 +1,35 @@
+import 'package:tend_domain/tend_domain.dart';
+
+// Times of day in words. [h24] picks the 24-hour clock ("20:30") over the
+// 12-hour one ("8:30 pm"), as the person's settings say.
+
+/// "Morning", "Afternoon", "Evening", or a time: "8:30 pm" or "20:30".
+String slotLabel(String slot, {bool h24 = false}) {
+  if (isDayPart(slot)) return slot[0].toUpperCase() + slot.substring(1);
+  if (!isTimeSlot(slot)) return slot;
+  if (h24) return slot;
+  final h = int.parse(slot.substring(0, 2));
+  final m = slot.substring(3);
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12:$m ${h < 12 ? 'am' : 'pm'}';
+}
+
+/// "Morning and evening", "8:00 am, 1:00 pm and 8:30 pm".
+String slotsSentence(List<String> slots, {bool h24 = false}) {
+  final labels = [
+    for (final s in slots) isDayPart(s) ? s : slotLabel(s, h24: h24),
+  ];
+  if (labels.isEmpty) return '';
+  final text = labels.length == 1
+      ? labels.first
+      : '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
+  return text[0].toUpperCase() + text.substring(1);
+}
+
+/// The words on a reminder's snooze button for [minutes]: "In 1 hour",
+/// "In 30 min" (UX spec 4).
+String snoozeLabel(int minutes) => switch (minutes) {
+  60 => 'In 1 hour',
+  final m when m % 60 == 0 => 'In ${m ~/ 60} hours',
+  final m => 'In $m min',
+};

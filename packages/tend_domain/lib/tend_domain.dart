@@ -4,7 +4,6 @@
 library;
 
 export 'src/appearance.dart';
-export 'src/calendar_words.dart';
 export 'src/core.dart';
 export 'src/counting.dart';
 export 'src/editing.dart';
@@ -25,11 +24,11 @@ export 'src/presets.dart';
 export 'src/profile.dart';
 export 'src/reminder.dart';
 export 'src/schedule.dart';
-export 'src/sentence.dart';
 export 'src/settings.dart';
 export 'src/slots.dart';
 export 'src/social.dart';
 export 'src/stats.dart';
+export 'src/status.dart';
 export 'src/streak.dart';
 export 'src/time.dart';
 export 'src/track.dart';

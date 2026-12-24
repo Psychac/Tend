@@ -126,7 +126,11 @@
           }
         ],
         "view": {
-          "status": "Overdue ×3, since 31 Jan",
+          "status": {
+            "kind": "overdue",
+            "count": 3,
+            "since": "2026-01-31"
+          },
           "current": "2026-03-31",
           "streak": {
             "current": 0,
@@ -148,7 +152,11 @@
         "overdueCount": 3,
         "overdueSince": "2026-01-31",
         "severity": "critical",
-        "status": "Overdue ×3, since 31 Jan"
+        "status": {
+          "kind": "overdue",
+          "count": 3,
+          "since": "2026-01-31"
+        }
       }
     ]
   }
