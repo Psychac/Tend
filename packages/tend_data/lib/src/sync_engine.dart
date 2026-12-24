@@ -401,8 +401,9 @@ class SyncEngine {
     final touched = <String>{};
     try {
       await db.transaction((tx) async {
+        final unsent = await _unsentRows(tx);
         for (final c in changes) {
-          touched.addAll(await _apply(tx, c));
+          touched.addAll(await _apply(tx, c, unsent));
         }
         if (cursor != null) await writeLocalState(tx, cursorKey, cursor);
         await _renewLease(tx);
@@ -416,10 +417,14 @@ class SyncEngine {
   }
 
   /// Applies one pulled change; returns the tables it touched.
-  Future<Set<String>> _apply(SqlRunner tx, PulledChange c) async {
+  Future<Set<String>> _apply(
+    SqlRunner tx,
+    PulledChange c,
+    Set<String> unsent,
+  ) async {
     switch (c) {
       case PulledRow():
-        return await _applyRow(tx, c);
+        return await _applyRow(tx, c, unsent);
       case PulledRemoval(table: PulledRemoval.itemPurged):
         return await _forgetItem(tx, c.itemId ?? c.rowId, purged: true);
       case PulledRemoval(table: 'item_access'):
@@ -429,7 +434,7 @@ class SyncEngine {
       case PulledRemoval():
         final table = _table(c.table);
         if (table == null) return const {};
-        if (table.kind == TableKind.synced && await _unsent(tx, c)) {
+        if (table.kind == TableKind.synced && _isUnsent(unsent, c)) {
           return const {}; // the local change wins (TX69)
         }
         await tx.execute('DELETE FROM ${c.table} WHERE id = ?', [c.rowId]);
@@ -444,23 +449,33 @@ class SyncEngine {
     return null; // a table this app does not know yet: ignored
   }
 
-  /// Whether the local row of [c] has changes not yet acknowledged (TX69).
-  Future<bool> _unsent(SqlRunner tx, PulledChange c) async {
+  /// The rows with changes not yet acknowledged (TX69), read once per
+  /// transaction as "table/id" (QS15). Applying pulled changes never adds
+  /// to the outbox, so the set stays true while they are applied.
+  Future<Set<String>> _unsentRows(SqlRunner tx) async => {
+    for (final r in await tx.getAll(
+      'SELECT DISTINCT table_name, row_id FROM sync_outbox',
+    ))
+      '${r['table_name']}/${r['row_id']}',
+  };
+
+  /// Whether the local row of [c] is in [unsent].
+  bool _isUnsent(Set<String> unsent, PulledChange c) {
     final id = switch (c) {
       PulledRow() => c.id,
       PulledRemoval() => c.rowId,
     };
-    final rows = await tx.getAll(
-      'SELECT 1 FROM sync_outbox WHERE table_name = ? AND row_id = ? LIMIT 1',
-      [c.table, id],
-    );
-    return rows.isNotEmpty;
+    return unsent.contains('${c.table}/$id');
   }
 
-  Future<Set<String>> _applyRow(SqlRunner tx, PulledRow c) async {
+  Future<Set<String>> _applyRow(
+    SqlRunner tx,
+    PulledRow c,
+    Set<String> unsent,
+  ) async {
     final table = _table(c.table);
     if (table == null) return const {};
-    if (table.kind == TableKind.synced && await _unsent(tx, c)) {
+    if (table.kind == TableKind.synced && _isUnsent(unsent, c)) {
       return const {}; // the local change wins until it is sent (TX69)
     }
     final touched = {c.table};
@@ -600,6 +615,7 @@ class SyncEngine {
     }
     final touched = <String>{};
     await db.transaction((tx) async {
+      final unsent = await _unsentRows(tx);
       final seen = <String, Set<String>>{};
       for (final r in rows) {
         seen.putIfAbsent(r.table, () => {}).add(r.id);
@@ -613,19 +629,14 @@ class SyncEngine {
           for (final row in local) {
             final id = row['id'] as String;
             if (seen[t.name]?.contains(id) ?? false) continue;
-            final unsent = await tx.getAll(
-              'SELECT 1 FROM sync_outbox WHERE table_name = ? AND row_id = ? '
-              'LIMIT 1',
-              [t.name, id],
-            );
-            if (unsent.isNotEmpty) continue;
+            if (unsent.contains('${t.name}/$id')) continue;
             await tx.execute('DELETE FROM ${t.name} WHERE id = ?', [id]);
             touched.add(t.name);
           }
         }
       }
       for (final r in rows) {
-        touched.addAll(await _applyRow(tx, r));
+        touched.addAll(await _applyRow(tx, r, unsent));
       }
       if (cursor != null) await writeLocalState(tx, cursorKey, cursor);
       await _renewLease(tx);
