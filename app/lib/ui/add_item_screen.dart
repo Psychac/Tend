@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../state/controller.dart';
-import 'counting.dart';
+import '../state/item_draft.dart';
+import '../state/when.dart';
 import 'custom_schedule_sheet.dart';
 import 'kit.dart';
 import 'scope.dart';
@@ -26,48 +27,14 @@ class AddItemScreen extends StatefulWidget {
   State<AddItemScreen> createState() => _AddItemScreenState();
 }
 
-/// How the item is counted (UX spec 3.5, More options).
-enum _Measure { check, count, amount, time }
-
 /// Which highlighted word of the sentence is open.
 enum _Open { none, when, time }
 
 class _AddItemScreenState extends State<AddItemScreen> {
-  late final _name = TextEditingController(text: widget.initialName ?? '');
-  final _unit = TextEditingController(text: 'times');
-  Preset? _preset;
-  PresetDefinition? _presetDef;
-  When? _when;
+  /// Everything chosen so far, and the rules that make it an item.
+  late final ItemDraft _draft;
+  late final _name = TextEditingController(text: _draft.name);
   _Open _open = _Open.none;
-  _Measure _measure = _Measure.check;
-  num _target = 8;
-  List<String> _slots = const [];
-
-  /// Extra days before it counts as late; null means the schedule's default.
-  int? _grace;
-
-  /// Colour and icon (AP1); null means the default a new item gets (AP2).
-  String? _colour;
-  String? _icon;
-
-  /// The policy the item had when editing (or the preset's), so switches this
-  /// screen does not show are kept.
-  Policy _basePolicy = const Policy();
-
-  /// The track of the item or preset this screen was filled from. Kept when
-  /// the count is unchanged, so details the screen does not show (counting
-  /// days, not taps, for the gym preset) survive an edit.
-  Track? _baseQuotaTrack;
-
-  /// "If you miss one" (U3, U6): what the person picked on this screen, or
-  /// what the item had when it was opened. Null means the default for the
-  /// schedule (D1: by how often it recurs).
-  OnMiss? _miss;
-
-  /// The schedule the loaded choice belongs to. If the person picks another
-  /// schedule without touching the choice, the new schedule's default
-  /// applies, since the old one was chosen for a different rhythm.
-  String? _missFor;
   bool _loaded = false;
 
   bool get _editing => widget.existing != null;
@@ -77,310 +44,85 @@ class _AddItemScreenState extends State<AddItemScreen> {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
+    final c = TendScope.read(context);
     final e = widget.existing;
-    if (e != null) {
-      final c = TendScope.read(context);
-      final v = currentVersion(e, c.today);
-      _name.text = e.name;
-      _colour = e.colour;
-      _icon = e.icon;
-      _slots = v.schedule.slots;
-      _loadedReminder = c.reminderChoiceFor(e);
-      _loadedHadSlots = v.schedule.slots.isNotEmpty;
-      _basePolicy = v.policy;
-      _grace = v.policy.graceDays;
-      _loadDefinition(v.schedule.rule, v.tracks);
-      _miss = v.policy.onMiss;
-      _missFor = _when!.sentence;
-    }
+    _draft = e == null
+        ? ItemDraft(today: c.today, name: widget.initialName ?? '')
+        : ItemDraft.of(e, today: c.today, reminder: c.reminderChoiceFor(e));
+    _draft.addListener(_changed);
   }
 
-  /// Fills the screen from an existing definition (an edit, or a preset).
-  void _loadDefinition(ScheduleRule rule, List<Track> tracks) {
-    final track = tracks.isEmpty ? null : tracks.first;
-    final target = track?.target?.value;
-    _baseQuotaTrack = rule is PeriodQuota ? track : null;
-    _measure = _Measure.check;
-    if (rule is PeriodQuota && target != null) {
-      _when = When(rule, times: target.round());
-      return;
-    }
-    _when = When(rule);
-    if (track == null || target == null) return;
-    final measure = switch (track.measurement.type) {
-      MeasureType.count => _Measure.count,
-      MeasureType.quantity => _Measure.amount,
-      MeasureType.duration => _Measure.time,
-      _ => null,
-    };
-    // A per-slot count (one tap per time of day) is "just done" on screen.
-    if (measure == null ||
-        (measure == _Measure.count && track.measurement.unit == null)) {
-      return;
-    }
-    _measure = measure;
-    _target = target;
-    _unit.text = track.measurement.unit ?? 'times';
-  }
+  void _changed() => setState(() {});
 
-  void _pickPreset(Preset p, LocalDate today) {
-    final def = p.definition(today);
-    _preset = p;
-    _presetDef = def;
-    _basePolicy = def.policy;
-    _grace = def.policy.graceDays;
-    _name.text = p.name;
-    _colour = p.colour;
-    _icon = p.icon;
-    _slots = def.schedule.slots;
-    _reminder = null;
-    _loadDefinition(def.schedule.rule, def.tracks);
-    _miss = def.policy.onMiss;
-    _missFor = _miss == null ? null : _when!.sentence;
+  void _pickPreset(Preset p) {
+    _draft.edit((d) => d.pickPreset(p));
+    _name.text = _draft.name;
     _open = _Open.none;
     FocusScope.of(context).unfocus();
   }
 
   @override
   void dispose() {
+    _draft
+      ..removeListener(_changed)
+      ..dispose();
     _name.dispose();
-    _unit.dispose();
     super.dispose();
   }
 
-  /// Exactly three suggestions: the preset's own first, then common ones.
-  List<When> _quickPicks(TendController c) {
-    final today = c.today;
-    final presetRule = _presetDef?.schedule.rule;
-    final presetTarget = _presetDef?.tracks.first.target?.value;
-    final candidates = <When>[
-      if (presetRule != null)
-        When(
-          presetRule,
-          times: presetRule is PeriodQuota ? presetTarget?.round() : null,
-        ),
-      When(Every(1, EveryUnit.day, today)), // S2: the daily form
-      When(Every(1, EveryUnit.week, today)),
-      const When(PeriodQuota(QuotaPeriod.week), times: 3),
-      When(Every(1, EveryUnit.month, today)),
-    ];
-    final seen = <String>{};
-    return [
-      for (final w in candidates)
-        if (seen.add(w.sentence)) w,
-    ].take(3).toList();
-  }
-
-  /// The chosen times of day, cut to one when the schedule cannot repeat in a
-  /// day (only daily and weekday schedules can).
-  List<String> _slotsFor(ScheduleRule rule) =>
-      allowsManySlots(rule) ? _slots : _slots.take(1).toList();
-
-  void _toggleSlot(ScheduleRule rule, String slot) {
+  void _toggleSlot(String slot) {
     HapticFeedback.selectionClick();
-    setState(() {
-      final current = _slotsFor(rule);
-      if (current.contains(slot)) {
-        _slots = [
-          for (final x in current)
-            if (x != slot) x,
-        ];
-      } else if (allowsManySlots(rule)) {
-        _slots = normalizeSlots([...current, slot]);
-      } else {
-        _slots = [slot];
-      }
-    });
-  }
-
-  /// The reminder the person chose on When in the day; null until they do,
-  /// so a new item gets the usual one for its times.
-  ReminderChoice? _reminder;
-
-  /// The item's reminder when editing, and whether it had times then.
-  ReminderChoice? _loadedReminder;
-  var _loadedHadSlots = false;
-
-  /// The reminder this screen would save, as the Reminder row shows it.
-  ReminderChoice _shownReminder(ScheduleRule rule) {
-    final chosen = _reminder;
-    if (chosen != null) return chosen;
-    final loaded = _loadedReminder;
-    // An edit keeps its reminder; one that had no times and none to keep
-    // gets the usual one once it has times (as the controller does).
-    if (loaded != null && (loaded.on || _loadedHadSlots)) return loaded;
-    return ReminderChoice.defaultFor(Schedule(rule, slots: _slotsFor(rule)));
+    _draft.edit((d) => d.toggleSlot(slot));
   }
 
   /// When in the day and the reminder (UX spec 3.5), on their own screen.
-  Future<void> _openWhenInDay(ScheduleRule rule) async {
+  Future<void> _openWhenInDay() async {
     FocusScope.of(context).unfocus();
+    final rule = _draft.when.rule;
     final result = await Navigator.of(context).push<WhenInDay>(
       MaterialPageRoute(
         builder: (_) => WhenInDayScreen(
-          slots: _slotsFor(rule),
-          reminder: _shownReminder(rule),
+          slots: _draft.shownSlots,
+          reminder: _draft.shownReminder,
           rule: rule,
           many: allowsManySlots(rule),
-          name: _name.text,
+          name: _draft.name,
         ),
       ),
     );
     if (result == null || !mounted) return;
-    setState(() {
-      _slots = result.slots;
-      _reminder = result.reminder;
+    _draft.edit((d) {
+      d.slots = result.slots;
+      d.reminder = result.reminder;
     });
   }
 
-  /// The schedule this screen describes: the picked rule and times of day.
-  Schedule _schedule(When w) => Schedule(w.rule, slots: _slotsFor(w.rule));
-
-  String get _unitText =>
-      _unit.text.trim().isEmpty ? 'times' : _unit.text.trim();
-
-  /// What is measured. "N times a week" counts to N; a counted item counts
-  /// to its target; an item due several times a day that is only checked
-  /// counts to the number of slots, one tap per slot.
-  List<Track> _tracks(When w) {
-    final slots = _slotsFor(w.rule);
-    if (w.isQuota && w.times != null) {
-      final base = _baseQuotaTrack;
-      if (base != null && base.target?.value == w.times) return [base];
-      return [quotaTrack(w.times!)];
-    }
-    final target = Target(Comparator.atLeast, _target);
-    switch (_measure) {
-      case _Measure.count:
-        return [
-          Track(
-            id: 'main',
-            measurement: Measurement(
-              MeasureType.count,
-              unit: _unitText,
-              step: 1,
-            ),
-            target: target,
-            inputMethod: InputMethod.increment,
-          ),
-        ];
-      case _Measure.amount:
-        return [amountTrack(_target, _unitText)];
-      case _Measure.time:
-        return [
-          Track(
-            id: 'main',
-            measurement: const Measurement(
-              MeasureType.duration,
-              unit: 'min',
-              step: 5,
-            ),
-            target: target,
-            inputMethod: InputMethod.increment,
-          ),
-        ];
-      case _Measure.check:
-        if (slots.length > 1) return [perSlotTrack(slots.length)];
-        return [Track.check()];
-    }
-  }
-
-  /// Whether "If you miss one" applies: not for a one-off, a schedule counted
-  /// from when it was last done (it always waits, CH1), or no schedule.
-  bool _missApplies(When w) =>
-      w.rule is! OneTime && w.rule is! AfterCompletion && w.rule is! AsNeeded;
-
-  /// What a miss does when the person has not chosen: the default for this
-  /// schedule (U2, D1).
-  OnMiss _defaultMiss(When w) {
-    final json = {..._basePolicy.toJson()}
-      ..remove('onMiss')
-      ..remove('trackStreak');
-    final draft = ItemVersion(
-      id: 'draft',
-      itemId: 'draft',
-      effectiveFrom: TendScope.read(context).today,
-      tracks: _tracks(w),
-      schedule: _schedule(w),
-      policy: Policy.fromJson(json),
-      createdAt: DateTime.utc(2000),
-      createdBy: 'draft',
-    );
-    return profileFor(
-      widget.existing?.structure ?? Structure.simple,
-      draft,
-    ).onMiss;
-  }
-
-  /// Whether the item waits until done, so "While paused" applies (L2b): a
-  /// one-off or a chore always waits; a calendar schedule only when "If you
-  /// miss one" is "It waits until you do it"; "Just log" never does.
-  bool _waits(When w) =>
-      w.rule is! AsNeeded && (!_missApplies(w) || _missOf(w) == OnMiss.overdue);
-
-  /// The choice shown and saved for [w].
-  OnMiss _missOf(When w) =>
-      (_missFor == null || _missFor == w.sentence ? _miss : null) ??
-      _defaultMiss(w);
-
-  /// The grace days a schedule gets when none are chosen.
-  int _defaultGrace(When w) => defaultGraceDays(approxPeriodDays(w.rule));
-
-  Policy _policy(When w) {
-    final json = {..._basePolicy.toJson()};
-    // U6: the behaviour is saved with the version. One choice on screen sets
-    // both switches: missed with a streak, or waiting with none.
-    if (_missApplies(w)) {
-      final miss = _missOf(w);
-      json['onMiss'] = miss.name;
-      json['trackStreak'] = miss == OnMiss.fail;
-    } else {
-      json
-        ..remove('onMiss')
-        ..remove('trackStreak');
-    }
-    final grace = _grace;
-    if (grace == null) {
-      json.remove('graceDays');
-    } else {
-      json['graceDays'] = grace;
-    }
-    final slots = _slotsFor(w.rule);
-    final target = _tracks(w).first.target?.value;
-    final perSlot =
-        slots.length > 1 &&
-        !w.isQuota &&
-        target != null &&
-        target % slots.length == 0;
-    json['slotEvaluation'] = perSlot ? 'perSlot' : 'total';
-    return Policy.fromJson(json);
-  }
-
-  Future<void> _save(TendController c, When w) async {
-    final name = _name.text.trim();
+  Future<void> _save(TendController c) async {
+    final d = _draft;
+    final name = d.name.trim();
     if (name.isEmpty) return;
     final e = widget.existing;
     if (e == null) {
       await c.addItem(
         name: name,
-        schedule: _schedule(w),
-        tracks: _tracks(w),
-        policy: _policy(w),
-        presetId: _preset?.id,
-        colour: _colour,
-        icon: _icon,
-        reminder: _reminder,
+        schedule: d.schedule,
+        tracks: d.tracks,
+        policy: d.policy,
+        presetId: d.preset?.id,
+        colour: d.colour,
+        icon: d.icon,
+        reminder: d.reminder,
       );
     } else {
       await c.updateItem(
         e,
         name: name,
-        schedule: _schedule(w),
-        tracks: _tracks(w),
-        policy: _policy(w),
-        colour: _colour,
-        icon: _icon,
-        reminder: _reminder,
+        schedule: d.schedule,
+        tracks: d.tracks,
+        policy: d.policy,
+        colour: d.colour,
+        icon: d.icon,
+        reminder: d.reminder,
       );
     }
     if (mounted) Navigator.of(context).pop();
@@ -388,13 +130,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   /// The colour and icon on show: the chosen ones, or what a new item gets.
   String _shownColour(TendController c) =>
-      _colour ?? leastUsedColour(c.activeItems.map((i) => i.colour));
-  String _shownIcon() => _icon ?? fallbackIcon;
+      _draft.colour ?? leastUsedColour(c.activeItems.map((i) => i.colour));
+  String _shownIcon() => _draft.icon ?? fallbackIcon;
 
   /// The time-of-day word in the sentence: "anytime", "in the evening",
   /// "at 8:00 am".
-  String _timeWord(ScheduleRule rule) {
-    final slots = _slotsFor(rule);
+  String _timeWord() {
+    final slots = _draft.shownSlots;
     if (slots.isEmpty) return 'anytime';
     final s = slotsSentence(slots);
     final lower = s[0].toLowerCase() + s.substring(1);
@@ -403,13 +145,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   /// What the Reminder row says: off, or when it comes ("In the evening",
   /// "15 min before, at 8:00 am", "At 9:00 am" for anytime).
-  String _reminderWord(ScheduleRule rule) {
-    final r = _shownReminder(rule);
-    final anytime = _slotsFor(rule).isEmpty;
+  String _reminderWord() {
+    final r = _draft.shownReminder;
+    final anytime = _draft.shownSlots.isEmpty;
     if (!r.on) return anytime ? 'None, pick a time' : 'Off';
     final time = anytime
         ? 'at ${slotLabel(TendScope.read(context).settings.defaultReminderTime)}'
-        : _timeWord(rule);
+        : _timeWord();
     return switch (r.lead) {
       ReminderLead.atTheTime => _cap(time),
       ReminderLead.quarterBefore => '15 min before, $time',
@@ -422,18 +164,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
       s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
   /// The summary rows under "More options".
-  String _howMuch() => switch (_measure) {
-    _Measure.check => 'Just done or not',
-    _Measure.time => '${_num(_target)} min',
-    _ => '${_num(_target)} $_unitText',
+  String _howMuch() => switch (_draft.howCounted) {
+    HowCounted.check => 'Just done or not',
+    HowCounted.time => '${_num(_draft.target)} min',
+    HowCounted.count ||
+    HowCounted.amount => '${_num(_draft.target)} ${_draft.unitText}',
   };
 
   Future<void> _openMore() async {
     FocusScope.of(context).unfocus();
-    final openTime = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => _MoreOptions(owner: this)));
-    if (openTime == true && mounted) await _openWhenInDay(_when!.rule);
+    final openTime = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _MoreOptions(
+          draft: _draft,
+          colour: _shownColour,
+          icon: _shownIcon,
+          reminderWord: _reminderWord,
+        ),
+      ),
+    );
+    if (openTime == true && mounted) await _openWhenInDay();
   }
 
   @override
@@ -443,12 +193,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final colors = context.colors;
     final name = _name.text.trim();
     final hasName = name.isNotEmpty;
-    final picks = _quickPicks(c);
-    final when = _when ?? picks.first;
+    final picks = _draft.quickPicks;
+    final when = _draft.when;
     final typed = _name.text.trim().isNotEmpty;
     final presetMatches = filterPresets(_name.text).take(6).toList();
     final showPresets =
-        !_editing && _preset == null && presetMatches.isNotEmpty;
+        !_editing && _draft.preset == null && presetMatches.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -493,7 +243,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           _NameField(
             controller: _name,
             autofocus: !_editing && widget.initialName == null,
-            onChanged: () => setState(() {}),
+            onChanged: () => _draft.edit((d) => d.name = _name.text),
           ),
           if (showPresets) ...[
             const SizedBox(height: 18),
@@ -508,7 +258,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             _PresetGrid(
               presets: presetMatches,
               today: c.today,
-              onPick: (p) => setState(() => _pickPreset(p, c.today)),
+              onPick: _pickPreset,
             ),
           ],
           if (hasName) ...[
@@ -521,7 +271,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   _Sentence(
                     name: name,
                     whenWord: _lowerFirst(when.sentence),
-                    timeWord: _timeWord(when.rule),
+                    timeWord: _timeWord(),
                     open: _open,
                     onWhen: () => setState(
                       () =>
@@ -539,7 +289,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     alignment: Alignment.topCenter,
                     child: switch (_open) {
                       _Open.when => _whenPicks(context, c, picks, when),
-                      _Open.time => _timePicks(context, when.rule),
+                      _Open.time => _timePicks(context),
                       _Open.none => const SizedBox(width: double.infinity),
                     },
                   ),
@@ -551,8 +301,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   ComingUp(
                     key: const ValueKey('preview'),
                     when: when,
-                    schedule: _schedule(when),
-                    tracks: _tracks(when),
+                    schedule: _draft.schedule,
+                    tracks: _draft.tracks,
                   ),
                 ],
               ),
@@ -607,8 +357,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     _SummaryRow(
                       key: const ValueKey('more-row-reminder'),
                       label: 'Reminder',
-                      value: _reminderWord(when.rule),
-                      onTap: () => _openWhenInDay(when.rule),
+                      value: _reminderWord(),
+                      onTap: _openWhenInDay,
                     ),
                     if (!when.isQuota)
                       _SummaryRow(
@@ -617,22 +367,21 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         value: _howMuch(),
                         onTap: _openMore,
                       ),
-                    if (_missApplies(when))
+                    if (_draft.missApplies)
                       _SummaryRow(
                         key: const ValueKey('more-row-miss'),
                         label: 'If you miss one',
-                        value: _missOf(when) == OnMiss.fail
+                        value: _draft.miss == OnMiss.fail
                             ? 'It counts as missed'
                             : 'It waits until you do it',
                         onTap: _openMore,
                       ),
-                    if (_waits(when))
+                    if (_draft.waits)
                       _SummaryRow(
                         key: const ValueKey('more-row-paused'),
                         label: 'While paused',
                         value:
-                            _basePolicy.pauseLateness ==
-                                PauseLateness.keepsDeadline
+                            _draft.pauseLateness == PauseLateness.keepsDeadline
                             ? 'Keeps its deadline'
                             : 'Waits for me',
                         onTap: _openMore,
@@ -659,7 +408,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 : _editing
                 ? 'Save “$name”'
                 : 'Add “$name”',
-            onPressed: hasName ? () => _save(c, when) : null,
+            onPressed: hasName ? () => _save(c) : null,
           ),
         ),
       ),
@@ -690,10 +439,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   selected: w.sentence == when.sentence,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    setState(() {
-                      _when = w;
-                      _open = _Open.none;
-                    });
+                    _open = _Open.none;
+                    _draft.edit((d) => d.when = w);
                   },
                 ),
               // UX 3.5: "Just once" is always offered, with an optional due
@@ -704,9 +451,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 selected: when.rule is OneTime,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() {
-                    if (when.rule is! OneTime) _when = const When(OneTime());
-                    _open = _Open.none;
+                  _open = _Open.none;
+                  _draft.edit((d) {
+                    if (when.rule is! OneTime) d.when = const When(OneTime());
                   });
                 },
               ),
@@ -725,10 +472,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     today: c.today,
                   );
                   if (picked != null) {
-                    setState(() {
-                      _when = picked;
-                      _open = _Open.none;
-                    });
+                    _open = _Open.none;
+                    _draft.edit((d) => d.when = picked);
                   }
                 },
               ),
@@ -745,7 +490,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
             onChanged: (text) {
               final parsed = parseTypedSchedule(text, c.today);
-              if (parsed != null) setState(() => _when = parsed);
+              if (parsed != null) _draft.edit((d) => d.when = parsed);
             },
           ),
         ],
@@ -753,10 +498,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
     );
   }
 
-  Widget _timePicks(BuildContext context, ScheduleRule rule) {
+  Widget _timePicks(BuildContext context) {
     final t = context.type;
-    final slots = _slotsFor(rule);
-    final many = allowsManySlots(rule);
+    final slots = _draft.shownSlots;
+    final many = allowsManySlots(_draft.when.rule);
     return Padding(
       padding: const EdgeInsets.only(top: Space.x16),
       child: Column(
@@ -772,7 +517,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 selected: slots.isEmpty,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _slots = const []);
+                  _draft.edit((d) => d.slots = const []);
                 },
               ),
               for (final part in dayParts)
@@ -780,20 +525,20 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   key: ValueKey('slot-$part'),
                   label: slotLabel(part),
                   selected: slots.contains(part),
-                  onTap: () => _toggleSlot(rule, part),
+                  onTap: () => _toggleSlot(part),
                 ),
               for (final time in slots.where(isTimeSlot))
                 TendChip(
                   key: ValueKey('slot-$time'),
                   label: slotLabel(time),
                   selected: true,
-                  onTap: () => _toggleSlot(rule, time),
+                  onTap: () => _toggleSlot(time),
                 ),
               TendChip(
                 key: const ValueKey('slot-specific'),
                 label: 'Specific times…',
                 dashed: true,
-                onTap: () => _openWhenInDay(rule),
+                onTap: _openWhenInDay,
               ),
             ],
           ),
@@ -834,8 +579,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 lastDate: DateTime(today.year + 5, today.month, today.day),
               );
               if (picked == null || !mounted) return;
-              setState(
-                () => _when = When(
+              _draft.edit(
+                (d) => d.when = When(
                   OneTime(LocalDate(picked.year, picked.month, picked.day)),
                 ),
               );
@@ -845,7 +590,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
           if (dueOn != null)
             TextButton(
               key: const ValueKey('clear-due'),
-              onPressed: () => setState(() => _when = const When(OneTime())),
+              onPressed: () =>
+                  _draft.edit((d) => d.when = const When(OneTime())),
               child: const Text('No date'),
             ),
         ],
@@ -1150,21 +896,48 @@ class _SummaryRow extends StatelessWidget {
 /// a miss does, extra days and while paused. Changes go straight to the add
 /// screen; Done returns to the sentence.
 class _MoreOptions extends StatefulWidget {
-  const _MoreOptions({required this.owner});
-  final _AddItemScreenState owner;
+  const _MoreOptions({
+    required this.draft,
+    required this.colour,
+    required this.icon,
+    required this.reminderWord,
+  });
+
+  /// The add screen's draft: changes here show there at once.
+  final ItemDraft draft;
+
+  /// The colour and icon on show, and what the Reminder row says, as the add
+  /// screen words them.
+  final String Function(TendController) colour;
+  final String Function() icon;
+  final String Function() reminderWord;
 
   @override
   State<_MoreOptions> createState() => _MoreOptionsState();
 }
 
 class _MoreOptionsState extends State<_MoreOptions> {
-  _AddItemScreenState get o => widget.owner;
+  ItemDraft get d => widget.draft;
+  late final _unit = TextEditingController(text: d.unit);
 
-  void _set(VoidCallback change) {
+  @override
+  void initState() {
+    super.initState();
+    d.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    d.removeListener(_changed);
+    _unit.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  void _set(void Function(ItemDraft d) change) {
     HapticFeedback.selectionClick();
-    // ignore: invalid_use_of_protected_member
-    o.setState(change);
-    setState(() {});
+    d.edit(change);
   }
 
   @override
@@ -1172,12 +945,12 @@ class _MoreOptionsState extends State<_MoreOptions> {
     final c = TendScope.of(context);
     final t = context.type;
     final colors = context.colors;
-    final when = o._when ?? o._quickPicks(c).first;
-    final colour = o._shownColour(c);
-    final icon = o._shownIcon();
+    final when = d.when;
+    final colour = widget.colour(c);
+    final icon = widget.icon();
     final hue = ItemPalette.of(colour);
-    final defaultGrace = o._defaultGrace(when);
-    final grace = o._grace ?? defaultGrace;
+    final defaultGrace = d.defaultGrace;
+    final grace = d.shownGrace;
     final graceOptions = {0, 1, 3, defaultGrace}.toList()..sort();
 
     Widget card(List<Widget> children) => TendCard(
@@ -1211,8 +984,8 @@ class _MoreOptionsState extends State<_MoreOptions> {
       ],
     );
 
-    final counted = o._measure != _Measure.check;
-    final targetStep = o._measure == _Measure.time ? 5 : 1;
+    final counted = d.howCounted != HowCounted.check;
+    final targetStep = d.targetStep;
 
     return Scaffold(
       appBar: AppBar(
@@ -1253,7 +1026,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                               key: ValueKey('colour-$key'),
                               colourKey: key,
                               selected: key == colour,
-                              onTap: () => _set(() => o._colour = key),
+                              onTap: () => _set((d) => d.colour = key),
                             ),
                         ],
                       ),
@@ -1268,7 +1041,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                               iconKey: key,
                               hue: hue,
                               selected: key == icon,
-                              onTap: () => _set(() => o._icon = key),
+                              onTap: () => _set((d) => d.icon = key),
                             ),
                         ],
                       ),
@@ -1283,16 +1056,11 @@ class _MoreOptionsState extends State<_MoreOptions> {
             card([
               heading('How do you count it?'),
               _MeasureGrid(
-                selected: o._measure,
-                onPick: (m) => _set(() {
-                  if (m == o._measure) return;
-                  o._measure = m;
-                  o._target = m == _Measure.time ? 20 : 8;
-                  o._unit.text = switch (m) {
-                    _Measure.amount => 'litres',
-                    _ => 'times',
-                  };
-                }),
+                selected: d.howCounted,
+                onPick: (m) {
+                  _set((d) => d.countBy(m));
+                  _unit.text = d.unit;
+                },
               ),
               if (counted) ...[
                 const SizedBox(height: Space.x12),
@@ -1306,7 +1074,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                     children: [
                       Expanded(
                         child: Text(
-                          o._measure == _Measure.time
+                          d.howCounted == HowCounted.time
                               ? 'At least'
                               : 'Target each time',
                           style: t.chip,
@@ -1316,16 +1084,16 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         key: const ValueKey('target-less'),
                         text: '−',
                         label: 'Less',
-                        onTap: o._target > targetStep
-                            ? () => _set(() => o._target -= targetStep)
+                        onTap: d.target > targetStep
+                            ? () => _set((d) => d.target -= targetStep)
                             : null,
                       ),
                       SizedBox(
                         width: 64,
                         child: Text(
-                          o._measure == _Measure.time
-                              ? '${_num(o._target)} min'
-                              : _num(o._target),
+                          d.howCounted == HowCounted.time
+                              ? '${_num(d.target)} min'
+                              : _num(d.target),
                           key: const ValueKey('target-value'),
                           textAlign: TextAlign.center,
                           style: t.title3,
@@ -1335,32 +1103,31 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         key: const ValueKey('target-more'),
                         text: '+',
                         label: 'More',
-                        onTap: () => _set(() => o._target += targetStep),
+                        onTap: () => _set((d) => d.target += targetStep),
                       ),
                     ],
                   ),
                 ),
-                if (o._measure != _Measure.time) ...[
+                if (d.howCounted != HowCounted.time) ...[
                   const SizedBox(height: Space.x8),
                   TextField(
                     key: const ValueKey('unit-field'),
-                    controller: o._unit,
+                    controller: _unit,
                     style: t.body,
                     decoration: InputDecoration(
                       labelText: 'What you count',
-                      hintText: o._measure == _Measure.amount
+                      hintText: d.howCounted == HowCounted.amount
                           ? 'litres, km, ₹'
                           : 'glasses, pages, reps',
                       fillColor: colors.paper,
                     ),
-                    // ignore: invalid_use_of_protected_member
-                    onChanged: (_) => o.setState(() {}),
+                    onChanged: (text) => d.edit((d) => d.unit = text),
                   ),
                 ],
               ],
             ]),
           ],
-          if (o._missApplies(when)) ...[
+          if (d.missApplies) ...[
             const SizedBox(height: Space.x16),
             card([
               heading(
@@ -1373,21 +1140,15 @@ class _MoreOptionsState extends State<_MoreOptions> {
                   key: const ValueKey('miss-overdue'),
                   label: 'It waits until you do it',
                   subtitle: 'Shows as overdue, no streak to lose',
-                  selected: o._missOf(when) == OnMiss.overdue,
-                  onTap: () => _set(() {
-                    o._miss = OnMiss.overdue;
-                    o._missFor = when.sentence;
-                  }),
+                  selected: d.miss == OnMiss.overdue,
+                  onTap: () => _set((d) => d.miss = OnMiss.overdue),
                 ),
                 RadioCard(
                   key: const ValueKey('miss-fail'),
                   label: 'It counts as missed',
                   subtitle: 'Keeps a streak; the next one starts fresh',
-                  selected: o._missOf(when) == OnMiss.fail,
-                  onTap: () => _set(() {
-                    o._miss = OnMiss.fail;
-                    o._missFor = when.sentence;
-                  }),
+                  selected: d.miss == OnMiss.fail,
+                  onTap: () => _set((d) => d.miss = OnMiss.fail),
                 ),
               ]),
             ]),
@@ -1410,12 +1171,12 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         ? 'Late from the day after it is due'
                         : 'Late from ${n + 1} days after',
                     selected: grace == n,
-                    onTap: () => _set(() => o._grace = n),
+                    onTap: () => _set((d) => d.grace = n),
                   ),
               ]),
             ]),
           ],
-          if (o._waits(when)) ...[
+          if (d.waits) ...[
             const SizedBox(height: Space.x16),
             card([
               heading(
@@ -1441,13 +1202,8 @@ class _MoreOptionsState extends State<_MoreOptions> {
                     key: ValueKey(key),
                     label: label,
                     subtitle: sub,
-                    selected: o._basePolicy.pauseLateness == value,
-                    onTap: () => _set(() {
-                      o._basePolicy = Policy.fromJson({
-                        ...o._basePolicy.toJson(),
-                        'pauseLateness': value.name,
-                      });
-                    }),
+                    selected: d.pauseLateness == value,
+                    onTap: () => _set((d) => d.pauseLateness = value),
                   ),
               ]),
             ]),
@@ -1470,7 +1226,7 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         children: [
                           Text('Reminder and time of day', style: t.headline),
                           const SizedBox(height: 2),
-                          Text(o._reminderWord(when.rule), style: t.subhead),
+                          Text(widget.reminderWord(), style: t.subhead),
                         ],
                       ),
                     ),
@@ -1600,19 +1356,19 @@ class _IconChoice extends StatelessWidget {
 
 class _MeasureGrid extends StatelessWidget {
   const _MeasureGrid({required this.selected, required this.onPick});
-  final _Measure selected;
-  final void Function(_Measure) onPick;
+  final HowCounted selected;
+  final void Function(HowCounted) onPick;
 
   static const _labels = {
-    _Measure.check: ('Just done', 'Done or not'),
-    _Measure.count: ('Count', 'Glasses, pages, reps'),
-    _Measure.amount: ('Amount', 'Litres, km, ₹'),
-    _Measure.time: ('Time spent', 'Minutes'),
+    HowCounted.check: ('Just done', 'Done or not'),
+    HowCounted.count: ('Count', 'Glasses, pages, reps'),
+    HowCounted.amount: ('Amount', 'Litres, km, ₹'),
+    HowCounted.time: ('Time spent', 'Minutes'),
   };
 
   @override
   Widget build(BuildContext context) {
-    const values = _Measure.values;
+    const values = HowCounted.values;
     return Column(
       children: [
         for (var i = 0; i < values.length; i += 2) ...[
@@ -1632,7 +1388,7 @@ class _MeasureGrid extends StatelessWidget {
     );
   }
 
-  Widget _card(BuildContext context, _Measure m) {
+  Widget _card(BuildContext context, HowCounted m) {
     final t = context.type;
     final colors = context.colors;
     final (label, sub) = _labels[m]!;

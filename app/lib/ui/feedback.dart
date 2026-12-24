@@ -3,7 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../social/app_social.dart';
 import '../state/controller.dart';
-import 'counting.dart';
+import '../state/counting.dart';
 import 'kit.dart';
 import 'log_day_screen.dart';
 import 'scope.dart';

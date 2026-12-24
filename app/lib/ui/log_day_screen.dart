@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
-import 'counting.dart';
+import '../state/counting.dart';
 import 'feedback.dart';
 import 'kit.dart';
 import 'scope.dart';

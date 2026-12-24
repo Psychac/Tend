@@ -1,6 +1,6 @@
 import 'package:tend_domain/tend_domain.dart';
 
-import 'custom_schedule_sheet.dart';
+import '../state/when.dart';
 
 /// Reads a few simple phrases into a schedule ("every 3 days", "every 2 weeks",
 /// "3 times a week", "every Monday", "daily"). Returns null for anything else;
