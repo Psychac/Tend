@@ -120,10 +120,26 @@ class TendReads {
   );
 
   /// [item]'s entries, oldest first.
-  List<Entry> entriesOf(Item item) => [
-    for (final e in _entries)
-      if (e.itemId == item.id) e,
-  ];
+  List<Entry> entriesOf(Item item) {
+    final all = _entries;
+    if (!identical(all, _indexed)) {
+      // The controller replaces the list on every change, so the index is
+      // rebuilt once per change rather than scanned once per item (QS14).
+      final byItem = <String, List<Entry>>{};
+      for (final e in all) {
+        byItem.putIfAbsent(e.itemId, () => []).add(e);
+      }
+      _byItem = {
+        for (final MapEntry(:key, :value) in byItem.entries)
+          key: List.unmodifiable(value),
+      };
+      _indexed = all;
+    }
+    return _byItem[item.id] ?? const [];
+  }
+
+  List<Entry>? _indexed;
+  Map<String, List<Entry>> _byItem = const {};
 
   Item? itemById(String id) {
     for (final i in _items) {

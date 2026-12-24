@@ -41,14 +41,20 @@ class ViewCache {
 
   /// Changes whenever anything the view is made from changes. Entries are
   /// append-only, so their count and last id are enough.
-  static String _fingerprint(Item item, List<Entry> entries) => [
+  static String _fingerprint(Item item, List<Entry> entries) =>
+      '${_itemKey(item)}|${entries.length}|'
+      '${entries.isEmpty ? '' : entries.last.id}';
+
+  /// The item's part, worked out once per [Item] object: items are rebuilt
+  /// only when the data changes, but read many times in between (QS14).
+  static String _itemKey(Item item) => _itemKeys[item] ??= [
     jsonEncode(item.toRow()),
     item.tags.join(','),
     for (final v in item.versions) v.id,
     for (final e in item.events) e.id,
-    entries.length,
-    entries.isEmpty ? '' : entries.last.id,
   ].join('|');
+
+  static final _itemKeys = Expando<String>('item fingerprint');
 }
 
 /// What every view depends on: the same lists (by identity) and day.
