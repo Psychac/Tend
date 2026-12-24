@@ -655,6 +655,27 @@ void main() {
       );
     });
 
+    testWidgets('QS33 the only weekday left cannot be unpicked', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester); // a Tuesday
+      await openCustom(tester, 'Gym');
+      await tapKey(tester, 'kind-days'); // opens on Monday, its days showing
+      await tapKey(tester, 'weekday-1'); // the only day picked
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('part-days')),
+          matching: find.text('Mon'),
+        ),
+        findsOneWidget,
+      );
+      await useAndSave(tester);
+      expect(
+        c.items.single.versions.single.schedule.rule,
+        const Weekdays({DateTime.monday}),
+      );
+    });
+
     testWidgets('the last Friday of the month', (tester) async {
       final c = await pumpApp(tester);
       await openCustom(tester, 'Team lunch');

@@ -184,9 +184,7 @@ class _HowOftenState extends State<_HowOften> {
       _fromLastDone
           ? When(AfterCompletion(_every, _unit))
           : When(_keptEvery ?? Every(_every, _unit, widget.today)),
-    _Kind.days => When(
-      Weekdays(_days.isEmpty ? {widget.today.isoWeekday} : {..._days}),
-    ),
+    _Kind.days => When(Weekdays({..._days})),
     _Kind.month => When(
       _byWeekday ? NthWeekday(_nth, _nthDay) : MonthDays({..._monthDays}),
     ),
@@ -203,6 +201,15 @@ class _HowOftenState extends State<_HowOften> {
   }
 
   void _toggle(_Part p) => _set(() => _open = _open == p ? null : p);
+
+  /// Adds or removes a weekday, never leaving none chosen (QS33).
+  void _toggleWeekday(int d) {
+    if (!_days.contains(d)) {
+      _days.add(d);
+    } else if (_days.length > 1) {
+      _days.remove(d);
+    }
+  }
 
   /// Adds or removes a day of the month, never leaving none chosen.
   void _toggleMonthDay(int d) {
@@ -243,8 +250,6 @@ class _HowOftenState extends State<_HowOften> {
         final sorted = _days.toList()..sort();
         final names = sorted.length == 5 && sorted.every((d) => d <= 5)
             ? 'weekdays'
-            : sorted.isEmpty
-            ? 'pick days'
             : sorted.map(weekdayShort).join(', ');
         return [word('Every'), part(_Part.days, names)];
       case _Kind.times:
@@ -343,9 +348,9 @@ class _HowOftenState extends State<_HowOften> {
           _Choices<int>(
             values: const [1, 2, 3, 4, 5, 6, 7],
             label: weekdayShort,
+            keyPrefix: 'weekday',
             isOn: _days.contains,
-            onPick: (d) =>
-                _set(() => _days.contains(d) ? _days.remove(d) : _days.add(d)),
+            onPick: (d) => _set(() => _toggleWeekday(d)),
           ),
         );
       case _Part.times:
@@ -779,11 +784,15 @@ class _Choices<T> extends StatelessWidget {
     required this.label,
     required this.isOn,
     required this.onPick,
+    this.keyPrefix,
   });
   final List<T> values;
   final String Function(T) label;
   final bool Function(T) isOn;
   final void Function(T) onPick;
+
+  /// Keys each pill `prefix-value`, for tests to find it.
+  final String? keyPrefix;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -791,7 +800,12 @@ class _Choices<T> extends StatelessWidget {
     runSpacing: Space.x8,
     children: [
       for (final v in values)
-        _Pill(label: label(v), on: isOn(v), onTap: () => onPick(v)),
+        _Pill(
+          key: keyPrefix == null ? null : ValueKey('$keyPrefix-$v'),
+          label: label(v),
+          on: isOn(v),
+          onTap: () => onPick(v),
+        ),
     ],
   );
 }
