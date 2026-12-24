@@ -1,10 +1,27 @@
 /// A calendar date with no time or zone. Comparable and hashable.
 class LocalDate implements Comparable<LocalDate> {
   LocalDate(this.year, this.month, this.day) {
-    final check = DateTime.utc(year, month, day);
-    if (check.year != year || check.month != month || check.day != day) {
+    if (month < 1 || month > 12 || day < 1 || day > _monthLength(year, month)) {
       throw ArgumentError('Invalid date $year-$month-$day');
     }
+  }
+
+  // A date already known to be valid.
+  LocalDate._(this.year, this.month, this.day);
+
+  /// The date [days] days after 1970-01-01 (proleptic Gregorian).
+  factory LocalDate._fromEpochDay(int days) {
+    // Howard Hinnant's civil_from_days.
+    final z = days + 719468;
+    final era = (z >= 0 ? z : z - 146096) ~/ 146097;
+    final doe = z - era * 146097;
+    final yoe = (doe - doe ~/ 1460 + doe ~/ 36524 - doe ~/ 146096) ~/ 365;
+    final doy = doe - (365 * yoe + yoe ~/ 4 - yoe ~/ 100);
+    final mp = (5 * doy + 2) ~/ 153;
+    final d = doy - (153 * mp + 2) ~/ 5 + 1;
+    final m = mp < 10 ? mp + 3 : mp - 9;
+    final y = yoe + era * 400 + (m <= 2 ? 1 : 0);
+    return LocalDate._(y, m, d);
   }
 
   factory LocalDate.parse(String iso) {
@@ -21,18 +38,18 @@ class LocalDate implements Comparable<LocalDate> {
   final int month;
   final int day;
 
-  DateTime get _utc => DateTime.utc(year, month, day);
+  /// Days since 1970-01-01, worked out once. Date arithmetic is plain
+  /// integer arithmetic on it, with no `DateTime` made.
+  late final int _epochDay = _daysFromCivil(year, month, day);
 
-  /// Monday = 1 ... Sunday = 7 (ISO).
-  int get isoWeekday => _utc.weekday;
+  /// Monday = 1 ... Sunday = 7 (ISO). 1970-01-01 was a Thursday.
+  int get isoWeekday => (_epochDay + 3) % 7 + 1;
 
   /// Sunday = 0 ... Saturday = 6, the numbering used by weekday schedules.
-  int get weekday0 => _utc.weekday % 7;
+  int get weekday0 => isoWeekday % 7;
 
-  LocalDate addDays(int n) {
-    final d = _utc.add(Duration(days: n));
-    return LocalDate(d.year, d.month, d.day);
-  }
+  LocalDate addDays(int n) =>
+      n == 0 ? this : LocalDate._fromEpochDay(_epochDay + n);
 
   /// Adds months, keeping [anchorDay] where the month is long enough and
   /// clamping to the last day otherwise (31 Jan + 1 month = 28/29 Feb).
@@ -41,7 +58,7 @@ class LocalDate implements Comparable<LocalDate> {
     final y = total ~/ 12;
     final m = total % 12 + 1;
     final want = anchorDay ?? day;
-    final last = DateTime.utc(y, m + 1, 0).day;
+    final last = _monthLength(y, m);
     return LocalDate(y, m, want < last ? want : last);
   }
 
@@ -50,9 +67,9 @@ class LocalDate implements Comparable<LocalDate> {
   LocalDate get firstOfMonth => LocalDate(year, month, 1);
 
   LocalDate get lastOfMonth =>
-      LocalDate(year, month, DateTime.utc(year, month + 1, 0).day);
+      LocalDate._(year, month, _monthLength(year, month));
 
-  int daysUntil(LocalDate other) => other._utc.difference(_utc).inDays;
+  int daysUntil(LocalDate other) => other._epochDay - _epochDay;
 
   bool isBefore(LocalDate o) => compareTo(o) < 0;
   bool isAfter(LocalDate o) => compareTo(o) > 0;
@@ -79,4 +96,23 @@ class LocalDate implements Comparable<LocalDate> {
 
   @override
   String toString() => toIso();
+}
+
+bool _isLeap(int y) => y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+
+int _monthLength(int y, int m) => switch (m) {
+  2 => _isLeap(y) ? 29 : 28,
+  4 || 6 || 9 || 11 => 30,
+  _ => 31,
+};
+
+/// Howard Hinnant's days_from_civil: days from 1970-01-01 to [y]-[m]-[d].
+int _daysFromCivil(int y, int m, int d) {
+  final yy = m <= 2 ? y - 1 : y;
+  final era = (yy >= 0 ? yy : yy - 399) ~/ 400;
+  final yoe = yy - era * 400;
+  final mp = m > 2 ? m - 3 : m + 9;
+  final doy = (153 * mp + 2) ~/ 5 + d - 1;
+  final doe = yoe * 365 + yoe ~/ 4 - yoe ~/ 100 + doy;
+  return era * 146097 + doe - 719468;
 }

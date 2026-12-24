@@ -167,6 +167,7 @@ ItemView buildItemView(
     settings: s,
     pauses: pauses.toList(),
     overrides: overrides.toList(),
+    log: log,
   );
 
   final open = [
@@ -417,6 +418,26 @@ List<LocalDate> _upcoming(
   bool paused(LocalDate d) => mine.any((p) => p.covers(d));
 
   final completions = chainDates(effective);
+
+  // Fast path: with no overrides, the occurrences from tomorrow are exactly
+  // the later part of those from the first start, so when they already give
+  // [count] dates the full run below would stop with the same ones.
+  if (!overrides.any((o) => o.itemId == item.id)) {
+    final soon = [
+      for (final o in occurrences(
+        itemId: item.id,
+        versions: item.versions,
+        from: today.addDays(1),
+        to: today.addDays(120),
+        completions: completions,
+        weeks: s.weekGrid,
+      ))
+        if (o.periodStart.isAfter(today) && !paused(displayDate(o)))
+          displayDate(o),
+    ];
+    if (soon.length >= count) return soon.take(count).toList();
+  }
+
   final firstStart = item.versions
       .map((v) => v.effectiveFrom)
       .reduce((a, b) => a.isBefore(b) ? a : b);

@@ -380,6 +380,7 @@ List<PlannedNotification> planReminders({
     final firstStart = item.versions
         .map((v) => v.effectiveFrom)
         .reduce((a, b) => a.isBefore(b) ? a : b);
+    final log = EntryLog(itemEntries);
     final periods = evaluateItem(
       item: item,
       entries: itemEntries,
@@ -389,10 +390,11 @@ List<PlannedNotification> planReminders({
       settings: s,
       pauses: pauses.toList(),
       overrides: overrides.toList(),
+      log: log,
     );
     final plan = _ItemPlan(
       item,
-      log: EntryLog(itemEntries),
+      log: log,
       settings: s,
       zones: zones,
       now: now,
@@ -426,7 +428,11 @@ class _ItemPlan {
     required this.now,
     required this.limit,
   }) : localToday = localDateInZone(now, item.timezone, zones),
-       versionsById = {for (final v in item.versions) v.id: v};
+       versionsById = {for (final v in item.versions) v.id: v},
+       snoozes = [
+         for (final e in log.effective)
+           if (e.op == EntryOp.snooze && e.occurredAt != null) e,
+       ];
 
   final Item item;
   final EntryLog log;
@@ -438,6 +444,9 @@ class _ItemPlan {
   final DateTime limit;
   final LocalDate localToday;
   final Map<String, ItemVersion> versionsById;
+
+  /// The item's snooze entries with a time, in fold order (RM3).
+  final List<Entry> snoozes;
 
   /// When [r] would fire for each of [periods] still worth reminding of,
   /// within the horizon and after any snooze (RM2, RM3, TX43).
@@ -477,7 +486,7 @@ class _ItemPlan {
       );
       if (when == null) continue;
       var at = when.instant;
-      final snoozed = _snoozedUntil(log, o);
+      final snoozed = _snoozedUntil(snoozes, o);
       if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
       if (!at.isAfter(now) || at.isAfter(limit)) continue;
       candidates.add(_Candidate(o, when.slot, at, when.clock));
@@ -642,11 +651,11 @@ _When? _timeFor(
 }
 
 /// The instant a snooze holds the reminder for [o] until, if any (RM3). A
-/// snooze entry's `occurredAt` is when the reminder comes back.
-DateTime? _snoozedUntil(EntryLog log, Occurrence o) {
+/// snooze entry's `occurredAt` is when the reminder comes back. [snoozes]
+/// are the item's snooze entries that have one.
+DateTime? _snoozedUntil(List<Entry> snoozes, Occurrence o) {
   DateTime? until;
-  for (final e in log.effective) {
-    if (e.op != EntryOp.snooze || e.occurredAt == null) continue;
+  for (final e in snoozes) {
     final forThis = e.forPeriod != null
         ? e.forPeriod == o.key
         : o.contains(e.occurredOn);

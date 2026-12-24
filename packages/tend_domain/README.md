@@ -20,3 +20,8 @@ test name carries the rule ID it checks.
 | Export | `exportData`, `importData` |
 
 Use `package:tend_domain/tend_domain.dart`. Run the tests with `dart test`.
+
+The Today benchmark (tech spec 1 and 12: 300 items, 50,000 entries) is
+`dart run benchmark/today_bench.dart`; see the file's header. A smaller timing
+guard runs with the tests (`test/perf_test.dart`, tag `perf`; skip it with
+`dart test -x perf`).

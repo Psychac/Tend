@@ -319,6 +319,11 @@ List<Occurrence> _generate(
   final lower = _max(s.startOn ?? v.effectiveFrom, v.effectiveFrom);
   final endOn = s.endOn;
   final excluded = s.excludedDates.toSet();
+  // With no weekday overrides every occurrence has the same targets.
+  final sameTargets =
+      v.tracks.any((t) => t.target?.dayOverrides.isNotEmpty ?? false)
+      ? null
+      : _resolveTargets(v.tracks, null);
 
   Occurrence build(
     LocalDate start,
@@ -331,7 +336,7 @@ List<Occurrence> _generate(
     periodStart: start,
     periodEnd: end,
     dueOn: due,
-    targets: _resolveTargets(v.tracks, daily ? due : null),
+    targets: sameTargets ?? _resolveTargets(v.tracks, daily ? due : null),
     slots: s.slots,
   );
 

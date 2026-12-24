@@ -24,6 +24,8 @@ class EvaluatedPeriod {
 /// are the definitions, the entries, the settings and today.
 ///
 /// [asOf] ignores entries recorded later, to explain a past result (E10).
+/// [log], when given, is the item's entries already folded; [entries] and
+/// [asOf] are then not read.
 List<EvaluatedPeriod> evaluateItem({
   required Item item,
   required Iterable<Entry> entries,
@@ -34,9 +36,11 @@ List<EvaluatedPeriod> evaluateItem({
   List<Pause> pauses = const [],
   List<OccurrenceOverride> overrides = const [],
   DateTime? asOf,
+  EntryLog? log,
 }) {
   final s = settings ?? UserSettings();
-  final log = EntryLog(entries.where((e) => e.itemId == item.id), asOf: asOf);
+  final folded =
+      log ?? EntryLog(entries.where((e) => e.itemId == item.id), asOf: asOf);
   final itemPauses = [
     for (final p in pauses)
       if (p.itemId == null || p.itemId == item.id) p,
@@ -50,31 +54,47 @@ List<EvaluatedPeriod> evaluateItem({
     from: from,
     to: to,
     overrides: overrides,
-    completions: chainDates(log.effective),
+    completions: chainDates(folded.effective),
     weeks: s.weekGrid,
   );
 
-  List<EvaluatedPeriod> run(int overdueCount) => [
+  final profiles = <String, ProfileInfo>{};
+  final first = [
     for (final o in occs)
       EvaluatedPeriod(o, () {
         final v = versionsById[o.versionId]!;
         return evaluatePeriod(
           occurrence: o,
           version: v,
-          entries: entriesForOccurrence(log, o),
+          entries: entriesForOccurrence(folded, o),
           today: today,
-          profile: profileOf(item, v),
+          profile: profiles.putIfAbsent(v.id, () => profileOf(item, v)),
           pauses: itemPauses,
           archived: spans,
-          overdueCount: overdueCount,
         );
       }()),
   ];
 
-  final first = run(1);
+  // The overdue count only changes severity (S4a), so with several overdue
+  // periods only their severity is worked out again, not the whole period.
   final overdue = first.where((p) => p.result.overdue).length;
   if (overdue <= 1) return first;
-  return run(overdue);
+  return [
+    for (final p in first)
+      if (!p.result.overdue)
+        p
+      else
+        EvaluatedPeriod(
+          p.occurrence,
+          p.result.withSeverity(
+            severityFor(
+              versionsById[p.occurrence.versionId]!.policy,
+              p.result.daysLate,
+              overdue,
+            ),
+          ),
+        ),
+  ];
 }
 
 LocalDate _farFuture() => LocalDate(9999, 12, 31);
@@ -123,9 +143,5 @@ List<LocalDate> chainDates(Iterable<Entry> effective) => ({
 List<Entry> entriesForOccurrence(EntryLog log, Occurrence o) {
   final base = log.forPeriod(o.periodStart, o.periodEnd ?? _farFuture());
   if (o.key == o.periodStart) return base;
-  return [
-    ...base,
-    for (final e in log.effective)
-      if (e.forPeriod == o.key) e,
-  ];
+  return [...base, ...log.namedFor(o.key)];
 }

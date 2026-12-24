@@ -54,14 +54,69 @@ class EntryLog {
 
   /// Effective entries counting for the period [start] to [end] inclusive
   /// (FP1): those whose `forPeriod` is [start], or with no `forPeriod`, those
-  /// whose `occurredOn` is inside the period.
-  List<Entry> forPeriod(LocalDate start, LocalDate end) => [
-    for (final e in effective)
-      if (e.forPeriod != null
-          ? e.forPeriod == start
-          : !e.occurredOn.isBefore(start) && !e.occurredOn.isAfter(end))
-        e,
-  ];
+  /// whose `occurredOn` is inside the period. In fold order.
+  List<Entry> forPeriod(LocalDate start, LocalDate end) {
+    final index = _index ??= _PeriodIndex(effective);
+    final named = index.named[start] ?? const <int>[];
+    final lo = index.firstOnOrAfter(start);
+    final hi = index.firstOnOrAfter(end, after: true);
+    if (lo >= hi && named.isEmpty) return [];
+    final picked = [if (lo < hi) ...index.dated.getRange(lo, hi), ...named]
+      ..sort();
+    return [for (final i in picked) effective[i]];
+  }
+
+  /// Effective entries whose `forPeriod` is [key], in fold order.
+  List<Entry> namedFor(LocalDate key) {
+    final index = _index ??= _PeriodIndex(effective);
+    return [for (final i in index.named[key] ?? const <int>[]) effective[i]];
+  }
+
+  // Built on first use, so a log that never asks for a period pays nothing.
+  _PeriodIndex? _index;
+}
+
+/// The effective entries of a log by date, so a period's entries are found
+/// without scanning them all. Holds positions in the effective list.
+class _PeriodIndex {
+  _PeriodIndex(List<Entry> effective) {
+    for (var i = 0; i < effective.length; i++) {
+      final p = effective[i].forPeriod;
+      if (p != null) {
+        named.putIfAbsent(p, () => []).add(i);
+      } else {
+        dated.add(i);
+      }
+    }
+    dated.sort((a, b) {
+      final c = effective[a].occurredOn.compareTo(effective[b].occurredOn);
+      return c != 0 ? c : a.compareTo(b);
+    });
+    days = [for (final i in dated) effective[i].occurredOn];
+  }
+
+  /// Entries with a `forPeriod`, by that date, in fold order.
+  final named = <LocalDate, List<int>>{};
+
+  /// Entries with no `forPeriod`, by `occurredOn`.
+  final dated = <int>[];
+  late final List<LocalDate> days;
+
+  /// The first position in [dated] whose day is on or after [d], or after
+  /// it when [after] is set.
+  int firstOnOrAfter(LocalDate d, {bool after = false}) {
+    var lo = 0, hi = days.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      final c = days[mid].compareTo(d);
+      if (c < 0 || (after && c == 0)) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
 }
 
 /// Whether [e] belongs to the track [trackId]. An entry with no track belongs
@@ -80,7 +135,6 @@ num dayProgress(
   required String trackId,
   required String defaultTrackId,
 }) {
-  num total = 0;
   final onDay = [
     for (final e in entries)
       if (e.occurredOn == day &&
@@ -88,11 +142,7 @@ num dayProgress(
           _onTrack(e, trackId, defaultTrackId))
         e,
   ]..sort(Entry.compareForFold);
-  for (final e in onDay) {
-    final amount = e.amount ?? 0;
-    total = e.op == EntryOp.add ? total + amount : amount;
-  }
-  return total;
+  return _fold(onDay);
 }
 
 /// Every day with at least one `add` or `set` for the track, with that day's
@@ -102,19 +152,27 @@ Map<LocalDate, num> dailyProgress(
   required String trackId,
   required String defaultTrackId,
 }) {
-  final days = {
-    for (final e in entries)
-      if (_isProgress(e) && _onTrack(e, trackId, defaultTrackId)) e.occurredOn,
-  }.toList()..sort();
+  // One pass to bucket by day; each day then folds as [dayProgress] does.
+  final byDay = <LocalDate, List<Entry>>{};
+  for (final e in entries) {
+    if (_isProgress(e) && _onTrack(e, trackId, defaultTrackId)) {
+      byDay.putIfAbsent(e.occurredOn, () => []).add(e);
+    }
+  }
+  final days = byDay.keys.toList()..sort();
   return {
-    for (final d in days)
-      d: dayProgress(
-        entries,
-        d,
-        trackId: trackId,
-        defaultTrackId: defaultTrackId,
-      ),
+    for (final d in days) d: _fold(byDay[d]!..sort(Entry.compareForFold)),
   };
+}
+
+/// The E1 fold over one day's progress entries, already in fold order.
+num _fold(List<Entry> onDay) {
+  num total = 0;
+  for (final e in onDay) {
+    final amount = e.amount ?? 0;
+    total = e.op == EntryOp.add ? total + amount : amount;
+  }
+  return total;
 }
 
 /// Progress for a track over a period (E2). [entries] are those counting for
