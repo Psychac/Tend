@@ -255,6 +255,8 @@ class SyncEngine {
     try {
       try {
         await beforeRound?.call();
+        // A token refresh can be slow (QS23).
+        if (beforeRound != null) await _renewLeaseNow();
       } on SyncError catch (e) {
         failure = e;
       }
@@ -361,8 +363,28 @@ class SyncEngine {
     }),
   );
 
-  /// Keeps the lease for another [tuning.leaseFor] (each page, TX84).
-  Future<void> _renewLease(SqlRunner tx) => _writeLease(tx, _clock().toUtc());
+  /// Keeps the lease for another [tuning.leaseFor] (each page, TX84). If
+  /// another isolate holds it now (this round outlived its lease and was
+  /// taken over), throws a transient [SyncError] instead, rolling back the
+  /// transaction it is in, so two isolates never push at once (QS23).
+  Future<void> _renewLease(SqlRunner tx) async {
+    if (!await _holdsLease(tx)) throw _leaseLost;
+    await _writeLease(tx, _clock().toUtc());
+  }
+
+  /// [_renewLease] in a transaction of its own.
+  Future<void> _renewLeaseNow() => db.transaction(_renewLease);
+
+  static const _leaseLost = SyncError.transient(
+    'the sync lease was taken over by another isolate',
+  );
+
+  /// Whether no other isolate holds the lease: this one does, or it is
+  /// free (released, so nobody else is running).
+  Future<bool> _holdsLease(SqlRunner tx) async {
+    final held = await readLocalState(tx, leaseKey);
+    return held == null || (jsonDecode(held) as Map)['owner'] == owner;
+  }
 
   Future<void> _releaseLease() => db.transaction((tx) async {
     final held = await readLocalState(tx, leaseKey);
@@ -373,11 +395,13 @@ class SyncEngine {
 
   /// Whether another isolate asked for a round while this one ran; clears
   /// the request.
+  /// Taken over meanwhile: the request stays for the new holder.
   Future<bool> _takeRequest() => db.transaction((tx) async {
     final asked = await readLocalState(tx, requestedKey) != null;
-    if (asked) await deleteLocalState(tx, requestedKey);
-    if (asked) await _renewLease(tx);
-    return asked;
+    if (!asked || !await _holdsLease(tx)) return false;
+    await deleteLocalState(tx, requestedKey);
+    await _renewLease(tx);
+    return true;
   });
 
   // ---- Upload (9.3, TX46, TX72 to TX74, TX85) ----------------------------
@@ -739,6 +763,7 @@ class SyncEngine {
       }
       rows.addAll(page.changes.whereType<PulledRow>());
       cursor = page.cursor;
+      await _renewLeaseNow(); // each page, as a normal pull does (QS23)
       if (page.done) break;
     }
     final touched = <String>{};

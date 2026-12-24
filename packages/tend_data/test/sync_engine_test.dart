@@ -603,6 +603,45 @@ void main() {
       },
     );
 
+    test('QS23 taken over during beforeRound: the round ends offline, '
+        'sends nothing and leaves the new lease', () async {
+      final a = await saved();
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'main',
+        clock: () => t0,
+        beforeRound: () => leaseUntil(a.db, 600), // a slow token refresh
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.offline);
+      expect(a.server.pushes, isEmpty);
+      expect(
+        await readLocalState(a.db, SyncEngine.leaseKey),
+        contains('background'),
+      );
+    });
+
+    test('QS23 taken over during a pull: the page is not applied', () async {
+      final a = await saved();
+      await a.sync();
+      final b = await Phone.signIn(server, 'u1');
+      final engine = SyncEngine(
+        b.db,
+        _TakenOverOnPull(server.as('u1'), b.db),
+        owner: 'main',
+        clock: () => t0,
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.offline);
+      expect(await b.ids('items'), isEmpty);
+      expect(await readLocalState(b.db, SyncEngine.cursorKey), isNull);
+      expect(
+        await readLocalState(b.db, SyncEngine.leaseKey),
+        contains('background'),
+      );
+    });
+
     test('an expired lease is taken over', () async {
       final a = await saved();
       await leaseUntil(a.db, -1);
@@ -628,4 +667,22 @@ class _OnePage implements SyncServer {
   @override
   Future<PullPage> pull(String? cursor) async =>
       PullPage(changes: changes, cursor: 'c1', done: true);
+}
+
+/// A server whose pull lets another isolate take the lease first, as when a
+/// round outlives its lease.
+class _TakenOverOnPull implements SyncServer {
+  _TakenOverOnPull(this.inner, this.db);
+
+  final SyncServer inner;
+  final SqliteTestDatabase db;
+
+  @override
+  Future<void> push(List<PushChange> changes) => inner.push(changes);
+
+  @override
+  Future<PullPage> pull(String? cursor) async {
+    await leaseUntil(db, 600);
+    return inner.pull(cursor);
+  }
 }
