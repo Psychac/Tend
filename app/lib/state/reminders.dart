@@ -138,6 +138,7 @@ Future<bool> recordDone(
   final entry = await controller.markDone(
     controller.viewFor(item),
     slot: payload.slot,
+    occurrence: payload.occurrence, // the one it reminded of (QS32)
   );
   return entry != null;
 }

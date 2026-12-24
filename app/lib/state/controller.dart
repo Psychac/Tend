@@ -487,13 +487,27 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// adds [amount], or 1. For an item with no schedule it logs it as
   /// happening today. Returns the new entry so the caller can offer undo, or
   /// null if nothing could be written.
-  Future<Entry?> markDone(ItemView view, {String? slot, num? amount}) async {
+  ///
+  /// With [occurrence] (a reminder's Done, TX44), it is that occurrence
+  /// that is marked, if the item still has it; otherwise the current one
+  /// (QS32). Monday's evening reminder pressed on Tuesday morning does
+  /// Monday.
+  Future<Entry?> markDone(
+    ItemView view, {
+    String? slot,
+    num? amount,
+    LocalDate? occurrence,
+  }) async {
     view = _fresh(view);
+    Occurrence? named;
+    for (final p in view.periods) {
+      if (p.occurrence.key == occurrence) named = p.occurrence;
+    }
+    final o = named ?? view.current?.occurrence;
     // E8: a double tap is one tap. A second tap on the same row within
     // [doubleTapWindow] writes nothing; a deliberate second "+1" a moment
     // later still counts.
-    final row =
-        '${view.item.id}|${view.current?.occurrence.key.toIso()}|${slot ?? ''}';
+    final row = '${view.item.id}|${o?.key.toIso()}|${slot ?? ''}';
     final last = _lastTap[row];
     final at = now;
     if (amount == null &&
@@ -506,6 +520,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       _ctx,
       view,
       itemEntries: _entriesOf(view.item),
+      occurrence: named,
       slot: slot,
       amount: amount,
     );

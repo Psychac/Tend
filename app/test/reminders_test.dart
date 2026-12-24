@@ -227,6 +227,41 @@ void main() {
       expect(c.viewFor(item).isDue, isFalse);
     });
 
+    test(
+      'QS32 a reminder pressed the next morning does the day it was for',
+      () async {
+        var clock = DateTime.utc(2026, 11, 16, 7);
+        final (c, _) = await setUp(() => clock);
+        final item = await addMorningItem(c);
+        clock = DateTime.utc(2026, 11, 17, 7); // Tuesday, before 08:00
+        final monday = ReminderPayload(
+          itemId: item.id,
+          occurrence: LocalDate(2026, 11, 16),
+          slot: '08:00',
+        );
+
+        expect(await recordDone(c, monday), isTrue);
+
+        expect(c.entries.single.forPeriod, LocalDate(2026, 11, 16));
+        expect(c.viewFor(c.itemById(item.id)!).isDue, isTrue); // Tuesday waits
+      },
+    );
+
+    test(
+      'QS32 an occurrence the item no longer has falls back to today',
+      () async {
+        final (c, _) = await setUp();
+        final item = await addMorningItem(c);
+        final old = ReminderPayload(
+          itemId: item.id,
+          occurrence: LocalDate(2026, 1, 1), // long gone
+          slot: '08:00',
+        );
+        expect(await recordDone(c, old), isTrue);
+        expect(c.viewFor(c.itemById(item.id)!).isDue, isFalse);
+      },
+    );
+
     test('an item that is gone writes nothing', () async {
       final (c, _) = await setUp();
       final payload = ReminderPayload(
