@@ -894,6 +894,37 @@ void main() {
       },
     );
 
+    test(
+      'QS16 one rule for done: last done, days since and done today agree',
+      () {
+        final step = Entry(
+          id: 'step',
+          userId: 'u',
+          deviceId: 'd',
+          itemId: 'i1',
+          op: EntryOp.complete,
+          subItemId: 'sub',
+          occurredOn: d('2026-11-16'),
+          recordedAt: DateTime.utc(2026, 11, 16),
+          tz: 'UTC',
+          idempotencyKey: 'k-step',
+        );
+        final es = [
+          en(EntryOp.complete, on: '2026-11-12'),
+          add(2, on: '2026-11-14'),
+          add(0, on: '2026-11-15'),
+          en(EntryOp.set, amount: 0, on: '2026-11-16'),
+          en(EntryOp.skip, on: '2026-11-16'),
+          step,
+        ];
+        expect(es.map(countsAsDone), [true, true, false, false, false, false]);
+        expect(lastDoneOn(es), d('2026-11-14'));
+        expect(daysSinceLast(es, d('2026-11-16')), 2);
+        expect(doneTodayEntry(es, d('2026-11-16')), isNull);
+        expect(doneTodayEntry(es, d('2026-11-14')), es[1]);
+      },
+    );
+
     test('AV1 a set of zero is not a slip', () {
       final es = [
         add(1, on: '2026-11-10'),

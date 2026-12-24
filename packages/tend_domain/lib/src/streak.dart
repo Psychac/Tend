@@ -58,18 +58,18 @@ Streak streakOf(Iterable<PeriodResult> results, Policy policy) {
 
 enum _Step { done, miss, ignore }
 
-/// Days since the latest effective entry with progress on the track (AV1,
-/// HB3), or null when there is none. For avoid and as-needed items.
-int? daysSinceLast(
-  Iterable<Entry> effective,
-  LocalDate today, {
-  Iterable<EntryOp> ops = const [EntryOp.add, EntryOp.set, EntryOp.complete],
-}) {
+/// Days since the latest effective entry that [countsAsDone] (AV1, HB3),
+/// or null when there is none. For avoid and as-needed items.
+int? daysSinceLast(Iterable<Entry> effective, LocalDate today) =>
+    lastDoneOn(effective)?.daysUntil(today);
+
+/// The latest day an effective entry [countsAsDone], or null.
+LocalDate? lastDoneOn(Iterable<Entry> effective) {
   LocalDate? last;
   for (final e in effective) {
-    if (!ops.contains(e.op)) continue;
-    if (e.op != EntryOp.complete && (e.amount ?? 0) <= 0) continue;
-    if (last == null || e.occurredOn.isAfter(last)) last = e.occurredOn;
+    if (countsAsDone(e) && (last == null || e.occurredOn.isAfter(last))) {
+      last = e.occurredOn;
+    }
   }
-  return last?.daysUntil(today);
+  return last;
 }

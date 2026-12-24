@@ -215,7 +215,7 @@ ItemView buildItemView(
     overdueSince: since,
     severity: severity,
     nextDue: nextDue,
-    lastDone: _lastDone(log.effective),
+    lastDone: lastDoneOn(log.effective),
     streak: streak,
     daysSince: daysSinceLast(log.effective, today),
     today: today,
@@ -291,19 +291,6 @@ int _unmatchedLogs(
             !keys.contains(e.forPeriod),
       )
       .length;
-}
-
-LocalDate? _lastDone(Iterable<Entry> effective) {
-  LocalDate? last;
-  for (final e in effective) {
-    final counts =
-        (e.op == EntryOp.complete && e.subItemId == null) ||
-        ((e.op == EntryOp.add || e.op == EntryOp.set) && (e.amount ?? 0) > 0);
-    if (counts && (last == null || e.occurredOn.isAfter(last))) {
-      last = e.occurredOn;
-    }
-  }
-  return last;
 }
 
 /// The open slots of [p] for an item due several times a day.
@@ -782,9 +769,7 @@ Entry? doneTodayEntry(Iterable<Entry> itemEntries, LocalDate today) =>
 Entry? _doneToday(EntryLog log, LocalDate today) {
   Entry? last;
   for (final e in log.effective) {
-    final doing =
-        e.op == EntryOp.complete || e.op == EntryOp.add || e.op == EntryOp.set;
-    if (doing && e.occurredOn == today) last = e;
+    if (countsAsDone(e) && e.occurredOn == today) last = e;
   }
   return last;
 }

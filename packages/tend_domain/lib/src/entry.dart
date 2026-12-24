@@ -209,3 +209,14 @@ class Entry {
     );
   }
 }
+
+/// Whether [e] is the person doing the thing (QS16): the item marked done
+/// (not one step of a checklist), or an amount added or set above zero.
+/// "Last done", "days since" (AV1, HB3), done today (DV1a), a Together
+/// session (SO8) and the done days all use this one rule, so they agree.
+/// Check that [e] is effective (E5) first.
+bool countsAsDone(Entry e) => switch (e.op) {
+  EntryOp.complete => e.subItemId == null,
+  EntryOp.add || EntryOp.set => (e.amount ?? 0) > 0,
+  _ => false,
+};

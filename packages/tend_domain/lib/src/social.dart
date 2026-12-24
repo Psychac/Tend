@@ -358,15 +358,9 @@ int sessionsPerMonth(ItemVersion version) {
 PairGoal suggestedPairGoal(ItemVersion mine) =>
     PairGoal(sessionsPerMonth(mine) * 2);
 
-/// Whether [e] is a completion that counts as a session (SO8): the item was
-/// done, not skipped or noted.
-bool _isSession(Entry e) =>
-    (e.op == EntryOp.complete && e.subItemId == null) ||
-    (e.op == EntryOp.add && (e.amount ?? 0) > 0);
-
 Set<LocalDate> _sessionDays(Iterable<Entry> entries) => {
   for (final e in EntryLog(entries).effective)
-    if (_isSession(e)) e.occurredOn,
+    if (countsAsDone(e)) e.occurredOn,
 };
 
 /// [item] as a Together item, if [me] is in a pairing with it (SO7);
@@ -465,7 +459,7 @@ List<LatelyLine> lately({
     if (name == null) continue;
     final firstEachDay = <LocalDate, Entry>{};
     for (final e in EntryLog(entries).effective) {
-      if (_isSession(e)) firstEachDay.putIfAbsent(e.occurredOn, () => e);
+      if (countsAsDone(e)) firstEachDay.putIfAbsent(e.occurredOn, () => e);
     }
     for (final e in firstEachDay.values) {
       lines.add(

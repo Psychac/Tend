@@ -154,10 +154,7 @@ class TendReads {
     final from = _today.addDays(-(days - 1));
     return {
       for (final e in EntryLog(entriesOf(item)).effective)
-        if ((e.op == EntryOp.complete && e.subItemId == null) ||
-            ((e.op == EntryOp.add || e.op == EntryOp.set) &&
-                (e.amount ?? 0) > 0))
-          if (!e.occurredOn.isBefore(from)) e.occurredOn,
+        if (countsAsDone(e) && !e.occurredOn.isBefore(from)) e.occurredOn,
     };
   }
 
