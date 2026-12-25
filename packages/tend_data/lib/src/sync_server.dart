@@ -2,13 +2,18 @@ import 'dart:convert';
 
 import 'outbox.dart';
 
+/// The most changes one push may carry: the server's `push_changes` refuses
+/// more (22023, supabase/migrations/20261207000500_push_pull.sql). The fake
+/// server and `SyncTuning` both hold to it (TX73, QS56).
+const maxPushChanges = 500;
+
 /// The server as the phone's sync engine sees it (tech spec 9.3 and 9.4):
 /// two calls, made as the signed-in person. The real one calls the `push`
 /// and `pull` Postgres functions through Supabase; `FakeSyncServer`
 /// (`package:tend_data/testing.dart`) keeps the same contract in memory.
 abstract interface class SyncServer {
   /// Applies the changes of one local transaction, in order, all or none
-  /// (9.3). A repeat of changes already applied is harmless. Throws
+  /// (9.3), at most [maxPushChanges] at a time. A repeat of changes already applied is harmless. Throws
   /// [SyncError] when the server refuses or cannot be reached.
   Future<void> push(List<PushChange> changes);
 

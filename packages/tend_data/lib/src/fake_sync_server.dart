@@ -132,9 +132,18 @@ class FakeSyncServer {
   Never _refuse(String code, String message, int index) =>
       throw SyncError.refused(message, code: code, changeIndex: index);
 
-  /// Each push is its own transaction; a held one does not block it.
-  void _push(String uid, List<PushChange> changes) =>
-      _tx((xid) => _applyPush(uid, changes, xid));
+  /// Each push is its own transaction; a held one does not block it. More
+  /// than [maxPushChanges] is refused, as the real server does (QS56).
+  void _push(String uid, List<PushChange> changes) {
+    if (changes.length > maxPushChanges) {
+      _refuse(
+        '22023',
+        'a push is a list of at most $maxPushChanges changes',
+        0,
+      );
+    }
+    _tx((xid) => _applyPush(uid, changes, xid));
+  }
 
   void _applyPush(String uid, List<PushChange> changes, int xid) {
     for (final (i, c) in changes.indexed) {

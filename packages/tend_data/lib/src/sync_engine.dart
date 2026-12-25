@@ -81,15 +81,19 @@ class SyncResult {
 /// The sync engine's numbers, in one place (tech spec 9.3).
 class SyncTuning {
   const SyncTuning({
-    this.maxPushSize = 500,
+    this.maxPushSize = maxPushChanges,
     this.leaseFor = const Duration(seconds: 60),
     this.maxRounds = 5,
     this.firstBackoff = const Duration(seconds: 2),
     this.maxBackoff = const Duration(minutes: 5),
     this.refusedRetry = const Duration(seconds: 2),
-  });
+  }) : assert(
+         maxPushSize >= 1 && maxPushSize <= maxPushChanges,
+         'a push carries 1 to $maxPushChanges changes',
+       );
 
-  /// The most changes one push carries (TX73).
+  /// The most changes one push carries (TX73): never above what the server
+  /// takes, [maxPushChanges].
   final int maxPushSize;
 
   /// How long a round's lease holds before another isolate may take it

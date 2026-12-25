@@ -168,6 +168,24 @@ void main() {
     );
   });
 
+  test('QS56 a push of more than the server takes is refused', () async {
+    final s = FakeSyncServer();
+    await expectLater(
+      s.as('u1').push([for (var i = 0; i <= maxPushChanges; i++) tag('t$i')]),
+      refusedWith('22023'),
+    );
+    await s.as('u1').push([
+      for (var i = 0; i < maxPushChanges; i++) tag('t$i'),
+    ]);
+    final (all, _) = await pullAll(s.as('u1'), null);
+    expect(all, hasLength(maxPushChanges));
+    expect(
+      () => SyncTuning(maxPushSize: maxPushChanges + 1),
+      throwsA(isA<AssertionError>()),
+    );
+    expect(const SyncTuning().maxPushSize, maxPushChanges);
+  });
+
   test('pages travel as JSON unchanged', () async {
     final s = FakeSyncServer(pageSize: 1);
     await s.as('u1').push([tag('t1'), tag('t2')]);
