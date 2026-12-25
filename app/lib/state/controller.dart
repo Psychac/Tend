@@ -320,6 +320,13 @@ class TendController extends ChangeNotifier implements ReadSource {
     int count = 4,
   }) => _reads.previewDates(_ctx, schedule, tracks: tracks, count: count);
 
+  /// How long a Snooze on reminder [reminderId] lasts: its own snooze, or
+  /// the setting (RM3, QS54).
+  int snoozeMinutesOf(String? reminderId) => snoozeMinutesFor(
+    _data.reminders.where((r) => r.id == reminderId).firstOrNull,
+    _settings,
+  );
+
   /// What the item's reminders are, as the add screen shows them.
   ReminderChoice reminderChoiceFor(Item item) => _reads.reminderChoiceFor(item);
 
@@ -355,6 +362,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     String? colour,
     String? icon,
     ReminderChoice? reminder,
+    Map<String, Object?>? extra,
   }) async {
     final r = createItem(
       _ctx,
@@ -362,6 +370,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       schedule: schedule,
       tracks: tracks,
       policy: policy,
+      extra: extra,
       presetId: presetId,
       colour: colour,
       icon: icon,
@@ -410,6 +419,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     String? colour,
     String? icon,
     ReminderChoice? reminder,
+    Map<String, Object?>? extra,
   }) async {
     final item = itemById(given.id) ?? given;
     final current = currentVersion(item, today);
@@ -419,6 +429,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       schedule: schedule,
       tracks: tracks,
       policy: policy,
+      extra: extra,
       today: today,
     );
 
@@ -430,6 +441,7 @@ class TendController extends ChangeNotifier implements ReadSource {
         schedule: schedule,
         tracks: tracks,
         policy: policy,
+        extra: extra,
       );
       if (!r.ok) return false;
       version = r.require;

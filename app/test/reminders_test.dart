@@ -367,6 +367,42 @@ void main() {
         expect(port.snoozeLabels.values.toSet(), {'In 30 min'});
       },
     );
+
+    test('QS54 a reminder\'s own snooze wins over the setting', () async {
+      final at = DateTime.utc(2026, 11, 17, 8, 1);
+      final (c, store) = await setUp(() => at);
+      final item = await addMorningItem(c);
+      final r = c.data.reminders.single;
+      final own = Reminder(
+        id: r.id,
+        itemId: r.itemId,
+        rule: r.rule,
+        repeat: r.repeat,
+        snooze: const ReminderSnooze(minutes: 45),
+        updatedAt: r.updatedAt,
+      );
+      await store.save(c.data.copyWith(reminders: [own]));
+      await c.load();
+
+      final payload = ReminderPayload(
+        itemId: item.id,
+        occurrence: LocalDate(2026, 11, 17),
+        slot: '08:00',
+        reminderId: r.id,
+      );
+      expect(ReminderPayload.decode(payload.encode())!.reminderId, r.id);
+      expect(await recordSnooze(c, payload), isTrue);
+      final port = FakePort();
+      await reconcileReminders(
+        store: store,
+        port: port,
+        data: c.data,
+        now: at,
+        zones: const DeviceZones(),
+      );
+      expect(times(port).first, DateTime.utc(2026, 11, 17, 8, 46));
+      expect(port.snoozeLabels.values.toSet(), {'In 45 min'});
+    });
   });
 
   group('responses while the app is open', () {

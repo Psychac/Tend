@@ -250,7 +250,8 @@ ItemView buildItemView(
 }
 
 /// Where a chore stands today (CH2): ok, then due soon (within the item's
-/// `warnBefore`, or the `dueSoonDays` setting), then due, then overdue.
+/// [ItemVersion.warnBefore], or the `dueSoonDays` setting), then due, then
+/// overdue.
 ChoreStatus _choreStatus(
   ItemVersion version,
   EvaluatedPeriod? current,
@@ -258,10 +259,7 @@ ChoreStatus _choreStatus(
   LocalDate today,
   UserSettings s,
 ) {
-  final warn = switch (version.extra?['warnBefore']) {
-    final int n when n >= 0 => n,
-    _ => s.dueSoonDays,
-  };
+  final warn = version.warnBefore ?? s.dueSoonDays;
   if (current != null) {
     return current.result.overdue ? ChoreStatus.overdue : ChoreStatus.due;
   }

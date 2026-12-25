@@ -180,8 +180,28 @@ class ItemVersion {
   final Policy policy;
 
   /// Profile-specific data: task rules, chore interval, routine steps, goal
-  /// links. Opaque here; each profile defines its own shape.
+  /// links. Opaque here; each profile defines its own shape, read through a
+  /// typed getter such as [warnBefore].
   final Map<String, Object?>? extra;
+
+  /// The key of [warnBefore] in [extra].
+  static const warnBeforeKey = 'warnBefore';
+
+  /// For a chore: how many days before it is due it shows as due soon
+  /// (CH2). Null uses the `dueSoonDays` setting.
+  int? get warnBefore => switch (extra?[warnBeforeKey]) {
+    final int n => n,
+    _ => null,
+  };
+
+  /// [extra] with [warnBefore] set to [days], or taken out when null. Empty
+  /// rather than null when nothing is left, so an edit can clear it.
+  Map<String, Object?> extraWithWarnBefore(int? days) {
+    final next = {...?extra}..remove(warnBeforeKey);
+    if (days != null) next[warnBeforeKey] = days;
+    return next;
+  }
+
   final DateTime createdAt;
   final String createdBy;
 

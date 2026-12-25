@@ -821,6 +821,54 @@ void main() {
       },
     );
 
+    test('QS54 an edit sets, keeps and clears warn-before', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final item = full(n);
+      final schedule = item.versions.single.schedule;
+      final warned = editVersion(
+        c,
+        item,
+        schedule: schedule,
+        extra: n.version.extraWithWarnBefore(5),
+      ).require;
+      expect(warned.warnBefore, 5);
+      final withWarn = full(n, [n.version, warned]);
+      // Null keeps it.
+      expect(
+        editVersion(c, withWarn, schedule: schedule).require.warnBefore,
+        5,
+      );
+      // Empty clears it.
+      final cleared = editVersion(
+        c,
+        withWarn,
+        schedule: schedule,
+        extra: warned.extraWithWarnBefore(null),
+      ).require;
+      expect(cleared.extra, isNull);
+      expect(
+        definitionChanged(
+          warned,
+          Structure.simple,
+          schedule: schedule,
+          extra: warned.extraWithWarnBefore(null),
+          today: d('2026-11-17'),
+        ),
+        isTrue,
+      );
+      expect(
+        definitionChanged(
+          warned,
+          Structure.simple,
+          schedule: schedule,
+          extra: warned.extraWithWarnBefore(5),
+          today: d('2026-11-17'),
+        ),
+        isFalse,
+      );
+    });
+
     test('U6 an edit stores the behaviour too', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));

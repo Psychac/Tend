@@ -323,6 +323,56 @@ void main() {
     expect(EveryUnit.week.nominalDays(2), 14);
   });
 
+  test('QS54 warn-before is a typed, checked field', () {
+    const chore = Schedule(AfterCompletion(90, EveryUnit.day));
+    final plain = ver(chore);
+    expect(plain.warnBefore, isNull);
+    final warned = plain.copyWith(extra: plain.extraWithWarnBefore(14));
+    expect(warned.warnBefore, 14);
+    expect(validateVersion(warned), isEmpty);
+    expect(warned.extraWithWarnBefore(null), isEmpty);
+
+    final kept = plain.copyWith(extra: const {'interval': 3});
+    expect(kept.extraWithWarnBefore(7), {'interval': 3, 'warnBefore': 7});
+
+    for (final bad in [-1, 2.5, 'soon']) {
+      final v = plain.copyWith(extra: {'warnBefore': bad});
+      expect(validateVersion(v).map((i) => i.rule), contains('CH2'));
+    }
+  });
+
+  test(
+    'QS54 the day before is its own flag, and snooze honours a reminder',
+    () {
+      expect(ReminderLead.dayBefore.onDayBefore, isTrue);
+      expect(
+        [
+          for (final l in ReminderLead.values)
+            if (l.onDayBefore) l,
+        ],
+        [ReminderLead.dayBefore],
+      );
+      final atTime = Reminder(
+        id: 'r',
+        itemId: 'i1',
+        rule: const AtSlot('08:00'),
+        updatedAt: DateTime.utc(2026),
+      );
+      expect(ReminderChoice.of([atTime]).lead, ReminderLead.atTheTime);
+      final s = UserSettings(snoozeMinutes: 20);
+      expect(snoozeMinutesFor(null, s), 20);
+      expect(snoozeMinutesFor(atTime, s), 20);
+      final own = Reminder(
+        id: 'r',
+        itemId: 'i1',
+        rule: const AtSlot('08:00'),
+        snooze: const ReminderSnooze(minutes: 45),
+        updatedAt: DateTime.utc(2026),
+      );
+      expect(snoozeMinutesFor(own, s), 45);
+    },
+  );
+
   group('policy (4.6, 7.1)', () {
     test('QS49 copyWith clears the fields where null means derive', () {
       const p = Policy(

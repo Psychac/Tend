@@ -220,10 +220,16 @@ enum ReminderLead {
   atTheTime(0),
   quarterBefore(-15),
   hourBefore(-60),
-  dayBefore(0);
+  dayBefore(0, onDayBefore: true);
 
-  const ReminderLead(this.offsetMinutes);
+  const ReminderLead(this.offsetMinutes, {this.onDayBefore = false});
+
+  /// Minutes from the item's time, on its day. Not used by [dayBefore].
   final int offsetMinutes;
+
+  /// Comes the day before, at the item's time (a `DayBefore` rule), rather
+  /// than [offsetMinutes] from it (QS54).
+  final bool onDayBefore;
 }
 
 /// What the person chose for an item's reminders: whether to be reminded,
@@ -268,7 +274,7 @@ class ReminderChoice {
     final lead = first.rule is DayBefore
         ? ReminderLead.dayBefore
         : ReminderLead.values.firstWhere(
-            (l) => l != ReminderLead.dayBefore && l.offsetMinutes == offset,
+            (l) => !l.onDayBefore && l.offsetMinutes == offset,
             orElse: () => ReminderLead.atTheTime,
           );
     return ReminderChoice(lead: lead, repeat: first.repeat);
@@ -294,6 +300,11 @@ class ReminderChoice {
   @override
   int get hashCode => Object.hash(on, lead, repeat);
 }
+
+/// How long a Snooze on [reminder]'s notification hides it (RM3): the
+/// reminder's own snooze when it has one, otherwise the setting (QS54).
+int snoozeMinutesFor(Reminder? reminder, UserSettings settings) =>
+    reminder?.snooze?.minutes ?? settings.snoozeMinutes;
 
 /// Whether [rule] is one [remindersFor] makes, so an edit replaces it.
 bool isChosenReminder(ReminderRule rule) =>
@@ -322,7 +333,7 @@ List<Reminder> remindersFor(
     repeat: choice.repeat,
     updatedAt: now,
   );
-  if (choice.lead == ReminderLead.dayBefore) {
+  if (choice.lead.onDayBefore) {
     return [
       make(
         DayBefore(

@@ -537,7 +537,7 @@ WriteResult<NewItem> createItem(
     tracks: tracks ?? [Track.check()],
     schedule: schedule,
     policy: policy,
-    extra: extra,
+    extra: extra == null || extra.isEmpty ? null : extra,
     createdAt: ctx.now,
     createdBy: ctx.userId,
   );
@@ -627,7 +627,8 @@ WriteResult<ItemVersion> editVersion(
         (schedule.rule == current.schedule.rule
             ? current.policy
             : current.policy.withDerivedBehaviour()),
-    extra: extra ?? current.extra,
+    // Null keeps the current extra; an empty map clears it.
+    extra: extra == null ? current.extra : (extra.isEmpty ? null : extra),
     createdAt: ctx.now,
     createdBy: ctx.userId,
   );

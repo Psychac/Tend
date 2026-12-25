@@ -36,6 +36,8 @@ class ItemDraft extends ChangeNotifier {
     _loadedHadSlots = v.schedule.slots.isNotEmpty;
     basePolicy = v.policy;
     grace = v.policy.graceDays;
+    _loadedVersion = v;
+    warnBefore = v.warnBefore;
     _loadDefinition(v.schedule.rule, v.tracks);
     _miss = v.policy.onMiss;
     _missFor = _chosenWhen!.sentence;
@@ -92,6 +94,29 @@ class ItemDraft extends ChangeNotifier {
   /// schedule without touching the choice, the new schedule's default
   /// applies, since the old one was chosen for a different rhythm.
   String? _missFor;
+
+  /// For a chore: the days before it is due that it shows as due soon
+  /// (CH2); null uses the setting.
+  int? warnBefore;
+
+  /// The version being edited, whose other extra data is kept.
+  ItemVersion? _loadedVersion;
+
+  /// Whether "Due soon from" applies: chores, which wait to be done.
+  bool get warnApplies => when.rule is AfterCompletion;
+
+  /// The version's extra data to save, with [warnBefore] set (QS54). Empty
+  /// when nothing is set, so an edit clears it.
+  Map<String, Object?> get extra =>
+      (_loadedVersion ??
+              draftVersion(
+                itemId: 'draft',
+                from: today,
+                schedule: schedule,
+                tracks: tracks,
+                policy: basePolicy,
+              ))
+          .extraWithWarnBefore(warnApplies ? warnBefore : null);
 
   /// The reminder the person chose on When in the day; null until they do,
   /// so a new item gets the usual one for its times.

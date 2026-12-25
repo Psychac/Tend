@@ -212,6 +212,13 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
       break;
   }
 
+  if (version.extra?.containsKey(ItemVersion.warnBeforeKey) ?? false) {
+    final warn = version.extra![ItemVersion.warnBeforeKey];
+    if (warn is! int || warn < 0) {
+      add('CH2', 'Due soon needs a whole number of days, 0 or more');
+    }
+  }
+
   if (s.startOn != null && s.endOn != null && s.endOn!.isBefore(s.startOn!)) {
     add('6.1', 'The end date is before the start date');
   }

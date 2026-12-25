@@ -123,6 +123,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             colour: d.colour,
             icon: d.icon,
             reminder: d.reminder,
+            extra: d.extra,
           ) !=
           null;
     } else {
@@ -135,6 +136,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         colour: d.colour,
         icon: d.icon,
         reminder: d.reminder,
+        extra: d.extra,
       );
     }
     if (!mounted) return;
@@ -1110,6 +1112,26 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         : 'Late from ${n + 1} days after',
                     selected: grace == n,
                     onTap: () => _set((d) => d.grace = n),
+                  ),
+              ]),
+            ]),
+          ],
+          if (d.warnApplies) ...[
+            const SizedBox(height: Space.x16),
+            card([
+              heading('Due soon from', 'When it starts showing as due soon.'),
+              radios([
+                for (final n in <int?>[null, 1, 3, 7, 14])
+                  RadioCard(
+                    key: ValueKey('warn-${n ?? 'default'}'),
+                    label: n == null
+                        ? 'As in Settings'
+                        : '$n ${n == 1 ? 'day' : 'days'} before',
+                    subtitle: n == null
+                        ? '${c.settings.dueSoonDays} days before'
+                        : null,
+                    selected: d.warnBefore == n,
+                    onTap: () => _set((d) => d.warnBefore = n),
                   ),
               ]),
             ]),

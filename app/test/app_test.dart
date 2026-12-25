@@ -570,6 +570,28 @@ void main() {
     expect(c.entries, hasLength(1)); // history untouched
   });
 
+  testWidgets('QS54 a chore\'s "Due soon from" is saved', (tester) async {
+    final c = await pumpApp(tester);
+    final item = await c.addFromPreset(preset('fridge'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Everything');
+    await tester.tap(find.byKey(ValueKey('every-${item.id}')));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'item-menu');
+    await tapKey(tester, 'menu-edit');
+    await openMore(tester);
+    final warn = find.byKey(const ValueKey('warn-14'));
+    await tester.ensureVisible(warn);
+    await tester.pumpAndSettle();
+    expect(radioOn(tester, 'warn-default'), isTrue);
+    await tester.tap(warn);
+    await tester.pumpAndSettle();
+    await closeMore(tester);
+    await tapKey(tester, 'save');
+    final saved = c.itemById(item.id)!;
+    expect(currentVersion(saved, saved.firstStart.addDays(400)).warnBefore, 14);
+  });
+
   testWidgets('F17 Custom then Use this with no change keeps the dates', (
     tester,
   ) async {

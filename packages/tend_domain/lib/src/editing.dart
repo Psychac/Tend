@@ -35,7 +35,8 @@ ItemVersion draftVersion({
 
 /// Whether saving [schedule], [tracks] and [policy] on an item of
 /// [structure] whose version now is [current] changes what it expects, so a
-/// new version is needed (V1, V3). Null [tracks] or [policy] mean unchanged.
+/// new version is needed (V1, V3). Null [tracks], [policy] or [extra] mean
+/// unchanged.
 ///
 /// Tracks are compared as they would be saved, with the current ids (V4),
 /// and the policy with its behaviour written in (U6), so an edit that
@@ -46,10 +47,14 @@ bool definitionChanged(
   required Schedule schedule,
   List<Track>? tracks,
   Policy? policy,
+  Map<String, Object?>? extra,
   required LocalDate today,
 }) {
   String json(Object? o) => jsonEncode(o);
   if (json(schedule.toJson()) != json(current.schedule.toJson())) return true;
+  if (extra != null && json(extra) != json(current.extra ?? const {})) {
+    return true;
+  }
   if (tracks != null) {
     final aligned = alignTracks(current.tracks, tracks, () => 'new');
     if (json([for (final t in aligned) t.toJson()]) !=

@@ -34,16 +34,22 @@ class ReminderPayload {
     required this.itemId,
     required this.occurrence,
     this.slot,
+    this.reminderId,
   });
 
   final String itemId;
   final LocalDate occurrence;
   final String? slot;
 
+  /// The reminder it came from, for its own snooze (QS54). Null in a
+  /// notification scheduled before it was recorded.
+  final String? reminderId;
+
   String encode() => jsonEncode({
     'item': itemId,
     'occurrence': occurrence.toIso(),
     if (slot != null) 'slot': slot,
+    if (reminderId != null) 'reminder': reminderId,
   });
 
   /// Null if [text] is not one of ours.
@@ -55,6 +61,7 @@ class ReminderPayload {
         itemId: j['item'] as String,
         occurrence: LocalDate.parse(j['occurrence'] as String),
         slot: j['slot'] as String?,
+        reminderId: j['reminder'] as String?,
       );
     } catch (_) {
       return null;
@@ -65,6 +72,7 @@ class ReminderPayload {
     itemId: n.itemId,
     occurrence: n.occurrenceKey,
     slot: n.slot,
+    reminderId: n.reminderId,
   );
 }
 
@@ -99,8 +107,11 @@ Future<PlanDiff> reconcileReminders({
   // rename or a change of clock or snooze length reschedules it (QS34).
   String body(PlannedNotification p) =>
       reminderLine(p.schedule, clock: p.clock, h24: settings.clock24);
-  final snooze = snoozeLabel(settings.snoozeMinutes);
-  String content(PlannedNotification p) => '${p.title}\n${body(p)}\n$snooze';
+  final reminders = {for (final r in data.reminders) r.id: r};
+  String snooze(PlannedNotification p) =>
+      snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], settings));
+  String content(PlannedNotification p) =>
+      '${p.title}\n${body(p)}\n${snooze(p)}';
   final diff = diffPlan(planned, await store.scheduled(), contentOf: content);
 
   var allowed = true;
@@ -113,7 +124,7 @@ Future<PlanDiff> reconcileReminders({
     await port.cancel(c.id);
   }
   for (final p in toSchedule) {
-    await port.schedule(p, body: body(p), snooze: snooze);
+    await port.schedule(p, body: body(p), snooze: snooze(p));
   }
   await store.recordScheduled(
     add: [
@@ -144,7 +155,8 @@ Future<bool> recordDone(
 }
 
 /// Records a reminder's snooze (RM3): the occurrence's reminders come back
-/// after the `snoozeMinutes` setting. Returns false if nothing was written.
+/// after the reminder's own snooze, or the `snoozeMinutes` setting (QS54).
+/// Returns false if nothing was written.
 Future<bool> recordSnooze(
   TendController controller,
   ReminderPayload payload,
@@ -153,7 +165,7 @@ Future<bool> recordSnooze(
   if (item == null) return false;
   final entry = await controller.snooze(
     controller.viewFor(item),
-    minutes: controller.settings.snoozeMinutes,
+    minutes: controller.snoozeMinutesOf(payload.reminderId),
     occurrence: payload.occurrence,
   );
   return entry != null;
