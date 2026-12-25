@@ -571,8 +571,12 @@ void main() {
   });
 
   testWidgets('QS54 a chore\'s "Due soon from" is saved', (tester) async {
-    final c = await pumpApp(tester);
+    // The edit comes after the item was made, as on a phone; with a frozen
+    // clock the two versions would tie and a random id would pick one.
+    var now = t0;
+    final c = await pumpApp(tester, clock: () => now);
     final item = await c.addFromPreset(preset('fridge'));
+    now = t0.add(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await openTab(tester, 'Everything');
     await tester.tap(find.byKey(ValueKey('every-${item.id}')));
