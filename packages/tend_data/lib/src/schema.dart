@@ -279,6 +279,7 @@ const Schema tendSchema = Schema([
       Index.unique('seq', ['seq']),
       Index.ascending('row', ['table_name', 'row_id']),
       Index.ascending('item', ['item_id']),
+      Index.ascending('tx', ['tx_id', 'state']),
     ],
   ),
 

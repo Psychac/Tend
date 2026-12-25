@@ -92,4 +92,27 @@ void main() {
     expect(await ids('partner_items'), ['i2']);
     expect(touched, contains('partner_items'));
   });
+
+  test('QS59 a reset sweeps each synced table in one delete, keeping '
+      'unsent rows', () async {
+    PulledRow own(String id) =>
+        PulledRow(table: 'items', row: item(id).toRow());
+    await page([own('i1'), own('i2'), own('i3'), own('i4')]);
+    await db.execute(
+      'INSERT INTO sync_outbox (id, seq, tx_id, table_name, row_id, op, data, '
+      'item_id, created_at, attempts, last_error, state) '
+      "VALUES ('o1', 1, 't1', 'items', 'i3', 'put', NULL, 'i3', "
+      "'2026-11-01T00:00:00Z', 0, NULL, 'pending')",
+    );
+    db.executed.clear();
+    final touched = await db.transaction(
+      (tx) => applier.applyReset(tx, [own('i1')]),
+    );
+    expect(await ids('items'), ['i1', 'i3']);
+    expect(touched, contains('items'));
+    expect(
+      db.executed.where((s) => s.startsWith('DELETE FROM items')),
+      hasLength(1),
+    );
+  });
 }

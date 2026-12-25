@@ -387,7 +387,7 @@ void main() {
         final s = await People.start(faults, seed);
         await s.a1.done('i1', day: '2026-11-02');
         s.a1.killable.killAt(
-          (sql, _) => sql.startsWith('DELETE FROM sync_outbox WHERE seq'),
+          (sql, _) => sql.startsWith('DELETE FROM sync_outbox WHERE tx_id'),
         );
         await s.a1.sync(); // the server applied it; the phone died
         expect(await s.a1.store.outbox(), isNotEmpty);

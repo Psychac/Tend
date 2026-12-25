@@ -15,6 +15,9 @@ class SqliteTestDatabase implements TendDatabase {
   /// How many times a transaction rolled back, to check atomicity.
   int rollbacks = 0;
 
+  /// Every statement run through [execute], to count them (QS59).
+  final executed = <String>[];
+
   @override
   Future<List<Map<String, Object?>>> getAll(
     String sql, [
@@ -27,7 +30,10 @@ class SqliteTestDatabase implements TendDatabase {
   Future<void> execute(
     String sql, [
     List<Object?> parameters = const [],
-  ]) async => _db.execute(sql, parameters);
+  ]) async {
+    executed.add(sql);
+    _db.execute(sql, parameters);
+  }
 
   @override
   Future<T> transaction<T>(Future<T> Function(SqlRunner tx) body) async {

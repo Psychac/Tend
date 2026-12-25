@@ -69,9 +69,17 @@ class OutboxUpload {
   /// The server acknowledged [changes]: they are no longer waiting (TX74).
   Future<void> _acknowledge(List<OutboxChange> changes) =>
       db.transaction((tx) async {
-        for (final c in changes) {
-          await tx.execute('DELETE FROM sync_outbox WHERE seq = ?', [c.seq]);
-        }
+        // [changes] are one transaction's waiting rows in order: a seq range.
+        await tx.execute(
+          'DELETE FROM sync_outbox WHERE tx_id = ? AND state = ? '
+          'AND seq BETWEEN ? AND ?',
+          [
+            changes.first.txId,
+            OutboxState.pending.name,
+            changes.first.seq,
+            changes.last.seq,
+          ],
+        );
         await lease.renew(tx);
       });
 
@@ -81,17 +89,18 @@ class OutboxUpload {
   Future<bool> _refused(List<OutboxChange> changes, SyncError e) =>
       db.transaction((tx) async {
         final again = changes.any((c) => c.attempts >= 1);
-        for (final c in changes) {
-          await tx.execute(
-            'UPDATE sync_outbox SET attempts = attempts + 1, last_error = ?, '
-            'state = ? WHERE seq = ?',
-            [
-              e.toString(),
-              again ? OutboxState.quarantined.name : OutboxState.pending.name,
-              c.seq,
-            ],
-          );
-        }
+        // [changes] are the rest of one transaction's waiting rows.
+        await tx.execute(
+          'UPDATE sync_outbox SET attempts = attempts + 1, last_error = ?, '
+          'state = ? WHERE tx_id = ? AND state = ? AND seq >= ?',
+          [
+            e.toString(),
+            again ? OutboxState.quarantined.name : OutboxState.pending.name,
+            changes.first.txId,
+            OutboxState.pending.name,
+            changes.first.seq,
+          ],
+        );
         return !again;
       });
 

@@ -54,13 +54,18 @@ class PullApplier {
         await tx.execute('DELETE FROM ${t.name}');
         touched.add(t.name);
       } else if (t.synced) {
-        for (final row in await tx.getAll('SELECT id FROM ${t.name}')) {
-          final id = row['id'] as String;
-          if (seen[t.name]?.contains(id) ?? false) continue;
-          if (unsent.contains('${t.name}/$id')) continue;
-          await tx.execute('DELETE FROM ${t.name} WHERE id = ?', [id]);
-          touched.add(t.name);
-        }
+        // One delete per table: rows neither in the reset nor unsent here.
+        await tx.execute(
+          'DELETE FROM ${t.name} WHERE id NOT IN '
+          '(SELECT value FROM json_each(?)) AND id NOT IN '
+          '(SELECT row_id FROM sync_outbox WHERE table_name = ?)',
+          [
+            jsonEncode([...?seen[t.name]]),
+            t.name,
+          ],
+        );
+        final gone = await tx.getAll('SELECT changes() AS n');
+        if ((gone.single['n']! as int) > 0) touched.add(t.name);
       }
     }
     for (final r in rows) {

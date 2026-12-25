@@ -265,6 +265,51 @@ void main() {
       expect(await a.store.outbox(), isEmpty);
     });
 
+    test('QS59 an acknowledged transaction leaves the outbox in one '
+        'statement', () async {
+      final a = await Phone.signIn(server, 'u1');
+      await a.store.save(
+        base(entries: [for (var i = 0; i < 5; i++) entry('e$i', 'i1')]),
+      );
+      a.db.executed.clear();
+      await a.sync();
+      expect(a.server.pushes, hasLength(1));
+      expect(
+        a.db.executed.where((s) => s.startsWith('DELETE FROM sync_outbox')),
+        hasLength(1),
+      );
+      expect(await a.store.outbox(), isEmpty);
+    });
+
+    test('QS59 a refused transaction is marked in one statement', () async {
+      final a = await saved();
+      await a.sync();
+      await a.store.appendEntries([
+        entry('bad', 'i1'),
+        entry('e4', 'i1'),
+        entry('e5', 'i1'),
+      ]);
+      a.server.refuse = (p) => p.any((c) => c.rowId == 'bad');
+      a.db.executed.clear();
+      await a.sync();
+      expect(
+        a.db.executed.where((s) => s.startsWith('UPDATE sync_outbox')),
+        hasLength(1),
+      );
+      final out = await a.store.outbox();
+      expect(out.map((c) => c.rowId), ['bad', 'e4', 'e5']);
+      expect(out.map((c) => c.attempts), [1, 1, 1]);
+    });
+
+    test('QS59 the outbox is indexed by transaction', () async {
+      final a = await Phone.signIn(server, 'u1');
+      final rows = await a.db.getAll(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' "
+        "AND tbl_name = 'sync_outbox'",
+      );
+      expect(rows.map((r) => r['sql']), contains(contains('(tx_id, state)')));
+    });
+
     test('offline: nothing is lost, and the wait doubles (TX85)', () async {
       final a = await saved();
       a.server.offline = true;
