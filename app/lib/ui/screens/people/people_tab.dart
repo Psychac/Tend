@@ -358,15 +358,11 @@ class _LatelyCard extends StatelessWidget {
       child: Column(
         children: [
           for (final (i, l) in lines.indexed)
-            Container(
+            CardRow(
+              last: i == lines.length - 1,
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
                 vertical: Space.x12,
-              ),
-              decoration: BoxDecoration(
-                border: i == lines.length - 1
-                    ? null
-                    : Border(bottom: BorderSide(color: colors.rowLine)),
               ),
               child: Row(
                 children: [

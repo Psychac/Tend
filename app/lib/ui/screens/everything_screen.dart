@@ -323,15 +323,11 @@ class _EverythingRow extends StatelessWidget {
       ),
       child: Opacity(
         opacity: dim ? 0.7 : 1,
-        child: Container(
+        child: CardRow(
+          last: last,
           padding: const EdgeInsets.symmetric(
             horizontal: Space.x16,
             vertical: Space.x12,
-          ),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : Border(bottom: BorderSide(color: colors.rowLine)),
           ),
           child: Row(
             children: [

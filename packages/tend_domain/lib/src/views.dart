@@ -156,9 +156,7 @@ ItemView buildItemView(
   final version = currentVersion(item, today);
   final info = profileOf(item, version);
   final log = EntryLog(mine);
-  final firstStart = item.versions
-      .map((v) => v.effectiveFrom)
-      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final firstStart = item.firstStart;
   final periods = evaluateItem(
     item: item,
     entries: mine,
@@ -416,9 +414,7 @@ List<LocalDate> _upcoming(
     if (soon.length >= count) return soon.take(count).toList();
   }
 
-  final firstStart = item.versions
-      .map((v) => v.effectiveFrom)
-      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final firstStart = item.firstStart;
   final out = <LocalDate>[];
   for (final horizon in const [120, 800, 4000]) {
     final projected = [...completions];

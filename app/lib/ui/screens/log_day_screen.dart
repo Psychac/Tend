@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../words/words.dart';
 import '../feedback.dart';
+import '../kit/dates.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -84,9 +85,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final view = c.viewFor(item);
     final today = c.today;
     final oldest = today.addDays(-LogDayScreen.daysBack);
-    final start = item.versions
-        .map((v) => v.effectiveFrom)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final start = item.firstStart;
     final done = c.doneDays(item, days: LogDayScreen.daysBack + 1);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
@@ -159,21 +158,10 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   ],
                 ),
                 const SizedBox(height: Space.x12),
-                GridView.count(
-                  crossAxisCount: 7,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1.05,
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      Center(
-                        child: Text(
-                          weekdayLetter(weekStart0 + i),
-                          style: t.caption.copyWith(letterSpacing: 0),
-                        ),
-                      ),
+                DayGrid(
+                  weekStart: weekStart0,
+                  cellAspectRatio: 1.05,
+                  cells: [
                     for (var i = 0; i < lead; i++) const SizedBox.shrink(),
                     for (var d = 1; d <= days; d++)
                       _dayCell(
@@ -192,8 +180,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   spacing: 14,
                   runSpacing: Space.x4,
                   children: [
-                    _Legend(color: hue, label: 'Already done'),
-                    _Legend(color: colors.hairline, label: 'Missed'),
+                    DayKey(fill: hue, label: 'Already done'),
+                    DayKey(fill: colors.hairline, label: 'Missed'),
                     Text(
                       'Up to ${LogDayScreen.daysBack} days back',
                       style: t.label.weight(FontWeight.w600),
@@ -327,27 +315,4 @@ class _MonthButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(Corner.tick),
-        ),
-      ),
-      const SizedBox(width: Space.x4),
-      Text(label, style: context.type.label.weight(FontWeight.w600)),
-    ],
-  );
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../words/words.dart';
+import '../kit/dates.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -441,22 +442,13 @@ class _HowOftenState extends State<_HowOften> {
                 label: 'Pick a date…',
                 dashed: true,
                 onTap: () async {
-                  final start = _dueOn ?? today.addDays(7);
-                  final picked = await showDatePicker(
-                    context: context,
-                    helpText: 'Due by',
-                    initialDate: DateTime(start.year, start.month, start.day),
-                    firstDate: DateTime(today.year, today.month, today.day),
-                    lastDate: DateTime(today.year + 5, today.month, today.day),
+                  final picked = await pickDueDate(
+                    context,
+                    today: today,
+                    initial: _dueOn,
                   );
                   if (picked == null || !mounted) return;
-                  setState(
-                    () => _dueOn = LocalDate(
-                      picked.year,
-                      picked.month,
-                      picked.day,
-                    ),
-                  );
+                  setState(() => _dueOn = picked);
                 },
               ),
             ],
@@ -557,7 +549,6 @@ class _HowOftenState extends State<_HowOften> {
             when: when,
             schedule: Schedule(when.rule),
             count: 5,
-            boxColor: colors.card,
             bigHeading: true,
           ),
         ],
@@ -590,7 +581,6 @@ class ComingUp extends StatelessWidget {
     required this.schedule,
     this.tracks,
     this.count = 4,
-    this.boxColor,
     this.bigHeading = false,
   });
   final When when;
@@ -598,17 +588,14 @@ class ComingUp extends StatelessWidget {
   final List<Track>? tracks;
   final int count;
 
-  /// The date cards' colour; the paper colour when null (on a white card).
-  final Color? boxColor;
-
-  /// A 15/800 "Coming up" heading off the card, rather than a small label.
+  /// Off a card: a 15/800 "Coming up" heading and white date cards, rather
+  /// than a small label and paper-coloured boxes.
   final bool bigHeading;
 
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final t = context.type;
-    final colors = context.colors;
     final dates = when.isQuota
         ? const <LocalDate>[]
         : c.previewDates(schedule, tracks: tracks, count: count);
@@ -640,34 +627,11 @@ class ComingUp extends StatelessWidget {
               child: Text(note, style: t.subhead),
             )
           else
-            Row(
-              children: [
-                for (var i = 0; i < count; i++) ...[
-                  if (i > 0) const SizedBox(width: Space.x8),
-                  Expanded(
-                    child: i < dates.length
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: Space.x8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: boxColor ?? colors.paper,
-                              borderRadius: Corner.radius(Corner.sm),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  weekdayShort(dates[i].weekday0),
-                                  style: t.caption,
-                                ),
-                                Text('${dates[i].day}', style: t.entry),
-                              ],
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ],
+            DateCards(
+              dates: dates,
+              today: c.today,
+              count: count,
+              onCard: !bigHeading,
             ),
         ],
       ),

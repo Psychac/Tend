@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../../social/app_social.dart';
 import '../../../social/social_server.dart';
 import '../../../words/words.dart';
+import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
 import '../../shell.dart';
@@ -225,15 +226,8 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.type;
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.x16,
-        vertical: Space.x16,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.rowLine)),
-      ),
+    return CardRow(
+      padding: const EdgeInsets.all(Space.x16),
       child: Row(
         children: [
           Text(k, style: t.intro),

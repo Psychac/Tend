@@ -417,15 +417,16 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final t = context.type;
-    final row = Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.x16,
-        vertical: Space.x16,
-      ),
-      decoration: BoxDecoration(
-        border: last ? null : Border(bottom: BorderSide(color: colors.rowLine)),
-      ),
+    final row = CardRow(
+      last: last,
+      minHeight: 52,
+      padding: const EdgeInsets.all(Space.x16),
+      onTap: onTap,
+      semanticLabel: onTap == null
+          ? null
+          : subtitle == null
+          ? title
+          : '$title. $subtitle',
       child: Row(
         children: [
           CustomPaint(
@@ -455,13 +456,6 @@ class _Row extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return Semantics(container: true, child: row);
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 1,
-      dim: 0.5,
-      semanticLabel: subtitle == null ? title : '$title. $subtitle',
-      child: ExcludeSemantics(child: row),
-    );
+    return onTap == null ? Semantics(container: true, child: row) : row;
   }
 }

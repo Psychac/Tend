@@ -5,6 +5,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../state/controller.dart';
 import '../../state/item_draft.dart';
 import '../../words/words.dart';
+import '../kit/dates.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -571,21 +572,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
           TextButton(
             key: const ValueKey('pick-due'),
             onPressed: () async {
-              final today = c.today;
-              final start = dueOn ?? today.addDays(7);
-              final picked = await showDatePicker(
-                context: context,
-                helpText: 'Due by',
-                initialDate: DateTime(start.year, start.month, start.day),
-                firstDate: DateTime(today.year, today.month, today.day),
-                lastDate: DateTime(today.year + 5, today.month, today.day),
+              final picked = await pickDueDate(
+                context,
+                today: c.today,
+                initial: dueOn,
               );
               if (picked == null || !mounted) return;
-              _draft.edit(
-                (d) => d.when = When(
-                  OneTime(LocalDate(picked.year, picked.month, picked.day)),
-                ),
-              );
+              _draft.edit((d) => d.when = When(OneTime(picked)));
             },
             child: Text(dueOn == null ? 'Add a date' : 'Change'),
           ),
@@ -798,43 +791,33 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.type;
     final colors = context.colors;
-    return Pressable(
+    return CardRow(
       onTap: onTap,
-      pressedScale: 1,
-      dim: 0.5,
+      last: last,
+      minHeight: 52,
       semanticLabel: value == null ? label : '$label: $value',
-      child: ExcludeSemantics(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : Border(bottom: BorderSide(color: colors.rowLine)),
-          ),
-          child: Row(
-            children: [
-              Expanded(child: Text(label, style: t.chip)),
-              if (value != null)
-                Flexible(
-                  child: Text(
-                    value!,
-                    style: t.chip
-                        .weight(FontWeight.w600)
-                        .copyWith(color: colors.inkSecondary),
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-              ?trailing,
-              const SizedBox(width: Space.x8),
-              LineIcon.ui(
-                UiIcon.chevron,
-                size: 16,
-                color: colors.inkSecondary,
-                strokeWidth: 2.4,
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: t.chip)),
+          if (value != null)
+            Flexible(
+              child: Text(
+                value!,
+                style: t.chip
+                    .weight(FontWeight.w600)
+                    .copyWith(color: colors.inkSecondary),
+                textAlign: TextAlign.right,
               ),
-            ],
+            ),
+          ?trailing,
+          const SizedBox(width: Space.x8),
+          LineIcon.ui(
+            UiIcon.chevron,
+            size: 16,
+            color: colors.inkSecondary,
+            strokeWidth: 2.4,
           ),
-        ),
+        ],
       ),
     );
   }

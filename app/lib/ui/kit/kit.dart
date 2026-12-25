@@ -719,6 +719,55 @@ class SentenceWord extends StatelessWidget {
   }
 }
 
+/// A row in a card or list with a faint line under it, unless it is the
+/// [last]. With [onTap] it dims while pressed; a [semanticLabel] stands in
+/// for the row's own text.
+class CardRow extends StatelessWidget {
+  const CardRow({
+    super.key,
+    required this.child,
+    this.last = false,
+    this.padding = EdgeInsets.zero,
+    this.minHeight = 0,
+    this.onTap,
+    this.dim = 0.5,
+    this.semanticLabel,
+  });
+  final Widget child;
+  final bool last;
+  final EdgeInsetsGeometry padding;
+  final double minHeight;
+  final VoidCallback? onTap;
+  final double dim;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: padding,
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(bottom: BorderSide(color: context.colors.rowLine)),
+      ),
+      child: semanticLabel == null ? child : ExcludeSemantics(child: child),
+    );
+    if (onTap == null) {
+      return semanticLabel == null
+          ? row
+          : Semantics(label: semanticLabel, child: row);
+    }
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 1,
+      dim: dim,
+      semanticLabel: semanticLabel,
+      child: row,
+    );
+  }
+}
+
 /// A row in a sheet's action list: icon, label, a line under it, 52 tall,
 /// a faint line below (TodayActions.dc.html).
 class SheetRow extends StatelessWidget {
@@ -745,33 +794,28 @@ class SheetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.type;
-    return Pressable(
+    return CardRow(
       onTap: onTap,
-      pressedScale: 1,
       dim: 0.4,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(vertical: Space.x8),
-        decoration: BoxDecoration(
-          border: last ? null : Border(bottom: BorderSide(color: c.rowLine)),
-        ),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              LineIcon.ui(icon!, size: 22, color: color ?? c.inkSecondary),
-              const SizedBox(width: Space.x16),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: t.callout.copyWith(color: color)),
-                  if (subtitle != null) Text(subtitle!, style: t.subhead),
-                ],
-              ),
-            ),
+      last: last,
+      minHeight: 52,
+      padding: const EdgeInsets.symmetric(vertical: Space.x8),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            LineIcon.ui(icon!, size: 22, color: color ?? c.inkSecondary),
+            const SizedBox(width: Space.x16),
           ],
-        ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: t.callout.copyWith(color: color)),
+                if (subtitle != null) Text(subtitle!, style: t.subhead),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

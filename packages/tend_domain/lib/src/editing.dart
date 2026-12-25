@@ -101,9 +101,7 @@ enum NotLoggable {
 /// Why [view]'s item cannot be logged on [date], seen on [today].
 NotLoggable notLoggableReason(ItemView view, LocalDate date, LocalDate today) {
   if (date.isAfter(today)) return NotLoggable.future;
-  final start = view.item.versions
-      .map((v) => v.effectiveFrom)
-      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final start = view.item.firstStart;
   if (date.isBefore(start)) return NotLoggable.beforeStart;
   if (!view.periods.any((p) => p.occurrence.contains(date))) {
     return NotLoggable.notDue;

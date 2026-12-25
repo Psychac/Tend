@@ -78,6 +78,12 @@ class Item {
   /// Append-only, ordered by `effectiveFrom` (4.2). Stored in `item_versions`.
   final List<ItemVersion> versions;
 
+  /// The first day any version applies from: when the item started.
+  /// An item always has a version.
+  LocalDate get firstStart => versions
+      .map((v) => v.effectiveFrom)
+      .reduce((a, b) => a.isBefore(b) ? a : b);
+
   /// Append-only lifecycle events (4.4). Stored in `item_events`.
   final List<ItemEvent> events;
 

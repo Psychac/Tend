@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../social/app_social.dart';
 import '../../words/words.dart';
 import '../feedback.dart';
+import '../kit/dates.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -475,9 +476,7 @@ class _Calendar extends StatelessWidget {
     final end = start.addDays(34);
     final done = c.doneDays(item, days: 36);
     final paused = c.pausedDays(item, days: 36);
-    final itemStart = item.versions
-        .map((v) => v.effectiveFrom)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final itemStart = item.firstStart;
     final hue = ItemPalette.of(item.colour);
     final title = start.month == end.month
         ? monthName(start.month)
@@ -496,20 +495,9 @@ class _Calendar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.x12),
-          GridView.count(
-            crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            children: [
-              for (var i = 0; i < 7; i++)
-                Center(
-                  child: Text(
-                    weekdayLetter(weekStart + i),
-                    style: t.caption.copyWith(letterSpacing: 0),
-                  ),
-                ),
+          DayGrid(
+            weekStart: weekStart,
+            cells: [
               for (var i = 0; i < 35; i++)
                 Builder(
                   builder: (context) {
@@ -567,7 +555,7 @@ class _Calendar extends StatelessWidget {
                         onTap: missed ? () => _fix(context, day) : null,
                         child: isPaused
                             ? CustomPaint(
-                                foregroundPainter: _DashedBox(colors.muted),
+                                foregroundPainter: DashedBox(colors.muted),
                                 child: cell,
                               )
                             : cell,
@@ -582,69 +570,15 @@ class _Calendar extends StatelessWidget {
             spacing: 14,
             runSpacing: Space.x4,
             children: [
-              _Key(fill: hue, label: 'Done'),
-              _Key(fill: colors.hairline, label: 'Missed'),
-              _Key(fill: colors.card, dashed: colors.muted, label: 'Paused'),
+              DayKey(fill: hue, label: 'Done'),
+              DayKey(fill: colors.hairline, label: 'Missed'),
+              DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
             ],
           ),
         ],
       ),
     );
   }
-}
-
-class _Key extends StatelessWidget {
-  const _Key({required this.fill, required this.label, this.dashed});
-  final Color fill;
-  final Color? dashed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final box = Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(Corner.tick),
-      ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        dashed == null
-            ? box
-            : CustomPaint(foregroundPainter: _DashedBox(dashed!), child: box),
-        const SizedBox(width: Space.x4),
-        Text(label, style: context.type.label.weight(FontWeight.w600)),
-      ],
-    );
-  }
-}
-
-class _DashedBox extends CustomPainter {
-  _DashedBox(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(0.5),
-      Radius.circular(size.shortestSide < 20 ? Corner.tick : Corner.xs),
-    );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = color;
-    for (final m in (Path()..addRRect(r)).computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 4) {
-        canvas.drawPath(m.extractPath(d, d + 2), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBox old) => old.color != color;
 }
 
 /// The chore status card: waiting on a soft tint, or done on the item's
@@ -837,37 +771,7 @@ class _ComingUp extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.x8),
-          Row(
-            children: [
-              for (var i = 0; i < 5; i++) ...[
-                if (i > 0) const SizedBox(width: Space.x8),
-                Expanded(
-                  child: i < dates.length
-                      ? TendCard(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: Space.x8,
-                          ),
-                          child: Semantics(
-                            label: formatDate(dates[i], c.today),
-                            excludeSemantics: true,
-                            child: Column(
-                              children: [
-                                Text(
-                                  dates[i] == c.today
-                                      ? 'Today'
-                                      : weekdayShort(dates[i].weekday0),
-                                  style: t.caption.copyWith(letterSpacing: 0),
-                                ),
-                                Text('${dates[i].day}', style: t.title3),
-                              ],
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
+          DateCards(dates: dates, today: c.today, count: 5),
         ],
       ),
     );

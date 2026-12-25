@@ -219,7 +219,6 @@ class _ImportScreenState extends State<ImportScreen> {
 
   List<Widget> _done(BuildContext context, ImportReport r) {
     final t = context.type;
-    final colors = context.colors;
     final items = r.added['items'] ?? 0;
     final entries = r.added['entries'] ?? 0;
     final pauses = r.added['pauses'] ?? 0;
@@ -254,23 +253,14 @@ class _ImportScreenState extends State<ImportScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (label, n) in rows)
-                Semantics(
-                  label: '$label: $n',
-                  excludeSemantics: true,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.x16,
-                      vertical: Space.x16,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: colors.rowLine)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(label, style: t.callout)),
-                        Text('$n', style: t.callout.weight(FontWeight.w800)),
-                      ],
-                    ),
+                CardRow(
+                  semanticLabel: '$label: $n',
+                  padding: const EdgeInsets.all(Space.x16),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(label, style: t.callout)),
+                      Text('$n', style: t.callout.weight(FontWeight.w800)),
+                    ],
                   ),
                 ),
               Padding(

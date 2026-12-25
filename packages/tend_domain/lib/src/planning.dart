@@ -392,9 +392,7 @@ List<PlannedNotification> planReminders({
       continue;
     }
     final itemEntries = entriesByItem[item.id] ?? const <Entry>[];
-    final firstStart = item.versions
-        .map((v) => v.effectiveFrom)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final firstStart = item.firstStart;
     final log = EntryLog(itemEntries);
     final periods = evaluateItem(
       item: item,
