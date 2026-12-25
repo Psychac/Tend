@@ -587,6 +587,23 @@ WriteResult<NewItem> createFromPreset(
   );
 }
 
+/// [p] with no stored `onMiss` or `trackStreak`, so [frozenVersion] works
+/// them out afresh. `copyWith` cannot clear a field.
+Policy _withoutBehaviour(Policy p) => Policy(
+  behaviour: p.behaviour,
+  partialPolicy: p.partialPolicy,
+  graceDays: p.graceDays,
+  missTolerance: p.missTolerance,
+  slotEvaluation: p.slotEvaluation,
+  limitResolution: p.limitResolution,
+  minimumWeight: p.minimumWeight,
+  strengthHalfLife: p.strengthHalfLife,
+  habitMaxPeriodDays: p.habitMaxPeriodDays,
+  severityBasis: p.severityBasis,
+  severityThresholds: p.severityThresholds,
+  pauseLateness: p.pauseLateness,
+);
+
 /// Edits an item's definition by appending a version (V1). It applies from
 /// the start of the next period unless [effectiveFrom] is given (V3). Old
 /// versions never change, and closed periods are never re-judged.
@@ -619,7 +636,14 @@ WriteResult<ItemVersion> editVersion(
         ? current.tracks
         : alignTracks(current.tracks, tracks, ctx.newId),
     schedule: schedule,
-    policy: policy ?? current.policy,
+    // U2, U5: kept as it was, unless the schedule changed and no policy was
+    // given; then the behaviour is worked out again for the new schedule
+    // below, not carried over from the old one (QS37).
+    policy:
+        policy ??
+        (schedule.rule == current.schedule.rule
+            ? current.policy
+            : _withoutBehaviour(current.policy)),
     extra: extra ?? current.extra,
     createdAt: ctx.now,
     createdBy: ctx.userId,

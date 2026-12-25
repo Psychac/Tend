@@ -829,6 +829,34 @@ void main() {
       expect(v.policy.onMiss, OnMiss.overdue);
       expect(v.policy.trackStreak, isFalse);
     });
+
+    test('QS37 U2 U5 a new schedule with no policy given is judged afresh, '
+        'the rest of the policy kept', () {
+      final c = ctx();
+      final n = make(c, dailySchedule(c));
+      final habit = full(n);
+      expect(habit.versions.single.policy.trackStreak, isTrue);
+      final withGrace = editVersion(
+        c,
+        habit,
+        schedule: habit.versions.single.schedule,
+        policy: habit.versions.single.policy.copyWith(graceDays: 2),
+      ).require;
+      final item = full(n, [n.version, withGrace]);
+
+      final monthly = editVersion(
+        c,
+        item,
+        schedule: const Schedule(MonthDays({1})),
+      ).require;
+      expect(monthly.policy.onMiss, OnMiss.overdue); // a chore now
+      expect(monthly.policy.trackStreak, isFalse);
+      expect(monthly.policy.graceDays, 2);
+
+      // The same schedule: the stored behaviour is kept as it was.
+      final same = editVersion(c, item, schedule: withGrace.schedule).require;
+      expect(same.policy.trackStreak, isTrue);
+    });
   });
 
   group('a unit change is a new track (V4)', () {
