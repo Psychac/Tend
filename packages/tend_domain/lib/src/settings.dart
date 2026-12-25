@@ -5,85 +5,99 @@ import 'local_date.dart';
 import 'slots.dart';
 import 'week_grid.dart';
 
+/// One user setting as stored (4.6): its key in the `settings` table, its
+/// default, and the check a value must pass. The table of these, [fields],
+/// drives the keys, the defaults, the checks, reading and writing, and
+/// equality, so adding a setting is a field here, a getter, and a parameter
+/// of the constructor and of [UserSettings.copyWith] (QS55).
+class SettingField {
+  const SettingField(this.key, this.defaultValue, {this.check});
+
+  /// The key in the `settings` table (the names in spec 4.6).
+  final String key;
+
+  /// The stored value when none is set. Null only for [UserSettings.homeTimezone].
+  final Object? defaultValue;
+
+  /// Why a stored value is refused, or null when it is fine.
+  final String? Function(Object? value)? check;
+}
+
+String? _hour(Object? v) =>
+    v is int && v >= 0 && v <= 23 ? null : 'must be 0 to 23';
+String? _atLeast(Object? v, int min) =>
+    v is int && v >= min ? null : 'must be $min or more';
+String? _clock(Object? v) =>
+    v is String && isTimeSlot(v) ? null : 'must be a time, "HH:mm"';
+String? _positive(Object? v) =>
+    v is num && !v.isNaN && v > 0 ? null : 'must be above 0';
+String? _bool(Object? v) => v is bool ? null : 'must be true or false';
+
 /// User-level settings (domain spec 4.5 and 4.6). They affect the future only
 /// (T2); settings that change how a period is judged live in the item version
-/// (`Policy`).
+/// (`Policy`). Held as their stored values, described by [fields].
 class UserSettings {
   UserSettings({
-    this.homeTimezone,
-    this.dayStartHour = defaultDayStartHour,
-    this.weekStart = defaultWeekStart,
-    this.futureTolerance = defaultFutureTolerance,
-    this.oneOffLeadDays = defaultOneOffLeadDays,
-    this.defaultReminderTime = defaultReminderTimeOfDay,
-    this.reminders = true,
-    this.weekStartChanges = const [],
-    this.maxCountAmount = defaultMaxCountAmount,
-    this.maxQuantityAmount = defaultMaxQuantityAmount,
-    this.maxDurationSeconds = defaultMaxDurationSeconds,
-    this.morningTime = defaultMorningTime,
-    this.afternoonTime = defaultAfternoonTime,
-    this.eveningTime = defaultEveningTime,
-    this.afternoonStartHour = defaultAfternoonStartHour,
-    this.eveningStartHour = defaultEveningStartHour,
-    this.dueSoonDays = defaultDueSoonDays,
-    this.snoozeMinutes = defaultSnoozeMinutes,
-    this.undoSeconds = defaultUndoSeconds,
-    this.clock24 = false,
-  }) {
-    if (dayStartHour < 0 || dayStartHour > 23) {
-      throw ArgumentError.value(
-        dayStartHour,
-        'dayStartHour',
-        'must be 0 to 23',
-      );
+    String? homeTimezone,
+    int dayStartHour = defaultDayStartHour,
+    int weekStart = defaultWeekStart,
+    Duration futureTolerance = defaultFutureTolerance,
+    int oneOffLeadDays = defaultOneOffLeadDays,
+    String defaultReminderTime = defaultReminderTimeOfDay,
+    bool reminders = true,
+    List<WeekStartChange> weekStartChanges = const [],
+    num maxCountAmount = defaultMaxCountAmount,
+    num maxQuantityAmount = defaultMaxQuantityAmount,
+    num maxDurationSeconds = defaultMaxDurationSeconds,
+    String morningTime = defaultMorningTime,
+    String afternoonTime = defaultAfternoonTime,
+    String eveningTime = defaultEveningTime,
+    int afternoonStartHour = defaultAfternoonStartHour,
+    int eveningStartHour = defaultEveningStartHour,
+    int dueSoonDays = defaultDueSoonDays,
+    int snoozeMinutes = defaultSnoozeMinutes,
+    int undoSeconds = defaultUndoSeconds,
+    bool clock24 = false,
+  }) : this._checked({
+         'homeTimezone': homeTimezone,
+         'dayStartHour': dayStartHour,
+         'weekStart': weekStart,
+         'futureToleranceMinutes': futureTolerance.inMinutes,
+         'oneOffLeadDays': oneOffLeadDays,
+         'defaultReminderTime': defaultReminderTime,
+         'reminders': reminders,
+         'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
+         'maxCountAmount': maxCountAmount,
+         'maxQuantityAmount': maxQuantityAmount,
+         'maxDurationSeconds': maxDurationSeconds,
+         'morningTime': morningTime,
+         'afternoonTime': afternoonTime,
+         'eveningTime': eveningTime,
+         'afternoonStartHour': afternoonStartHour,
+         'eveningStartHour': eveningStartHour,
+         'dueSoonDays': dueSoonDays,
+         'snoozeMinutes': snoozeMinutes,
+         'undoSeconds': undoSeconds,
+         'clock24': clock24,
+       });
+
+  /// Settings from stored [values], every key in [fields] present. Throws
+  /// [ArgumentError] for a value a field's check refuses.
+  UserSettings._checked(Map<String, Object?> values) : _values = values {
+    for (final f in fields) {
+      final why = f.check?.call(values[f.key]);
+      if (why != null) throw ArgumentError.value(values[f.key], f.key, why);
     }
-    if (weekStart < DateTime.monday || weekStart > DateTime.sunday) {
-      throw ArgumentError.value(weekStart, 'weekStart', 'must be 1 to 7');
-    }
-    if (futureTolerance.isNegative) {
-      throw ArgumentError.value(futureTolerance, 'futureTolerance');
-    }
-    for (final (name, value) in [
-      ('defaultReminderTime', defaultReminderTime),
-      ('morningTime', morningTime),
-      ('afternoonTime', afternoonTime),
-      ('eveningTime', eveningTime),
-    ]) {
-      if (!isTimeSlot(value)) throw ArgumentError.value(value, name);
-    }
-    if (oneOffLeadDays < 0) {
-      throw ArgumentError.value(oneOffLeadDays, 'oneOffLeadDays');
-    }
-    if (afternoonStartHour < 1 ||
-        eveningStartHour <= afternoonStartHour ||
-        eveningStartHour > 23) {
+    if (eveningStartHour <= afternoonStartHour) {
       throw ArgumentError(
         'afternoonStartHour and eveningStartHour must be 1 to 23, in order',
       );
     }
-    for (final (name, value) in [
-      ('dueSoonDays', dueSoonDays),
-      ('snoozeMinutes', snoozeMinutes),
-      ('undoSeconds', undoSeconds),
-    ]) {
-      if (value < (name == 'dueSoonDays' ? 0 : 1)) {
-        throw ArgumentError.value(value, name);
-      }
-    }
-    for (final (name, value) in [
-      ('maxCountAmount', maxCountAmount),
-      ('maxQuantityAmount', maxQuantityAmount),
-      ('maxDurationSeconds', maxDurationSeconds),
-    ]) {
-      if (value.isNaN || value <= 0) {
-        throw ArgumentError.value(value, name, 'must be above 0');
-      }
-    }
   }
 
-  // The defaults (4.6), written once: the constructor and the stored form
-  // both use them.
+  final Map<String, Object?> _values;
+
+  // The defaults (4.6), written once: the constructor and [fields] use them.
   static const defaultDayStartHour = 0;
   static const defaultWeekStart = DateTime.monday;
   static const defaultFutureTolerance = Duration(minutes: 5);
@@ -101,66 +115,155 @@ class UserSettings {
   static const defaultSnoozeMinutes = 60;
   static const defaultUndoSeconds = 5;
 
+  /// Every setting, in the order of spec 4.6.
+  static final fields = <SettingField>[
+    SettingField(
+      'homeTimezone',
+      null,
+      check: (v) => v == null || v is String ? null : 'must be a zone name',
+    ),
+    const SettingField('dayStartHour', defaultDayStartHour, check: _hour),
+    SettingField(
+      'weekStart',
+      defaultWeekStart,
+      check: (v) => v is int && v >= 1 && v <= 7 ? null : 'must be 1 to 7',
+    ),
+    SettingField(
+      'futureToleranceMinutes',
+      defaultFutureTolerance.inMinutes,
+      check: (v) => _atLeast(v, 0),
+    ),
+    SettingField(
+      'oneOffLeadDays',
+      defaultOneOffLeadDays,
+      check: (v) => _atLeast(v, 0),
+    ),
+    const SettingField(
+      'defaultReminderTime',
+      defaultReminderTimeOfDay,
+      check: _clock,
+    ),
+    const SettingField('reminders', true, check: _bool),
+    SettingField(
+      'weekStartChanges',
+      const <Object?>[],
+      check: (v) => v is List ? null : 'must be a list',
+    ),
+    const SettingField(
+      'maxCountAmount',
+      defaultMaxCountAmount,
+      check: _positive,
+    ),
+    const SettingField(
+      'maxQuantityAmount',
+      defaultMaxQuantityAmount,
+      check: _positive,
+    ),
+    const SettingField(
+      'maxDurationSeconds',
+      defaultMaxDurationSeconds,
+      check: _positive,
+    ),
+    const SettingField('morningTime', defaultMorningTime, check: _clock),
+    const SettingField('afternoonTime', defaultAfternoonTime, check: _clock),
+    const SettingField('eveningTime', defaultEveningTime, check: _clock),
+    SettingField(
+      'afternoonStartHour',
+      defaultAfternoonStartHour,
+      check: (v) => v is int && v >= 1 && v <= 23 ? null : 'must be 1 to 23',
+    ),
+    SettingField(
+      'eveningStartHour',
+      defaultEveningStartHour,
+      check: (v) => v is int && v >= 1 && v <= 23 ? null : 'must be 1 to 23',
+    ),
+    SettingField(
+      'dueSoonDays',
+      defaultDueSoonDays,
+      check: (v) => _atLeast(v, 0),
+    ),
+    SettingField(
+      'snoozeMinutes',
+      defaultSnoozeMinutes,
+      check: (v) => _atLeast(v, 1),
+    ),
+    SettingField(
+      'undoSeconds',
+      defaultUndoSeconds,
+      check: (v) => _atLeast(v, 1),
+    ),
+    const SettingField('clock24', false, check: _bool),
+  ];
+
+  /// Keys as stored in the `settings` table (the names in spec 4.6).
+  static final keys = [for (final f in fields) f.key];
+
+  T _get<T>(String key) => _values[key] as T;
+
   /// Default zone for new items; null means the device's zone (4.5).
-  final String? homeTimezone;
+  String? get homeTimezone => _get('homeTimezone');
 
   /// The tracking day rolls over at this local hour (T1). Default 0.
-  final int dayStartHour;
+  int get dayStartHour => _get('dayStartHour');
 
   /// First day of a week period, ISO numbering (Monday 1 to Sunday 7).
-  final int weekStart;
+  int get weekStart => _get('weekStart');
 
   /// How far ahead of the device clock an entry may be (E7). Default 5 minutes.
-  final Duration futureTolerance;
+  Duration get futureTolerance =>
+      Duration(minutes: _get<int>('futureToleranceMinutes'));
 
   /// A one-off shows this many days before it is due (DV1). Default 7.
-  final int oneOffLeadDays;
+  int get oneOffLeadDays => _get('oneOffLeadDays');
 
   /// Local "HH:mm" used when a reminder needs a time and the item has no slot
   /// (10.1). Default 09:00.
-  final String defaultReminderTime;
+  String get defaultReminderTime => _get('defaultReminderTime');
 
   /// Reminders on this account (UX spec 3.8). Off, nothing is scheduled;
   /// the reminders themselves are kept, so turning it on brings them back.
-  final bool reminders;
+  bool get reminders => _get('reminders');
 
   /// Every past or pending change of [weekStart], oldest first (T2). Empty
   /// when the week start was never changed.
-  final List<WeekStartChange> weekStartChanges;
+  late final List<WeekStartChange> weekStartChanges = List.unmodifiable([
+    for (final c in _get<List<Object?>>('weekStartChanges'))
+      WeekStartChange.fromJson((c! as Map).cast<String, Object?>()),
+  ]);
 
   /// The largest amount one entry may carry, by measurement type (E4): a
   /// typo such as 80000 glasses is refused, not counted. Defaults 10,000
   /// for counts, 1,000,000 for quantities, and 24 hours for a duration.
-  final num maxCountAmount;
-  final num maxQuantityAmount;
-  final num maxDurationSeconds;
+  num get maxCountAmount => _get('maxCountAmount');
+  num get maxQuantityAmount => _get('maxQuantityAmount');
+  num get maxDurationSeconds => _get('maxDurationSeconds');
 
   /// The local "HH:mm" each day part stands for (6.4): when its reminder
   /// comes, and where it sorts among specific times. Defaults 08:00, 13:00
   /// and 19:00.
-  final String morningTime;
-  final String afternoonTime;
-  final String eveningTime;
+  String get morningTime => _get('morningTime');
+  String get afternoonTime => _get('afternoonTime');
+  String get eveningTime => _get('eveningTime');
 
   /// Where a specific time falls on Today (DV1): morning before
   /// [afternoonStartHour], afternoon before [eveningStartHour], evening
   /// after. Defaults 12 and 17. A day part always shows in its own group.
-  final int afternoonStartHour;
-  final int eveningStartHour;
+  int get afternoonStartHour => _get('afternoonStartHour');
+  int get eveningStartHour => _get('eveningStartHour');
 
   /// A chore counts as due soon this many days before its due date (CH2),
   /// unless the item sets its own. Default 7.
-  final int dueSoonDays;
+  int get dueSoonDays => _get('dueSoonDays');
 
   /// How long a reminder's snooze holds it (RM3). Default 60 minutes.
-  final int snoozeMinutes;
+  int get snoozeMinutes => _get('snoozeMinutes');
 
   /// How long Undo stays on screen after a change. Default 5 seconds.
-  final int undoSeconds;
+  int get undoSeconds => _get('undoSeconds');
 
   /// Whether times show on the 24-hour clock ("20:30") rather than the
   /// 12-hour one ("8:30 pm"). Default false.
-  final bool clock24;
+  bool get clock24 => _get('clock24');
 
   /// Where weeks fall over time: past weeks keep the start they had (T2).
   /// Built once per settings value.
@@ -183,94 +286,22 @@ class UserSettings {
     return copyWith(weekStart: next, weekStartChanges: grid.changes);
   }
 
-  /// Keys as stored in the `settings` table (the names in spec 4.6).
-  static const keys = [
-    'homeTimezone',
-    'dayStartHour',
-    'weekStart',
-    'futureToleranceMinutes',
-    'oneOffLeadDays',
-    'defaultReminderTime',
-    'reminders',
-    'weekStartChanges',
-    'maxCountAmount',
-    'maxQuantityAmount',
-    'maxDurationSeconds',
-    'morningTime',
-    'afternoonTime',
-    'eveningTime',
-    'afternoonStartHour',
-    'eveningStartHour',
-    'dueSoonDays',
-    'snoozeMinutes',
-    'undoSeconds',
-    'clock24',
-  ];
-
   /// Builds settings from stored key and value pairs. Missing keys take their
   /// defaults; unknown keys are ignored, so a newer app's settings still load.
-  factory UserSettings.fromKeyValues(Map<String, Object?> values) {
-    final tolerance = values['futureToleranceMinutes'];
-    return UserSettings(
-      homeTimezone: values['homeTimezone'] as String?,
-      dayStartHour: values['dayStartHour'] as int? ?? defaultDayStartHour,
-      weekStart: values['weekStart'] as int? ?? defaultWeekStart,
-      futureTolerance: tolerance is int
-          ? Duration(minutes: tolerance)
-          : defaultFutureTolerance,
-      oneOffLeadDays: values['oneOffLeadDays'] as int? ?? defaultOneOffLeadDays,
-      defaultReminderTime:
-          values['defaultReminderTime'] as String? ?? defaultReminderTimeOfDay,
-      reminders: values['reminders'] as bool? ?? true,
-      weekStartChanges: [
-        for (final c
-            in (values['weekStartChanges'] as List<Object?>?) ?? const [])
-          WeekStartChange.fromJson((c! as Map).cast<String, Object?>()),
-      ],
-      maxCountAmount: values['maxCountAmount'] as num? ?? defaultMaxCountAmount,
-      maxQuantityAmount:
-          values['maxQuantityAmount'] as num? ?? defaultMaxQuantityAmount,
-      maxDurationSeconds:
-          values['maxDurationSeconds'] as num? ?? defaultMaxDurationSeconds,
-      morningTime: values['morningTime'] as String? ?? defaultMorningTime,
-      afternoonTime: values['afternoonTime'] as String? ?? defaultAfternoonTime,
-      eveningTime: values['eveningTime'] as String? ?? defaultEveningTime,
-      afternoonStartHour:
-          values['afternoonStartHour'] as int? ?? defaultAfternoonStartHour,
-      eveningStartHour:
-          values['eveningStartHour'] as int? ?? defaultEveningStartHour,
-      dueSoonDays: values['dueSoonDays'] as int? ?? defaultDueSoonDays,
-      snoozeMinutes: values['snoozeMinutes'] as int? ?? defaultSnoozeMinutes,
-      undoSeconds: values['undoSeconds'] as int? ?? defaultUndoSeconds,
-      clock24: values['clock24'] as bool? ?? false,
-    );
-  }
+  factory UserSettings.fromKeyValues(Map<String, Object?> values) =>
+      UserSettings._checked({
+        for (final f in fields) f.key: values[f.key] ?? f.defaultValue,
+      });
 
-  /// Every setting as a key and a JSON-able value. A null [homeTimezone] is
-  /// left out, since "device zone" is the absence of a choice.
+  /// Every setting as a key and a JSON-able value. A null [homeTimezone] and
+  /// an empty [weekStartChanges] are left out: each is the absence of a
+  /// choice.
   Map<String, Object?> toKeyValues() => {
-    if (homeTimezone != null) 'homeTimezone': homeTimezone,
-    'dayStartHour': dayStartHour,
-    'weekStart': weekStart,
-    'futureToleranceMinutes': futureTolerance.inMinutes,
-    'oneOffLeadDays': oneOffLeadDays,
-    'defaultReminderTime': defaultReminderTime,
-    'reminders': reminders,
-    if (weekStartChanges.isNotEmpty)
-      'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
-    'maxCountAmount': maxCountAmount,
-    'maxQuantityAmount': maxQuantityAmount,
-    'maxDurationSeconds': maxDurationSeconds,
-    'morningTime': morningTime,
-    'afternoonTime': afternoonTime,
-    'eveningTime': eveningTime,
-    'afternoonStartHour': afternoonStartHour,
-    'eveningStartHour': eveningStartHour,
-    'dueSoonDays': dueSoonDays,
-    'snoozeMinutes': snoozeMinutes,
-    'undoSeconds': undoSeconds,
-    'clock24': clock24,
+    for (final f in fields)
+      if (!_unset(_values[f.key])) f.key: _values[f.key],
   };
+
+  static bool _unset(Object? v) => v == null || (v is List && v.isEmpty);
 
   /// These settings with some changed. [homeTimezone] takes a function, so
   /// `homeTimezone: () => null` goes back to the phone's zone.
@@ -295,28 +326,39 @@ class UserSettings {
     int? snoozeMinutes,
     int? undoSeconds,
     bool? clock24,
-  }) => UserSettings(
-    homeTimezone: homeTimezone == null ? this.homeTimezone : homeTimezone(),
-    dayStartHour: dayStartHour ?? this.dayStartHour,
-    weekStart: weekStart ?? this.weekStart,
-    futureTolerance: futureTolerance ?? this.futureTolerance,
-    oneOffLeadDays: oneOffLeadDays ?? this.oneOffLeadDays,
-    defaultReminderTime: defaultReminderTime ?? this.defaultReminderTime,
-    reminders: reminders ?? this.reminders,
-    weekStartChanges: weekStartChanges ?? this.weekStartChanges,
-    maxCountAmount: maxCountAmount ?? this.maxCountAmount,
-    maxQuantityAmount: maxQuantityAmount ?? this.maxQuantityAmount,
-    maxDurationSeconds: maxDurationSeconds ?? this.maxDurationSeconds,
-    morningTime: morningTime ?? this.morningTime,
-    afternoonTime: afternoonTime ?? this.afternoonTime,
-    eveningTime: eveningTime ?? this.eveningTime,
-    afternoonStartHour: afternoonStartHour ?? this.afternoonStartHour,
-    eveningStartHour: eveningStartHour ?? this.eveningStartHour,
-    dueSoonDays: dueSoonDays ?? this.dueSoonDays,
-    snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
-    undoSeconds: undoSeconds ?? this.undoSeconds,
-    clock24: clock24 ?? this.clock24,
-  );
+  }) => UserSettings._checked({
+    ..._values,
+    if (homeTimezone != null) 'homeTimezone': homeTimezone(),
+    'dayStartHour': ?dayStartHour,
+    'weekStart': ?weekStart,
+    if (futureTolerance != null)
+      'futureToleranceMinutes': futureTolerance.inMinutes,
+    'oneOffLeadDays': ?oneOffLeadDays,
+    'defaultReminderTime': ?defaultReminderTime,
+    'reminders': ?reminders,
+    if (weekStartChanges != null)
+      'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
+    'maxCountAmount': ?maxCountAmount,
+    'maxQuantityAmount': ?maxQuantityAmount,
+    'maxDurationSeconds': ?maxDurationSeconds,
+    'morningTime': ?morningTime,
+    'afternoonTime': ?afternoonTime,
+    'eveningTime': ?eveningTime,
+    'afternoonStartHour': ?afternoonStartHour,
+    'eveningStartHour': ?eveningStartHour,
+    'dueSoonDays': ?dueSoonDays,
+    'snoozeMinutes': ?snoozeMinutes,
+    'undoSeconds': ?undoSeconds,
+    'clock24': ?clock24,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is UserSettings &&
+      jsonEncode(toKeyValues()) == jsonEncode(other.toKeyValues());
+
+  @override
+  int get hashCode => jsonEncode(toKeyValues()).hashCode;
 }
 
 /// One stored setting: a user, a key and a JSON value (4.6). The row id is

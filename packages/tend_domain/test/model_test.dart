@@ -133,6 +133,41 @@ void main() {
       expect(() => UserSettings(dueSoonDays: -1), throwsArgumentError);
     });
 
+    test(
+      'QS55 the setting table drives keys, defaults, checks and equality',
+      () {
+        expect(UserSettings.keys, [for (final f in UserSettings.fields) f.key]);
+        // Defaults: an empty store reads as the plain constructor.
+        expect(UserSettings.fromKeyValues(const {}), UserSettings());
+        // Every field's default passes its own check.
+        for (final f in UserSettings.fields) {
+          expect(f.check?.call(f.defaultValue), isNull, reason: f.key);
+        }
+        // A round trip keeps every value, and equal settings are ==.
+        final s = UserSettings(
+          homeTimezone: 'Asia/Kolkata',
+          weekStart: DateTime.sunday,
+          snoozeMinutes: 15,
+          clock24: true,
+        );
+        final back = UserSettings.fromKeyValues(s.toKeyValues());
+        expect(back, s);
+        expect(back.hashCode, s.hashCode);
+        expect(back == UserSettings(), isFalse);
+        // A stored value the table refuses throws, naming the key.
+        expect(
+          () => UserSettings.fromKeyValues(const {'snoozeMinutes': 0}),
+          throwsA(
+            isA<ArgumentError>().having((e) => e.name, 'name', 'snoozeMinutes'),
+          ),
+        );
+        expect(
+          () => UserSettings.fromKeyValues(const {'morningTime': 'soon'}),
+          throwsArgumentError,
+        );
+      },
+    );
+
     test('ST every stored key is named in UserSettings.keys', () {
       final all = UserSettings(homeTimezone: 'UTC')
           .withWeekStart(DateTime.sunday, d('2026-11-25'))
