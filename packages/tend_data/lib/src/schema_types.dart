@@ -98,19 +98,28 @@ class Table {
     this.indexes = const [],
     this.appendOnly = false,
     this.personColumn,
-  }) : kind = TableKind.synced;
+  }) : kind = TableKind.synced,
+       readThroughAccess = false,
+       grantsAccess = false;
 
   /// A table that never leaves the phone: caches and device state (TX13).
   const Table.localOnly(this.name, this.columns, {this.indexes = const []})
     : kind = TableKind.localOnly,
       appendOnly = false,
-      personColumn = null;
+      personColumn = null,
+      readThroughAccess = false,
+      grantsAccess = false;
 
   /// A table written only by the pull (tech spec 9.2).
-  const Table.received(this.name, this.columns, {this.indexes = const []})
-    : kind = TableKind.received,
-      appendOnly = false,
-      personColumn = null;
+  const Table.received(
+    this.name,
+    this.columns, {
+    this.indexes = const [],
+    this.readThroughAccess = false,
+    this.grantsAccess = false,
+  }) : kind = TableKind.received,
+       appendOnly = false,
+       personColumn = null;
 
   final String name;
 
@@ -128,6 +137,20 @@ class Table {
   /// The column naming the person who owns a row, which signing in rewrites
   /// to the account's id (9.9, TX49). Null for tables with no owner column.
   final String? personColumn;
+
+  /// Rows of an item the person reads through their access to it: they go
+  /// when that access changes kind (TX80). Received tables only.
+  final bool readThroughAccess;
+
+  /// Says who may read which item (`item_access`): a pulled removal forgets
+  /// the item, and a changed kind of access drops the [readThroughAccess]
+  /// rows (TX80). Received tables only.
+  final bool grantsAccess;
+
+  /// The column naming the item a row belongs to: `item_id`, or the id
+  /// itself for an item's own row.
+  String get itemColumn =>
+      columns.any((c) => c.name == 'item_id') ? 'item_id' : 'id';
 
   bool get localOnly => kind == TableKind.localOnly;
   bool get synced => kind == TableKind.synced;
@@ -152,4 +175,13 @@ class Schema {
     (t) => t.name == name,
     orElse: () => throw ArgumentError('no table $name'),
   );
+
+  /// The synced or received table called [name]: what a pulled change may
+  /// write. Null for a table this app does not know yet.
+  Table? pulled(String name) {
+    for (final t in tables) {
+      if (t.name == name && !t.localOnly) return t;
+    }
+    return null;
+  }
 }

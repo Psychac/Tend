@@ -289,7 +289,7 @@ const Schema tendSchema = Schema([
   // nullable here, whatever the device that wrote them does.
 
   // A partner's copy of a Together item, without notes (TX27).
-  Table.received('partner_items', [
+  Table.received('partner_items', readThroughAccess: true, [
     Column.text('structure'),
     Column.text('name'),
     Column.text('colour', nullable: true),
@@ -315,6 +315,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item_effective', ['item_id', 'effective_from']),
     ],
+    readThroughAccess: true,
   ),
 
   // Other people's shared entries on items the person can read, with only
@@ -340,6 +341,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item_occurred', ['item_id', 'occurred_on']),
     ],
+    readThroughAccess: true,
   ),
 
   // Names of the person and of everyone they share something with. Never
@@ -354,6 +356,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item', ['item_id']),
     ],
+    grantsAccess: true,
   ),
 
   // Members of a Shared item (v0.3). Leaving sets left_at.
@@ -369,6 +372,7 @@ const Schema tendSchema = Schema([
     indexes: [
       Index.ascending('item', ['item_id']),
     ],
+    readThroughAccess: true,
   ),
 
   // Together links (domain 12.3): the goal and round are JSON.
