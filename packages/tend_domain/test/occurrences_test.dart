@@ -892,6 +892,26 @@ void main() {
       },
     );
 
+    test('QS38 S4a U3 MV3 H2 the policy numbers are checked', () {
+      Set<String> withPolicy(Policy p) =>
+          rules(ver(const Schedule(AsNeeded()), policy: p));
+      expect(withPolicy(const Policy()), isEmpty);
+      expect(withPolicy(const Policy(severityThresholds: [14, 7, 3, 1])), {
+        'S4a',
+      });
+      expect(withPolicy(const Policy(severityThresholds: [1, 3, 7])), {'S4a'});
+      expect(withPolicy(const Policy(severityThresholds: [0, 3, 7, 14])), {
+        'S4a',
+      });
+      expect(
+        withPolicy(const Policy(severityThresholds: [1, 2, 4, 8])),
+        isEmpty,
+      );
+      expect(withPolicy(const Policy(habitMaxPeriodDays: 0)), {'U3'});
+      expect(withPolicy(const Policy(minimumWeight: 1.5)), {'MV3'});
+      expect(withPolicy(const Policy(strengthHalfLife: 0)), {'H2'});
+    });
+
     test('6.4 bad or repeated slots are rejected', () {
       expect(rules(ver(const Schedule(AsNeeded(), slots: ['teatime']))), {
         '6.4',

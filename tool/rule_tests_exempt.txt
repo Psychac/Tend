@@ -43,7 +43,6 @@ AN2   Caches, not built
 
 # v2: minimum version (MV5)
 MV2   v2: minimum version (MV5)
-MV3   v2: minimum version (MV5)
 MV4   v2: minimum version (MV5)
 MV7   v2: minimum version (MV5)
 MV8   v2: minimum version (MV5)
@@ -67,7 +66,6 @@ UC6   v2: meters and usage schedules
 
 # v2: strength and consequences
 H1    v2: strength and consequences
-H2    v2: strength and consequences
 H3    v2: strength and consequences
 H4    v2: strength and consequences
 CQ1   v2: strength and consequences

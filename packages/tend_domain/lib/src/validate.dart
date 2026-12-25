@@ -282,5 +282,25 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   if (version.policy.missTolerance < 0) {
     add('K4', 'Miss tolerance cannot be negative');
   }
+  // The policy's numbers (QS38): an import or a sync could bring any.
+  final t = version.policy.severityThresholds;
+  var rising = true;
+  for (var i = 1; i < t.length; i++) {
+    if (t[i] < t[i - 1]) rising = false;
+  }
+  if (t.length != 4 || t.first < 1 || !rising) {
+    add('S4a', 'Severity needs four thresholds, from 1 up, never falling');
+  }
+  if (version.policy.habitMaxPeriodDays < 1) {
+    add('U3', 'The longest habit period must be at least a day');
+  }
+  final weight = version.policy.minimumWeight;
+  if (weight.isNaN || weight < 0 || weight > 1) {
+    add('MV3', 'The minimum weight must be between 0 and 1');
+  }
+  final halfLife = version.policy.strengthHalfLife;
+  if (halfLife != null && halfLife < 1) {
+    add('H2', 'The strength half-life must be at least one period');
+  }
   return issues;
 }
