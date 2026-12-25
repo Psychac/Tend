@@ -17,7 +17,8 @@ enum SyncState {
   /// The last round could not reach the server; it will try again.
   offline,
 
-  /// A round is under way.
+  /// A round is under way, or the server was reached and changes still wait
+  /// for a retry due soon (a first refusal, or the rounds ran out).
   syncing,
 
   /// Everything is sent and everything is here.
@@ -86,7 +87,7 @@ class SyncTuning {
     this.maxRounds = 5,
     this.firstBackoff = const Duration(seconds: 2),
     this.maxBackoff = const Duration(minutes: 5),
-    this.refusedRetry = const Duration(seconds: 2),
+    this.soonRetry = const Duration(seconds: 2),
   }) : assert(
          maxPushSize >= 1 && maxPushSize <= maxPushChanges,
          'a push carries 1 to $maxPushChanges changes',
@@ -108,8 +109,9 @@ class SyncTuning {
   final Duration firstBackoff;
   final Duration maxBackoff;
 
-  /// The wait before trying again after a first refusal (TX85).
-  final Duration refusedRetry;
+  /// The wait before trying again when the server was reached but changes
+  /// still wait: after a first refusal (TX85), or when [maxRounds] ran out.
+  final Duration soonRetry;
 
   /// The wait after [failures] failed rounds in a row (1 or more).
   Duration backoff(int failures) {
@@ -231,11 +233,9 @@ class SyncEngine {
       _failures = math.min(_failures + 1, 30);
       var status = SyncStatus(SyncState.needsAttention, error: '$e');
       try {
-        final counts = await _counted(SyncState.needsAttention);
-        status = SyncStatus(
+        status = _statusOf(
           SyncState.needsAttention,
-          pending: counts.pending,
-          quarantined: counts.quarantined,
+          await _upload.counts(),
           error: '$e',
         );
       } catch (_) {
@@ -272,7 +272,7 @@ class SyncEngine {
         failure == null && round < tuning.maxRounds;
         round++
       ) {
-        _report(await _counted(SyncState.syncing));
+        _report(_statusOf(SyncState.syncing, await _upload.counts()));
         try {
           try {
             await _upload.pushAll();
@@ -299,27 +299,32 @@ class SyncEngine {
       await _lease.release();
     }
 
-    // Offline: back off, doubling (TX85). Refused for the first time: try
-    // once more soon, when a second refusal quarantines it.
+    // Offline: back off, doubling (TX85). Reached, but changes still wait
+    // (refused for the first time, or the rounds ran out): try again soon,
+    // when a second refusal quarantines it. A broken pull waits for the next
+    // trigger: retrying soon would only break again.
     final offline = failure?.kind == SyncErrorKind.transient;
     _failures = offline ? math.min(_failures + 1, 30) : 0;
-    final retryAfter = offline
-        ? tuning.backoff(_failures)
-        : failure != null
-        ? tuning.refusedRetry
-        : null;
-    final counts = await _counted(SyncState.upToDate);
+    final counts = await _upload.counts();
+    final waiting =
+        !offline &&
+        brokenPull == null &&
+        (failure != null || counts.pending > 0);
     final state = offline
         ? SyncState.offline
         : counts.quarantined > 0 || brokenPull != null
         ? SyncState.needsAttention
-        : counts.pending > 0
-        ? SyncState.offline
+        : waiting
+        ? SyncState.syncing
         : SyncState.upToDate;
-    final status = SyncStatus(
+    final retryAfter = offline
+        ? tuning.backoff(_failures)
+        : waiting
+        ? tuning.soonRetry
+        : null;
+    final status = _statusOf(
       state,
-      pending: counts.pending,
-      quarantined: counts.quarantined,
+      counts,
       error: brokenPull ?? failure?.toString(),
     );
     _report(status);
@@ -331,10 +336,16 @@ class SyncEngine {
     );
   }
 
-  Future<SyncStatus> _counted(SyncState state) async {
-    final n = await _upload.counts();
-    return SyncStatus(state, pending: n.pending, quarantined: n.quarantined);
-  }
+  static SyncStatus _statusOf(
+    SyncState state,
+    ({int pending, int quarantined}) n, {
+    String? error,
+  }) => SyncStatus(
+    state,
+    pending: n.pending,
+    quarantined: n.quarantined,
+    error: error,
+  );
 
   // ---- Refused changes (TX85) --------------------------------------------
 

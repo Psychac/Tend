@@ -26,6 +26,9 @@ class Flaky implements SyncServer {
   /// While it returns true for a push, the server refuses it.
   bool Function(List<PushChange>)? refuse;
 
+  /// Runs before each pull is answered, as a write landing meanwhile.
+  Future<void> Function()? onPull;
+
   @override
   Future<void> push(List<PushChange> changes) async {
     if (offline) throw const SyncError.transient('no network');
@@ -40,6 +43,7 @@ class Flaky implements SyncServer {
   Future<PullPage> pull(String? cursor) async {
     if (offline) throw const SyncError.transient('no network');
     pulls++;
+    await onPull?.call();
     return inner.pull(cursor);
   }
 }
@@ -338,6 +342,36 @@ void main() {
       expect(out.first.attempts, 1);
       expect(out.first.lastError, contains('refused on purpose'));
       expect(out.first.state, OutboxState.pending);
+    });
+
+    test('QS60 refused once, the server was reached: it says syncing and '
+        'retries soon', () async {
+      final a = await withRefused();
+      final result = await a.sync();
+      expect(result.status.state, SyncState.syncing);
+      expect(result.status.pending, 1);
+      expect(result.status.error, contains('refused on purpose'));
+      expect(result.retryAfter, const SyncTuning().soonRetry);
+    });
+
+    test('QS60 a write queued during the round asks for a soon retry, not '
+        'offline', () async {
+      final a = await saved();
+      var written = false;
+      a.server.onPull = () async {
+        if (written) return;
+        written = true;
+        await a.store.appendEntries([entry('late', 'i1')]);
+      };
+      final result = await a.sync();
+      expect(result.status.state, SyncState.syncing);
+      expect(result.status.pending, 1);
+      expect(result.retryAfter, const SyncTuning().soonRetry);
+
+      final next = await a.sync();
+      expect(next.status.state, SyncState.upToDate);
+      expect(next.retryAfter, isNull);
+      expect(server.row('entries', 'late'), isNotNull);
     });
 
     test('refused twice, it is quarantined and the rest go on', () async {
