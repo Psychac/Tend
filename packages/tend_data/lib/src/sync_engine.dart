@@ -257,19 +257,26 @@ class SyncEngine {
     }
     _upload.pushed = 0;
     var pulled = 0;
+    // Offline, or a push refused for the first time: both retry by themselves.
     SyncError? failure;
-    String? brokenPull;
+    // A pull or token step that cannot go on as things are (refused, or a
+    // page that does not apply): retrying soon would only fail again (QS62).
+    String? stuck;
     try {
       try {
         await beforeRound?.call();
         // A token refresh can be slow (QS23).
         if (beforeRound != null) await _lease.renewNow();
       } on SyncError catch (e) {
-        failure = e;
+        if (e.kind == SyncErrorKind.transient) {
+          failure = e;
+        } else {
+          stuck = '$e';
+        }
       }
       for (
         var round = 0;
-        failure == null && round < tuning.maxRounds;
+        failure == null && stuck == null && round < tuning.maxRounds;
         round++
       ) {
         _report(_statusOf(SyncState.syncing, await _upload.counts()));
@@ -285,10 +292,15 @@ class SyncEngine {
           pulled += await _pullAll();
           if (failure != null) break;
         } on SyncError catch (e) {
-          failure = e;
+          // From the pull (a refused push was caught above).
+          if (e.kind == SyncErrorKind.transient) {
+            failure = e;
+          } else {
+            stuck = '$e';
+          }
           break;
         } on _BrokenPage catch (e) {
-          brokenPull = e.message;
+          stuck = e.message;
           break;
         }
         final again = _again;
@@ -301,18 +313,16 @@ class SyncEngine {
 
     // Offline: back off, doubling (TX85). Reached, but changes still wait
     // (refused for the first time, or the rounds ran out): try again soon,
-    // when a second refusal quarantines it. A broken pull waits for the next
-    // trigger: retrying soon would only break again.
+    // when a second refusal quarantines it. A stuck pull waits for the next
+    // trigger and needs attention.
     final offline = failure?.kind == SyncErrorKind.transient;
     _failures = offline ? math.min(_failures + 1, 30) : 0;
     final counts = await _upload.counts();
     final waiting =
-        !offline &&
-        brokenPull == null &&
-        (failure != null || counts.pending > 0);
+        !offline && stuck == null && (failure != null || counts.pending > 0);
     final state = offline
         ? SyncState.offline
-        : counts.quarantined > 0 || brokenPull != null
+        : counts.quarantined > 0 || stuck != null
         ? SyncState.needsAttention
         : waiting
         ? SyncState.syncing
@@ -325,7 +335,7 @@ class SyncEngine {
     final status = _statusOf(
       state,
       counts,
-      error: brokenPull ?? failure?.toString(),
+      error: stuck ?? failure?.toString(),
     );
     _report(status);
     return SyncResult(

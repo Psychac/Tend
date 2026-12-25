@@ -26,6 +26,9 @@ class Flaky implements SyncServer {
   /// While it returns true for a push, the server refuses it.
   bool Function(List<PushChange>)? refuse;
 
+  /// While set, every pull is refused, as the server does when signed out.
+  bool refusePull = false;
+
   /// Runs before each pull is answered, as a write landing meanwhile.
   Future<void> Function()? onPull;
 
@@ -43,6 +46,9 @@ class Flaky implements SyncServer {
   Future<PullPage> pull(String? cursor) async {
     if (offline) throw const SyncError.transient('no network');
     pulls++;
+    if (refusePull) {
+      throw const SyncError.refused('sign in first', code: '42501');
+    }
     await onPull?.call();
     return inner.pull(cursor);
   }
@@ -372,6 +378,34 @@ void main() {
       expect(next.status.state, SyncState.upToDate);
       expect(next.retryAfter, isNull);
       expect(server.row('entries', 'late'), isNotNull);
+    });
+
+    test(
+      'QS62 a refused pull needs attention and does not retry soon',
+      () async {
+        final a = await saved();
+        a.server.refusePull = true;
+        final result = await a.sync();
+        expect(result.status.state, SyncState.needsAttention);
+        expect(result.status.error, contains('sign in first'));
+        expect(result.retryAfter, isNull);
+      },
+    );
+
+    test('QS62 a refused token step needs attention and does not retry '
+        'soon', () async {
+      final a = await saved();
+      final engine = SyncEngine(
+        a.db,
+        a.server,
+        owner: 'x',
+        beforeRound: () async =>
+            throw const SyncError.refused('token refused', code: '42501'),
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.needsAttention);
+      expect(result.retryAfter, isNull);
+      expect(a.server.pushes, isEmpty);
     });
 
     test('refused twice, it is quarantined and the rest go on', () async {
