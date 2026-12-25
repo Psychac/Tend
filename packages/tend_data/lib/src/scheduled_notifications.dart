@@ -1,6 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 
 import 'database.dart';
+import 'table_writes.dart';
 
 /// What the OS was last told to schedule (TX40). The plan is diffed against
 /// this, never against the OS itself.
@@ -28,22 +29,6 @@ Future<void> recordScheduledNotifications(
     ]);
   }
   for (final s in add) {
-    final row = s.toRow();
-    await tx.execute(
-      'INSERT INTO scheduled_notifications (id, notification_key, '
-      'notification_id, reminder_id, item_id, occurrence_key, scheduled_for, '
-      'content) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        row['id'],
-        row['notification_key'],
-        row['notification_id'],
-        row['reminder_id'],
-        row['item_id'],
-        row['occurrence_key'],
-        row['scheduled_for'],
-        row['content'],
-      ],
-    );
+    await insertRow(tx, 'scheduled_notifications', s.toRow());
   }
 }

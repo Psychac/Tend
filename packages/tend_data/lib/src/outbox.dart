@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart' show formatInstant;
 
 import 'database.dart';
+import 'local_state.dart';
 
 /// What an outbox row asks the server to do (tech spec 9.3).
 enum OutboxOp {
@@ -115,11 +116,7 @@ class OutboxWriter {
     required String txId,
     required DateTime now,
   }) async {
-    final account = await tx.getAll(
-      'SELECT value FROM local_state WHERE id = ?',
-      [accountIdKey],
-    );
-    if (account.isEmpty) return null;
+    if (await readLocalState(tx, accountIdKey) == null) return null;
     final last = await tx.getAll(
       'SELECT COALESCE(MAX(seq), 0) AS seq FROM sync_outbox',
     );

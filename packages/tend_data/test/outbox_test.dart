@@ -8,7 +8,7 @@ import 'support/fixtures.dart'
 /// Changes recorded for upload (tech spec 9.2, TX46, TX70, TX81).
 Future<TendDataStore> signedIn() async {
   final (_, s) = await open();
-  await s.setLocalState(accountIdKey, 'u1');
+  await s.moveToAccount('u1');
   return s;
 }
 
@@ -67,16 +67,14 @@ void main() {
     });
 
     test('a change records only the columns that changed (9.8)', () async {
-      final (_, plain) = await open();
+      final s = await signedIn();
       final b = base();
-      await plain.save(b);
-      await plain.setLocalState(accountIdKey, 'u1');
+      await s.save(b);
+      final before = (await s.outbox()).length;
 
-      await plain.save(
-        with_(b, items: [b.items.single.copyWith(name: 'Ferns')]),
-      );
+      await s.save(with_(b, items: [b.items.single.copyWith(name: 'Ferns')]));
 
-      final patch = (await plain.outbox()).single;
+      final patch = (await s.outbox()).skip(before).single;
       expect(patch.op, OutboxOp.patch);
       expect(patch.table, 'items');
       expect(patch.rowId, 'i1');
@@ -179,7 +177,7 @@ void main() {
 
     test('device-only writes are never recorded', () async {
       final s = await signedIn();
-      await s.setLocalState('something', 'x');
+      await writeLocalState(s.db, 'something', 'x');
       await s.recordScheduled(
         add: [
           ScheduledNotification(

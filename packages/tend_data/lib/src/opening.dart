@@ -14,9 +14,6 @@ import 'violation.dart';
 /// The local-state key of the data version the database holds.
 const dataVersionKey = 'schema_version';
 
-/// The local-state key of this device's id, the tie-break for entries (SY6).
-const deviceIdKey = 'device_id';
-
 /// Prepares [db]; see `TendDataStore.open`. [newId] makes the device id on
 /// first use, and [clock] times the v0.1 move.
 Future<V01Move> openStore(

@@ -84,10 +84,6 @@ class TendDataStore {
   /// One local-state value, or null.
   Future<String?> localState(String key) => readLocalState(db, key);
 
-  /// Sets one local-state value, through [on] when inside a transaction.
-  Future<void> setLocalState(String key, String value, {SqlRunner? on}) =>
-      writeLocalState(on ?? db, key, value);
-
   // ---- Reading ------------------------------------------------------------
 
   /// Everything in the database.
@@ -193,8 +189,7 @@ class TendDataStore {
       );
 
   /// Every purge so far, oldest first.
-  Future<List<PurgeRecord>> purgeLog([SqlRunner? runner]) =>
-      readPurgeLog(runner ?? db);
+  Future<List<PurgeRecord>> purgeLog() => readPurgeLog(db);
 
   // ---- Scheduled notifications (TX40) -------------------------------------
 

@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'local_state.dart';
 import 'outbox.dart';
 
 /// One ordered data migration (TX21): a rename or semantic change that the
@@ -36,10 +37,7 @@ final _uuid = RegExp(
 /// are rewritten with them. The device id is in local_state by then
 /// ([TendDataStore.open] makes it before migrating).
 Future<void> deviceIdsAreUuids(SqlRunner tx) async {
-  final rows = await tx.getAll(
-    "SELECT value FROM local_state WHERE id = 'device_id'",
-  );
-  final device = rows.isEmpty ? null : rows.single['value'] as String?;
+  final device = await readLocalState(tx, deviceIdKey);
   if (device == null || !_uuid.hasMatch(device)) return;
 
   for (final row in await tx.getAll('SELECT DISTINCT device_id FROM entries')) {

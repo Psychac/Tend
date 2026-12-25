@@ -12,8 +12,8 @@ void main() {
 
   Future<TendDataStore> atVersion1() async {
     final (db, s) = await open();
-    await s.setLocalState('device_id', phone);
-    await s.setLocalState(accountIdKey, 'u1');
+    await writeLocalState(s.db, 'device_id', phone);
+    await s.moveToAccount('u1');
     await s.save(
       base(
         entries: [
@@ -23,7 +23,7 @@ void main() {
         ],
       ),
     );
-    await s.setLocalState('schema_version', '1');
+    await writeLocalState(s.db, 'schema_version', '1');
     final reopened = TendDataStore(db, newId: s.newId);
     await reopened.open();
     return reopened;

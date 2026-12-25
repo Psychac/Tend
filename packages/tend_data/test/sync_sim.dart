@@ -272,7 +272,7 @@ class SimPhone {
     final db = SqliteTestDatabase();
     final store = TendDataStore(db, newId: nid, clock: () => world.now);
     await store.open();
-    if (signedIn) await store.setLocalState(accountIdKey, uid);
+    if (signedIn) await store.moveToAccount(uid);
     final p = SimPhone._(world, uid, name, db, store);
     p._start();
     return p;

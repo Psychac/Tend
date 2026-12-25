@@ -211,7 +211,7 @@ void main() {
       'erasing keeps only the device, then another account may sign in',
       () async {
         final (db, s) = await moved();
-        await s.setLocalState('sync_cursor', '{"from":"9"}');
+        await writeLocalState(s.db, 'sync_cursor', '{"from":"9"}');
         final device = await s.deviceId();
 
         await s.erase();

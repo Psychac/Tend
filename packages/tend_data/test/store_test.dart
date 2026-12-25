@@ -51,7 +51,7 @@ void main() {
 
     test('TX22 data from a newer app is refused', () async {
       final (db, s) = await open();
-      await s.setLocalState('schema_version', '${dataVersion + 1}');
+      await writeLocalState(s.db, 'schema_version', '${dataVersion + 1}');
       final e = await refused(() => TendDataStore(db, newId: nid).open());
       expect(e.rule, 'TX22');
     });

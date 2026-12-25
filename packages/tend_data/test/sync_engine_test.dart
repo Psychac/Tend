@@ -55,7 +55,7 @@ class Phone {
     DateTime Function()? clock,
   }) async {
     final (db, store) = await open();
-    await store.setLocalState(accountIdKey, uid);
+    await store.moveToAccount(uid);
     final flaky = Flaky(server.as(uid));
     final engine = SyncEngine(
       db,

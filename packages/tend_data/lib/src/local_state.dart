@@ -7,6 +7,9 @@ import 'database.dart';
 /// Reading and writing `local_state`, the device's own key-value table, for
 /// the store and the sync engine alike.
 
+/// The local-state key of this device's id, the tie-break for entries (SY6).
+const deviceIdKey = 'device_id';
+
 /// The value of [key], or null.
 Future<String?> readLocalState(SqlRunner r, String key) async {
   final rows = await r.getAll('SELECT value FROM local_state WHERE id = ?', [
