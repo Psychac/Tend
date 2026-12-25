@@ -140,6 +140,35 @@ void main() {
       expect(glance.onTime, 2);
     });
 
+    test('QS63 a day done late does not count as on time', () {
+      final walk = itemOn(daily());
+      final v = view(walk, '2026-11-18', [
+        en(
+          EntryOp.complete,
+          on: '2026-11-17',
+          forPeriod: '2026-11-16',
+          itemId: walk.id,
+        ),
+        done('2026-11-17', itemId: walk.id),
+      ]);
+      final glance = WeekGlance.of(
+        [v],
+        today: d('2026-11-18'),
+        grid: WeekGrid.fixed(1),
+      );
+      expect(glance.doneTotal, 2);
+      expect(glance.onTime, 1);
+    });
+
+    test('QS63 a weekly item done later in its week is on time', () {
+      final w = itemOn(weekly);
+      final v = view(w, '2026-11-18', [done('2026-11-18', itemId: w.id)]);
+      final done1 = v.periods.singleWhere(
+        (p) => p.result.state == PeriodState.completed,
+      );
+      expect(doneOnTime(done1, v.log), isTrue);
+    });
+
     test('T2 the week glance follows the week start', () {
       final glance = WeekGlance.of(
         [view(itemOn(daily()), '2026-11-18')],

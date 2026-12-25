@@ -1,5 +1,8 @@
+import 'entry.dart';
+import 'evaluate.dart';
 import 'item_view.dart';
 import 'local_date.dart';
+import 'measure.dart';
 import 'period.dart';
 import 'week_grid.dart';
 
@@ -39,7 +42,7 @@ class WeekGlance {
         due[day] = due[day]! + 1;
         if (state == PeriodState.completed) {
           done[day] = done[day]! + 1;
-          if (p.result.daysLate == 0) onTime++;
+          if (doneOnTime(p, view.log)) onTime++;
         }
       }
     }
@@ -57,7 +60,7 @@ class WeekGlance {
   final Map<LocalDate, int> due;
   final Map<LocalDate, int> done;
 
-  /// Done on the day it was due, of everything done.
+  /// Done in time ([doneOnTime]), of everything done.
   final int onTime;
   final int bestStreak;
 
@@ -66,6 +69,26 @@ class WeekGlance {
   /// Whether everything due on [d] got done (and something was due).
   bool complete(LocalDate d) => (due[d] ?? 0) > 0 && done[d]! >= due[d]!;
 }
+
+/// Whether the completed period [p] was done in time (QS63): the last entry
+/// that counted toward it happened by its due day, or by the end of its
+/// period when that is later (a week's item is in time any day that week).
+/// A period with nothing logged toward it (done by a rule) counts as in time.
+bool doneOnTime(EvaluatedPeriod p, EntryLog log) {
+  final o = p.occurrence;
+  final dueOn = o.dueOn ?? o.periodStart;
+  final end = o.periodEnd;
+  final deadline = end != null && end.isAfter(dueOn) ? end : dueOn;
+  LocalDate? last;
+  for (final e in entriesForOccurrence(log, o)) {
+    if (!_counts.contains(e.op)) continue;
+    if (last == null || e.occurredOn.isAfter(last)) last = e.occurredOn;
+  }
+  return last == null || !last.isAfter(deadline);
+}
+
+/// The entry kinds that move a period toward done.
+const _counts = {EntryOp.add, EntryOp.set, EntryOp.reading, EntryOp.complete};
 
 /// The share of [view]'s periods judged this month that were completed, as
 /// a whole percent; skipped ones count neither way. Null before any is
