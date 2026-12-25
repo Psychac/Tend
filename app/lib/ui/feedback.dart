@@ -209,6 +209,20 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   );
 }
 
+/// The pause sheet's quick "back on" days: the start of next week, of the
+/// week after, and of the first week of next month, on the person's week
+/// start (T2, QS53).
+List<LocalDate> pauseBackOnDates(LocalDate today, WeekGrid grid) {
+  LocalDate nextWeek(LocalDate d) => grid.weekOf(d).$2.addDays(1);
+  final a = nextWeek(today);
+  final b = nextWeek(a);
+  var c = today.firstOfMonth.addMonths(1);
+  while (grid.weekOf(c).$1 != c) {
+    c = c.addDays(1);
+  }
+  return [a, b, if (c != a && c != b) c];
+}
+
 class _PauseChoice {
   const _PauseChoice(this.backOn);
 
@@ -227,32 +241,13 @@ class _PauseSheet extends StatefulWidget {
 
 class _PauseSheetState extends State<_PauseSheet> {
   bool _untilDay = true;
-  late final List<LocalDate> _quick = _quickDates(widget.today);
+  late final List<LocalDate> _quick = pauseBackOnDates(
+    widget.today,
+    TendScope.read(context).settings.weekGrid,
+  );
 
   /// The day it is back, not the last paused day.
   late LocalDate _end = _quick[1];
-
-  /// Next Monday, the Monday after, and the first Monday of next month.
-  static List<LocalDate> _quickDates(LocalDate today) {
-    LocalDate nextMonday(LocalDate from) {
-      var d = from.addDays(1);
-      while (d.weekday0 != 1) {
-        d = d.addDays(1);
-      }
-      return d;
-    }
-
-    final a = nextMonday(today);
-    final b = a.addDays(7);
-    final firstOfNext = today.month == 12
-        ? LocalDate(today.year + 1, 1, 1)
-        : LocalDate(today.year, today.month + 1, 1);
-    var c = firstOfNext;
-    while (c.weekday0 != 1) {
-      c = c.addDays(1);
-    }
-    return [a, b, if (c != a && c != b) c];
-  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(

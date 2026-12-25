@@ -334,9 +334,7 @@ class _Verdict extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ok
-                    ? ItemPalette.of('green')
-                    : context.colors.warningTint,
+                color: ok ? context.colors.success : context.colors.warningTint,
               ),
               alignment: Alignment.center,
               child: ok

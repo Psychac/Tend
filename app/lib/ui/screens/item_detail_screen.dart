@@ -666,7 +666,7 @@ class _DoneBefore extends StatelessWidget {
     final t = context.type;
     final today = c.today;
     final hue = ItemPalette.of(item.colour);
-    final days = c.doneDays(item, days: 3650).toList()
+    final days = c.doneDays(item, days: null).toList()
       ..sort((a, b) => b.compareTo(a));
     final shown = days.take(5).toList();
     String note(LocalDate day, int i) {

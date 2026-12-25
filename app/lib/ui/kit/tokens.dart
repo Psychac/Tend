@@ -31,6 +31,9 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.accentTint,
     required this.accentTintOpen,
     required this.waitingTint,
+    required this.waiting,
+    required this.success,
+    required this.later,
     required this.undo,
     required this.on,
     required this.scrim,
@@ -106,6 +109,15 @@ class TendColors extends ThemeExtension<TendColors> {
   /// Paused and unavailable marks.
   final Color muted;
 
+  /// Something waiting on the person: overdue dots and "Since …" (QS53).
+  final Color waiting;
+
+  /// Went well: an import that worked, on-time counts (QS53).
+  final Color success;
+
+  /// Due later than this week (Everything's "Later" dot).
+  final Color later;
+
   /// A gentle warning ("Check the number?").
   final Color warning;
 
@@ -137,6 +149,9 @@ class TendColors extends ThemeExtension<TendColors> {
     accentTint: Color(0xFFFFF1EC),
     accentTintOpen: Color(0xFFFFE3D9),
     waitingTint: Color(0xFFFFF1E2),
+    waiting: Color(0xFFA35700),
+    success: Color(0xFF18805A),
+    later: Color(0xFF2463D1),
     undo: Color(0xFFFFB59F),
     on: Color(0xFF18805A),
     scrim: Color(0x6617181C), // ink at 40%

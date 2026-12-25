@@ -285,7 +285,7 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   /// The days in the last [days] days on which [item] was done or had
   /// progress.
-  Set<LocalDate> doneDays(Item item, {int days = 28}) =>
+  Set<LocalDate> doneDays(Item item, {int? days = 28}) =>
       _reads.doneDays(item, days: days);
 
   /// Days in the last [days] on which a pause covered [item].

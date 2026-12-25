@@ -164,7 +164,7 @@ class _ThisWeek extends StatelessWidget {
     final percent = doneTotal == 0
         ? null
         : (g.onTime * 100 / doneTotal).round();
-    final green = ItemPalette.of('green');
+    final green = colors.success;
 
     Widget number(String value, String label) => Expanded(
       child: Container(

@@ -176,9 +176,9 @@ class _SectionBlock extends StatelessWidget {
   final VoidCallback onToggle;
 
   Color _dot(TendColors c) => switch (section) {
-    _Section.waiting => ItemPalette.of('amber'),
+    _Section.waiting => c.waiting,
     _Section.thisWeek => c.accent,
-    _Section.later => ItemPalette.of('blue'),
+    _Section.later => c.later,
     _Section.paused => c.muted,
     _Section.finished => c.on,
   };
@@ -284,10 +284,7 @@ class _EverythingRow extends StatelessWidget {
     }
     if (view.done && view.current == null) return ('Done', colors.on);
     if (view.isOverdue && view.overdueSince != null) {
-      return (
-        'Since ${formatDate(view.overdueSince!, today)}',
-        ItemPalette.of('amber'),
-      );
+      return ('Since ${formatDate(view.overdueSince!, today)}', colors.waiting);
     }
     final cur = view.current;
     final track = mainTrack(view.version);

@@ -140,12 +140,13 @@ class TendReads {
   }
 
   /// The days in the last [days] days on which [item] was done or had
-  /// progress.
-  Set<LocalDate> doneDays(Item item, {int days = 28}) {
-    final from = _today.addDays(-(days - 1));
+  /// progress; every such day when [days] is null.
+  Set<LocalDate> doneDays(Item item, {int? days = 28}) {
+    final from = days == null ? null : _today.addDays(-(days - 1));
     return {
       for (final e in EntryLog(entriesOf(item)).effective)
-        if (countsAsDone(e) && !e.occurredOn.isBefore(from)) e.occurredOn,
+        if (countsAsDone(e) && (from == null || !e.occurredOn.isBefore(from)))
+          e.occurredOn,
     };
   }
 

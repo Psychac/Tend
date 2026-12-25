@@ -17,9 +17,6 @@ class LogDayScreen extends StatefulWidget {
   const LogDayScreen({super.key, required this.itemId});
   final String itemId;
 
-  /// How far back a day can be logged.
-  static const daysBack = 60;
-
   @override
   State<LogDayScreen> createState() => _LogDayScreenState();
 }
@@ -84,12 +81,12 @@ class _LogDayScreenState extends State<LogDayScreen> {
     if (item == null) return const Scaffold();
     final view = c.viewFor(item);
     final today = c.today;
-    final oldest = today.addDays(-LogDayScreen.daysBack);
+    // Any day since the item started can be logged (QS53).
     final start = item.firstStart;
-    final done = c.doneDays(item, days: LogDayScreen.daysBack + 1);
+    final done = c.doneDays(item, days: null);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
-    final firstMonth = LocalDate(oldest.year, oldest.month, 1);
+    final firstMonth = LocalDate(start.year, start.month, 1);
     final canNext = _month.isBefore(thisMonth);
     final canPrev = firstMonth.isBefore(_month);
 
@@ -169,7 +166,6 @@ class _LogDayScreenState extends State<LogDayScreen> {
                         context,
                         LocalDate(_month.year, _month.month, d),
                         today: today,
-                        oldest: oldest,
                         start: start,
                         done: done,
                         hue: hue,
@@ -184,7 +180,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                     DayKey(fill: hue, label: 'Already done'),
                     DayKey(fill: colors.hairline, label: 'Missed'),
                     Text(
-                      'Up to ${LogDayScreen.daysBack} days back',
+                      'Back to ${plainDate(start)}',
                       style: t.label.weight(FontWeight.w600),
                     ),
                   ],
@@ -229,7 +225,6 @@ class _LogDayScreenState extends State<LogDayScreen> {
     BuildContext context,
     LocalDate date, {
     required LocalDate today,
-    required LocalDate oldest,
     required LocalDate start,
     required Set<LocalDate> done,
     required Color hue,
@@ -238,11 +233,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final t = context.type;
     final isToday = date == today;
     final isDone = done.contains(date);
-    final off =
-        !date.isBefore(today) ||
-        date.isBefore(oldest) ||
-        date.isBefore(start) ||
-        isDone;
+    final off = !date.isBefore(today) || date.isBefore(start) || isDone;
     final picked = date == _picked;
     final bg = picked
         ? colors.ink
