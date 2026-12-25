@@ -109,7 +109,6 @@ class TendReads {
   List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) => nextDates(
     view,
     count: count,
-    entries: entriesOf(view.item),
     pauses: _pauses,
     overrides: _data.overrides,
     settings: _settings,

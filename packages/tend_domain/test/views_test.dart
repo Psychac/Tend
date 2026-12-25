@@ -155,7 +155,7 @@ void main() {
       ]);
     });
 
-    test('DV2 F12 a chore lists its next due and projects on from there', () {
+    test('DV2 F12 QS48 a chore projects on from its own log', () {
       final it = itemOn(
         const Schedule(AfterCompletion(2, EveryUnit.week)),
         from: '2026-11-01',
@@ -163,7 +163,7 @@ void main() {
       final es = [en(EntryOp.complete, itemId: it.id, on: '2026-11-20')];
       final v = view(it, '2026-11-26', entries: es);
       expect(v.nextDue, d('2026-12-04'));
-      expect(nextDates(v, count: 3, entries: es), [
+      expect(nextDates(v, count: 3), [
         d('2026-12-04'),
         d('2026-12-18'),
         d('2027-01-01'),

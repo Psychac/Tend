@@ -44,7 +44,7 @@ class ItemView implements WriteTarget {
     this.dropped = false,
     this.choreStatus,
     this.unmatchedLogs = 0,
-    this.log,
+    required this.log,
   });
 
   @override
@@ -99,9 +99,9 @@ class ItemView implements WriteTarget {
   /// out of results, and shown as a quiet note on the item.
   final int unmatchedLogs;
 
-  /// The item's entries, folded (null when made by hand). Kept so Today
-  /// can reuse it instead of folding them again (TX9).
-  final EntryLog? log;
+  /// The item's entries, folded. Kept so Today and the next dates reuse it
+  /// instead of folding them again (TX9, QS48).
+  final EntryLog log;
 
   /// This view acting on [period]: a Today row for one open period (DV1).
   /// Done, skip and the status line then apply to that period.
@@ -451,23 +451,19 @@ List<LocalDate> _upcoming(
 }
 
 /// The next [count] dates something is due: the current one first when open
-/// (UX 3.2).
+/// (UX 3.2). Projects from the view's own log, so a chore chain goes on from
+/// its last completion (QS48).
 List<LocalDate> nextDates(
   ItemView view, {
   int count = 5,
-  Iterable<Entry> entries = const [],
   Iterable<Pause> pauses = const [],
   Iterable<OccurrenceOverride> overrides = const [],
   UserSettings? settings,
 }) {
   final current = view.current;
-  final log = EntryLog([
-    for (final e in entries)
-      if (e.itemId == view.item.id) e,
-  ]);
   final ahead = _upcoming(
     view.item,
-    log.effective,
+    view.log.effective,
     view.today,
     pauses,
     overrides,
@@ -568,17 +564,14 @@ List<TodayRow> buildToday(
           overrides: overrides,
           settings: s,
         );
-    // The view's own fold when it has one (TX9); built here only for a view
-    // made by hand, and only when a row needs it.
-    EntryLog logOf() => v.log ?? EntryLog(itemEntries);
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
       if (includeDoneToday) {
-        final done = _doneRow(v, logOf(), today, s);
+        final done = _doneRow(v, v.log, today, s);
         if (done != null) rows.add(done);
       }
       continue;
     }
-    rows.addAll(_dueRows(item, v, logOf(), today, s));
+    rows.addAll(_dueRows(item, v, v.log, today, s));
   }
   return rows..sort(_todayOrder(today, s));
 }
