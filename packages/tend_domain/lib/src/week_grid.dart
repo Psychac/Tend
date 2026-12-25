@@ -54,6 +54,9 @@ class WeekGrid {
   /// A grid whose weeks always start on [weekStart].
   WeekGrid.fixed(int weekStart) : this(weekStart);
 
+  /// Weeks from Monday, never changed: the grid when no settings are given.
+  static final monday = WeekGrid.fixed(DateTime.monday);
+
   final int _initial;
   final List<WeekStartChange> _changes;
 
@@ -90,6 +93,11 @@ class WeekGrid {
     }
     return (start, start.addDays(6));
   }
+
+  /// The first day of the seven-day row holding [date] in a calendar laid
+  /// out on the week start in effect that day. Unlike [weekOf], never
+  /// stretched: for drawing weeks, not judging them.
+  LocalDate rowStartOf(LocalDate date) => _startOf(date, weekStartOn(date));
 
   /// The grid after changing the week start to [weekStart] on [today]. The
   /// week containing today keeps going until the first [weekStart] day after

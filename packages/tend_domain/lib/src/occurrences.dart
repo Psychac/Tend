@@ -91,11 +91,6 @@ int defaultGraceDays(int? lengthDays) {
 int graceDaysFor(ItemVersion version, Occurrence occurrence) =>
     version.policy.graceDays ?? defaultGraceDays(occurrence.lengthDays);
 
-/// First day of the week containing [date], for a week that starts on ISO
-/// weekday [weekStart] (1 Monday to 7 Sunday).
-LocalDate weekStartOf(LocalDate date, int weekStart) =>
-    date.addDays(-((date.isoWeekday - weekStart) % 7));
-
 /// The version in effect on [date] (V2): the latest whose `effectiveFrom` is
 /// on or before it. Null when [date] is before every version.
 ItemVersion? versionInEffect(List<ItemVersion> versions, LocalDate date) {
@@ -154,10 +149,9 @@ List<Occurrence> occurrences({
   required LocalDate to,
   List<OccurrenceOverride> overrides = const [],
   List<LocalDate> completions = const [],
-  int weekStart = DateTime.monday,
   WeekGrid? weeks,
 }) {
-  final grid = weeks ?? WeekGrid.fixed(weekStart);
+  final grid = weeks ?? WeekGrid.monday;
   final ordered = [...versions]
     ..sort((a, b) {
       final c = a.effectiveFrom.compareTo(b.effectiveFrom);
@@ -258,12 +252,11 @@ Occurrence? occurrenceContaining(List<Occurrence> list, LocalDate date) {
 LocalDate defaultEffectiveFrom(
   ItemVersion current,
   LocalDate today, {
-  int weekStart = DateTime.monday,
   WeekGrid? weeks,
   List<LocalDate> completions = const [],
   Schedule? next,
 }) {
-  final grid = weeks ?? WeekGrid.fixed(weekStart);
+  final grid = weeks ?? WeekGrid.monday;
   final here = _generate(
     current,
     today,

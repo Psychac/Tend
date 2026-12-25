@@ -27,7 +27,7 @@ List<Occurrence> occ(
   to: d(to),
   overrides: overrides,
   completions: completions,
-  weekStart: weekStart,
+  weeks: WeekGrid.fixed(weekStart),
 );
 
 List<String> starts(List<Occurrence> os) => [
@@ -263,10 +263,26 @@ void main() {
       expect(os.first.periodEnd, d('2026-02-28'));
     });
 
-    test('4.5 weekStartOf finds the first day of the week', () {
-      expect(weekStartOf(d('2026-11-19'), DateTime.monday), d('2026-11-16'));
-      expect(weekStartOf(d('2026-11-19'), DateTime.sunday), d('2026-11-15'));
-      expect(weekStartOf(d('2026-11-16'), DateTime.monday), d('2026-11-16'));
+    test('4.5 the week grid finds the first day of the week', () {
+      final mon = WeekGrid.fixed(DateTime.monday);
+      final sun = WeekGrid.fixed(DateTime.sunday);
+      expect(mon.weekOf(d('2026-11-19')).$1, d('2026-11-16'));
+      expect(sun.weekOf(d('2026-11-19')).$1, d('2026-11-15'));
+      expect(mon.weekOf(d('2026-11-16')).$1, d('2026-11-16'));
+    });
+
+    test('QS50 T2 calendar rows follow a change of week start', () {
+      final grid = WeekGrid.monday.change(DateTime.sunday, d('2026-11-18'));
+      expect(grid.rowStartOf(d('2026-11-19')), d('2026-11-16'));
+      // The stretched week is judged as one, but drawn in rows of seven.
+      expect(grid.weekOf(d('2026-11-25')), (d('2026-11-16'), d('2026-11-28')));
+      expect(grid.rowStartOf(d('2026-11-25')), d('2026-11-23'));
+      expect(grid.rowStartOf(d('2026-11-30')), d('2026-11-29'));
+      final s = UserSettings(
+        weekStart: DateTime.sunday,
+        weekStartChanges: grid.changes,
+      );
+      expect(identical(s.weekGrid, s.weekGrid), isTrue);
     });
   });
 

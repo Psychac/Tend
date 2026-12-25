@@ -471,8 +471,9 @@ class _Calendar extends StatelessWidget {
     final colors = context.colors;
     final t = context.type;
     final today = c.today;
-    final weekStart = c.settings.weekStart;
-    final start = weekStartOf(today, weekStart).addDays(-28);
+    final grid = c.settings.weekGrid;
+    final weekStart = grid.weekStartOn(today);
+    final start = grid.rowStartOf(today).addDays(-28);
     final end = start.addDays(34);
     final done = c.doneDays(item, days: 36);
     final paused = c.pausedDays(item, days: 36);

@@ -164,7 +164,8 @@ class UserSettings {
   final bool clock24;
 
   /// Where weeks fall over time: past weeks keep the start they had (T2).
-  WeekGrid get weekGrid => WeekGrid(weekStart, weekStartChanges);
+  /// Built once per settings value.
+  late final WeekGrid weekGrid = WeekGrid(weekStart, weekStartChanges);
 
   /// The "HH:mm" of [slot]: a day part's time from these settings, or the
   /// slot itself for a specific time.

@@ -62,8 +62,6 @@ class LocalDate implements Comparable<LocalDate> {
     return LocalDate(y, m, want < last ? want : last);
   }
 
-  LocalDate get mondayOfWeek => addDays(-(isoWeekday - 1));
-
   LocalDate get firstOfMonth => LocalDate(year, month, 1);
 
   LocalDate get lastOfMonth =>

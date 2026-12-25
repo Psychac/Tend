@@ -261,11 +261,11 @@ class _WeekRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.type;
     final colors = context.colors;
-    final monday = today.mondayOfWeek;
-    final week = [for (var i = 0; i < 7; i++) monday.addDays(i)];
+    final first = TendScope.of(context).settings.weekGrid.rowStartOf(today);
+    final week = [for (var i = 0; i < 7; i++) first.addDays(i)];
     final done = [
-      for (final (i, d) in week.indexed)
-        if (days.contains(d)) weekdayName(i + 1),
+      for (final d in week)
+        if (days.contains(d)) weekdayName(d.isoWeekday),
     ];
     return Semantics(
       label:
@@ -294,7 +294,7 @@ class _WeekRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(Corner.xs),
                   ),
                   child: Text(
-                    weekdayLetter(i + 1),
+                    weekdayLetter(d.isoWeekday),
                     style: t.label.copyWith(
                       color: days.contains(d)
                           ? colors.onAccent

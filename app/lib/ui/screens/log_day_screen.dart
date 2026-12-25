@@ -94,7 +94,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final canPrev = firstMonth.isBefore(_month);
 
     // The grid starts on the person's week start (T2).
-    final weekStart0 = c.settings.weekStart % 7; // DateTime 1..7 to 0..6
+    final weekStart = c.settings.weekGrid.weekStartOn(today);
+    final weekStart0 = weekStart % 7; // DateTime 1..7 to 0..6
     final lead = (_month.weekday0 - weekStart0 + 7) % 7;
     final next = _shiftMonth(_month, 1);
     final days = next.addDays(-1).day;
@@ -159,7 +160,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                 ),
                 const SizedBox(height: Space.x12),
                 DayGrid(
-                  weekStart: weekStart0,
+                  weekStart: weekStart,
                   cellAspectRatio: 1.05,
                   cells: [
                     for (var i = 0; i < lead; i++) const SizedBox.shrink(),

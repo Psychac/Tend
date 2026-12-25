@@ -71,8 +71,8 @@ class DateCards extends StatelessWidget {
   }
 }
 
-/// A month-style grid: the weekday letters from [weekStart] (0 Monday), then
-/// the day cells in sevens.
+/// A month-style grid: the weekday letters from ISO weekday [weekStart]
+/// (1 Monday to 7 Sunday), then the day cells in sevens.
 class DayGrid extends StatelessWidget {
   const DayGrid({
     super.key,

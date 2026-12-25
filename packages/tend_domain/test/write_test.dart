@@ -181,7 +181,11 @@ void main() {
         settings: UserSettings(weekStart: DateTime.sunday),
       );
       expect(
-        firstEffectiveFrom(weekly, d('2026-11-18'), weekStart: DateTime.sunday),
+        firstEffectiveFrom(
+          weekly,
+          d('2026-11-18'),
+          weeks: WeekGrid.fixed(DateTime.sunday),
+        ),
         d('2026-11-15'),
       );
       expect(c.settings.weekStart, DateTime.sunday);

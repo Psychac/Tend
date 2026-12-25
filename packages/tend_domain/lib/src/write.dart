@@ -477,13 +477,12 @@ Pause resumePause(Pause pause, LocalDate on) => pause.close(on);
 LocalDate firstEffectiveFrom(
   Schedule schedule,
   LocalDate today, {
-  int weekStart = DateTime.monday,
   WeekGrid? weeks,
 }) {
   final rule = schedule.rule;
   if (rule is PeriodQuota) {
     return rule.period == QuotaPeriod.week
-        ? (weeks ?? WeekGrid.fixed(weekStart)).weekOf(today).$1
+        ? (weeks ?? WeekGrid.monday).weekOf(today).$1
         : today.firstOfMonth;
   }
   return today;

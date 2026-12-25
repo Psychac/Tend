@@ -50,7 +50,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
     bool hit(ItemView v) => q.isEmpty || v.item.name.toLowerCase().contains(q);
 
     final active = c.everything;
-    final weekEnd = weekStartOf(c.today, c.settings.weekStart).addDays(7);
+    final weekEnd = c.settings.weekGrid.weekOf(c.today).$2.addDays(1);
     final sections = {for (final s in _Section.values) s: <ItemView>[]};
     for (final v in active) {
       final section = c.isPaused(v.item)

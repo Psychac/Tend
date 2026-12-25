@@ -245,19 +245,36 @@ void main() {
     ); // the item page again, active
   });
 
-  testWidgets('N4 the five-week calendar starts on the week-start day', (
+  testWidgets('N4 QS50 the five-week calendar starts on the week-start day', (
     tester,
   ) async {
-    final c = await pumpApp(tester);
+    var now = t0;
+    final c = await pumpApp(tester, clock: () => now);
     final walk = await c.addFromPreset(preset('walk'));
     await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
     await tester.pumpAndSettle();
-    await openTab(tester, 'Everything');
-    await tester.tap(find.byKey(ValueKey('every-${walk.id}')));
+    Future<void> openWalk() async {
+      await openTab(tester, 'Everything');
+      await tester.tap(find.byKey(ValueKey('every-${walk.id}')));
+      await tester.pumpAndSettle();
+    }
+
+    await openWalk();
+    // Tue 17 Nov: the week in progress keeps its Monday start (T2), so the
+    // rows still start on Monday, five weeks back from Mon 16 Nov.
+    expect(find.byKey(const ValueKey('grid-2026-10-19')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-2026-10-18')), findsNothing);
+
+    // Tue 1 Dec: weeks start on Sunday now (from Sun 29 Nov), so the grid
+    // starts Sun 1 Nov.
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    // Tue 17 Nov: this week began Sun 15 Nov, so the grid starts Sun 25 Oct.
-    expect(find.byKey(const ValueKey('grid-2026-10-18')), findsOneWidget);
-    expect(find.byKey(const ValueKey('grid-2026-10-17')), findsNothing);
+    now = DateTime.utc(2026, 12, 1, 9);
+    await tester.runAsync(c.load);
+    await tester.pumpAndSettle();
+    await openWalk();
+    expect(find.byKey(const ValueKey('grid-2026-11-01')), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-2026-10-31')), findsNothing);
   });
 
   testWidgets(
