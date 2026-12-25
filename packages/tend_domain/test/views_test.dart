@@ -208,6 +208,26 @@ void main() {
       expect(v.isOverdue, isFalse);
     });
 
+    test('QS64 an overdue chore projects on from today', () {
+      final it = itemOn(
+        const Schedule(AfterCompletion(1, EveryUnit.week)),
+        from: '2026-11-01',
+      );
+      final v = view(
+        it,
+        '2026-11-30',
+        entries: [done('2026-11-01', itemId: it.id)],
+      );
+      // Due 8 Nov and still open, so it comes first; then weekly from today.
+      expect(nextDates(v), [
+        d('2026-11-08'),
+        d('2026-12-07'),
+        d('2026-12-14'),
+        d('2026-12-21'),
+        d('2026-12-28'),
+      ]);
+    });
+
     test('DV2 F12 QS48 a chore projects on from its own log', () {
       final it = itemOn(
         const Schedule(AfterCompletion(2, EveryUnit.week)),

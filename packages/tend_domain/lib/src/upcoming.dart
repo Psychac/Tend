@@ -13,7 +13,8 @@ import 'settings.dart';
 /// same occurrences evaluation uses: the week start history, overrides and
 /// the chore chain (F12). A date inside a pause is left out, and an
 /// open-ended pause means nothing is due (F20). A chore is projected ahead
-/// as if each time is done on its due day.
+/// as if each time is done on its due day, or today when that is past
+/// (QS64).
 List<LocalDate> upcomingDates(
   Item item,
   Iterable<Entry> effective,
@@ -81,10 +82,13 @@ List<LocalDate> upcomingDates(
         ..addAll(ahead(os));
       final last = os.isEmpty ? null : os.last;
       if (out.length >= count || last == null || last.periodEnd != null) break;
+      // An overdue time is projected as done today: done on its past due
+      // day, the next would be past too and the pass would add nothing.
       final due = last.dueOn ?? last.periodStart;
-      if (projected.contains(due)) break;
+      final doneOn = due.isAfter(today) ? due : today;
+      if (projected.contains(doneOn)) break;
       projected
-        ..add(due)
+        ..add(doneOn)
         ..sort();
     }
     if (out.length >= count) break;
