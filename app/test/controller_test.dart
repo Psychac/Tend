@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,25 @@ void main() {
       expect(identical(c.todayTiles, tiles), isFalse);
     },
   );
+
+  test('QS67 a tap made while a reload reads stays on screen', () async {
+    final store = _HeldLoads();
+    final c = await make(store: store);
+    final walk = await c.addFromPreset(preset('walk'));
+
+    store.hold = Completer<void>();
+    final reload = c.load();
+    await Future<void>.delayed(Duration.zero); // the read has started
+    final tap = c.markDone(c.viewFor(walk));
+    store.hold!.complete();
+    store.hold = null;
+    await reload;
+    await tap;
+
+    expect(c.data.entries, hasLength(1));
+    expect((await store.load()).entries, hasLength(1));
+    expect(store.loads, greaterThanOrEqualTo(3)); // read again after the tap
+  });
 
   _writePathTests();
   _viewCacheTests();
@@ -706,6 +726,21 @@ void main() {
 }
 
 /// Counts reads, and like a real store hands back new objects each time.
+/// Reads what is stored when asked, then waits for [hold] before answering,
+/// as a slow disk would.
+class _HeldLoads extends MemoryStore {
+  Completer<void>? hold;
+  int loads = 0;
+
+  @override
+  Future<TendBackup> load() async {
+    loads++;
+    final now = await super.load();
+    await hold?.future;
+    return now;
+  }
+}
+
 class _Loads extends MemoryStore {
   int loads = 0;
 

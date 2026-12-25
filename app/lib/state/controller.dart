@@ -146,7 +146,20 @@ class TendController extends ChangeNotifier implements ReadSource {
     TendBackup? filled;
     TendBackup? read;
     try {
-      final data = read = await _writes.read();
+      // A change made while the read was under way is not in it: read again,
+      // after that change's write (QS67). Changes on every try: keep the
+      // screen as it is; the next load catches up.
+      TendBackup? data;
+      for (var tries = 0; tries < 3 && data == null; tries++) {
+        final before = _data;
+        final got = await _writes.read();
+        if (identical(_data, before)) data = got;
+      }
+      if (data == null) {
+        _day.markSeen();
+        return;
+      }
+      read = data;
       _deviceId = await store.deviceId() ?? _deviceId;
       // What was on screen and not saved is replaced by what is stored.
       _writes.dropUnsaved();
