@@ -336,7 +336,8 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// One item's export (UX 3.2), which imports like any export.
   String exportItemJson(Item item) => _reads.exportItemJson(item);
 
-  List<Entry> _entriesOf(Item item) => _reads.entriesOf(item);
+  /// [item]'s entries, oldest first, from an index rebuilt once per change.
+  List<Entry> entriesOf(Item item) => _reads.entriesOf(item);
 
   // ---- Items ------------------------------------------------------------
 
@@ -531,7 +532,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = domain.markDone(
       _ctx,
       view,
-      itemEntries: _entriesOf(view.item),
+      itemEntries: entriesOf(view.item),
       occurrence: named,
       slot: slot,
       amount: amount,
@@ -564,7 +565,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = domain.markDone(
       _ctx,
       view,
-      itemEntries: _entriesOf(view.item),
+      itemEntries: entriesOf(view.item),
       occurrence: occurrence,
       amount: amount,
       onDate: date,
@@ -594,7 +595,7 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   Future<Entry?> skip(ItemView view) async {
     view = _fresh(view);
-    final r = skipOccurrence(_ctx, view, itemEntries: _entriesOf(view.item));
+    final r = skipOccurrence(_ctx, view, itemEntries: entriesOf(view.item));
     if (!r.ok) return null;
     await _append(entries: [r.require]);
     return r.require;
@@ -616,7 +617,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = snoozeOccurrence(
       _ctx,
       view,
-      itemEntries: _entriesOf(view.item),
+      itemEntries: entriesOf(view.item),
       minutes: minutes,
       occurrence: o,
     );
@@ -632,7 +633,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = undoEntry(
       _ctx,
       viewFor(item),
-      itemEntries: _entriesOf(item),
+      itemEntries: entriesOf(item),
       entryId: entry.id,
     );
     if (r.ok) await _append(entries: [r.require]);

@@ -33,64 +33,103 @@ class TendReads {
   List<Entry> get _entries => _data.entries;
   List<Pause> get _pauses => _data.pauses;
 
+  /// The derived lists built for the current data, settings and day, reused
+  /// while none of them changed (QS57). The controller replaces each of
+  /// these on any change, so comparing identity is enough and costs nothing.
+  final _memo = <String, (List<Object>, Object)>{};
+
+  T _memoised<T extends Object>(String key, T Function() build) {
+    final inputs = <Object>[_data, _items, _settings, _today];
+    final hit = _memo[key];
+    if (hit != null && _same(hit.$1, inputs)) return hit.$2 as T;
+    final value = build();
+    _memo[key] = (inputs, value);
+    return value;
+  }
+
+  static bool _same(List<Object> a, List<Object> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i]) && a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// Items that are not archived (L1).
-  List<Item> get activeItems => [
-    for (final i in _items)
-      if (!isArchived(i.events)) i,
-  ];
+  List<Item> get activeItems => _memoised(
+    'activeItems',
+    () => [
+      for (final i in _items)
+        if (!isArchived(i.events)) i,
+    ],
+  );
 
   /// Everything due now, grouped for Today (DV1).
-  List<TodayRow> get todayRows => buildToday(
-    _items,
-    entries: _entries,
-    today: _today,
-    pauses: _pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
+  List<TodayRow> get todayRows => _memoised(
+    'todayRows',
+    () => buildToday(
+      _items,
+      entries: _entries,
+      today: _today,
+      pauses: _pauses,
+      overrides: _data.overrides,
+      settings: _settings,
+      viewOf: _viewOf,
+    ),
   );
 
   /// Today's tiles: everything due now, plus what was done today, shown
   /// done in its part of the day (DV1, DV1a).
-  List<TodayRow> get todayTiles => buildToday(
-    _items,
-    entries: _entries,
-    today: _today,
-    pauses: _pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-    includeDoneToday: true,
+  List<TodayRow> get todayTiles => _memoised(
+    'todayTiles',
+    () => buildToday(
+      _items,
+      entries: _entries,
+      today: _today,
+      pauses: _pauses,
+      overrides: _data.overrides,
+      settings: _settings,
+      viewOf: _viewOf,
+      includeDoneToday: true,
+    ),
   );
 
   /// Active items by next due, for Everything.
-  List<ItemView> get everything => buildEverything(
-    _items,
-    entries: _entries,
-    today: _today,
-    pauses: _pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
+  List<ItemView> get everything => _memoised(
+    'everything',
+    () => buildEverything(
+      _items,
+      entries: _entries,
+      today: _today,
+      pauses: _pauses,
+      overrides: _data.overrides,
+      settings: _settings,
+      viewOf: _viewOf,
+    ),
   );
 
   /// Finished one-offs, for Everything's Done filter (UX 3.2).
-  List<ItemView> get everythingDone => buildEverything(
-    _items,
-    entries: _entries,
-    today: _today,
-    pauses: _pauses,
-    overrides: _data.overrides,
-    settings: _settings,
-    viewOf: _viewOf,
-    done: true,
+  List<ItemView> get everythingDone => _memoised(
+    'everythingDone',
+    () => buildEverything(
+      _items,
+      entries: _entries,
+      today: _today,
+      pauses: _pauses,
+      overrides: _data.overrides,
+      settings: _settings,
+      viewOf: _viewOf,
+      done: true,
+    ),
   );
 
   /// Archived items, newest name order, for Everything's Archived filter.
-  List<ItemView> get archivedViews => [
-    for (final i in _items)
-      if (isArchived(i.events)) viewFor(i),
-  ]..sort((a, b) => compareNames(a.item.name, b.item.name));
+  List<ItemView> get archivedViews => _memoised(
+    'archivedViews',
+    () => [
+      for (final i in _items)
+        if (isArchived(i.events)) viewFor(i),
+    ]..sort((a, b) => compareNames(a.item.name, b.item.name)),
+  );
 
   ItemView viewFor(Item item) => _viewOf(item, entriesOf(item));
 
@@ -162,6 +201,30 @@ class TendReads {
     Schedule schedule, {
     List<Track>? tracks,
     int count = 4,
+  }) {
+    // Asked on every rebuild of the add screen, a keystroke in the name
+    // included: worked out again only when what it depends on changed (QS57).
+    final key = jsonEncode([
+      schedule.toJson(),
+      [for (final t in tracks ?? const <Track>[]) t.toJson()],
+      count,
+      _today.toIso(),
+      _settings.toKeyValues(),
+    ]);
+    final hit = _preview;
+    if (hit != null && hit.$1 == key) return hit.$2;
+    final dates = _previewDates(ctx, schedule, tracks: tracks, count: count);
+    _preview = (key, dates);
+    return dates;
+  }
+
+  (String, List<LocalDate>)? _preview;
+
+  List<LocalDate> _previewDates(
+    WriteContext ctx,
+    Schedule schedule, {
+    List<Track>? tracks,
+    required int count,
   }) {
     final r = createItem(
       ctx,

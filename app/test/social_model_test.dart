@@ -250,6 +250,22 @@ void main() {
       await r.social.markSeen();
       expect(r.social.hasNew, isFalse);
     });
+
+    test('QS57 lately is built once per change of the data', () async {
+      final r = await Rig.start();
+      final item = await r.gym();
+      await r.social.invite(item);
+      final pairing = r.social.together(item)!.pairing.id;
+      r.fake.partnerJoins(pairing, item, name: 'Sam');
+      r.fake.partnerDid(pairing, LocalDate(2026, 12, 10));
+      await r.social.load();
+      final first = r.social.lately;
+      expect(identical(r.social.lately, first), isTrue);
+      r.fake.partnerDid(pairing, LocalDate(2026, 12, 11));
+      await r.social.load();
+      expect(identical(r.social.lately, first), isFalse);
+      expect(r.social.lately, hasLength(2));
+    });
   });
 
   group('the wire (9.10)', () {

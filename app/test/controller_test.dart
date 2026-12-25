@@ -11,6 +11,29 @@ import 'package:tend_domain/tend_domain.dart';
 import 'support/fixtures.dart';
 
 void main() {
+  test(
+    'QS57 derived lists and the preview are reused until a change',
+    () async {
+      final c = await make();
+      final walk = await c.addFromPreset(preset('walk'));
+      final everything = c.everything;
+      final tiles = c.todayTiles;
+      expect(identical(c.everything, everything), isTrue);
+      expect(identical(c.todayTiles, tiles), isTrue);
+      const weekly = Schedule(Weekdays({1, 4}));
+      final preview = c.previewDates(weekly);
+      expect(identical(c.previewDates(weekly), preview), isTrue);
+      expect(
+        identical(c.previewDates(const Schedule(Weekdays({2}))), preview),
+        isFalse,
+      );
+
+      await c.markDone(c.viewFor(walk));
+      expect(identical(c.everything, everything), isFalse);
+      expect(identical(c.todayTiles, tiles), isFalse);
+    },
+  );
+
   _writePathTests();
   _viewCacheTests();
   group('time zones (TX35)', () {

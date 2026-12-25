@@ -261,7 +261,7 @@ class SocialModel extends ChangeNotifier {
   TogetherView? together(Item item) => togetherView(
     me: me,
     item: item,
-    entries: controller.data.entries,
+    entries: controller.entriesOf(item),
     social: _data,
     today: controller.today,
   );
@@ -271,12 +271,27 @@ class SocialModel extends ChangeNotifier {
     for (final i in controller.items) ?together(i),
   ];
 
-  List<LatelyLine> get lately => domain.lately(
-    social: _data,
-    myItems: controller.items,
-    me: me,
-    dayOf: controller.dayOf,
-  );
+  /// What people did lately, built once per change of the social data or
+  /// the items (QS57): [hasNew] asks on every notify.
+  List<LatelyLine> get lately {
+    final key = (_data, controller.items);
+    final hit = _lately;
+    if (hit != null &&
+        identical(hit.$1.$1, key.$1) &&
+        identical(hit.$1.$2, key.$2)) {
+      return hit.$2;
+    }
+    final lines = domain.lately(
+      social: _data,
+      myItems: controller.items,
+      me: me,
+      dayOf: controller.dayOf,
+    );
+    _lately = (key, lines);
+    return lines;
+  }
+
+  ((SocialData, List<Item>), List<LatelyLine>)? _lately;
 
   List<Person> get people => _data.peopleOf(me);
 
