@@ -40,7 +40,7 @@ Future<void> doneWithUndo(
   ItemView view, {
   String? slot,
 }) async {
-  final c = TendScope.of(context);
+  final c = TendScope.read(context);
   final entry = await c.markDone(view, slot: slot);
   if (entry == null || !context.mounted) return;
   showUndo(context, _doneMessage(context, c, view), () => c.undo(entry));
@@ -67,7 +67,7 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
 }
 
 Future<void> skipWithUndo(BuildContext context, ItemView view) async {
-  final c = TendScope.of(context);
+  final c = TendScope.read(context);
   final entry = await c.skip(view);
   if (entry == null || !context.mounted) return;
   showUndo(context, 'Skipped ${view.item.name}', () => c.undo(entry));

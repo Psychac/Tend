@@ -24,19 +24,23 @@ class TendScope extends InheritedNotifier<TendController> {
 
   /// The controller without rebuilding on its changes: for callbacks and
   /// initState.
-  static TendController read(BuildContext context) {
-    final scope = context.getInheritedWidgetOfExactType<TendScope>();
-    assert(scope != null, 'No TendScope above this widget');
-    return scope!.notifier!;
-  }
+  static TendController read(BuildContext context) => _find(context).notifier!;
 
-  static TendFiles filesOf(BuildContext context) => _scope(context).files;
+  /// Saving and opening files. Read without depending, as it is only used
+  /// from taps.
+  static TendFiles filesOf(BuildContext context) => _find(context).files;
 
   static DeviceSettings deviceOf(BuildContext context) =>
       _scope(context).device;
 
   static TendScope _scope(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<TendScope>();
+    assert(scope != null, 'No TendScope above this widget');
+    return scope!;
+  }
+
+  static TendScope _find(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<TendScope>();
     assert(scope != null, 'No TendScope above this widget');
     return scope!;
   }
@@ -50,6 +54,8 @@ class TendScope extends InheritedNotifier<TendController> {
 
 /// The person's clock choice, for wording times (QS12).
 extension ClockOf on BuildContext {
-  /// Whether times show on the 24-hour clock.
-  bool get clock24 => TendScope.read(this).settings.clock24;
+  /// Whether times show on the 24-hour clock. Depends on the scope, so a
+  /// widget that words a time rebuilds when the choice changes; call it in
+  /// build, not in a callback.
+  bool get clock24 => TendScope.of(this).settings.clock24;
 }

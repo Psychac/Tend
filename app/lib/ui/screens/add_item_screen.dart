@@ -162,7 +162,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   String _reminderWord() => reminderWord(
     _draft.shownReminder,
     _draft.shownSlots,
-    defaultTime: TendScope.read(context).settings.defaultReminderTime,
+    defaultTime: TendScope.of(context).settings.defaultReminderTime,
     h24: context.clock24,
   );
 

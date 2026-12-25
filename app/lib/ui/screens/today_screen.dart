@@ -214,7 +214,7 @@ class _Tile extends StatelessWidget {
 
   Future<void> _tap(BuildContext context) async {
     if (row.isDone) {
-      final c = TendScope.of(context);
+      final c = TendScope.read(context);
       final item = view.item;
       final undone = row.doneEntry!;
       await c.undo(undone);
@@ -355,7 +355,7 @@ class _FirstRunState extends State<FirstRun> {
   Future<void> _start() async {
     if (_picked.isEmpty || _adding) return;
     setState(() => _adding = true);
-    final c = TendScope.of(context);
+    final c = TendScope.read(context);
     for (final p in presets) {
       if (_picked.contains(p.id)) await c.addFromPreset(p);
     }
@@ -683,7 +683,7 @@ class _AmountCardState extends State<AmountCard> {
 
   Future<void> _save() async {
     if (_add <= 0) return;
-    final c = TendScope.of(context);
+    final c = TendScope.read(context);
     final view = widget.view;
     final amount = _add;
     final navigator = Navigator.of(context);
