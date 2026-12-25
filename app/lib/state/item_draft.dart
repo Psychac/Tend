@@ -304,19 +304,16 @@ class ItemDraft extends ChangeNotifier {
 
   /// What a miss does when the person has not chosen: the default for this
   /// schedule (U2, D1).
-  OnMiss get _defaultMiss {
-    final json = {...basePolicy.toJson()}
-      ..remove('onMiss')
-      ..remove('trackStreak');
-    final version = draftVersion(
+  OnMiss get _defaultMiss => defaultOnMiss(
+    structure,
+    draftVersion(
       itemId: 'draft',
       from: today,
       schedule: schedule,
       tracks: tracks,
-      policy: Policy.fromJson(json),
-    );
-    return profileFor(structure, version).onMiss;
-  }
+      policy: basePolicy,
+    ),
+  );
 
   /// Whether the item waits until done, so "While paused" applies (L2b): a
   /// one-off or a chore always waits; a calendar schedule only when "If you
@@ -332,35 +329,22 @@ class ItemDraft extends ChangeNotifier {
 
   /// What happens to lateness while paused (L2b).
   PauseLateness get pauseLateness => basePolicy.pauseLateness;
-  set pauseLateness(PauseLateness value) => basePolicy = Policy.fromJson({
-    ...basePolicy.toJson(),
-    'pauseLateness': value.name,
-  });
+  set pauseLateness(PauseLateness value) =>
+      basePolicy = basePolicy.copyWith(pauseLateness: value);
 
   /// The policy to save.
   Policy get policy {
-    final json = {...basePolicy.toJson()};
-    // U6: the behaviour is saved with the version. One choice on screen sets
-    // both switches: missed with a streak, or waiting with none.
-    if (missApplies) {
-      final m = miss;
-      json['onMiss'] = m.name;
-      json['trackStreak'] = m == OnMiss.fail;
-    } else {
-      json
-        ..remove('onMiss')
-        ..remove('trackStreak');
-    }
-    final g = grace;
-    if (g == null) {
-      json.remove('graceDays');
-    } else {
-      json['graceDays'] = g;
-    }
     final n = shownSlots.length;
     final value = tracks.first.target?.value;
     final perSlot = n > 1 && !when.isQuota && value != null && value % n == 0;
-    json['slotEvaluation'] = perSlot ? 'perSlot' : 'total';
-    return Policy.fromJson(json);
+    final p = basePolicy.copyWith(
+      graceDays: () => grace,
+      slotEvaluation: perSlot ? SlotEvaluation.perSlot : SlotEvaluation.total,
+    );
+    // U6: the behaviour is saved with the version. One choice on screen sets
+    // both switches: missed with a streak, or waiting with none.
+    if (!missApplies) return p.withDerivedBehaviour();
+    final m = miss;
+    return p.copyWith(onMiss: () => m, trackStreak: () => m == OnMiss.fail);
   }
 }

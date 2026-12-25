@@ -49,7 +49,7 @@ extension Acts on SimPhone {
       b,
       items: [
         for (final i in b.items)
-          i.id == itemId ? i.copyWith(name: name, notes: notes) : i,
+          i.id == itemId ? i.copyWith(name: name, notes: () => notes) : i,
       ],
     ),
   );
@@ -421,7 +421,7 @@ void main() {
           screen,
           items: [
             for (final i in screen.items)
-              i.id == 'i1' ? i.copyWith(notes: 'from a stale screen') : i,
+              i.id == 'i1' ? i.copyWith(notes: () => 'from a stale screen') : i,
           ],
         );
         await s.a2.store.save(next, base: screen);

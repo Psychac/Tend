@@ -104,10 +104,12 @@ class Item {
   };
 
   /// This item with some fields changed. Versions, events and tags are kept
-  /// unless given.
+  /// unless given. [notes] and [categoryId] take a function, so
+  /// `notes: () => null` clears them.
   Item copyWith({
     String? name,
-    String? notes,
+    String? Function()? notes,
+    String? Function()? categoryId,
     String? colour,
     String? icon,
     List<String>? tags,
@@ -117,8 +119,8 @@ class Item {
     id: id,
     structure: structure,
     name: name ?? this.name,
-    notes: notes ?? this.notes,
-    categoryId: categoryId,
+    notes: notes == null ? this.notes : notes(),
+    categoryId: categoryId == null ? this.categoryId : categoryId(),
     tags: tags ?? this.tags,
     timezone: timezone,
     mode: mode,

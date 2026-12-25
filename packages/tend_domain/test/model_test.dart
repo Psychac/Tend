@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'support/fixtures.dart' show d;
+import 'support/fixtures.dart' show d, itemOn, ver;
 
 final t0 = DateTime.utc(2026, 11, 19, 8, 30, 0, 123);
 
@@ -288,6 +288,43 @@ void main() {
   });
 
   group('policy (4.6, 7.1)', () {
+    test('QS49 copyWith clears the fields where null means derive', () {
+      const p = Policy(
+        graceDays: 2,
+        strengthHalfLife: 5,
+        onMiss: OnMiss.overdue,
+        trackStreak: false,
+      );
+      expect(p.copyWith(graceDays: () => null).graceDays, isNull);
+      expect(p.copyWith(strengthHalfLife: () => null).strengthHalfLife, isNull);
+      expect(p.copyWith().graceDays, 2);
+      final derived = p.withDerivedBehaviour();
+      expect(derived.onMiss, isNull);
+      expect(derived.trackStreak, isNull);
+      expect(derived.graceDays, 2);
+
+      final i = itemOn(const Schedule(Weekdays({3})));
+      final noted = i.copyWith(notes: () => 'n', categoryId: () => 'c');
+      expect(noted.notes, 'n');
+      expect(noted.copyWith(notes: () => null).notes, isNull);
+      expect(noted.copyWith(categoryId: () => null).categoryId, isNull);
+
+      final s = UserSettings(homeTimezone: 'Asia/Kolkata');
+      expect(s.copyWith(homeTimezone: () => null).homeTimezone, isNull);
+    });
+
+    test('QS49 defaultOnMiss ignores a stored choice', () {
+      const schedule = Schedule(Weekdays({3}));
+      final plain = ver(schedule);
+      final chosen = ver(
+        schedule,
+        policy: const Policy(onMiss: OnMiss.overdue, trackStreak: false),
+      );
+      final expected = profileFor(Structure.simple, plain).onMiss;
+      expect(expected, isNot(OnMiss.overdue));
+      expect(defaultOnMiss(Structure.simple, chosen), expected);
+    });
+
     test('4.6 defaults match the settings table', () {
       const p = Policy();
       expect(p.behaviour, Behaviour.build);

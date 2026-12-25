@@ -272,8 +272,10 @@ class UserSettings {
     'clock24': clock24,
   };
 
+  /// These settings with some changed. [homeTimezone] takes a function, so
+  /// `homeTimezone: () => null` goes back to the phone's zone.
   UserSettings copyWith({
-    String? homeTimezone,
+    String? Function()? homeTimezone,
     int? dayStartHour,
     int? weekStart,
     Duration? futureTolerance,
@@ -294,7 +296,7 @@ class UserSettings {
     int? undoSeconds,
     bool? clock24,
   }) => UserSettings(
-    homeTimezone: homeTimezone ?? this.homeTimezone,
+    homeTimezone: homeTimezone == null ? this.homeTimezone : homeTimezone(),
     dayStartHour: dayStartHour ?? this.dayStartHour,
     weekStart: weekStart ?? this.weekStart,
     futureTolerance: futureTolerance ?? this.futureTolerance,

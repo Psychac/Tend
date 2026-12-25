@@ -840,7 +840,7 @@ void main() {
         c,
         habit,
         schedule: habit.versions.single.schedule,
-        policy: habit.versions.single.policy.copyWith(graceDays: 2),
+        policy: habit.versions.single.policy.copyWith(graceDays: () => 2),
       ).require;
       final item = full(n, [n.version, withGrace]);
 

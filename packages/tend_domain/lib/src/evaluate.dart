@@ -107,7 +107,10 @@ ItemVersion frozenVersion(Structure structure, ItemVersion version) {
   if (p.onMiss != null && p.trackStreak != null) return version;
   final info = profileFor(structure, version);
   return version.copyWith(
-    policy: p.copyWith(onMiss: info.onMiss, trackStreak: info.trackStreak),
+    policy: p.copyWith(
+      onMiss: () => info.onMiss,
+      trackStreak: () => info.trackStreak,
+    ),
   );
 }
 

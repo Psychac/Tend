@@ -77,39 +77,45 @@ class Policy with JsonEquality {
   /// Whether paused days count as days late (L2b).
   final PauseLateness pauseLateness;
 
-  /// A copy with the given fields changed. A field can't be set back to null
-  /// this way.
+  /// A copy with the given fields changed. The fields where null means
+  /// "derive it" take a function, so `graceDays: () => null` clears one.
   Policy copyWith({
     Behaviour? behaviour,
     PartialPolicy? partialPolicy,
-    int? graceDays,
+    int? Function()? graceDays,
     int? missTolerance,
     SlotEvaluation? slotEvaluation,
     LimitResolution? limitResolution,
     double? minimumWeight,
-    int? strengthHalfLife,
+    int? Function()? strengthHalfLife,
     int? habitMaxPeriodDays,
-    OnMiss? onMiss,
-    bool? trackStreak,
+    OnMiss? Function()? onMiss,
+    bool? Function()? trackStreak,
     SeverityBasis? severityBasis,
     List<int>? severityThresholds,
     PauseLateness? pauseLateness,
   }) => Policy(
     behaviour: behaviour ?? this.behaviour,
     partialPolicy: partialPolicy ?? this.partialPolicy,
-    graceDays: graceDays ?? this.graceDays,
+    graceDays: graceDays == null ? this.graceDays : graceDays(),
     missTolerance: missTolerance ?? this.missTolerance,
     slotEvaluation: slotEvaluation ?? this.slotEvaluation,
     limitResolution: limitResolution ?? this.limitResolution,
     minimumWeight: minimumWeight ?? this.minimumWeight,
-    strengthHalfLife: strengthHalfLife ?? this.strengthHalfLife,
+    strengthHalfLife: strengthHalfLife == null
+        ? this.strengthHalfLife
+        : strengthHalfLife(),
     habitMaxPeriodDays: habitMaxPeriodDays ?? this.habitMaxPeriodDays,
-    onMiss: onMiss ?? this.onMiss,
-    trackStreak: trackStreak ?? this.trackStreak,
+    onMiss: onMiss == null ? this.onMiss : onMiss(),
+    trackStreak: trackStreak == null ? this.trackStreak : trackStreak(),
     severityBasis: severityBasis ?? this.severityBasis,
     severityThresholds: severityThresholds ?? this.severityThresholds,
     pauseLateness: pauseLateness ?? this.pauseLateness,
   );
+
+  /// This policy with [onMiss] and [trackStreak] left to the profile (U2).
+  Policy withDerivedBehaviour() =>
+      copyWith(onMiss: () => null, trackStreak: () => null);
 
   /// The defaults, written once in the constructor; [Policy.fromJson] fills
   /// missing keys from them.
