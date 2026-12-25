@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../palette.dart';
 import '../state/controller.dart';
 import '../state/reminders.dart';
-import '../ui/kit/tokens.dart' show ItemPalette;
 import '../words/words.dart';
 import 'background.dart';
 import 'notifications.dart';

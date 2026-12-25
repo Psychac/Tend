@@ -8,7 +8,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Files allowed raw values: the tokens and the theme built from them.
-const _tokenFiles = {'lib/ui/kit/tokens.dart', 'lib/ui/kit/theme.dart'};
+const _tokenFiles = {
+  'lib/ui/kit/tokens.dart',
+  'lib/ui/kit/theme.dart',
+  'lib/palette.dart',
+};
 
 List<(String, String)> _lines(String dir) => [
   for (final f in Directory(dir).listSync(recursive: true))
