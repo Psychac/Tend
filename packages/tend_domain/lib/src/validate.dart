@@ -5,6 +5,7 @@ import 'measure.dart';
 import 'policy.dart';
 import 'schedule.dart';
 import 'settings.dart';
+import 'slots.dart';
 import 'track.dart';
 
 /// A reason a write is refused, with the rule it comes from.
@@ -223,6 +224,10 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   }
   if (s.slots.toSet().length != s.slots.length) {
     add('6.4', 'A time of day is listed twice');
+  }
+  // Several times a day only where a day can hold them (QS36).
+  if (s.slots.length > 1 && !allowsManySlots(s.rule)) {
+    add('6.4', 'Only a daily or day-picked schedule can have several times');
   }
 
   if (version.tracks.isEmpty) add('5.3', 'A version needs at least one track');

@@ -518,6 +518,33 @@ void main() {
     });
   });
 
+  group('slots (QS36)', () {
+    test('QS36 a weekly item with two slots per slot, as an import could '
+        'bring, is judged by its total, as Today shows it', () {
+      final it = itemOn(
+        Schedule(
+          Every(1, EveryUnit.week, d(mon)),
+          slots: const ['morning', 'evening'],
+        ),
+        id: 'i1',
+        tracks: [perSlotTrack(2)],
+        policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
+      );
+      final open = view(it, mon);
+      expect(open.openSlots, isEmpty); // one tile on Today
+      final done = view(
+        it,
+        mon,
+        entries: [
+          en(EntryOp.add, amount: 1, id: 'a'),
+          en(EntryOp.add, amount: 1, id: 'b', sec: 1),
+        ],
+      );
+      // Two taps on that tile meet it.
+      expect(done.periods.single.result.state, PeriodState.completed);
+    });
+  });
+
   group('Everything (UX 3.2)', () {
     List<ItemView> all(
       List<Item> items,

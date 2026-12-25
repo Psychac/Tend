@@ -451,6 +451,8 @@ Occurrence { itemId, versionId, periodStart, periodEnd, dueOn, target (resolved)
 
 `slots` is a list of `morning | afternoon | evening | HH:mm`. A named one stands for the time in the `morningTime`, `afternoonTime` and `eveningTime` settings (default 08:00, 13:00 and 19:00, 4.6): when it is reminded and where it sorts among set times.
 
+Several slots are allowed only where a day can hold them: daily (`Every(1, day)`), picked weekdays, month days, nth weekdays, yearly and specific dates. A period is judged slot by slot only then, and only with an at-least target to share; otherwise it is judged on its total, and Today shows one row. Evaluation and Today use the same rule.
+
 - **[S8]** `slotEvaluation` is `total` (default) or `perSlot`. With `total`, slots are **planning data** (reminders, calendar) and evaluation counts total progress: "medication twice daily" is `Every(1, day)` with a count target of 2 and slots `[morning, evening]`, and two doses in the morning still meet it.
 - **[S9]** With `perSlot`, each slot is its own requirement. It is valid only when the target value is a multiple of the number of slots; each slot needs `value ÷ slots`. An entry counts toward the slot written on it; the app fills the slot in from the time of day and the person can change it. Entries with no slot count toward totals but toward no slot. The period `ratio` is slots met ÷ slots; the period is `completed` only when every slot is met, and `partial` at close if some are.
 

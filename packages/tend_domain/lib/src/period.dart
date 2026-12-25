@@ -5,6 +5,8 @@ import 'measure.dart';
 import 'occurrences.dart';
 import 'policy.dart';
 import 'profile.dart';
+import 'schedule.dart';
+import 'slots.dart';
 import 'track.dart';
 
 // ---------------------------------------------------------------------------
@@ -102,6 +104,37 @@ Severity severityFor(Policy policy, int daysLate, int overdueCount) {
   return Severity.none;
 }
 
+/// Whether an occurrence with [slots] is judged slot by slot: several
+/// slots, a schedule that allows them, and an at-least [target] to share
+/// between them (S8, S9). Evaluation and Today both ask this, so a slot
+/// Today shows as open is one evaluation still needs (QS36).
+bool splitsBySlot(List<String> slots, ScheduleRule rule, Target? target) =>
+    slots.length > 1 &&
+    target != null &&
+    target.comparator == Comparator.atLeast &&
+    allowsManySlots(rule);
+
+/// Whether [slot] has its share of [target] (S9): an entry in it that
+/// completes the track, or progress in it of at least target ÷ [slotCount].
+bool slotMet(
+  Iterable<Entry> entries,
+  String slot, {
+  required Track track,
+  required String defaultTrackId,
+  required Target target,
+  required int slotCount,
+}) {
+  final inSlot = entries.where((e) => e.slot == slot).toList();
+  if (hasComplete(inSlot, trackId: track.id)) return true;
+  return periodProgress(
+        inSlot,
+        trackId: track.id,
+        defaultTrackId: defaultTrackId,
+        aggregation: target.aggregation,
+      ) >=
+      target.value / slotCount;
+}
+
 class _TrackEval {
   _TrackEval(this.track, this.target, this.progress, this.met, this.ratio);
   final Track track;
@@ -123,8 +156,9 @@ _TrackEval _evalTrack(
   Iterable<Entry> entries,
   String defaultTrackId,
   Occurrence occurrence,
-  Policy policy,
+  ItemVersion version,
 ) {
+  final policy = version.policy;
   final progress = periodProgress(
     entries,
     trackId: track.id,
@@ -136,19 +170,18 @@ _TrackEval _evalTrack(
   // S9: with per-slot evaluation each slot is its own requirement.
   final slots = occurrence.slots;
   if (policy.slotEvaluation == SlotEvaluation.perSlot &&
-      slots.length > 1 &&
-      target.comparator == Comparator.atLeast) {
-    final each = target.value / slots.length;
+      splitsBySlot(slots, version.schedule.rule, target)) {
     var met = 0;
     for (final slot in slots) {
-      final inSlot = entries.where((e) => e.slot == slot).toList();
-      final p = periodProgress(
-        inSlot,
-        trackId: track.id,
+      final ok = slotMet(
+        entries,
+        slot,
+        track: track,
         defaultTrackId: defaultTrackId,
-        aggregation: target.aggregation,
+        target: target,
+        slotCount: slots.length,
       );
-      if (hasComplete(inSlot, trackId: track.id) || p >= each) met++;
+      if (ok) met++;
     }
     return _TrackEval(
       track,
@@ -197,7 +230,7 @@ PeriodResult evaluatePeriod({
     final target = occurrence.targets[t.id] ?? t.target;
     if (target == null) continue;
     evals.add(
-      _evalTrack(t, target, entryList, defaultTrackId, occurrence, policy),
+      _evalTrack(t, target, entryList, defaultTrackId, occurrence, version),
     );
   }
 

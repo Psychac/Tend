@@ -867,6 +867,31 @@ void main() {
       );
     });
 
+    test(
+      'QS36 6.4 several times a day only on a schedule that allows them',
+      () {
+        expect(
+          rules(ver(const Schedule(AsNeeded(), slots: ['morning', 'evening']))),
+          {'6.4'},
+        );
+        expect(
+          rules(
+            ver(
+              Schedule(
+                Every(1, EveryUnit.week, d('2026-11-02')),
+                slots: const ['08:00', '20:00'],
+              ),
+            ),
+          ),
+          {'6.4'},
+        );
+        expect(
+          rules(ver(daily('2026-11-01', const ['morning', 'evening']))),
+          isEmpty,
+        );
+      },
+    );
+
     test('6.4 bad or repeated slots are rejected', () {
       expect(rules(ver(const Schedule(AsNeeded(), slots: ['teatime']))), {
         '6.4',
@@ -877,9 +902,7 @@ void main() {
         {'6.4'},
       );
       expect(
-        validateVersion(
-          ver(const Schedule(AsNeeded(), slots: ['morning', '19:30'])),
-        ),
+        validateVersion(ver(daily('2026-11-01', const ['morning', '19:30']))),
         isEmpty,
       );
     });
@@ -978,7 +1001,7 @@ void main() {
       expect(
         rules(
           ver(
-            const Schedule(AsNeeded(), slots: slots),
+            daily('2026-11-01', slots),
             tracks: [t],
             policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
           ),
@@ -988,7 +1011,7 @@ void main() {
       expect(
         validateVersion(
           ver(
-            const Schedule(AsNeeded(), slots: slots),
+            daily('2026-11-01', slots),
             tracks: [t.copy(4)],
             policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
           ),
@@ -1005,10 +1028,7 @@ void main() {
       );
       expect(
         validateVersion(
-          ver(
-            const Schedule(AsNeeded(), slots: ['morning', 'evening']),
-            tracks: [t],
-          ),
+          ver(daily('2026-11-01', const ['morning', 'evening']), tracks: [t]),
         ),
         isEmpty,
       );

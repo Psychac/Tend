@@ -323,18 +323,27 @@ List<String> _openSlots(
 ) {
   final slots = o.slots;
   final target = o.targets[track.id] ?? track.target;
-  if (slots.length < 2 || target == null || !allowsManySlots(v.schedule.rule)) {
+  // The same rule evaluation uses (QS36).
+  if (target == null || !splitsBySlot(slots, v.schedule.rule, target)) {
     return const [];
   }
   final defaultId = v.tracks.first.id;
   final n = slots.length;
-  final share = target.value / n;
   if (v.policy.slotEvaluation == SlotEvaluation.perSlot) {
     return [
       for (final slot in slots)
-        if (!_slotMet(entries, slot, track, defaultId, share, target)) slot,
+        if (!slotMet(
+          entries,
+          slot,
+          track: track,
+          defaultTrackId: defaultId,
+          target: target,
+          slotCount: n,
+        ))
+          slot,
     ];
   }
+  final share = target.value / n;
   final progress = periodProgress(
     entries,
     trackId: track.id,
@@ -343,25 +352,6 @@ List<String> _openSlots(
   );
   final filled = share <= 0 ? n : (progress / share).floor().clamp(0, n);
   return slots.sublist(filled);
-}
-
-bool _slotMet(
-  List<Entry> entries,
-  String slot,
-  Track track,
-  String defaultId,
-  num share,
-  Target target,
-) {
-  final inSlot = entries.where((e) => e.slot == slot).toList();
-  if (hasComplete(inSlot, trackId: track.id)) return true;
-  return periodProgress(
-        inSlot,
-        trackId: track.id,
-        defaultTrackId: defaultId,
-        aggregation: target.aggregation,
-      ) >=
-      share;
 }
 
 LocalDate? _nextDue(
