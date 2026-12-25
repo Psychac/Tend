@@ -367,7 +367,8 @@ class _PausedCard extends StatelessWidget {
   }
 }
 
-/// Current streak (on the item's colour), best streak, and this month.
+/// Current streak (on the item's colour), best streak, and this month. Shown
+/// only for items that keep a streak.
 class _Stats extends StatelessWidget {
   const _Stats({required this.view});
   final ItemView view;
@@ -411,10 +412,9 @@ class _Stats extends StatelessWidget {
         ),
       ),
     );
-    final per = view.info.trackStreak ? _unitOf(view) : 'day';
     return Row(
       children: [
-        stat('${view.streak.current}', '$per streak', filled: true),
+        stat('${view.streak.current}', '${_unitOf(view)} streak', filled: true),
         const SizedBox(width: Space.x8),
         stat('${view.streak.best}', 'best streak'),
         const SizedBox(width: Space.x8),

@@ -143,7 +143,8 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
 
   void _moveTime(String time, int minutes) => _set(() {
     final m = (_minutes(time) + minutes) % (24 * 60);
-    final moved = _clock(m < 0 ? m + 24 * 60 : m);
+    // Dart's % is never negative for a positive divisor.
+    final moved = _clock(m);
     _slots = normalizeSlots([
       for (final t in _times)
         if (t != time) t,
