@@ -281,3 +281,12 @@ bool countsAsDone(Entry e) => switch (e.op) {
   EntryOp.add || EntryOp.set => (e.amount ?? 0) > 0,
   _ => false,
 };
+
+/// [entries] grouped by item id, each list in the order given.
+Map<String, List<Entry>> entriesByItem(Iterable<Entry> entries) {
+  final byItem = <String, List<Entry>>{};
+  for (final e in entries) {
+    byItem.putIfAbsent(e.itemId, () => []).add(e);
+  }
+  return byItem;
+}

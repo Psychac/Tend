@@ -245,10 +245,7 @@ ItemView buildItemView(
   return (
     completed: periods.any((p) => p.result.state == PeriodState.completed),
     dropped: periods.any(
-      (p) =>
-          p.result.state == PeriodState.skipped &&
-          p.result.skipReason != SkipReason.pause &&
-          p.result.skipReason != SkipReason.archived,
+      (p) => p.result.state == PeriodState.skipped && !p.result.isSilenced,
     ),
   );
 }
@@ -388,7 +385,7 @@ List<LocalDate> _upcoming(
 }) {
   final mine = [
     for (final p in pauses)
-      if (p.itemId == null || p.itemId == item.id) p,
+      if (p.appliesTo(item.id)) p,
   ];
   if (mine.any((p) => p.to == null && !p.from.isAfter(today))) return const [];
   bool paused(LocalDate d) => mine.any((p) => p.covers(d));
@@ -546,10 +543,7 @@ List<TodayRow> buildToday(
   ItemViewOf? viewOf,
 }) {
   final s = settings ?? UserSettings();
-  final byItem = <String, List<Entry>>{};
-  for (final e in entries) {
-    byItem.putIfAbsent(e.itemId, () => []).add(e);
-  }
+  final byItem = entriesByItem(entries);
   final rows = <TodayRow>[];
   for (final item in items) {
     if (item.versions.isEmpty || isArchived(item.events)) continue;
@@ -773,10 +767,7 @@ List<ItemView> buildEverything(
   bool done = false,
   ItemViewOf? viewOf,
 }) {
-  final byItem = <String, List<Entry>>{};
-  for (final e in entries) {
-    byItem.putIfAbsent(e.itemId, () => []).add(e);
-  }
+  final byItem = entriesByItem(entries);
   final views = [
     for (final item in items)
       if (item.versions.isNotEmpty && !isArchived(item.events))

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'core.dart';
 import 'local_date.dart';
+import 'slots.dart';
 import 'week_grid.dart';
 
 /// User-level settings (domain spec 4.5 and 4.6). They affect the future only
@@ -49,7 +50,7 @@ class UserSettings {
       ('afternoonTime', afternoonTime),
       ('eveningTime', eveningTime),
     ]) {
-      if (!_clock.hasMatch(value)) throw ArgumentError.value(value, name);
+      if (!isTimeSlot(value)) throw ArgumentError.value(value, name);
     }
     if (oneOffLeadDays < 0) {
       throw ArgumentError.value(oneOffLeadDays, 'oneOffLeadDays');
@@ -80,8 +81,6 @@ class UserSettings {
       }
     }
   }
-
-  static final _clock = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
   // The defaults (4.6), written once: the constructor and the stored form
   // both use them.

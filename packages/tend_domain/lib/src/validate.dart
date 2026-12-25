@@ -217,8 +217,7 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   }
 
   for (final slot in s.slots) {
-    if (!(const ['morning', 'afternoon', 'evening'].contains(slot) ||
-        RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(slot))) {
+    if (!isValidSlot(slot)) {
       add('6.4', 'Not a time of day: $slot');
     }
   }

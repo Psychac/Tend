@@ -375,10 +375,7 @@ List<PlannedNotification> planReminders({
   final s = settings ?? UserSettings();
   // Off in Settings: nothing is scheduled, and the next plan cancels what was.
   if (!s.reminders) return const [];
-  final entriesByItem = <String, List<Entry>>{};
-  for (final e in entries) {
-    entriesByItem.putIfAbsent(e.itemId, () => []).add(e);
-  }
+  final byItem = entriesByItem(entries);
   final remindersByItem = <String, List<Reminder>>{};
   for (final r in reminders) {
     remindersByItem.putIfAbsent(r.itemId, () => []).add(r);
@@ -391,7 +388,7 @@ List<PlannedNotification> planReminders({
     if (mine == null || item.versions.isEmpty || isArchived(item.events)) {
       continue;
     }
-    final itemEntries = entriesByItem[item.id] ?? const <Entry>[];
+    final itemEntries = byItem[item.id] ?? const <Entry>[];
     final firstStart = item.firstStart;
     final log = EntryLog(itemEntries);
     final periods = evaluateItem(
@@ -468,11 +465,7 @@ class _ItemPlan {
     for (final p in periods) {
       final o = p.occurrence;
       final res = p.result;
-      final silenced =
-          res.state == PeriodState.skipped &&
-          (res.skipReason == SkipReason.pause ||
-              res.skipReason == SkipReason.archived);
-      if (silenced) continue;
+      if (res.isSilenced) continue;
       if (r.onlyIfUnmet &&
           (res.state == PeriodState.completed ||
               res.state == PeriodState.skipped)) {

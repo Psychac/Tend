@@ -42,7 +42,7 @@ List<EvaluatedPeriod> evaluateItem({
       log ?? EntryLog(entries.where((e) => e.itemId == item.id), asOf: asOf);
   final itemPauses = [
     for (final p in pauses)
-      if (p.itemId == null || p.itemId == item.id) p,
+      if (p.appliesTo(item.id)) p,
   ];
   final spans = archivedSpans(item.events);
   final versionsById = {for (final v in item.versions) v.id: v};

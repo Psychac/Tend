@@ -2,7 +2,30 @@ import 'core.dart';
 import 'local_date.dart';
 
 /// Unit for `Every` and `AfterCompletion` (6.1).
-enum EveryUnit { day, week, month, year }
+enum EveryUnit {
+  day,
+  week,
+  month,
+  year;
+
+  /// The date [n] of these units after [from] (S1: month arithmetic keeps
+  /// [anchorDay], [from]'s day by default, and clamps to month end).
+  LocalDate after(LocalDate from, int n, {int? anchorDay}) => switch (this) {
+    day => from.addDays(n),
+    week => from.addDays(7 * n),
+    month => from.addMonths(n, anchorDay: anchorDay ?? from.day),
+    year => from.addMonths(12 * n, anchorDay: anchorDay ?? from.day),
+  };
+
+  /// [n] of these units as a nominal number of days (30 a month, 365 a
+  /// year), for sizing periods.
+  int nominalDays(int n) => switch (this) {
+    day => n,
+    week => n * 7,
+    month => n * 30,
+    year => n * 365,
+  };
+}
 
 /// Period of a `PeriodQuota` (6.1).
 enum QuotaPeriod { week, month }

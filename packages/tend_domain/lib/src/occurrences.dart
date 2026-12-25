@@ -420,12 +420,7 @@ typedef _Build = Occurrence Function(
 /// The date [k] steps of [n] [unit]s after [anchor] (S1: month arithmetic
 /// keeps the anchor day and clamps to month end).
 LocalDate _step(LocalDate anchor, int n, EveryUnit unit, int k) =>
-    switch (unit) {
-      EveryUnit.day => anchor.addDays(n * k),
-      EveryUnit.week => anchor.addDays(n * 7 * k),
-      EveryUnit.month => anchor.addMonths(n * k, anchorDay: anchor.day),
-      EveryUnit.year => anchor.addMonths(n * 12 * k, anchorDay: anchor.day),
-    };
+    unit.after(anchor, n * k);
 
 List<Occurrence> _every(
   ItemVersion v,
@@ -435,7 +430,9 @@ List<Occurrence> _every(
   _Build build,
 ) {
   if (r.n < 1) return const [];
-  // Start a step or two early so the period before `from` is included.
+  // Start a step or two early so the period before `from` is included. The
+  // longest month and year, not [EveryUnit.nominalDays], so the estimate
+  // never overshoots.
   final approxDays = switch (r.unit) {
     EveryUnit.day => r.n,
     EveryUnit.week => r.n * 7,

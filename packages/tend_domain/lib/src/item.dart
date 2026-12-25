@@ -307,6 +307,10 @@ class Pause {
   final DateTime createdAt;
   final String createdBy;
 
+  /// Whether the pause is for the item [itemId]: its own, or one for
+  /// everything (L2).
+  bool appliesTo(String itemId) => this.itemId == null || this.itemId == itemId;
+
   /// Whether [date] falls inside the pause.
   bool covers(LocalDate date) =>
       !date.isBefore(from) && (to == null || !to!.isBefore(date));

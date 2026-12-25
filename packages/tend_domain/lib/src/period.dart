@@ -70,6 +70,12 @@ class PeriodResult {
     severity: s,
   );
 
+  /// Skipped by a pause or an archive, not by the person: nothing to remind
+  /// about, and not a drop (L2, K5).
+  bool get isSilenced =>
+      state == PeriodState.skipped &&
+      (skipReason == SkipReason.pause || skipReason == SkipReason.archived);
+
   /// Whether the period is over and judged (not upcoming or open).
   bool get isClosed =>
       state != PeriodState.upcoming && state != PeriodState.open;

@@ -16,7 +16,7 @@ abstract interface class ReadSource {
 /// Whether [pause] covers [item] on [day]: it is the item's own pause, or one
 /// for everything (L2).
 bool pauseCoversItem(Pause pause, Item item, LocalDate day) =>
-    (pause.itemId == null || pause.itemId == item.id) && pause.covers(day);
+    pause.appliesTo(item.id) && pause.covers(day);
 
 /// Every question the screens ask of the data. Nothing here writes; the
 /// rules themselves live in `tend_domain`.
@@ -120,12 +120,8 @@ class TendReads {
     if (!identical(all, _indexed)) {
       // The controller replaces the list on every change, so the index is
       // rebuilt once per change rather than scanned once per item (QS14).
-      final byItem = <String, List<Entry>>{};
-      for (final e in all) {
-        byItem.putIfAbsent(e.itemId, () => []).add(e);
-      }
       _byItem = {
-        for (final MapEntry(:key, :value) in byItem.entries)
+        for (final MapEntry(:key, :value) in entriesByItem(all).entries)
           key: List.unmodifiable(value),
       };
       _indexed = all;

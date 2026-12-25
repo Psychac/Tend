@@ -38,8 +38,8 @@ class ProfileInfo {
 /// days, a year 365), and a week or month for a quota. Used for the habit
 /// cut-off (U3) and to suggest a grace default (P1).
 int approxPeriodDays(ScheduleRule rule) => switch (rule) {
-  Every r => _stepDays(r.n, r.unit),
-  AfterCompletion r => _stepDays(r.n, r.unit),
+  Every r => r.unit.nominalDays(r.n),
+  AfterCompletion r => r.unit.nominalDays(r.n),
   PeriodQuota r => r.period == QuotaPeriod.week ? 7 : 30,
   Weekdays() ||
   MonthDays() ||
@@ -70,13 +70,6 @@ int approxRecurrenceDays(ScheduleRule rule) => switch (rule) {
   Usage() ||
   Triggered() ||
   AnyOf() => approxPeriodDays(rule),
-};
-
-int _stepDays(int n, EveryUnit u) => switch (u) {
-  EveryUnit.day => n,
-  EveryUnit.week => n * 7,
-  EveryUnit.month => n * 30,
-  EveryUnit.year => n * 365,
 };
 
 /// Derives the profile and switches of [version] on [item] (4.3).

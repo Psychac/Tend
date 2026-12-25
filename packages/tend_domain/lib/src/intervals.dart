@@ -56,12 +56,7 @@ List<KeptInterval> keptIntervals(Item item, Iterable<Entry> entries) {
     if (!completions.contains(to)) continue;
     final rule = versionInEffect(item.versions, from)?.schedule.rule;
     if (rule is! AfterCompletion) continue;
-    final due = switch (rule.unit) {
-      EveryUnit.day => from.addDays(rule.n),
-      EveryUnit.week => from.addDays(7 * rule.n),
-      EveryUnit.month => from.addMonths(rule.n),
-      EveryUnit.year => from.addMonths(12 * rule.n),
-    };
+    final due = rule.unit.after(from, rule.n);
     out.add(KeptInterval(from: from, to: to, plannedDays: from.daysUntil(due)));
   }
   return out;

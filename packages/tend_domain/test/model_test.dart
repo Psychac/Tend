@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'support/fixtures.dart' show d, itemOn, ver;
+import 'support/fixtures.dart' show d, en, itemOn, ver;
 
 final t0 = DateTime.utc(2026, 11, 19, 8, 30, 0, 123);
 
@@ -285,6 +285,42 @@ void main() {
       final json = Track.check().toJson()..remove('required');
       expect(Track.fromJson(json).required, isTrue);
     });
+  });
+
+  test('QS51 the small shared rules', () {
+    final a = en(EntryOp.complete, itemId: 'a');
+    final b = en(EntryOp.complete, itemId: 'b');
+    final a2 = en(EntryOp.complete, itemId: 'a');
+    expect(entriesByItem([a, b, a2]), {
+      'a': [a, a2],
+      'b': [b],
+    });
+
+    PeriodResult skipped(SkipReason r) =>
+        PeriodResult(state: PeriodState.skipped, skipReason: r);
+    expect(skipped(SkipReason.pause).isSilenced, isTrue);
+    expect(skipped(SkipReason.archived).isSilenced, isTrue);
+    expect(skipped(SkipReason.user).isSilenced, isFalse);
+    expect(const PeriodResult(state: PeriodState.failed).isSilenced, isFalse);
+
+    Pause pause(String? itemId) => Pause(
+      id: 'p',
+      itemId: itemId,
+      from: d('2026-11-01'),
+      createdAt: DateTime.utc(2026),
+      createdBy: 'u1',
+    );
+    expect(pause(null).appliesTo('a'), isTrue);
+    expect(pause('a').appliesTo('a'), isTrue);
+    expect(pause('b').appliesTo('a'), isFalse);
+
+    expect(EveryUnit.month.after(d('2026-01-31'), 1), d('2026-02-28'));
+    expect(
+      EveryUnit.month.after(d('2026-02-28'), 1, anchorDay: 31),
+      d('2026-03-31'),
+    );
+    expect(EveryUnit.year.after(d('2028-02-29'), 1), d('2029-02-28'));
+    expect(EveryUnit.week.nominalDays(2), 14);
   });
 
   group('policy (4.6, 7.1)', () {
