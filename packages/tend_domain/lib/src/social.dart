@@ -145,6 +145,9 @@ class Cheer {
   };
 }
 
+/// A member's part in a Shared item (12.2): who made it, or who joined.
+enum MemberRole { creator, member }
+
 /// A member of a Shared item (12.2). The creator has a `creator` row once
 /// the item is shared. Leaving sets [leftAt] (SO2).
 class ItemMember {
@@ -163,7 +166,7 @@ class ItemMember {
       id: field<String>(row, 'id'),
       itemId: field<String>(row, 'item_id'),
       userId: field<String>(row, 'user_id'),
-      role: field<String>(row, 'role'),
+      role: enumByName(MemberRole.values, row['role'], 'role'),
       joinedAt: parseInstant(field<String>(row, 'joined_at')),
       leftAt: left == null ? null : parseInstant(left),
     );
@@ -173,8 +176,7 @@ class ItemMember {
   final String itemId;
   final String userId;
 
-  /// `creator` or `member`.
-  final String role;
+  final MemberRole role;
   final DateTime joinedAt;
   final DateTime? leftAt;
 

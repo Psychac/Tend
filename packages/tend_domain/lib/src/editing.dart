@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'evaluate.dart';
 import 'item.dart';
+import 'item_view.dart';
 import 'local_date.dart';
 import 'planning.dart';
 import 'policy.dart';
 import 'schedule.dart';
 import 'track.dart';
-import 'views.dart';
 
 // Editing an item (UX spec 3.5): what the Add and Edit screens need to know
 // about a definition before it is saved. Pure, so the screens and the

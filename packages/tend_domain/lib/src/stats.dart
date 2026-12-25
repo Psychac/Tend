@@ -1,6 +1,6 @@
+import 'item_view.dart';
 import 'local_date.dart';
 import 'period.dart';
-import 'views.dart';
 import 'week_grid.dart';
 
 /// This week so far (UX spec 3.8), until the weekly review (DV6) replaces

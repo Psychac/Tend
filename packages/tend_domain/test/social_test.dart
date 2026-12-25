@@ -267,6 +267,19 @@ void main() {
   });
 
   group('received rows', () {
+    test('QS52 a member row reads its role as an enum', () {
+      Map<String, Object?> row(String role) => {
+        'id': 'm1',
+        'item_id': 'i1',
+        'user_id': 'u2',
+        'role': role,
+        'joined_at': '2026-11-01T00:00:00.000Z',
+      };
+      expect(ItemMember.fromRow(row('creator')).role, MemberRole.creator);
+      expect(ItemMember.fromRow(row('member')).role, MemberRole.member);
+      expect(() => ItemMember.fromRow(row('boss')), throwsFormatException);
+    });
+
     test('PV2 a partner\'s copy reads without notes, policy or extra', () {
       final item = partnerItemFromRows(
         {

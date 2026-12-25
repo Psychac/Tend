@@ -450,7 +450,8 @@ ItemEvent _event(WriteContext ctx, Item item, ItemEventKind kind) => ItemEvent(
   userId: ctx.userId,
 );
 
-/// Starts an open-ended pause (L2). A null [item] pauses every item.
+/// Starts a pause (L2) from [from] (today by default) to [until], open-ended
+/// when [until] is null. A null [item] pauses every item.
 Pause pauseItem(
   WriteContext ctx, {
   Item? item,

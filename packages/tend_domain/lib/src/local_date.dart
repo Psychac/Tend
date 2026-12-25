@@ -45,7 +45,8 @@ class LocalDate implements Comparable<LocalDate> {
   /// Monday = 1 ... Sunday = 7 (ISO). 1970-01-01 was a Thursday.
   int get isoWeekday => (_epochDay + 3) % 7 + 1;
 
-  /// Sunday = 0 ... Saturday = 6, the numbering used by weekday schedules.
+  /// Sunday = 0 ... Saturday = 6. Weekday schedules use [isoWeekday]; the
+  /// app's day names take either, as Sunday is 0 or 7.
   int get weekday0 => isoWeekday % 7;
 
   LocalDate addDays(int n) =>

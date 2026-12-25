@@ -1,6 +1,6 @@
 import 'item.dart';
+import 'item_view.dart';
 import 'track.dart';
-import 'views.dart';
 
 /// The track an item counts on, if it is counted rather than just checked:
 /// a count, amount or duration with a target.

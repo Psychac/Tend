@@ -1,11 +1,11 @@
 import 'core.dart';
 import 'item.dart';
+import 'item_view.dart';
 import 'local_date.dart';
 import 'occurrences.dart';
 import 'policy.dart';
 import 'schedule.dart';
 import 'track.dart';
-import 'views.dart';
 
 // The status under an item's name (UX spec 3.1), as values. The app words
 // them, so the domain holds no language and no clock format (QS12).
