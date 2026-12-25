@@ -156,42 +156,21 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _draft.colour ?? leastUsedColour(c.activeItems.map((i) => i.colour));
   String _shownIcon() => _draft.icon ?? fallbackIcon;
 
-  /// The time-of-day word in the sentence: "anytime", "in the evening",
-  /// "at 8:00 am".
-  String _timeWord() {
-    final slots = _draft.shownSlots;
-    if (slots.isEmpty) return 'anytime';
-    final s = slotsSentence(slots, h24: context.clock24);
-    final lower = s[0].toLowerCase() + s.substring(1);
-    return slots.every(isDayPart) ? 'in the $lower' : 'at $lower';
-  }
+  String _timeWord() => timeWord(_draft.shownSlots, h24: context.clock24);
 
-  /// What the Reminder row says: off, or when it comes ("In the evening",
-  /// "15 min before, at 8:00 am", "At 9:00 am" for anytime).
-  String _reminderWord() {
-    final r = _draft.shownReminder;
-    final anytime = _draft.shownSlots.isEmpty;
-    if (!r.on) return anytime ? 'None, pick a time' : 'Off';
-    final time = anytime
-        ? 'at ${slotLabel(TendScope.read(context).settings.defaultReminderTime, h24: context.clock24)}'
-        : _timeWord();
-    return switch (r.lead) {
-      ReminderLead.atTheTime => _cap(time),
-      ReminderLead.quarterBefore => '15 min before, $time',
-      ReminderLead.hourBefore => '1 hour before, $time',
-      ReminderLead.dayBefore => 'The day before',
-    };
-  }
-
-  String _lowerFirst(String s) =>
-      s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+  String _reminderWord() => reminderWord(
+    _draft.shownReminder,
+    _draft.shownSlots,
+    defaultTime: TendScope.read(context).settings.defaultReminderTime,
+    h24: context.clock24,
+  );
 
   /// The summary rows under "More options".
   String _howMuch() => switch (_draft.howCounted) {
     HowCounted.check => 'Just done or not',
-    HowCounted.time => '${_num(_draft.target)} min',
+    HowCounted.time => '${formatAmount(_draft.target)} min',
     HowCounted.count ||
-    HowCounted.amount => '${_num(_draft.target)} ${_draft.unitText}',
+    HowCounted.amount => '${formatAmount(_draft.target)} ${_draft.unitText}',
   };
 
   Future<void> _openMore() async {
@@ -293,7 +272,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 children: [
                   _Sentence(
                     name: name,
-                    whenWord: _lowerFirst(when.sentence),
+                    whenWord: lowerFirst(when.sentence),
                     timeWord: _timeWord(),
                     open: _open,
                     onWhen: () => setState(
@@ -622,8 +601,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
     );
   }
 }
-
-String _num(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
 /// The name field: white, 56 tall, an ink border once there is text.
 class _NameField extends StatelessWidget {
@@ -1069,8 +1046,8 @@ class _MoreOptionsState extends State<_MoreOptions> {
                         width: Dim.stepValue,
                         child: Text(
                           d.howCounted == HowCounted.time
-                              ? '${_num(d.target)} min'
-                              : _num(d.target),
+                              ? '${formatAmount(d.target)} min'
+                              : formatAmount(d.target),
                           key: const ValueKey('target-value'),
                           textAlign: TextAlign.center,
                           style: t.title3,
@@ -1241,8 +1218,6 @@ class _MoreOptionsState extends State<_MoreOptions> {
   }
 }
 
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 class _ColourDot extends StatelessWidget {
   const _ColourDot({
     super.key,
@@ -1263,7 +1238,7 @@ class _ColourDot extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         pressedScale: 0.9,
-        semanticLabel: _cap(colourKey),
+        semanticLabel: capitalise(colourKey),
         // A 28 px dot inside a 36 px hit area.
         child: SizedBox(
           width: 36,
@@ -1311,7 +1286,7 @@ class _IconChoice extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         pressedScale: 0.9,
-        semanticLabel: _cap(iconKey),
+        semanticLabel: capitalise(iconKey),
         child: AnimatedContainer(
           duration: Fade.state,
           width: 36,

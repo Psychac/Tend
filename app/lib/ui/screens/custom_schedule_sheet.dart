@@ -48,20 +48,6 @@ int _nthOf(LocalDate d) {
   return n > 4 ? -1 : n;
 }
 
-String _ordinal(int d) {
-  if (d == MonthDays.lastDay) return 'last day';
-  final teen = d % 100 >= 11 && d % 100 <= 13;
-  final suffix = teen
-      ? 'th'
-      : switch (d % 10) {
-          1 => 'st',
-          2 => 'nd',
-          3 => 'rd',
-          _ => 'th',
-        };
-  return '$d$suffix';
-}
-
 /// The "How often?" screen (AddCustom.dc.html). Opened from "Custom…".
 Future<When?> showCustomSchedule(
   BuildContext context, {
@@ -220,8 +206,6 @@ class _HowOftenState extends State<_HowOften> {
     }
   }
 
-  String _unitWord(EveryUnit u, int n) => '${u.name}${n == 1 ? '' : 's'}';
-
   String _dateWord(LocalDate d) =>
       '${weekdayShort(d.isoWeekday)} ${d.day} ${monthShort(d.month)}';
 
@@ -239,7 +223,7 @@ class _HowOftenState extends State<_HowOften> {
         return [
           word('Every'),
           part(_Part.n, '$_every'),
-          part(_Part.unit, _unitWord(_unit, _every)),
+          part(_Part.unit, everyUnitWord(_unit, _every)),
           word('counting from'),
           part(
             _Part.from,
@@ -256,7 +240,7 @@ class _HowOftenState extends State<_HowOften> {
         return [
           part(_Part.times, '$_times'),
           word(_times == 1 ? 'time a' : 'times a'),
-          part(_Part.per, _period.name),
+          part(_Part.per, quotaPeriodWord(_period)),
         ];
       case _Kind.month:
         if (!_byWeekday) {
@@ -264,7 +248,7 @@ class _HowOftenState extends State<_HowOften> {
             ..sort((a, b) => (a == -1 ? 99 : a).compareTo(b == -1 ? 99 : b));
           return [
             word('Each month on the'),
-            part(_Part.mdays, days.map(_ordinal).join(', ')),
+            part(_Part.mdays, days.map(monthDayWord).join(', ')),
             word('·'),
             SentenceWord(
               key: const ValueKey('month-mode'),
@@ -314,7 +298,7 @@ class _HowOftenState extends State<_HowOften> {
         return null;
       case _Part.n:
         return (
-          'How many ${_unitWord(_unit, 2)} between?',
+          'How many ${everyUnitWord(_unit, 2)} between?',
           _Stepper(
             value: _every,
             min: 1,
@@ -327,7 +311,7 @@ class _HowOftenState extends State<_HowOften> {
           'Days, weeks, months or years',
           _Choices<EveryUnit>(
             values: EveryUnit.values,
-            label: (u) => _unitWord(u, 2),
+            label: (u) => everyUnitWord(u, 2),
             isOn: (u) => u == _unit,
             onPick: (u) => _set(() => _unit = u),
           ),
@@ -489,8 +473,8 @@ class _HowOftenState extends State<_HowOften> {
           : 'Stays on its dates even if you are late. Good for bins, rent, '
                 'pills.',
     _Kind.times =>
-      'Any days you like. It counts toward the ${_period.name} and starts '
-          'again each ${_period.name}.',
+      'Any days you like. It counts toward the ${quotaPeriodWord(_period)} '
+          'and starts again each ${quotaPeriodWord(_period)}.',
     _Kind.month when !_byWeekday && _monthDays.any((d) => d > 28) =>
       'In shorter months, it falls on the last day.',
     _Kind.year when _yearMonth == 2 && _yearDay == 29 =>
@@ -829,7 +813,7 @@ class _MonthGrid extends StatelessWidget {
           ),
           onTap: () => onPick(d),
           pressedScale: 0.94,
-          semanticLabel: d == MonthDays.lastDay ? 'Last day' : _ordinal(d),
+          semanticLabel: d == MonthDays.lastDay ? 'Last day' : monthDayWord(d),
           child: AnimatedContainer(
             duration: Fade.state,
             height: 40,

@@ -17,18 +17,6 @@ import 'people/together_section.dart';
 /// Today (UX spec 3.1, TodayRefined.dc.html; first run 3.2,
 /// TodayFirstRun.dc.html).
 
-const _groupTitles = {
-  TodayGroup.overdue: 'Waiting for you',
-  TodayGroup.morning: 'Morning',
-  TodayGroup.afternoon: 'Afternoon',
-  TodayGroup.evening: 'Evening',
-  TodayGroup.anytime: 'Anytime',
-};
-
-/// "Friday 4 December".
-String dateLine(LocalDate d) =>
-    '${weekdayName(d.weekday0)} ${d.day} ${monthName(d.month)}';
-
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -181,7 +169,7 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = _groupTitles[group]!;
+    final name = todayGroupTitle(group);
     final left = rows.where((r) => !r.isDone).length;
     final allDone = left == 0;
     return AnimatedSize(
@@ -693,8 +681,6 @@ class _AmountCardState extends State<AmountCard> {
         0;
   }
 
-  String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
-
   Future<void> _save() async {
     if (_add <= 0) return;
     final c = TendScope.of(context);
@@ -709,7 +695,7 @@ class _AmountCardState extends State<AmountCard> {
     messenger.showSnackBar(
       undoSnackBar(
         c.settings,
-        'Added ${_n(amount)} ${unitWord(view)}',
+        'Added ${formatAmount(amount)} ${unitWord(view)}',
         () => c.undo(entry),
       ),
     );
@@ -731,9 +717,9 @@ class _AmountCardState extends State<AmountCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           CountStepper(
-            value: _n(total),
+            value: formatAmount(total),
             unitLine: target > 0
-                ? 'of ${_n(target)} $unit today'
+                ? 'of ${formatAmount(target)} $unit today'
                 : '$unit today',
             onMinus: _add > 0 ? () => setState(() => _add -= 1) : null,
             onPlus: () => setState(() => _add += 1),
@@ -764,7 +750,7 @@ class _AmountCardState extends State<AmountCard> {
               if (toFill > 0)
                 Expanded(
                   child: TendChip(
-                    label: 'Fill to ${_n(target)}',
+                    label: 'Fill to ${formatAmount(target)}',
                     onCard: false,
                     onTap: () => setState(() => _add = toFill),
                   ),
@@ -784,7 +770,7 @@ class _AmountCardState extends State<AmountCard> {
           TendButton(
             key: const ValueKey('amount-save'),
             tone: TendButtonTone.ink,
-            label: _add <= 0 ? 'Save' : 'Add ${_n(_add)} $unit',
+            label: _add <= 0 ? 'Save' : 'Add ${formatAmount(_add)} $unit',
             onPressed: _add <= 0 || tooMany ? null : _save,
           ),
         ],

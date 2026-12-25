@@ -8,7 +8,6 @@ import 'package:tend_domain/tend_domain.dart';
 import '../state/controller.dart';
 import '../state/reminders.dart';
 import '../ui/kit/tokens.dart' show ItemPalette;
-import '../ui/screens/today_screen.dart' show dateLine;
 import '../words/words.dart';
 import 'background.dart';
 import 'notifications.dart';

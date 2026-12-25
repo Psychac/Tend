@@ -294,8 +294,11 @@ class _EverythingRow extends StatelessWidget {
     if (cur != null && track != null && track.target != null) {
       final target = cur.occurrence.targets[track.id] ?? track.target!;
       if (track.measurement.type != MeasureType.boolean && target.value > 1) {
-        String n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
-        return ('${n(cur.result.progress)} of ${n(target.value)}', null);
+        return (
+          '${formatAmount(cur.result.progress)} of '
+              '${formatAmount(target.value)}',
+          null,
+        );
       }
     }
     if (view.isDue) return ('Today', null);

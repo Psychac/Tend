@@ -70,3 +70,7 @@ String daysAgo(LocalDate then, LocalDate today) {
   if (n == 1) return 'yesterday';
   return '$n days ago';
 }
+
+/// "Friday 4 December".
+String dateLine(LocalDate d) =>
+    '${weekdayName(d.weekday0)} ${d.day} ${monthName(d.month)}';

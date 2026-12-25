@@ -165,10 +165,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
       '${(m ~/ 60).toString().padLeft(2, '0')}:'
       '${(m % 60).toString().padLeft(2, '0')}';
 
-  String _lower(String s) =>
-      s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
-
-  String get _names => _lower(slotsSentence(_slots, h24: context.clock24));
+  String get _names => lowerFirst(slotsSentence(_slots, h24: context.clock24));
 
   @override
   Widget build(BuildContext context) {

@@ -1,11 +1,13 @@
 import 'package:tend_domain/tend_domain.dart';
 
+import 'text.dart';
+
 // Times of day in words. [h24] picks the 24-hour clock ("20:30") over the
 // 12-hour one ("8:30 pm"), as the person's settings say.
 
 /// "Morning", "Afternoon", "Evening", or a time: "8:30 pm" or "20:30".
 String slotLabel(String slot, {bool h24 = false}) {
-  if (isDayPart(slot)) return slot[0].toUpperCase() + slot.substring(1);
+  if (isDayPart(slot)) return capitalise(slot);
   if (!isTimeSlot(slot)) return slot;
   if (h24) return slot;
   final h = int.parse(slot.substring(0, 2));
@@ -29,14 +31,11 @@ String dayPartHours(String part, UserSettings settings, {bool h24 = false}) {
   final noon = hourLabel(settings.afternoonStartHour, h24: h24);
   final evening = hourLabel(settings.eveningStartHour, h24: h24);
   return switch (part) {
-    'morning' => 'Before ${_lowerFirst(noon)}',
+    'morning' => 'Before ${lowerFirst(noon)}',
     'afternoon' => '$noon to $evening',
     _ => 'After $evening',
   };
 }
-
-String _lowerFirst(String s) =>
-    s.startsWith(RegExp('[A-Z]')) ? s[0].toLowerCase() + s.substring(1) : s;
 
 /// "Morning and evening", "8:00 am, 1:00 pm and 8:30 pm".
 String slotsSentence(List<String> slots, {bool h24 = false}) {
@@ -47,7 +46,7 @@ String slotsSentence(List<String> slots, {bool h24 = false}) {
   final text = labels.length == 1
       ? labels.first
       : '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
-  return text[0].toUpperCase() + text.substring(1);
+  return capitalise(text);
 }
 
 /// The words on a reminder's snooze button for [minutes]: "In 1 hour",
@@ -57,3 +56,32 @@ String snoozeLabel(int minutes) => switch (minutes) {
   final m when m % 60 == 0 => 'In ${m ~/ 60} hours',
   final m => 'In $m min',
 };
+
+/// The time-of-day words in the add sentence: "anytime", "in the
+/// evening", "at 8:00 am".
+String timeWord(List<String> slots, {bool h24 = false}) {
+  if (slots.isEmpty) return 'anytime';
+  final s = lowerFirst(slotsSentence(slots, h24: h24));
+  return slots.every(isDayPart) ? 'in the $s' : 'at $s';
+}
+
+/// What the add screen's Reminder row says: off, or when it comes ("In
+/// the evening", "15 min before, at 8:00 am", "At 9:00 am" for anytime).
+String reminderWord(
+  ReminderChoice r,
+  List<String> slots, {
+  required String defaultTime,
+  bool h24 = false,
+}) {
+  final anytime = slots.isEmpty;
+  if (!r.on) return anytime ? 'None, pick a time' : 'Off';
+  final time = anytime
+      ? 'at ${slotLabel(defaultTime, h24: h24)}'
+      : timeWord(slots, h24: h24);
+  return switch (r.lead) {
+    ReminderLead.atTheTime => capitalise(time),
+    ReminderLead.quarterBefore => '15 min before, $time',
+    ReminderLead.hourBefore => '1 hour before, $time',
+    ReminderLead.dayBefore => 'The day before',
+  };
+}

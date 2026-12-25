@@ -62,10 +62,8 @@ String togetherSchedules(TogetherView v) {
   final partner = v.partnerItem;
   if (v.waiting || partner == null) return mine;
   final theirs = versionSentence(currentVersion(partner, v.today));
-  return 'You: ${_lower(mine)} · ${v.partnerName ?? 'Them'}: ${_lower(theirs)}';
+  return 'You: ${lowerFirst(mine)} · ${v.partnerName ?? 'Them'}: ${lowerFirst(theirs)}';
 }
-
-String _lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
 /// A Together tile's line on Today: "14 of 24 with Sam", or "3 with Sam"
 /// without a goal.
@@ -84,21 +82,11 @@ String? paceLine(TogetherView v) {
   return switch (v.pace) {
     PairPace.ahead =>
       'Ahead of pace. On track for ${goal.perMonth} by the '
-          '${_ordinal(v.daysInMonth)}.',
+          '${ordinal(v.daysInMonth)}.',
     PairPace.behind =>
       'A little behind. ${goal.perMonth - v.total} to go in '
           '${v.daysLeft} ${v.daysLeft == 1 ? 'day' : 'days'}.',
     _ => 'Right on pace.',
-  };
-}
-
-String _ordinal(int n) {
-  if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
-  return switch (n % 10) {
-    1 => '${n}st',
-    2 => '${n}nd',
-    3 => '${n}rd',
-    _ => '${n}th',
   };
 }
 

@@ -24,6 +24,53 @@ Schedule daily({List<String> slots = const []}) =>
     Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
 
 void main() {
+  group('shared pieces (QS41)', () {
+    test('QS41 numbers, capitals, ordinals and units are written once', () {
+      expect(formatAmount(3.0), '3');
+      expect(formatAmount(2.5), '2.5');
+      expect(capitalise('evening'), 'Evening');
+      expect(lowerFirst('Morning and evening'), 'morning and evening');
+      expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), [
+        '1st',
+        '2nd',
+        '3rd',
+        '4th',
+        '11th',
+        '12th',
+        '13th',
+        '21st',
+        '22nd',
+      ]);
+      expect(monthDayWord(MonthDays.lastDay), 'last day');
+      expect(everyUnitWord(EveryUnit.week, 1), 'week');
+      expect(everyUnitWord(EveryUnit.week, 3), 'weeks');
+      expect(quotaPeriodWord(QuotaPeriod.month), 'month');
+      expect(todayGroupTitle(TodayGroup.overdue), 'Waiting for you');
+      expect(dateLine(d('2026-12-04')), 'Friday 4 December');
+    });
+
+    test('QS41 the add screen time and reminder words', () {
+      expect(timeWord(const []), 'anytime');
+      expect(timeWord(const ['evening']), 'in the evening');
+      expect(timeWord(const ['08:00']), 'at 8:00 am');
+      const on = ReminderChoice();
+      expect(
+        reminderWord(on, const ['evening'], defaultTime: '09:00'),
+        'In the evening',
+      );
+      expect(
+        reminderWord(on, const [], defaultTime: '09:00', h24: true),
+        'At 09:00',
+      );
+      expect(
+        reminderWord(on.copyWith(lead: ReminderLead.quarterBefore), const [
+          '08:00',
+        ], defaultTime: '09:00'),
+        '15 min before, at 8:00 am',
+      );
+    });
+  });
+
   group('times of day', () {
     test('QS39 hours and parts of the day follow the clock and settings', () {
       expect(hourLabel(0), 'Midnight');

@@ -2,30 +2,9 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
 import 'clock.dart';
+import 'text.dart';
 
 // Schedules in plain words, never internal terms (UX spec 3.5).
-
-String _unitWord(EveryUnit u, int n) {
-  final base = switch (u) {
-    EveryUnit.day => 'day',
-    EveryUnit.week => 'week',
-    EveryUnit.month => 'month',
-    EveryUnit.year => 'year',
-  };
-  return n == 1 ? base : '${base}s';
-}
-
-String _ordinal(int n) {
-  if (n == -1) return 'last';
-  final mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return '${n}th';
-  return switch (n % 10) {
-    1 => '${n}st',
-    2 => '${n}nd',
-    3 => '${n}rd',
-    _ => '${n}th',
-  };
-}
 
 /// Plain-words description of a schedule, never internal terms (UX 3.5).
 String scheduleSentence(Schedule schedule) {
@@ -33,13 +12,13 @@ String scheduleSentence(Schedule schedule) {
   switch (rule) {
     case Every():
       final base = rule.n == 1
-          ? 'Every ${_unitWord(rule.unit, 1)}'
-          : 'Every ${rule.n} ${_unitWord(rule.unit, rule.n)}';
+          ? 'Every ${everyUnitWord(rule.unit, 1)}'
+          : 'Every ${rule.n} ${everyUnitWord(rule.unit, rule.n)}';
       final a = rule.anchor;
       return switch (rule.unit) {
         EveryUnit.week => '$base on ${weekdayName(a.isoWeekday)}',
         // N6: say which day, so "Every year" is not left without its date.
-        EveryUnit.month => '$base on the ${_ordinal(a.day)}',
+        EveryUnit.month => '$base on the ${ordinal(a.day)}',
         EveryUnit.year => '$base on ${a.day} ${monthShort(a.month)}',
         EveryUnit.day => base,
       };
@@ -54,12 +33,10 @@ String scheduleSentence(Schedule schedule) {
           if (b == MonthDays.lastDay) return -1;
           return a.compareTo(b);
         });
-      final text = days
-          .map((d) => d == MonthDays.lastDay ? 'last day' : _ordinal(d))
-          .join(', ');
+      final text = days.map(monthDayWord).join(', ');
       return 'On the $text of each month';
     case NthWeekday():
-      final n = rule.n == -1 ? 'last' : _ordinal(rule.n);
+      final n = rule.n == -1 ? 'last' : ordinal(rule.n);
       return 'The $n ${weekdayName(rule.weekday)} of each month';
     case YearDates():
       final dates = rule.dates
@@ -74,8 +51,8 @@ String scheduleSentence(Schedule schedule) {
       return 'Any days in the $per';
     case AfterCompletion():
       final every = rule.n == 1
-          ? 'Every ${_unitWord(rule.unit, 1)}'
-          : 'Every ${rule.n} ${_unitWord(rule.unit, rule.n)}';
+          ? 'Every ${everyUnitWord(rule.unit, 1)}'
+          : 'Every ${rule.n} ${everyUnitWord(rule.unit, rule.n)}';
       return '$every, from when I last did it';
     case OneTime():
       return rule.dueOn == null
@@ -95,10 +72,9 @@ String scheduleSentence(Schedule schedule) {
 /// "3 times a week", "Once a month": the sentence for a count-per-period
 /// habit, given its target value.
 String quotaSentence(QuotaPeriod period, num times) {
-  final per = period == QuotaPeriod.week ? 'week' : 'month';
+  final per = quotaPeriodWord(period);
   if (times == 1) return 'Once a $per';
-  final n = times == times.roundToDouble() ? times.toInt() : times;
-  return '$n times a $per';
+  return '${formatAmount(times)} times a $per';
 }
 
 /// The sentence for a version, reading the target for "3 times a week".

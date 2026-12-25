@@ -7,3 +7,5 @@ export 'calendar.dart';
 export 'clock.dart';
 export 'schedules.dart';
 export 'status.dart';
+export 'text.dart';
+export 'today.dart';

@@ -2,10 +2,9 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
 import 'clock.dart';
+import 'text.dart';
 
 // The status under an item's name (UX spec 3.1), in words.
-
-String _num(num n) => n == n.roundToDouble() ? n.toInt().toString() : '$n';
 
 /// The words for [status], with dates relative to [today].
 String statusText(ItemStatus status, LocalDate today) {
@@ -23,10 +22,12 @@ String statusText(ItemStatus status, LocalDate today) {
     StatusSinceSlip(:final days) =>
       days == null ? 'No slips logged' : '$days days since the last slip',
     StatusLimit(:final left) =>
-      left >= 0 ? '${_num(left)} left' : 'Over by ${_num(-left)}',
+      left >= 0
+          ? '${formatAmount(left)} left'
+          : 'Over by ${formatAmount(-left)}',
     StatusQuota(:final done, :final target, :final period) =>
-      '${_num(done)} of ${_num(target)} this '
-          '${period == QuotaPeriod.week ? 'week' : 'month'}',
+      '${formatAmount(done)} of ${formatAmount(target)} this '
+          '${quotaPeriodWord(period)}',
     StatusAmount() => _amount(status),
     StatusChore(:final next, :final lastDone) =>
       next == null
@@ -45,7 +46,8 @@ String statusText(ItemStatus status, LocalDate today) {
 
 String _amount(StatusAmount s) {
   final minutes = s.type == MeasureType.duration;
-  String amount(num v) => minutes ? _num((v / 60).round()) : _num(v);
+  String amount(num v) =>
+      minutes ? formatAmount((v / 60).round()) : formatAmount(v);
   final unit = minutes ? 'min' : (s.unit ?? '');
   final days = s.periodDays;
   final period = switch (days) {
