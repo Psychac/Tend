@@ -101,6 +101,9 @@ class OutboxUpload {
             changes.first.seq,
           ],
         );
+        // Taken over meanwhile: the new holder counts this refusal, not us
+        // (QS66); the throw rolls back the update above.
+        await lease.renew(tx);
         return !again;
       });
 

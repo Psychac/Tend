@@ -821,6 +821,23 @@ void main() {
       );
     });
 
+    test('QS66 taken over during a refused push: the refusal is not '
+        'counted here', () async {
+      final a = await saved();
+      final engine = SyncEngine(
+        a.db,
+        _TakenOverOnPush(server.as('u1'), a.db),
+        owner: 'main',
+        clock: () => t0,
+      );
+      final result = await engine.sync();
+      expect(result.status.state, SyncState.offline);
+      final out = await a.store.outbox();
+      expect(out, isNotEmpty);
+      expect(out.map((c) => c.attempts), everyElement(0));
+      expect(out.map((c) => c.state), everyElement(OutboxState.pending));
+    });
+
     test('an expired lease is taken over', () async {
       final a = await saved();
       await leaseUntil(a.db, -1);
@@ -850,6 +867,23 @@ class _OnePage implements SyncServer {
 
 /// A server whose pull lets another isolate take the lease first, as when a
 /// round outlives its lease.
+/// Refuses every push, after another isolate took the lease over (QS66).
+class _TakenOverOnPush implements SyncServer {
+  _TakenOverOnPush(this.inner, this.db);
+
+  final SyncServer inner;
+  final SqliteTestDatabase db;
+
+  @override
+  Future<void> push(List<PushChange> changes) async {
+    await leaseUntil(db, 600);
+    throw const SyncError.refused('refused on purpose', code: '23514');
+  }
+
+  @override
+  Future<PullPage> pull(String? cursor) => inner.pull(cursor);
+}
+
 class _TakenOverOnPull implements SyncServer {
   _TakenOverOnPull(this.inner, this.db);
 
