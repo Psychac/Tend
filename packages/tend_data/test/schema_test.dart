@@ -188,6 +188,20 @@ class _Runner implements SqlRunner {
 }
 
 void main() {
+  test('QS61 the schema comment names every unique index there is', () {
+    expect(
+      [
+        for (final t in tendSchema.tables)
+          for (final i in t.indexes)
+            if (i.unique) '${t.name}.${i.columns.join(',')}',
+      ],
+      ['entries.idempotency_key', 'sync_outbox.seq'],
+    );
+    final cheers = tendSchema.tables.firstWhere((t) => t.name == 'cheers');
+    expect(cheers.synced, isTrue);
+    expect(cheers.appendOnly, isTrue);
+  });
+
   group('table inventory (spec 4.2)', () {
     test('has exactly the v0.1 tables and the v0.2 sync tables', () {
       expect(namesWhere((_) => true), {...v01Tables, ...v02SyncTables});

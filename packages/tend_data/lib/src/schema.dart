@@ -15,9 +15,11 @@ const int dataVersion = 2;
 /// Conventions (TX14 to TX16): ids, dates, instants and enums are text,
 /// booleans are integer 0 or 1, JSON is text, amounts are real.
 ///
-/// Not enforced here: foreign keys, unique constraints and append-only rules.
+/// Not enforced here: foreign keys, append-only rules and most uniqueness.
 /// They are enforced in code by `tend_domain.validate` and the repositories
 /// (TX17, TX32), because synced rows can arrive before what they point at.
+/// The exceptions are the unique indexes declared below: an entry's
+/// idempotency key (E8) and the outbox's sequence number.
 const Schema tendSchema = Schema([
   // Identity and presentational metadata. LWW. Archive state is derived from
   // item_events, so there is no archived_at (4.3).
@@ -203,11 +205,9 @@ const Schema tendSchema = Schema([
     ],
   ),
 
-  // Local-only tables: never synced, never exported, safe to drop (TX13).
-
-  // Closed periods only (TX19, TX20). `watermark` is computed from content.
   // A cheer between the two people of a pairing (SO11): the person's own,
-  // sent from here, and the ones they receive, both kept. Append-only.
+  // sent from here, and the ones they receive, both kept. Synced and
+  // append-only.
   Table(
     'cheers',
     [
@@ -222,6 +222,10 @@ const Schema tendSchema = Schema([
     appendOnly: true,
   ),
 
+  // Local-only tables: never synced, never exported, safe to drop (TX13),
+  // except the outbox further down.
+
+  // Closed periods only (TX19, TX20). `watermark` is computed from content.
   Table.localOnly(
     'period_cache',
     [
@@ -236,7 +240,9 @@ const Schema tendSchema = Schema([
     ],
   ),
 
-  // Device id and data version. One row per key; the id is the key.
+  // The device's own settings, one row per key (the id is the key): device
+  // id, data version, signed-in account, sync cursor and lease, and the
+  // v0.1 move marker. Read and written through `local_state.dart`.
   Table.localOnly('local_state', [Column.text('key'), Column.text('value')]),
 
   // What the OS currently has scheduled, the source for reconciling (TX39).

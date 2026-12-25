@@ -179,8 +179,8 @@ class PulledRow extends PulledChange {
 /// A removal (9.4, TX76, TX80):
 ///
 /// - a row of a local [table]: delete it;
-/// - `item_access`: the person may no longer read [itemId]; delete what the
-///   received-only tables hold for it;
+/// - `item_access`: the person may no longer read [itemId]; forget the item
+///   and all its rows in every table, with its unsent changes;
 /// - [itemPurged]: the item [itemId] is purged; delete it and all its rows
 ///   everywhere.
 class PulledRemoval extends PulledChange {
