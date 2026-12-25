@@ -64,12 +64,17 @@ Future<void> deviceIdsAreUuids(SqlRunner tx) async {
 /// with the write of the new version through [saveVersion]; both are given
 /// that transaction, so a failure leaves the data at the last good version.
 /// Returns the version reached.
+///
+/// With [readVersion], the stored version is read again inside each
+/// migration's transaction, and a migration another isolate already ran
+/// meanwhile is skipped (QS25, TX34): two openings at once run it once.
 Future<int> migrate({
   required int current,
   required List<DataMigration> migrations,
   required Future<void> Function(Future<void> Function(SqlRunner tx) body)
   transaction,
   required Future<void> Function(SqlRunner tx, int version) saveVersion,
+  Future<int?> Function(SqlRunner tx)? readVersion,
 }) async {
   final ordered = [...migrations]
     ..sort((a, b) => a.toVersion.compareTo(b.toVersion));
@@ -77,6 +82,8 @@ Future<int> migrate({
   for (final m in ordered) {
     if (m.toVersion <= version) continue;
     await transaction((tx) async {
+      final now = await readVersion?.call(tx);
+      if (now != null && now >= m.toVersion) return; // done meanwhile
       await m.run(tx);
       await saveVersion(tx, m.toVersion);
     });

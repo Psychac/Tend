@@ -490,6 +490,24 @@ void main() {
       },
     );
 
+    test('QS25 a migration another isolate ran meanwhile is skipped', () async {
+      final ran = <int>[];
+      final saved = <int>[];
+      final reached = await migrate(
+        current: 1, // read before the other isolate migrated
+        migrations: [
+          DataMigration(2, (_) async => ran.add(2)),
+          DataMigration(3, (_) async => ran.add(3)),
+        ],
+        transaction: inTx,
+        saveVersion: (_, v) async => saved.add(v),
+        readVersion: (_) async => saved.isEmpty ? 2 : saved.last,
+      );
+      expect(ran, [3]); // 2 was done already
+      expect(saved, [3]);
+      expect(reached, 3);
+    });
+
     test('does nothing when already current', () async {
       final reached = await migrate(
         current: 2,

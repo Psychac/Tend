@@ -29,24 +29,34 @@ Future<V01Move> openStore(
   final move = v01 == null
       ? V01Move.nothing
       : await db.transaction((tx) => moveFromV01(tx, v01, now: clock()));
-  final stored = await readLocalState(db, dataVersionKey);
-  var current = stored == null ? dataVersion : int.parse(stored);
-  if (current > dataVersion) {
-    throw StorageViolation(
-      'TX22',
-      'This data was saved by a newer version of the app '
-          '(data version $current, this app reads $dataVersion).',
-    );
-  }
-  if (stored == null) await writeLocalState(db, dataVersionKey, '$dataVersion');
-  if (await readLocalState(db, deviceIdKey) == null) {
-    await writeLocalState(db, deviceIdKey, newId());
-  }
-  current = await migrate(
+  // The version and the device id are read and written in one write
+  // transaction, so the app and a background isolate opening at once never
+  // both write them: one device id, ever (QS25, TX34).
+  final current = await db.transaction((tx) async {
+    final stored = await readLocalState(tx, dataVersionKey);
+    final v = stored == null ? dataVersion : int.parse(stored);
+    if (v > dataVersion) {
+      throw StorageViolation(
+        'TX22',
+        'This data was saved by a newer version of the app '
+            '(data version $v, this app reads $dataVersion).',
+      );
+    }
+    if (stored == null) await writeLocalState(tx, dataVersionKey, '$v');
+    if (await readLocalState(tx, deviceIdKey) == null) {
+      await writeLocalState(tx, deviceIdKey, newId());
+    }
+    return v;
+  });
+  await migrate(
     current: current,
     migrations: dataMigrations,
     transaction: db.transaction,
     saveVersion: (tx, v) => writeLocalState(tx, dataVersionKey, '$v'),
+    readVersion: (tx) async {
+      final v = await readLocalState(tx, dataVersionKey);
+      return v == null ? null : int.parse(v);
+    },
   );
   return move;
 }
