@@ -299,13 +299,16 @@ LocalDate defaultEffectiveFrom(
 List<Occurrence> _generate(
   ItemVersion v,
   LocalDate from,
-  LocalDate to,
+  LocalDate asked,
   List<LocalDate> completions,
   WeekGrid weeks,
 ) {
   final s = v.schedule;
   final lower = _max(s.startOn ?? v.effectiveFrom, v.effectiveFrom);
   final endOn = s.endOn;
+  // No period starts after the schedule ends, so nothing past it is scanned
+  // (QS58).
+  final to = endOn != null && endOn.isBefore(asked) ? endOn : asked;
   final excluded = s.excludedDates.toSet();
   // With no weekday overrides every occurrence has the same targets.
   final sameTargets =
@@ -511,24 +514,22 @@ List<Occurrence> _afterCompletion(
   final out = <Occurrence>[];
   var due = lower;
   final done = [...completions]..sort();
+  // One walk along the sorted completions (QS58): [i] only moves forward.
+  var i = 0;
   while (!due.isAfter(to)) {
-    final c = done.cast<LocalDate?>().firstWhere(
-      (d) => !d!.isBefore(due),
-      orElse: () => null,
-    );
-    if (c == null) {
+    while (i < done.length && done[i].isBefore(due)) {
+      i++;
+    }
+    if (i == done.length) {
       out.add(build(due, null, due)); // open-ended until done
       break;
     }
     // CH1: the next due counts from the last time it was done. Doing it
     // again before that day restarts the interval from then (S6).
-    var last = c;
-    var next = _step(last, r.n, r.unit, 1);
-    for (final d in done) {
-      if (d.isAfter(last) && d.isBefore(next)) {
-        last = d;
-        next = _step(last, r.n, r.unit, 1);
-      }
+    var next = _step(done[i], r.n, r.unit, 1);
+    while (i + 1 < done.length && done[i + 1].isBefore(next)) {
+      i++;
+      next = _step(done[i], r.n, r.unit, 1);
     }
     out.add(build(due, next.addDays(-1), due));
     due = next;

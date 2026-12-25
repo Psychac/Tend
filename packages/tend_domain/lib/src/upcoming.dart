@@ -4,6 +4,7 @@ import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
 import 'occurrences.dart';
+import 'schedule.dart';
 import 'settings.dart';
 
 // What is coming up (DV2): the next due dates, as evaluation sees them.
@@ -30,29 +31,38 @@ List<LocalDate> upcomingDates(
   bool paused(LocalDate d) => mine.any((p) => p.covers(d));
 
   final completions = chainDates(effective);
+  List<LocalDate> ahead(Iterable<Occurrence> os) => [
+    for (final o in os)
+      if (o.periodStart.isAfter(today) && !paused(displayDate(o)))
+        displayDate(o),
+  ];
 
   // Fast path: with no overrides, the occurrences from tomorrow are exactly
-  // the later part of those from the first start, so when they already give
-  // [count] dates the full run below would stop with the same ones.
+  // the later part of those from the first start, so they are asked for
+  // alone, further ahead each time. Only a chore's projection, below, can
+  // add to what the longest look-ahead finds (QS58).
   if (!overrides.any((o) => o.itemId == item.id)) {
-    final soon = [
-      for (final o in occurrences(
-        itemId: item.id,
-        versions: item.versions,
-        from: today.addDays(1),
-        to: today.addDays(120),
-        completions: completions,
-        weeks: s.weekGrid,
-      ))
-        if (o.periodStart.isAfter(today) && !paused(displayDate(o)))
-          displayDate(o),
-    ];
-    if (soon.length >= count) return soon.take(count).toList();
+    var soon = const <LocalDate>[];
+    for (final days in _lookAheadDays) {
+      soon = ahead(
+        occurrences(
+          itemId: item.id,
+          versions: item.versions,
+          from: today.addDays(1),
+          to: today.addDays(days),
+          completions: completions,
+          weeks: s.weekGrid,
+        ),
+      );
+      if (soon.length >= count) return soon.take(count).toList();
+    }
+    final chore = item.versions.any((v) => v.schedule.rule is AfterCompletion);
+    if (!chore) return soon;
   }
 
   final firstStart = item.firstStart;
   final out = <LocalDate>[];
-  for (final horizon in const [120, 800, 4000]) {
+  for (final horizon in _lookAheadDays) {
     final projected = [...completions];
     final to = today.addDays(horizon);
     // Each pass adds one projected completion for an open-ended chore period.
@@ -68,11 +78,7 @@ List<LocalDate> upcomingDates(
       );
       out
         ..clear()
-        ..addAll([
-          for (final o in os)
-            if (o.periodStart.isAfter(today) && !paused(displayDate(o)))
-              displayDate(o),
-        ]);
+        ..addAll(ahead(os));
       final last = os.isEmpty ? null : os.last;
       if (out.length >= count || last == null || last.periodEnd != null) break;
       final due = last.dueOn ?? last.periodStart;
@@ -112,3 +118,8 @@ List<LocalDate> nextDates(
       if (current == null || d != displayDate(current.occurrence)) d,
   ].take(count).toList();
 }
+
+/// How far ahead, in days, the next dates are looked for: a few months
+/// first, then about two years, then about eleven, for yearly and rare
+/// schedules (QS58).
+const _lookAheadDays = [120, 800, 4000];

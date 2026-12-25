@@ -155,6 +155,59 @@ void main() {
       ]);
     });
 
+    test('QS58 a yearly date is found past the first look-ahead', () {
+      final it = itemOn(
+        const Schedule(YearDates([YearDate(12, 1)])),
+        from: '2026-01-01',
+      );
+      final v = view(it, '2026-01-10');
+      expect(nextDates(v, count: 3), [
+        d('2026-12-01'),
+        d('2027-12-01'),
+        d('2028-12-01'),
+      ]);
+    });
+
+    test('QS58 an ended schedule has no next dates', () {
+      final it = itemOn(
+        Schedule(const Weekdays({1, 3, 5}), endOn: d('2026-11-15')),
+        from: '2026-11-01',
+      );
+      expect(nextDates(view(it, '2026-11-20')), isEmpty);
+      final ending = itemOn(
+        Schedule(const Weekdays({1, 3, 5}), endOn: d('2026-11-25')),
+        from: '2026-11-01',
+      );
+      // Friday 20 Nov is open today, so it comes first.
+      expect(nextDates(view(ending, '2026-11-20')), [
+        d('2026-11-20'),
+        d('2026-11-23'),
+        d('2026-11-25'),
+      ]);
+    });
+
+    test('QS58 a long chore chain counts from the last time done', () {
+      final it = itemOn(
+        const Schedule(AfterCompletion(1, EveryUnit.week)),
+        from: '2024-01-01',
+      );
+      // Done every three days for two and a half years: each restarts the
+      // week (S6), so it was never late, and the next is a week after the
+      // last.
+      final es = [
+        for (var i = 0; i < 300; i++)
+          en(
+            EntryOp.complete,
+            itemId: it.id,
+            on: d('2024-01-01').addDays(3 * i).toIso(),
+          ),
+      ];
+      final last = d('2024-01-01').addDays(3 * 299);
+      final v = view(it, last.toIso(), entries: es);
+      expect(v.nextDue, last.addDays(7));
+      expect(v.isOverdue, isFalse);
+    });
+
     test('DV2 F12 QS48 a chore projects on from its own log', () {
       final it = itemOn(
         const Schedule(AfterCompletion(2, EveryUnit.week)),
