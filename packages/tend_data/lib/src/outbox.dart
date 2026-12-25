@@ -165,12 +165,24 @@ class OutboxWriter {
   ) async {
     _seq++;
     // A change made again after "Keep on this phone only": this one is
-    // sent, and the row stops being kept (QS26).
-    await _tx.execute(
-      'DELETE FROM sync_outbox WHERE table_name = ? AND row_id = ? '
-      'AND state = ?',
+    // sent, and the row stops being kept (QS26). The server never had the
+    // kept changes, so a patch carries them too (QS65): over a kept put it
+    // becomes a put of the whole row, or a patch would match nothing there.
+    final kept = await _tx.getAll(
+      'SELECT op, data FROM sync_outbox WHERE table_name = ? AND row_id = ? '
+      'AND state = ? ORDER BY seq',
       [table, rowId, OutboxState.kept.name],
     );
+    if (kept.isNotEmpty) {
+      if (op == OutboxOp.patch) {
+        (op, data) = _withKept(kept, data ?? const {});
+      }
+      await _tx.execute(
+        'DELETE FROM sync_outbox WHERE table_name = ? AND row_id = ? '
+        'AND state = ?',
+        [table, rowId, OutboxState.kept.name],
+      );
+    }
     await _tx.execute(
       'INSERT INTO sync_outbox (id, seq, tx_id, table_name, row_id, op, data, '
       'item_id, created_at, attempts, last_error, state) '
@@ -189,6 +201,36 @@ class OutboxWriter {
       ],
     );
   }
+}
+
+/// A patch of [changed] made over the [kept] changes of the same row,
+/// oldest first: a put of the kept row with [changed] on top when one of
+/// them was a put, else one patch of all their columns. A kept delete or
+/// call starts over: what came before it is gone (QS65).
+(OutboxOp, Map<String, Object?>) _withKept(
+  List<Map<String, Object?>> kept,
+  Map<String, Object?> changed,
+) {
+  Map<String, Object?>? row;
+  var whole = false;
+  for (final k in kept) {
+    final op = OutboxOp.values.byName(k['op']! as String);
+    final data = k['data'] == null
+        ? const <String, Object?>{}
+        : (jsonDecode(k['data']! as String) as Map).cast<String, Object?>();
+    switch (op) {
+      case OutboxOp.put:
+        row = {...data};
+        whole = true;
+      case OutboxOp.patch:
+        row = {...?row, ...data};
+      case OutboxOp.delete || OutboxOp.call:
+        row = null;
+        whole = false;
+    }
+  }
+  if (row == null) return (OutboxOp.patch, changed);
+  return (whole ? OutboxOp.put : OutboxOp.patch, {...row, ...changed});
 }
 
 /// Rewrites the data of queued entry uploads: [change] gets each one's

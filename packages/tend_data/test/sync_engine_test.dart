@@ -455,6 +455,26 @@ void main() {
       expect(server.row('tags', 't1')!['name'], 'again');
     });
 
+    test('QS65 a new row kept on this phone reaches the server whole when '
+        'changed again', () async {
+      final a = await saved();
+      await a.sync();
+      await a.store.save(with_(base(), tags: [tag('t1', name: 'first')]));
+      a.server.refuse = (p) => p.any((c) => c.table == 'tags');
+      await a.sync();
+      await a.sync(); // refused twice: quarantined
+      await a.engine.keepQuarantinedLocal();
+      a.server.refuse = null;
+
+      await a.store.save(with_(base(), tags: [tag('t1', name: 'again')]));
+      final queued = (await a.store.outbox()).single;
+      expect(queued.op, OutboxOp.put);
+      expect(queued.state, OutboxState.pending);
+      await a.sync();
+      expect(server.row('tags', 't1')!['name'], 'again');
+      expect(await a.store.outbox(), isEmpty);
+    });
+
     test('QS26 an entry kept on this phone survives a reset', () async {
       final a = await withRefused();
       await a.sync();
