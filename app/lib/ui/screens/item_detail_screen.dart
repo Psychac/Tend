@@ -548,12 +548,16 @@ class _Calendar extends StatelessWidget {
                         style: t.caption.copyWith(letterSpacing: 0, color: fg),
                       ),
                     );
+                    final fix = missed ? () => _fix(context, day) : null;
+                    // excludeSemantics drops the detector's own action, so
+                    // the tap is given here too, for screen readers (QS70).
                     return Semantics(
                       label: '${day.day} ${monthName(day.month)}, $kind',
                       button: missed,
+                      onTap: fix,
                       excludeSemantics: true,
                       child: GestureDetector(
-                        onTap: missed ? () => _fix(context, day) : null,
+                        onTap: fix,
                         child: isPaused
                             ? CustomPaint(
                                 foregroundPainter: DashedBox(colors.muted),

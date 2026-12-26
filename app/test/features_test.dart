@@ -574,6 +574,31 @@ void main() {
       expect(c.entries.last.op, EntryOp.void_);
     });
 
+    testWidgets('QS70 a screen reader can tap a missed day on both '
+        'calendars', (tester) async {
+      final semantics = tester.ensureSemantics();
+      var now = t0;
+      final c = await pumpApp(tester, clock: () => now);
+      final item = await c.addFromPreset(preset('walk'));
+      now = DateTime.utc(2026, 11, 18, 9);
+      c.refresh();
+      await tester.pumpAndSettle();
+
+      await openDetail(tester, item);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('17 November, missed')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-earlier');
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('log-day-2026-11-17'))),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('Today menu: edit opens the edit screen, earlier is offered', (
       tester,
     ) async {

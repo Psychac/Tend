@@ -248,6 +248,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
         ? colors.muted
         : colors.ink;
     final name = '${date.day} ${monthName(date.month)}';
+    final pick = off
+        ? null
+        : () => setState(() => _picked = picked ? null : date);
+    // excludeSemantics drops the detector's own action, so the tap is given
+    // here too, for screen readers (QS70).
     return Semantics(
       label: isDone
           ? '$name, already done'
@@ -256,12 +261,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
           : '$name, missed',
       selected: picked,
       button: !off,
+      onTap: pick,
       excludeSemantics: true,
       child: GestureDetector(
         key: ValueKey('log-day-${date.toIso()}'),
-        onTap: off
-            ? null
-            : () => setState(() => _picked = picked ? null : date),
+        onTap: pick,
         child: Container(
           decoration: BoxDecoration(
             color: bg,
