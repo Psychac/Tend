@@ -256,6 +256,19 @@ void main() {
       await c.markDone(c.reads.viewFor(item));
       expect(c.reads.doneDays(item), {LocalDate(2026, 11, 17)});
     });
+
+    test('QS100 done days are folded once per change of the entries', () async {
+      final c = await make();
+      final item = await c.addFromPreset(preset('walk'));
+      final none = c.reads.doneDays(item, days: null);
+      expect(none, isEmpty);
+      await c.markDone(c.reads.viewFor(item));
+      final all = c.reads.doneDays(item, days: null);
+      expect(all, {LocalDate(2026, 11, 17)});
+      expect(identical(c.reads.doneDays(item, days: null), all), isTrue);
+      expect(() => all.add(LocalDate(2026, 11, 1)), throwsUnsupportedError);
+      expect(c.reads.doneDays(item, days: 1), {LocalDate(2026, 11, 17)});
+    });
   });
 
   group('editing (V1 to V3)', () {

@@ -165,13 +165,22 @@ class TendReads {
   /// The days in the last [days] days on which [item] was done or had
   /// progress; every such day when [days] is null.
   Set<LocalDate> doneDays(Item item, {int? days = 28}) {
-    final from = days == null ? null : _today.addDays(-(days - 1));
+    final list = entriesOf(item);
+    // Folded once per item's entries list, which is replaced on change, not
+    // on every call: Log a day asks on each tap of a day (QS100).
+    final all = _doneDays[list] ??= Set.unmodifiable({
+      for (final e in EntryLog(list).effective)
+        if (countsAsDone(e)) e.occurredOn,
+    });
+    if (days == null) return all;
+    final from = _today.addDays(-(days - 1));
     return {
-      for (final e in EntryLog(entriesOf(item)).effective)
-        if (countsAsDone(e) && (from == null || !e.occurredOn.isBefore(from)))
-          e.occurredOn,
+      for (final d in all)
+        if (!d.isBefore(from)) d,
     };
   }
+
+  static final _doneDays = Expando<Set<LocalDate>>('done days');
 
   /// The entry that makes [item] done today, the one "tap to undo" takes
   /// back (DV1a); null if it is not done today.
