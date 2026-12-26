@@ -114,10 +114,9 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
         .first;
 
-/// The date shown for an occurrence: a one-off's due date, otherwise the day
-/// its period starts.
-LocalDate displayDate(Occurrence o) =>
-    o.dueOn != null && o.periodEnd == o.dueOn ? o.dueOn! : o.periodStart;
+/// The date shown for an occurrence: the day it is due, moved or not, else
+/// the day its period starts. The same day its reminder plans for (QS73).
+LocalDate displayDate(Occurrence o) => o.dueOn ?? o.periodStart;
 
 bool _newer(ItemVersion a, ItemVersion b) {
   final byTime = a.createdAt.compareTo(b.createdAt);

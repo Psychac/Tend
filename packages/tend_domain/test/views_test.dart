@@ -11,6 +11,24 @@ ItemView view(
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
 
 void main() {
+  test('QS73 a weekly occurrence moved to Thursday shows Thursday', () {
+    final moved = Occurrence(
+      itemId: 'i1',
+      versionId: 'v1',
+      periodStart: d('2026-11-16'),
+      periodEnd: d('2026-11-22'),
+      dueOn: d('2026-11-19'),
+    );
+    expect(displayDate(moved), d('2026-11-19'));
+    final open = Occurrence(
+      itemId: 'i1',
+      versionId: 'v1',
+      periodStart: d('2026-11-16'),
+      periodEnd: d('2026-11-22'),
+    );
+    expect(displayDate(open), d('2026-11-16'));
+  });
+
   group('slots (6.4)', () {
     test('S slot clock', () {
       expect(slotClock('morning'), '08:00');
