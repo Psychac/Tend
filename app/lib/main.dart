@@ -20,6 +20,7 @@ import 'social/fake_social.dart';
 import 'social/social_model.dart';
 import 'social/social_server.dart';
 import 'state/controller.dart';
+import 'state/controller_watcher.dart';
 import 'state/reminders.dart';
 import 'sync/app_sync.dart';
 import 'sync/push.dart';
@@ -169,9 +170,14 @@ Future<void> _startReminders(TendController controller) async {
   if (launch != null) {
     await handleResponseInApp(controller, launch, openItem: openItem);
   }
-  ReminderSync(controller: controller, port: port).start();
-  // The home-screen widget: kept in step, and its Done buttons heard.
-  TodayWidgetSync(controller).start();
+  // The OS's reminders and the home-screen widget, kept in step (QS82).
+  ControllerWatcher(controller, () => replan(controller, port)).start();
+  ControllerWatcher(
+    controller,
+    () => publishTodayWidget(controller),
+    alsoOnNewDay: true,
+  ).start();
+  // The widget's Done buttons heard.
   await HomeWidget.registerInteractivityCallback(onTodayWidgetTap);
   await scheduleTopUp();
 }

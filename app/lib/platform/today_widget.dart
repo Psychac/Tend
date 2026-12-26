@@ -7,7 +7,6 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../palette.dart';
 import '../state/controller.dart';
-import '../state/reminders.dart';
 import '../words/words.dart';
 import 'background.dart';
 
@@ -72,35 +71,6 @@ Future<void> publishTodayWidget(TendController c) async {
     await HomeWidget.updateWidget(qualifiedAndroidName: todayWidgetAndroidName);
   } catch (_) {
     // No widget on this platform, or none placed: nothing to redraw.
-  }
-}
-
-/// Keeps the widget in step with the data, once things are quiet for a
-/// moment, like [ReminderSync].
-class TodayWidgetSync {
-  TodayWidgetSync(this.controller);
-  final TendController controller;
-  TendBackup? _seen;
-  LocalDate? _day;
-  Timer? _timer;
-
-  void start() {
-    controller.addListener(_changed);
-    unawaited(_publish());
-  }
-
-  void _changed() {
-    // The day changing matters too, not only the data.
-    if (identical(controller.data, _seen) && controller.today == _day) return;
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 400), _publish);
-  }
-
-  Future<void> _publish() async {
-    if (!controller.canWrite) return;
-    _seen = controller.data;
-    _day = controller.today;
-    await publishTodayWidget(controller);
   }
 }
 
