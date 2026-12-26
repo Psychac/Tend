@@ -1,4 +1,5 @@
 import 'package:tend_data/tend_data.dart';
+import 'package:tend_data/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/fixtures.dart' show base, entry, open;

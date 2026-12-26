@@ -21,4 +21,20 @@ void main() {
     }
     expect(slips, isEmpty);
   });
+
+  test('QS90 the library exports no raw local-state writer', () {
+    final lib = File('lib/tend_data.dart').readAsStringSync();
+    final line = RegExp(r"export 'src/local_state\.dart'([^;]*);")
+        .firstMatch(lib);
+    expect(line, isNotNull);
+    final shown = line![1]!;
+    expect(shown, contains('show'));
+    for (final writer in [
+      'writeLocalState',
+      'deleteLocalState',
+      'appendPurgeRecord',
+    ]) {
+      expect(shown, isNot(contains(writer)), reason: writer);
+    }
+  });
 }

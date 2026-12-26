@@ -3,3 +3,7 @@
 library;
 
 export 'src/fake_sync_server.dart';
+// The raw local-state writers, for tests that set up a database by hand
+// (QS90). The app goes through the store.
+export 'src/local_state.dart'
+    show appendPurgeRecord, deleteLocalState, writeLocalState;

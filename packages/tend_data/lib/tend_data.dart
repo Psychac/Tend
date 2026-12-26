@@ -4,7 +4,11 @@ library;
 
 export 'src/database.dart';
 export 'src/ddl.dart';
-export 'src/local_state.dart';
+// Reads and keys only: writing local state (the account above all) goes
+// through the store, so the data moves with it (TX49, QS90). Tests write it
+// through testing.dart.
+export 'src/local_state.dart'
+    show PurgeRecord, deviceIdKey, readLocalState, readPurgeLog;
 export 'src/migrations.dart';
 export 'src/outbox.dart';
 export 'src/schema.dart';
