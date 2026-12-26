@@ -101,9 +101,15 @@ ItemVersion ver(
   createdBy: 'me',
 );
 
-Item item(String name, List<ItemVersion> versions, {String id = 'i1'}) => Item(
+Item item(
+  String name,
+  List<ItemVersion> versions, {
+  String id = 'i1',
+  ItemMode mode = ItemMode.justMe,
+}) => Item(
   id: id,
   name: name,
+  mode: mode,
   timezone: 'UTC',
   createdBy: 'me',
   createdAt: made,
@@ -143,13 +149,14 @@ class Log {
     String? forPeriod,
     String? voids,
     String device = 'phone',
+    String user = 'me',
     DateTime? at,
     EntrySource source = EntrySource.manual,
   }) {
     final n = entries.length + 1;
     final e = Entry(
       id: '$itemId-e$n',
-      userId: 'me',
+      userId: user,
       deviceId: device,
       itemId: itemId,
       trackId: trackId,
@@ -169,16 +176,37 @@ class Log {
     return e;
   }
 
-  Entry add(num amount, String on, {String? slot, DateTime? at}) => write(
+  Entry add(
+    num amount,
+    String on, {
+    String? slot,
+    DateTime? at,
+    String user = 'me',
+    String device = 'phone',
+  }) => write(
     EntryOp.add,
     on,
     amount: amount,
     slot: slot,
     at: at,
+    user: user,
+    device: device,
     source: EntrySource.increment,
   );
-  Entry done(String on, {String? forPeriod, DateTime? at}) =>
-      write(EntryOp.complete, on, forPeriod: forPeriod, at: at);
+  Entry done(
+    String on, {
+    String? forPeriod,
+    DateTime? at,
+    String user = 'me',
+    String device = 'phone',
+  }) => write(
+    EntryOp.complete,
+    on,
+    forPeriod: forPeriod,
+    at: at,
+    user: user,
+    device: device,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -198,6 +226,9 @@ List<Scenario> scenarios() => [
   _dailyToWeekly(),
   _twoDeviceSet(),
   _skipAndFailThenMet(),
+  _sharedDoubleCompletion(),
+  _sharedCountTogether(),
+  _sharedUndoOnlyOwn(),
   _voidAComplete(),
   _strayResolution(),
   _monthEnd(),
@@ -739,6 +770,95 @@ Scenario _asOf() {
     asOf: DateTime.utc(2026, 11, 16, 12, 30),
     items: [
       item('Walk', [ver(daily())]),
+    ],
+    entries: log.entries,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared items, "one of us does it" (12.2, v0.3 step 2). Sam is the other
+// member and writes from Sam's own phone.
+
+/// [hour]:[minute] UTC on [on].
+DateTime at(String on, int hour, [int minute = 0]) =>
+    DateTime.parse('${on}T12:00:00Z').copyWith(hour: hour, minute: minute);
+
+Scenario _sharedDoubleCompletion() {
+  final log = Log();
+  // Both offline on Monday: mine is listed (and would arrive) first, but
+  // Sam's was recorded an hour earlier.
+  log.done('2026-11-16', at: at('2026-11-16', 9));
+  log.done('2026-11-16', at: at('2026-11-16', 8), user: 'sam', device: 'sams');
+  // Tuesday at the same instant: the device id breaks the tie.
+  log.done('2026-11-17', at: at('2026-11-17', 7), user: 'sam', device: 'sams');
+  log.done('2026-11-17', at: at('2026-11-17', 7));
+  return Scenario(
+    id: 'shared-double-completion-offline',
+    title:
+        'Both members mark the bins done offline: each day counts once, '
+        'credited to the earlier recordedAt (Sam on Monday), and on a tie to '
+        'the lower device id (mine on Tuesday)',
+    rules: ['SC1', 'SY1', 'SY2', 'SY6'],
+    today: '2026-11-18',
+    from: '2026-11-16',
+    to: '2026-11-18',
+    items: [
+      item('Bins', [ver(daily())], mode: ItemMode.shared),
+    ],
+    entries: log.entries,
+  );
+}
+
+Scenario _sharedCountTogether() {
+  final log = Log();
+  log.add(1, '2026-11-16');
+  log.add(1, '2026-11-17', user: 'sam', device: 'sams');
+  log.add(1, '2026-11-18');
+  log.add(1, '2026-11-19', user: 'sam', device: 'sams');
+  return Scenario(
+    id: 'shared-count-together',
+    title:
+        'Water the plants 3 times a week between us: both members count '
+        'toward one target, and the week is credited to whoever reached 3',
+    rules: ['SC1', 'SY2'],
+    today: '2026-11-20',
+    from: '2026-11-16',
+    items: [
+      item('Plants', [
+        ver(
+          const Schedule(PeriodQuota(QuotaPeriod.week)),
+          tracks: [counted(3)],
+        ),
+      ], mode: ItemMode.shared),
+    ],
+    entries: log.entries,
+  );
+}
+
+Scenario _sharedUndoOnlyOwn() {
+  final log = Log();
+  final mine = log.done('2026-11-16');
+  // Sam's undo of my entry is ignored; on Tuesday I undo my own.
+  log.write(
+    EntryOp.void_,
+    '2026-11-16',
+    voids: mine.id,
+    user: 'sam',
+    device: 'sams',
+  );
+  final tuesday = log.done('2026-11-17');
+  log.write(EntryOp.void_, '2026-11-17', voids: tuesday.id);
+  return Scenario(
+    id: 'shared-undo-only-own',
+    title:
+        'An undo retracts only its writer\'s entry: Sam\'s undo of my Monday '
+        'changes nothing; my own undo of Tuesday leaves it open',
+    rules: ['SY3', 'E5'],
+    today: '2026-11-17',
+    from: '2026-11-16',
+    to: '2026-11-17',
+    items: [
+      item('Dishes', [ver(daily())], mode: ItemMode.shared),
     ],
     entries: log.entries,
   );

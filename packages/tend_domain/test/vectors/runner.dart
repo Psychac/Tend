@@ -22,24 +22,29 @@ Map<String, Object?> outcome(Map<String, Object?> vector) {
   final asOf = asOfText == null ? null : parseInstant(asOfText);
   final items = [...data.assembledItems]..sort((a, b) => a.id.compareTo(b.id));
 
+  List<EvaluatedPeriod> periods(Item item) => evaluateItem(
+    item: item,
+    entries: data.entries,
+    today: today,
+    from: from,
+    to: to,
+    settings: settings,
+    pauses: data.pauses,
+    overrides: data.overrides,
+    asOf: asOf,
+  );
+
   return {
     'items': {
       for (final item in items)
         item.id: {
           'periods': [
-            for (final p in evaluateItem(
-              item: item,
-              entries: data.entries,
-              today: today,
-              from: from,
-              to: to,
-              settings: settings,
-              pauses: data.pauses,
-              overrides: data.overrides,
-              asOf: asOf,
-            ))
+            for (final p in periods(item))
               _period(p, item, data.entries, asOf, today),
           ],
+          // Completed periods per member in the range (SO6), shared only.
+          if (item.mode == ItemMode.shared)
+            'doneCounts': _sorted(doneCounts(periods(item))),
           // The view and Today read every entry known now; asOf applies to
           // the periods only (E10).
           'view': _view(
@@ -101,6 +106,7 @@ Map<String, Object?> _period(
     'overdue': r.overdue,
     'daysLate': r.daysLate,
     'severity': r.severity.name,
+    'creditedTo': p.creditedTo,
     // Every track's value for the period (E1, E2, RT2), optional ones too.
     'tracks': {
       for (final t in version.tracks)
@@ -134,6 +140,11 @@ Map<String, Object?> _view(ItemView v) => _dropNulls({
 
 /// Whole numbers as integers, so 2 and 2.0 read the same in every language.
 num _number(num n) => n is double && n == n.truncateToDouble() ? n.toInt() : n;
+
+/// [m] with its keys in order, so the file is the same on every run.
+Map<String, Object?> _sorted(Map<String, int> m) => {
+  for (final k in m.keys.toList()..sort()) k: m[k],
+};
 
 Map<String, Object?> _dropNulls(Map<String, Object?> m) => {
   for (final e in m.entries)

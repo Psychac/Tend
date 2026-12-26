@@ -23,7 +23,8 @@ In `data`, a field left out of a row means null. Sections with no rows are left 
 
 `expect.items` has one entry per item id:
 
-- **`periods`**: every period in `from` to `to`, in date order. Each has `start`, `end` (left out when open-ended), `due`, `state`, `progress` and `target` (for the first required track), `ratio` (rounded to 4 places), `skipReason`, `overdue`, `daysLate`, `severity`, and `tracks`: every track's value for the period, optional tracks such as a rating included.
+- **`periods`**: every period in `from` to `to`, in date order. Each has `start`, `end` (left out when open-ended), `due`, `state`, `progress` and `target` (for the first required track), `ratio` (rounded to 4 places), `skipReason`, `overdue`, `daysLate`, `severity`, `creditedTo` (on a shared item, the member credited with a completed period, SY2), and `tracks`: every track's value for the period, optional tracks such as a rating included.
+- **`doneCounts`**: shared items only. Completed periods in `from` to `to` per member (SO6), keys in order; a member with none is left out.
 - **`view`**: what the item shows on `today`: `status` (the status line as a value: `kind` plus its fields, from `statusOf`; the app puts it into words), `current` (the start of the period in progress), `streak`, `nextDue`, `lastDone`, `daysSince`, `overdueCount`, `overdueSince`, `severity`, `done`, `dropped`, `choreStatus` and `unmatchedLogs`.
 
 `expect.today` lists the rows on the Today screen in order: `item`, `slot`, `group`, `overdueCount`, `overdueSince`, `severity` and `status`.
