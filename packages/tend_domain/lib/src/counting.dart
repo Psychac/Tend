@@ -31,6 +31,23 @@ Track quotaTrack(int times) => Track(
   inputMethod: InputMethod.increment,
 );
 
+/// The track for "count the times": a count of [target] [unit], one tap
+/// adds one.
+Track countTrack(num target, {String? unit}) => Track(
+  id: 'main',
+  measurement: Measurement(MeasureType.count, unit: unit, step: 1),
+  target: Target(Comparator.atLeast, target),
+  inputMethod: InputMethod.increment,
+);
+
+/// The track for "time spent": [target] minutes, one tap adds [step].
+Track minutesTrack(num target, {num step = 5}) => Track(
+  id: 'main',
+  measurement: Measurement(MeasureType.duration, unit: 'min', step: step),
+  target: Target(Comparator.atLeast, target),
+  inputMethod: InputMethod.increment,
+);
+
 /// The track for "count a number each time": an amount with a unit and a
 /// target, one tap adds one.
 Track amountTrack(num target, String unit) => Track(

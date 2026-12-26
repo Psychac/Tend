@@ -130,6 +130,19 @@ void main() {
       expect(d.miss, OnMiss.fail);
     });
 
+    test('QS79 "If you miss one" follows the domain for every kind', () {
+      for (final rule in [
+        const OneTime(),
+        const AfterCompletion(1, EveryUnit.week),
+        const AsNeeded(),
+        Every(1, EveryUnit.day, today),
+        const PeriodQuota(QuotaPeriod.week),
+      ]) {
+        final d = fresh()..when = When(rule);
+        expect(d.missApplies, !alwaysWaits(rule), reason: '$rule');
+      }
+    });
+
     test('a one-off always waits and saves no choice', () {
       final d = fresh()..when = const When(OneTime());
       expect(d.missApplies, isFalse);

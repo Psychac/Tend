@@ -13,6 +13,30 @@ ItemView view(
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
 
 void main() {
+  test('QS79 the draft rules live in the domain', () {
+    final daily = Every(1, EveryUnit.day, d('2026-11-01'));
+    const two = ['morning', 'evening'];
+    expect(
+      slotEvaluationFor(two, daily, const Target(Comparator.atLeast, 4)),
+      SlotEvaluation.perSlot,
+    );
+    expect(
+      slotEvaluationFor(two, daily, const Target(Comparator.atLeast, 3)),
+      SlotEvaluation.total,
+    );
+    expect(
+      slotEvaluationFor(
+        two,
+        const PeriodQuota(QuotaPeriod.week),
+        const Target(Comparator.atLeast, 4),
+      ),
+      SlotEvaluation.total,
+    );
+    expect(countTrack(3, unit: 'pages').measurement.type, MeasureType.count);
+    expect(minutesTrack(20).measurement.step, 5);
+    expect(alwaysWaits(const Usage('odometer', 100)), isTrue);
+  });
+
   test('QS77 an occurrence gives a track its own target or the track\'s', () {
     final track = count(3);
     final plain = Occurrence(

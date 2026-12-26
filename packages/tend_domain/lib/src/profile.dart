@@ -117,28 +117,14 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
   // U3, P3, CH1: a one-off, a chore and "Just log" always wait, and never
   // keep a streak (TK2, CH6); a stored `onMiss: fail` or `trackStreak: true`
   // (from a preset or an import) never changes that.
-  final alwaysWaits = switch (rule) {
-    OneTime() ||
-    AfterCompletion() ||
-    Usage() ||
-    Triggered() ||
-    AnyOf() ||
-    AsNeeded() => true,
-    Every() ||
-    Weekdays() ||
-    MonthDays() ||
-    NthWeekday() ||
-    YearDates() ||
-    SpecificDates() ||
-    PeriodQuota() => false,
-  };
+  final waits = alwaysWaits(rule);
   return ProfileInfo(
     profile: profile,
-    onMiss: alwaysWaits
+    onMiss: waits
         ? OnMiss.overdue
         : policy.onMiss ?? (habitLike ? OnMiss.fail : OnMiss.overdue),
     trackStreak:
-        !alwaysWaits &&
+        !waits &&
         (policy.trackStreak ??
             (habitLike &&
                 hasPeriods &&
@@ -146,3 +132,23 @@ ProfileInfo profileFor(Structure structure, ItemVersion version) {
     hasPeriods: hasPeriods,
   );
 }
+
+/// Whether an item on [rule] always waits until it is done, so a miss never
+/// fails it and it keeps no streak (U3, P3, CH1, TK2, CH6): a one-off, a
+/// chore and "Just log". A stored `onMiss: fail` or `trackStreak: true`
+/// (from a preset or an import) never changes that.
+bool alwaysWaits(ScheduleRule rule) => switch (rule) {
+  OneTime() ||
+  AfterCompletion() ||
+  Usage() ||
+  Triggered() ||
+  AnyOf() ||
+  AsNeeded() => true,
+  Every() ||
+  Weekdays() ||
+  MonthDays() ||
+  NthWeekday() ||
+  YearDates() ||
+  SpecificDates() ||
+  PeriodQuota() => false,
+};

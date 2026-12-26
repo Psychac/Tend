@@ -271,36 +271,13 @@ class ItemDraft extends ChangeNotifier {
       if (base != null && base.target?.value == w.times) return [base];
       return [quotaTrack(w.times!)];
     }
-    final goal = Target(Comparator.atLeast, target);
     switch (howCounted) {
       case HowCounted.count:
-        return [
-          Track(
-            id: 'main',
-            measurement: Measurement(
-              MeasureType.count,
-              unit: unitText,
-              step: 1,
-            ),
-            target: goal,
-            inputMethod: InputMethod.increment,
-          ),
-        ];
+        return [countTrack(target, unit: unitText)];
       case HowCounted.amount:
         return [amountTrack(target, unitText)];
       case HowCounted.time:
-        return [
-          Track(
-            id: 'main',
-            measurement: const Measurement(
-              MeasureType.duration,
-              unit: 'min',
-              step: minuteStep,
-            ),
-            target: goal,
-            inputMethod: InputMethod.increment,
-          ),
-        ];
+        return [minutesTrack(target, step: minuteStep)];
       case HowCounted.check:
         final n = shownSlots.length;
         return [if (n > 1) perSlotTrack(n) else Track.check()];
@@ -309,12 +286,9 @@ class ItemDraft extends ChangeNotifier {
 
   // ---- Misses, grace and pauses ------------------------------------------
 
-  /// Whether "If you miss one" applies: not for a one-off, a schedule counted
-  /// from when it was last done (it always waits, CH1), or no schedule.
-  bool get missApplies {
-    final rule = when.rule;
-    return rule is! OneTime && rule is! AfterCompletion && rule is! AsNeeded;
-  }
+  /// Whether "If you miss one" applies: not for a schedule that always waits
+  /// (a one-off, a chore, no schedule; CH1), the domain's rule (QS79).
+  bool get missApplies => !alwaysWaits(when.rule);
 
   /// The choice shown and saved for the current schedule.
   OnMiss get miss =>
@@ -359,12 +333,13 @@ class ItemDraft extends ChangeNotifier {
 
   /// The policy to save.
   Policy get policy {
-    final n = shownSlots.length;
-    final value = tracks.first.target?.value;
-    final perSlot = n > 1 && !when.isQuota && value != null && value % n == 0;
     final p = basePolicy.copyWith(
       graceDays: () => grace,
-      slotEvaluation: perSlot ? SlotEvaluation.perSlot : SlotEvaluation.total,
+      slotEvaluation: slotEvaluationFor(
+        shownSlots,
+        when.rule,
+        tracks.first.target,
+      ),
     );
     // U6: the behaviour is saved with the version. One choice on screen sets
     // both switches: missed with a streak, or waiting with none.

@@ -120,6 +120,16 @@ bool splitsBySlot(List<String> slots, ScheduleRule rule, Target? target) =>
     target.comparator == Comparator.atLeast &&
     allowsManySlots(rule);
 
+/// How a new version on [rule] with [slots] judges [target]: slot by slot
+/// when it splits by slot and evenly (S9), else as a total (QS79).
+SlotEvaluation slotEvaluationFor(
+  List<String> slots,
+  ScheduleRule rule,
+  Target? target,
+) => splitsBySlot(slots, rule, target) && target!.value % slots.length == 0
+    ? SlotEvaluation.perSlot
+    : SlotEvaluation.total;
+
 /// Whether [slot] has its share of [target] (S9): an entry in it that
 /// completes the track, or progress in it of at least target ÷ [slotCount].
 bool slotMet(
