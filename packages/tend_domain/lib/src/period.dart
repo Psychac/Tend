@@ -233,7 +233,7 @@ PeriodResult evaluatePeriod({
   final evals = <_TrackEval>[];
   for (final t in version.tracks) {
     if (!t.required) continue;
-    final target = occurrence.targets[t.id] ?? t.target;
+    final target = occurrence.targetFor(t);
     if (target == null) continue;
     evals.add(
       _evalTrack(t, target, entryList, defaultTrackId, occurrence, version),

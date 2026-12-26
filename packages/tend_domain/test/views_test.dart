@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
@@ -11,6 +13,37 @@ ItemView view(
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
 
 void main() {
+  test('QS77 an occurrence gives a track its own target or the track\'s', () {
+    final track = count(3);
+    final plain = Occurrence(
+      itemId: 'i1',
+      versionId: 'v1',
+      periodStart: d('2026-11-16'),
+    );
+    final changed = Occurrence(
+      itemId: 'i1',
+      versionId: 'v1',
+      periodStart: d('2026-11-16'),
+      targets: {'main': const Target(Comparator.atLeast, 5)},
+    );
+    expect(plain.targetFor(track)!.value, 3);
+    expect(changed.targetFor(track)!.value, 5);
+  });
+
+  test('QS77 the target lookup is written once', () {
+    final again = RegExp(r'targets\[[^\]]+\] \?\?');
+    final slips = [
+      for (final dir in ['lib', '../../app/lib'])
+        for (final f in Directory(dir).listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              !f.path.endsWith('occurrences.dart') &&
+              again.hasMatch(f.readAsStringSync()))
+            f.path,
+    ];
+    expect(slips, isEmpty);
+  });
+
   test('QS74 a day state is the same rule for both calendars', () {
     DayState at(String day) => dayStateOf(
       d(day),

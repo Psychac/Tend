@@ -289,7 +289,7 @@ class _EverythingRow extends StatelessWidget {
     final cur = view.current;
     final track = mainTrack(view.version);
     if (cur != null && track != null && track.target != null) {
-      final target = cur.occurrence.targets[track.id] ?? track.target!;
+      final target = cur.occurrence.targetFor(track)!;
       if (track.measurement.type != MeasureType.boolean && target.value > 1) {
         return (
           '${formatAmount(cur.result.progress)} of '

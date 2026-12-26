@@ -248,8 +248,7 @@ class ReminderChoice {
   static ReminderChoice of(Iterable<Reminder> reminders) {
     final made = [
       for (final r in reminders)
-        if (r.rule is AtSlot || r.rule is RelativeToDue || r.rule is DayBefore)
-          r,
+        if (isChosenReminder(r.rule)) r,
     ];
     if (made.isEmpty) return off;
     final first = made.first;

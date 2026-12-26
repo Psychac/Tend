@@ -1,4 +1,5 @@
 import 'core.dart';
+import 'counting.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
@@ -164,7 +165,7 @@ ItemStatus statusOf(ItemView v) {
   final track = mainTrack(v.version);
   final target = cur == null || track == null
       ? track?.target
-      : cur.occurrence.targets[track.id] ?? track.target;
+      : cur.occurrence.targetFor(track);
 
   if (v.dropped) return const StatusSkipped();
   if (v.isOverdue) return StatusOverdue(v.overdueCount, v.overdueSince!);
@@ -185,18 +186,13 @@ ItemStatus statusOf(ItemView v) {
     return StatusQuota(done, target.value, rule.period);
   }
 
-  final counted =
-      track != null &&
-      target != null &&
-      track.measurement.type != MeasureType.boolean &&
-      track.measurement.type != MeasureType.rating &&
-      cur != null;
-  if (counted) {
+  final counted = countedTrack(v);
+  if (counted != null && target != null && cur != null) {
     return StatusAmount(
       done: cur.result.progress,
       target: target.value,
-      type: track.measurement.type,
-      unit: track.measurement.unit,
+      type: counted.measurement.type,
+      unit: counted.measurement.unit,
       periodDays: cur.occurrence.lengthDays,
     );
   }

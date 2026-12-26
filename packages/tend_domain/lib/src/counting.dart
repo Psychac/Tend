@@ -56,7 +56,7 @@ double? progressOf(ItemView view, {String? slot}) {
   if (!countsEachTap(view, slot: slot)) return null;
   final track = countedTrack(view)!;
   final cur = view.current;
-  final target = cur?.occurrence.targets[track.id] ?? track.target;
+  final target = cur == null ? track.target : cur.occurrence.targetFor(track);
   if (target == null || target.value <= 0) return null;
   final done = cur?.result.progress ?? 0;
   return (done / target.value).clamp(0.0, 1.0).toDouble();

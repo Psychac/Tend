@@ -334,7 +334,7 @@ List<String> _openSlots(
   Track track,
 ) {
   final slots = o.slots;
-  final target = o.targets[track.id] ?? track.target;
+  final target = o.targetFor(track);
   // The same rule evaluation uses (QS36).
   if (target == null || !splitsBySlot(slots, v.schedule.rule, target)) {
     return const [];

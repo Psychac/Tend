@@ -40,6 +40,10 @@ class Occurrence {
   /// Each track's target with weekday overrides applied (S7, G3).
   final Map<String, Target> targets;
 
+  /// [track]'s target for this occurrence: its own override, or the track's
+  /// (QS77).
+  Target? targetFor(Track track) => targets[track.id] ?? track.target;
+
   /// Time-of-day slots from the schedule (6.4).
   final List<String> slots;
 
