@@ -81,26 +81,41 @@ Future<num?> askAmount(BuildContext context, ItemView view) =>
       builder: (_) => AmountSheet(
         unit: unitWord(view),
         wholeOnly: countedTrack(view)?.measurement.type == MeasureType.count,
+        max: amountLimit(context, view),
       ),
     );
 
-/// The largest amount one entry may add (N2): far above any real count,
-/// low enough to catch a slip of the keyboard.
-const maxAmount = 100000;
+/// The most one entry of [view]'s counted track may add, from the person's
+/// settings (E4, QS69), or null for no limit.
+num? amountLimit(BuildContext context, ItemView view) {
+  final track = countedTrack(view);
+  return track == null
+      ? null
+      : maxAmountFor(track, TendScope.read(context).settings);
+}
 
-/// What is wrong with [text] as an amount, or null when it is fine.
-String? amountProblem(String text, {required bool wholeOnly}) {
+/// What is wrong with [text] as an amount, or null when it is fine. [max]
+/// is the most one entry may add.
+String? amountProblem(String text, {required bool wholeOnly, num? max}) {
   final v = num.tryParse(text.trim().replaceAll(',', '.'));
   if (v == null || v.isNaN || v.isInfinite) return 'Type a number, like 2';
   if (v <= 0) return 'It needs to be more than 0';
   if (wholeOnly && v != v.roundToDouble()) return 'Whole numbers only';
-  if (v > maxAmount) return 'That’s more than $maxAmount';
+  if (max != null && v > max) return 'That’s more than ${formatAmount(max)}';
   return null;
 }
 
 class AmountSheet extends StatefulWidget {
-  const AmountSheet({super.key, required this.unit, this.wholeOnly = false});
+  const AmountSheet({
+    super.key,
+    required this.unit,
+    this.wholeOnly = false,
+    this.max,
+  });
   final String unit;
+
+  /// The most one entry may add, or null for no limit.
+  final num? max;
 
   /// Counts take whole numbers ("times"); amounts like litres may be decimal.
   final bool wholeOnly;
@@ -115,7 +130,11 @@ class _AmountSheetState extends State<AmountSheet> {
 
   void _submit() {
     final text = _controller.text;
-    final problem = amountProblem(text, wholeOnly: widget.wholeOnly);
+    final problem = amountProblem(
+      text,
+      wholeOnly: widget.wholeOnly,
+      max: widget.max,
+    );
     if (problem != null) {
       setState(() => _problem = problem);
       return;

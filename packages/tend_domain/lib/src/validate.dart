@@ -137,12 +137,7 @@ List<ValidationIssue> validateEntry(
   if (track != null &&
       amount != null &&
       (entry.op == EntryOp.add || entry.op == EntryOp.set)) {
-    final max = switch (track.measurement.type) {
-      MeasureType.count => settings.maxCountAmount,
-      MeasureType.quantity => settings.maxQuantityAmount,
-      MeasureType.duration => settings.maxDurationSeconds,
-      MeasureType.boolean || MeasureType.rating => null,
-    };
+    final max = maxAmountFor(track, settings);
     if (max != null && amount > max) {
       add('E4', 'That is more than one entry can hold (at most $max)');
     }
@@ -310,3 +305,13 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   }
   return issues;
 }
+
+/// The most one entry may carry for [track], in the person's settings (E4,
+/// X8), or null when its measurement has no such limit.
+num? maxAmountFor(Track track, UserSettings settings) =>
+    switch (track.measurement.type) {
+      MeasureType.count => settings.maxCountAmount,
+      MeasureType.quantity => settings.maxQuantityAmount,
+      MeasureType.duration => settings.maxDurationSeconds,
+      MeasureType.boolean || MeasureType.rating => null,
+    };

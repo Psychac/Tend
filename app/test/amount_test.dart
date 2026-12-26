@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tend/ui/feedback.dart';
+import 'package:tend/ui/kit/theme.dart';
 
 void main() {
   group('amount entry (N2)', () {
@@ -31,12 +33,28 @@ void main() {
       expect(amountProblem('2.5', wholeOnly: false), isNull);
     });
 
-    test('an absurd amount is refused', () {
+    test('QS69 more than the limit from settings is refused', () {
       expect(
-        amountProblem('1e300', wholeOnly: false),
-        'That’s more than $maxAmount',
+        amountProblem('10001', wholeOnly: true, max: 10000),
+        'That’s more than 10000',
       );
-      expect(amountProblem('$maxAmount', wholeOnly: true), isNull);
+      expect(amountProblem('10000', wholeOnly: true, max: 10000), isNull);
+      expect(amountProblem('1e300', wholeOnly: false), isNull); // no limit
     });
+  });
+
+  testWidgets('QS69 the amount sheet says the settings limit', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: tendTheme(),
+        home: const Scaffold(
+          body: AmountSheet(unit: 'times', wholeOnly: true, max: 10000),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '10001');
+    await tester.tap(find.text('Add'));
+    await tester.pump();
+    expect(find.text('That’s more than 10000'), findsOneWidget);
   });
 }

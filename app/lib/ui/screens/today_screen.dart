@@ -689,8 +689,17 @@ class _AmountCardState extends State<AmountCard> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final entry = await c.markDone(view, slot: widget.slot, amount: amount);
+    if (entry == null) {
+      // Refused (QS69): say so, and leave the sheet open to change it.
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('That couldn’t be added. Check the number?'),
+        ),
+      );
+      return;
+    }
     navigator.pop();
-    if (entry == null) return;
     messenger.clearSnackBars();
     messenger.showSnackBar(
       undoSnackBar(
@@ -710,7 +719,8 @@ class _AmountCardState extends State<AmountCard> {
     final target = _target;
     final hue = ItemPalette.of(widget.view.item.colour);
     final toFill = target - _done;
-    final tooMany = _add > maxAmount;
+    final max = amountLimit(context, widget.view);
+    final tooMany = max != null && _add > max;
     return TendCard(
       color: colors.field,
       child: Column(
@@ -760,7 +770,7 @@ class _AmountCardState extends State<AmountCard> {
           if (tooMany) ...[
             const SizedBox(height: Space.x8),
             Text(
-              'That is more than $maxAmount. Check the number?',
+              'That is more than ${formatAmount(max)}. Check the number?',
               style: t.subhead
                   .weight(FontWeight.w700)
                   .copyWith(color: colors.warning),
