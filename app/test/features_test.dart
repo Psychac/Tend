@@ -123,7 +123,7 @@ void main() {
         await c.markDoneOn(c.reads.viewFor(item), d('2026-11-10')),
         isNull,
       );
-      expect(c.entries, isEmpty);
+      expect(c.data.entries, isEmpty);
       expect(
         c.reads.whyNotLoggable(c.reads.viewFor(item), d('2026-11-10')),
         NotLoggable.beforeStart,
@@ -176,12 +176,12 @@ void main() {
         await c.pause(item, until: d('2026-11-19'));
         expect(c.reads.isPaused(item), isTrue);
         expect(c.reads.coveringPause(item)!.to, d('2026-11-19'));
-        expect(c.reads.todayRows, isEmpty);
+        expect(dueNow(c), isEmpty);
         expect(c.reads.pausedItems.single.id, item.id);
 
         now = DateTime.utc(2026, 11, 20, 9);
         expect(c.reads.isPaused(item), isFalse);
-        expect(c.reads.todayRows, hasLength(1));
+        expect(dueNow(c), hasLength(1));
         expect(c.reads.pausedItems, isEmpty);
       },
     );
@@ -197,14 +197,17 @@ void main() {
       now = t0;
       await c.resume(a);
       await c.resume(b);
-      final byItem = {for (final p in c.pauses) p.itemId: p};
+      final byItem = {for (final p in c.data.pauses) p.itemId: p};
       expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
       expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
       expect(c.reads.pausedItems, isEmpty);
       // Resuming again does not move an end later.
       now = t0.add(const Duration(days: 2));
       await c.resume(b);
-      expect(c.pauses.firstWhere((p) => p.itemId == b.id).to, d('2026-11-16'));
+      expect(
+        c.data.pauses.firstWhere((p) => p.itemId == b.id).to,
+        d('2026-11-16'),
+      );
     });
   });
 
@@ -256,7 +259,7 @@ void main() {
       final e = (await c.markDone(c.reads.viewFor(item)))!;
       expect(e.occurredOn, d('2026-11-17'));
       await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
-      expect(c.entries.single.occurredOn, d('2026-11-17'));
+      expect(c.data.entries.single.occurredOn, d('2026-11-17'));
     });
   });
 
@@ -275,12 +278,12 @@ void main() {
       expect(first.added['items'], 1);
       expect(first.added['entries'], 1);
       expect(c.items.single.name, 'Drink water');
-      expect(c.entries, hasLength(1));
+      expect(c.data.entries, hasLength(1));
 
       final second = await c.importText(text);
       expect(second.totalAdded, 0);
       expect(c.items, hasLength(1));
-      expect(c.entries, hasLength(1));
+      expect(c.data.entries, hasLength(1));
     });
 
     test('importing keeps what is already here', () async {
@@ -339,7 +342,7 @@ void main() {
         await b.resume(b.items.single);
         final r = await a.importText(b.reads.exportJson());
         expect(r.pausesEnded, 1);
-        expect(a.pauses.single.to, d('2026-11-16'));
+        expect(a.data.pauses.single.to, d('2026-11-16'));
         expect(a.reads.isPaused(item), isFalse);
         expect(
           (await a.importText(b.reads.exportJson())).changedAnything,
@@ -582,12 +585,12 @@ void main() {
       await tapKey(tester, 'log-day-2026-11-17');
       expect(find.textContaining('It counts for yesterday'), findsOneWidget);
       await tapKey(tester, 'log-save');
-      expect(c.entries.single.occurredOn, d('2026-11-17'));
+      expect(c.data.entries.single.occurredOn, d('2026-11-17'));
       expect(find.textContaining('Logged Walk for yesterday'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(c.entries.last.op, EntryOp.void_);
+      expect(c.data.entries.last.op, EntryOp.void_);
     });
 
     testWidgets('QS74 Log a day does not offer a paused day', (tester) async {
@@ -751,7 +754,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(open(), isEmpty); // the evening is done again, not left open
-      expect(c.entries.last.slot, 'evening');
+      expect(c.data.entries.last.slot, 'evening');
     });
 
     testWidgets('pause until a day: Resume ends it early', (tester) async {
@@ -763,7 +766,7 @@ void main() {
       await tapKey(tester, 'resume');
       expect(c.reads.isPaused(item), isFalse);
       // Started today and ended today: it covers no days at all.
-      expect(c.pauses.single.covers(d('2026-11-17')), isFalse);
+      expect(c.data.pauses.single.covers(d('2026-11-17')), isFalse);
     });
 
     testWidgets('pause until I resume: resume brings it back', (tester) async {

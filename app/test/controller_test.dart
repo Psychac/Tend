@@ -78,6 +78,16 @@ void main() {
     expect(store.loads, greaterThanOrEqualTo(3)); // read again after the tap
   });
 
+  test('QS91 no API is kept only for tests', () {
+    final controller = File('lib/state/controller.dart').readAsStringSync();
+    expect(controller, isNot(contains('List<Entry> get entries')));
+    expect(controller, isNot(contains('List<Pause> get pauses')));
+    expect(
+      File('lib/state/reads.dart').readAsStringSync(),
+      isNot(contains('get todayRows')),
+    );
+  });
+
   test('QS80 the controller does not forward reads one by one', () {
     final source = File('lib/state/controller.dart').readAsStringSync();
     // A member whose whole body is a call on reads.
@@ -178,7 +188,7 @@ void main() {
         name: 'Headache',
         schedule: const Schedule(AsNeeded()),
       ))!;
-      expect(c.reads.todayRows, isEmpty);
+      expect(dueNow(c), isEmpty);
       final e = await c.markDone(c.reads.viewFor(item));
       expect(e, isNotNull);
       expect(statusLine(c.reads.viewFor(item)), 'Last: today');
@@ -197,15 +207,15 @@ void main() {
     test('archive hides an item everywhere and undo brings it back', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      expect(c.reads.todayRows, hasLength(1));
+      expect(dueNow(c), hasLength(1));
       await c.archive(item);
       expect(c.reads.activeItems, isEmpty);
-      expect(c.reads.todayRows, isEmpty);
+      expect(dueNow(c), isEmpty);
       expect(c.reads.everything, isEmpty);
-      expect(c.entries, isEmpty); // nothing was deleted
+      expect(c.data.entries, isEmpty); // nothing was deleted
       await c.unarchive(item);
       expect(c.reads.activeItems, hasLength(1));
-      expect(c.reads.todayRows, hasLength(1));
+      expect(dueNow(c), hasLength(1));
     });
 
     test('pause takes an item off Today and resume puts it back', () async {
@@ -213,10 +223,10 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       await c.pause(item);
       expect(c.reads.isPaused(item), isTrue);
-      expect(c.reads.todayRows, isEmpty);
+      expect(dueNow(c), isEmpty);
       await c.resume(item);
       expect(c.reads.isPaused(item), isFalse);
-      expect(c.reads.todayRows, hasLength(1));
+      expect(dueNow(c), hasLength(1));
     });
 
     test('doneDays lists the days with a completion', () async {
@@ -377,8 +387,8 @@ void main() {
       expect(c.reads.viewFor(item).isDue, isFalse);
       await c.undo(e);
       expect(c.reads.viewFor(item).isDue, isTrue);
-      expect(c.entries, hasLength(2)); // the void is an entry
-      expect(c.entries.last.op, EntryOp.void_);
+      expect(c.data.entries, hasLength(2)); // the void is an entry
+      expect(c.data.entries.last.op, EntryOp.void_);
     });
 
     test('completing an overdue chore then undoing restores it', () async {
@@ -389,7 +399,7 @@ void main() {
         store: MemoryStore(
           TendBackup.of(
             items: c.items,
-            entries: c.entries,
+            entries: c.data.entries,
             reminders: const [],
           ),
         ),
@@ -473,7 +483,7 @@ void main() {
       await c.markDone(c.reads.viewFor(item));
       final again = await make(store: store);
       expect(again.items.single.name, 'Drink water');
-      expect(again.entries, hasLength(1));
+      expect(again.data.entries, hasLength(1));
     });
 
     test('PrefsStore saves as an export and loads it back', () async {
@@ -485,7 +495,7 @@ void main() {
 
       final again = await make(store: PrefsStore());
       expect(again.items.single.name, 'Go to the gym');
-      expect(again.entries, hasLength(1));
+      expect(again.data.entries, hasLength(1));
       expect(
         statusLine(again.reads.viewFor(again.items.single)),
         '1 of 3 this week',
@@ -603,10 +613,10 @@ void main() {
         await c.markDone(c.reads.viewFor(item));
         at = at.add(const Duration(milliseconds: 150));
         expect(await c.markDone(c.reads.viewFor(item)), isNull); // the same tap
-        expect(c.entries, hasLength(1));
+        expect(c.data.entries, hasLength(1));
         at = at.add(const Duration(milliseconds: 600));
         await c.markDone(c.reads.viewFor(item)); // a second glass
-        expect(c.entries, hasLength(2));
+        expect(c.data.entries, hasLength(2));
       },
     );
 
@@ -907,11 +917,11 @@ void _viewCacheTests() {
             final fresh = buildItemView(
               item,
               entries: [
-                for (final e in c.entries)
+                for (final e in c.data.entries)
                   if (e.itemId == item.id) e,
               ],
               today: c.today,
-              pauses: c.pauses,
+              pauses: c.data.pauses,
               overrides: c.data.overrides,
               settings: c.settings,
             );

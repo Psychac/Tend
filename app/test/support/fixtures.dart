@@ -61,3 +61,10 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.tap(find.byKey(ValueKey(key)));
   await tester.pumpAndSettle();
 }
+
+/// What is due now on Today: its tiles less those already done today
+/// (DV1, QS91).
+List<TodayRow> dueNow(TendController c) => [
+  for (final r in c.reads.todayTiles)
+    if (!r.isDone) r,
+];

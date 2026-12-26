@@ -113,7 +113,10 @@ Future<void> _run(
   say('Everything: ${_stats(every)}');
 
   // Mark done, tap to persisted (budget under 100 ms).
-  final due = [for (final row in c.reads.todayRows) row.view];
+  final due = [
+    for (final row in c.reads.todayTiles)
+      if (!row.isDone) row.view,
+  ];
   final done = <int>[];
   final rebuild = <int>[];
   for (final v in due.take(8)) {

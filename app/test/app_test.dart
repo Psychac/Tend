@@ -88,14 +88,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All done'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
-    expect(c.entries, hasLength(1));
+    expect(c.data.entries, hasLength(1));
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('All done'), findsNothing);
     expect(find.text('Walk'), findsOneWidget);
     // History is append-only: the undo is a new entry, nothing is removed.
-    expect(c.entries, hasLength(2));
+    expect(c.data.entries, hasLength(2));
   });
 
   testWidgets('a count item adds one per tap', (tester) async {
@@ -117,7 +117,7 @@ void main() {
     await tester.tap(find.text('Skip today'));
     await tester.pumpAndSettle();
     expect(find.text('All done'), findsOneWidget);
-    expect(c.entries.single.op, EntryOp.skip);
+    expect(c.data.entries.single.op, EntryOp.skip);
   });
 
   testWidgets('add from scratch: name, schedule pick, save', (tester) async {
@@ -222,9 +222,7 @@ void main() {
       (c.items.single.versions.single.schedule.rule as OneTime).dueOn,
       isNull,
     );
-    expect(c.reads.todayRows.map((r) => r.view.item.name), [
-      'Call the plumber',
-    ]);
+    expect(dueNow(c).map((r) => r.view.item.name), ['Call the plumber']);
   });
 
   testWidgets('G5 N5 an archived item is found under Archived and restored', (
@@ -496,9 +494,9 @@ void main() {
     // Done on the first row finishes only the morning.
     await tester.tap(find.bySemanticsLabel(RegExp('^Mark done')).first);
     await tester.pumpAndSettle();
-    expect(c.entries.single.slot, 'morning');
+    expect(c.data.entries.single.slot, 'morning');
     expect(find.text('Take meds'), findsOneWidget);
-    expect(c.reads.todayRows.single.slot, 'evening');
+    expect(dueNow(c).single.slot, 'evening');
   });
 
   testWidgets('the Reminder row tells the truth and opens the time choices', (
@@ -569,7 +567,7 @@ void main() {
       c.items.single.versions.single.tracks.single.target!.aggregation,
       Aggregation.distinctDays,
     );
-    expect(c.entries, hasLength(1)); // history untouched
+    expect(c.data.entries, hasLength(1)); // history untouched
   });
 
   testWidgets('QS54 a chore\'s "Due soon from" is saved', (tester) async {

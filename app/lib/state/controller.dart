@@ -89,8 +89,6 @@ class TendController extends ChangeNotifier implements ReadSource {
   @override
   List<Item> get items => _items;
 
-  List<Entry> get entries => _data.entries;
-  List<Pause> get pauses => _data.pauses;
   @override
   UserSettings get settings => _settings;
 

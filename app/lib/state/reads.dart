@@ -61,20 +61,6 @@ class TendReads {
     ],
   );
 
-  /// Everything due now, grouped for Today (DV1).
-  List<TodayRow> get todayRows => _memoised(
-    'todayRows',
-    () => buildToday(
-      _items,
-      entries: _entries,
-      today: _today,
-      pauses: _pauses,
-      overrides: _data.overrides,
-      settings: _settings,
-      viewOf: _viewOf,
-    ),
-  );
-
   /// Today's tiles: everything due now, plus what was done today, shown
   /// done in its part of the day (DV1, DV1a).
   List<TodayRow> get todayTiles => _memoised(

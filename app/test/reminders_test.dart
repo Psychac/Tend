@@ -244,8 +244,8 @@ void main() {
 
       expect(await recordDone(c, payload), isTrue);
 
-      expect(c.entries, hasLength(1));
-      expect(c.entries.single.itemId, item.id);
+      expect(c.data.entries, hasLength(1));
+      expect(c.data.entries.single.itemId, item.id);
       expect(c.reads.viewFor(item).isDue, isFalse);
     });
 
@@ -264,7 +264,7 @@ void main() {
 
         expect(await recordDone(c, monday), isTrue);
 
-        expect(c.entries.single.forPeriod, LocalDate(2026, 11, 16));
+        expect(c.data.entries.single.forPeriod, LocalDate(2026, 11, 16));
         expect(
           c.reads.viewFor(c.reads.itemById(item.id)!).isDue,
           isTrue,
@@ -294,7 +294,7 @@ void main() {
         occurrence: LocalDate(2026, 11, 17),
       );
       expect(await recordDone(c, payload), isFalse);
-      expect(c.entries, isEmpty);
+      expect(c.data.entries, isEmpty);
     });
   });
 
@@ -450,7 +450,7 @@ void main() {
       final opened = <String>[];
       await handleResponseInApp(c, response(null, item), openItem: opened.add);
       expect(opened, [item.id]);
-      expect(c.entries, isEmpty);
+      expect(c.data.entries, isEmpty);
     });
 
     test('Done records it and opens nothing', () async {
@@ -463,7 +463,7 @@ void main() {
         openItem: opened.add,
       );
       expect(opened, isEmpty);
-      expect(c.entries.single.op, EntryOp.complete);
+      expect(c.data.entries.single.op, EntryOp.complete);
     });
 
     test('In 1 hour writes a snooze, which changes no result', () async {
@@ -474,7 +474,7 @@ void main() {
         response(snoozeActionId, item),
         openItem: (_) {},
       );
-      expect(c.entries.single.op, EntryOp.snooze);
+      expect(c.data.entries.single.op, EntryOp.snooze);
       expect(c.reads.viewFor(item).isDue, isTrue);
     });
   });
