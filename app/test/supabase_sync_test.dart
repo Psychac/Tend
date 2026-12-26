@@ -122,30 +122,35 @@ void main() {
       expect(api.requests.single.headers['apikey'], 'sb_publishable_abc');
     });
 
-    test('pull sends the cursor and reads the page', () async {
-      api.routes['POST /rest/v1/rpc/pull'] = (_) => _json({
-        'changes': [
-          {
-            'table': 'tags',
-            'row': {'id': 't1', 'name': 'x'},
-          },
-          {'remove': true, 'table': 'tags', 'id': 't2', 'item_id': null},
-        ],
-        'cursor': '{"from":"7"}',
-        'done': true,
-      });
-      final page = await SupabaseSyncServer(client).pull('{"from":"3"}');
-      expect(jsonDecode(api.requests.single.body), {
-        'p_cursor': '{"from":"3"}',
-      });
-      expect(page.done, isTrue);
-      expect(page.cursor, '{"from":"7"}');
-      expect(page.changes.first, isA<PulledRow>());
-      expect((page.changes.last as PulledRemoval).rowId, 't2');
+    test(
+      'pull sends the cursor and page size (QS95), reads the page',
+      () async {
+        api.routes['POST /rest/v1/rpc/pull'] = (_) => _json({
+          'changes': [
+            {
+              'table': 'tags',
+              'row': {'id': 't1', 'name': 'x'},
+            },
+            {'remove': true, 'table': 'tags', 'id': 't2', 'item_id': null},
+          ],
+          'cursor': '{"from":"7"}',
+          'done': true,
+        });
+        final page = await SupabaseSyncServer(client)
+            .pull('{"from":"3"}', limit: 250);
+        expect(jsonDecode(api.requests.single.body), {
+          'p_cursor': '{"from":"3"}',
+          'p_limit': 250,
+        });
+        expect(page.done, isTrue);
+        expect(page.cursor, '{"from":"7"}');
+        expect(page.changes.first, isA<PulledRow>());
+        expect((page.changes.last as PulledRemoval).rowId, 't2');
 
-      api.routes['POST /rest/v1/rpc/pull'] = (_) => _json({'reset': true});
-      expect((await SupabaseSyncServer(client).pull(null)).reset, isTrue);
-    });
+        api.routes['POST /rest/v1/rpc/pull'] = (_) => _json({'reset': true});
+        expect((await SupabaseSyncServer(client).pull(null)).reset, isTrue);
+      },
+    );
 
     test('TX85 a refusal names its change and is refused for good', () async {
       api.routes['POST /rest/v1/rpc/push'] = (_) => _json({
