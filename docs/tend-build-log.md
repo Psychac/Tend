@@ -1,6 +1,6 @@
 # Tend build log
 
-How each stage was built: decisions made along the way, step tables, what was measured and what the phones taught us. This is a record; current status, open items and gates are in [tend-delivery.md](tend-delivery.md). Code comments that cite "delivery step N" refer to the v0.2 step table here (section 2).
+How each stage was built: decisions made along the way, step tables, what was measured and what the phones taught us. This is a record; current status, open items and gates are in [tend-delivery.md](tend-delivery.md). Code comments that cite "delivery step N" refer to the v0.2 step table here (section 2); "v0.3 step N" refers to section 4.
 
 ---
 
@@ -544,7 +544,40 @@ HB2, SP1 to SP4, A1, Q1, TX1, TX4, TX7, TX8, TX11, TX15, TX33, TX55, TX58. TX2 a
 
 ## 4. v0.3 Shared
 
-Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` on 24 Dec 2026. Status and plan are in [tend-delivery.md](tend-delivery.md) section 9.
+Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` on 24 Dec 2026. Status, scope and the decisions of 26 Dec are in [tend-delivery.md](tend-delivery.md) section 9.
+
+### Plan (26 Dec 2026)
+
+Code comments cite these as "v0.3 step N". Groups are in order; steps inside a group mostly run in parallel. "Here" is any PC with `dart test`; "Phones" is the home PC with both phones.
+
+*A. Judging and moving shared entries* (first: testable without screens)
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 1 | A shared item is judged on every member's effective entries: a period is met once (SC1), credit goes to the earlier `recordedAt` with SY6's tie order (SY2), each period says who did it, and a per-member count over a window (SO6) | Here | Domain tests name SC1, SY2, SO6; a just-me item's results are unchanged | |
+| 2 | Reference vectors for shared items (TX61), including an offline double completion counted once with the right credit | Here | Vectors written by `make.dart` and passing | |
+| 3 | Other members' shared entries reach item views, Today and reminder planning for shared items | Here | A store test: the other member's done makes my item done and suppresses its reminder (RM2) | |
+| 4 | Sync harness: the merged result counts once; every 9.8 row has a test (TX62) | Here | Sim tests assert results, not only rows | |
+| 5 | `entries_push` also wakes active members of a shared item, never the writer; server tests for push and member writes | Here | Server tests pass | |
+
+*B. Screens*
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 6 | Add someone: "One of us does it", then Who does it? with only Anyone selectable; invite page wording | Here | Widget tests; Take turns and Both of us greyed | |
+| 7 | Accepting a shared invite: shows the item, joins, the item arrives by sync; the creator's reminder time is copied | Here | App test over the fake server | |
+| 8 | Today tile: the other person's initials, "Done by Sam", Undo says "Sam will see it"; another member's entry cannot be undone (SY3) | Here | Widget tests | |
+| 9 | Shared item page: "Shared with Sam · anyone", who did it, history with names; Leave (member) or Delete for both (creator); either member edits (SY4) | Here | Widget tests | |
+| 10 | People tab Shared section and Lately lines for shared items | Here | Widget tests | |
+| 11 | When a push-started sync brings another member's done, reminders are planned again and mine is cancelled, silently | Here | App test | |
+
+*C. Release*
+
+| # | Step | Where | Done when | Status |
+| - | ---- | ----- | --------- | ------ |
+| 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | |
+| 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
+| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), release 0.3.0 after the v0.2 gate | Phones | Release published | |
 
 ### Test suite cleanup (24 Dec 2026)
 

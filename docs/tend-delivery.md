@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 24 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared starts on `feat/tend-v0.3` (section 9).
+As of 26 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is planned and being built on `feat/tend-v0.3` (section 9).
 
 ---
 
@@ -166,11 +166,24 @@ Done when (section 2): the friend joins in under 5 minutes unaided, the Together
 
 ## 9. Status: v0.3 Shared
 
-Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 24 Dec 2026. Not planned yet. Known so far:
+Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 24 Dec 2026. Planned 26 Dec 2026: the 14-step plan (cited in code as "v0.3 step N") is in [tend-build-log.md](tend-build-log.md) section 4.
+
+**Scope:** "One of us does it", Anyone only (domain spec SO5). Take turns and Both of us stay greyed as Coming later. 0.3.0 removes the old `tend.db.v01` file (TX87).
+
+**Already built in v0.2:** the server's `item_members`, `shared` invites, `share_item`/`accept_invite`/`leave_item`, member read and write rules and members in `pull`; the sync harness's shared cases (offline double completion keeps both entries, SY3 undo, two definition edits, purge reaching a member); creator-only purge (L3); shared-by-default visibility (PV1).
+
+**Left to build:** judging a shared item on every member's entries (SC1, SY2); feeding those entries to item views, Today and reminders; `entries_push` waking shared members; the shared screens (Add someone, accepting, Today tile, item page, People tab); clearing a reminder when another member's done arrives; TX87's removal.
+
+**Decided 26 Dec 2026** (the spec was silent; the domain and UX specs are updated as each step lands):
+
+- A member who joins gets the creator's reminder time copied to their phone; after that each person's reminder is their own (reminders are per person).
+- Another member's done clears my reminder silently: no "Sam did it" notification (B3 is about less coordination, not more messages).
+- Leaving takes the item off the leaver's lists; their past entries stay in the item's history for the others.
+- Either member may edit the definition; the later change wins per field (SY4).
+
+**Waits on:** the v0.2 two-phone spike (v0.2 step 22) before v0.3 step 13, and the v0.2 gate (section 8) before 0.3.0 goes on the phones, about 7 Jan 2027 at the earliest. The v0.2 retention job (v0.2 step 13) stays on `feat/tend-v0.2` and is merged forward. Open decision 6 (a real shared chore or bill) is still open; building goes ahead on its default.
 
 - Gate (section 2): an offline double completion reconciles to one, all sync conflict tests pass (tech spec 9.2, TX62), reminders clear by push, and 2 weeks of use.
-- 0.3.0 removes the old `tend.db.v01` file (TX87).
-- Anyone becomes selectable in Add someone (UX spec 3.9).
 
 ## 10. Making a release
 
