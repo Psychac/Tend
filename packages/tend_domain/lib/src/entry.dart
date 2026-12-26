@@ -186,16 +186,16 @@ class Entry {
     cost: cost ?? this.cost,
   );
 
-  /// The order entries are folded in (E1): `(recordedAt, deviceId, id)`.
+  /// The order entries are folded in (E1, SY6): `(recordedAt, id)`. A tie
+  /// is broken by the id, which every phone holds; not by the device, which
+  /// another member's entry arrives without (TX27, fix list SH1).
   static int compareForFold(Entry a, Entry b) {
     // To the millisecond, as stored (TX14): finer detail would be lost on a
     // round trip and change the order, and so the result.
     final byTime = a.recordedAt.millisecondsSinceEpoch.compareTo(
       b.recordedAt.millisecondsSinceEpoch,
     );
-    if (byTime != 0) return byTime;
-    final byDevice = a.deviceId.compareTo(b.deviceId);
-    return byDevice != 0 ? byDevice : a.id.compareTo(b.id);
+    return byTime != 0 ? byTime : a.id.compareTo(b.id);
   }
 
   /// The row for the `entries` table.

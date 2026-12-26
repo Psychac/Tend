@@ -37,7 +37,7 @@ Future<TendBackup> readBackup(SqlRunner r) async {
     ],
     entries: [
       for (final row in await r.getAll(
-        'SELECT * FROM entries ORDER BY recorded_at, device_id, id',
+        'SELECT * FROM entries ORDER BY recorded_at, id',
       ))
         Entry.fromRow(row),
     ],

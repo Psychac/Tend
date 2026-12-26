@@ -7,7 +7,8 @@ import 'database.dart';
 /// Reading and writing `local_state`, the device's own key-value table, for
 /// the store and the sync engine alike.
 
-/// The local-state key of this device's id, the tie-break for entries (SY6).
+/// The local-state key of this device's id, which every entry it writes
+/// carries (E11). Not a tie-break since SH1: SY6 breaks ties by entry id.
 const deviceIdKey = 'device_id';
 
 /// The value of [key], or null.

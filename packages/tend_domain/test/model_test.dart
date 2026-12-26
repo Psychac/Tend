@@ -762,19 +762,20 @@ void main() {
       expect(Entry.fromRow(row).visibility, EntryVisibility.private);
     });
 
-    test('E1 entries fold in (recordedAt, deviceId, id) order', () {
+    test('E1 SY6 entries fold in (recordedAt, id) order; the device never '
+        'breaks a tie (SH1)', () {
       final later = entry(
         id: 'a',
         recordedAt: t0.add(const Duration(seconds: 1)),
       );
-      final byDevice = entry(id: 'z', deviceId: 'd0');
+      final lowDevice = entry(id: 'z', deviceId: 'd0');
       final byId = entry(id: 'b');
-      final sorted = [later, byId, byDevice, entry(id: 'a')]
+      final sorted = [later, byId, lowDevice, entry(id: 'a')]
         ..sort(Entry.compareForFold);
       expect(sorted.map((e) => '${e.deviceId}:${e.id}').toList(), [
-        'd0:z', // same instant, lower device id
-        'd1:a', // same instant and device, lower id
+        'd1:a', // same instant, lowest id
         'd1:b',
+        'd0:z', // same instant: a lower device id does not move it first
         'd1:a', // a second later
       ]);
       expect(sorted.last, same(later));

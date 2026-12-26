@@ -567,8 +567,9 @@ Scenario _twoDeviceSet() {
     id: 'same-day-set-on-two-devices',
     title:
         'A set at the same instant on two devices: the order is (recordedAt, '
-        'deviceId, id), so the tablet\'s 5 wins over the phone\'s 3',
-    rules: ['E1'],
+        'id), so the later id\'s 3 wins over the tablet\'s 5, whatever the '
+        'devices are called',
+    rules: ['E1', 'SY6'],
     today: '2026-11-16',
     from: '2026-11-16',
     items: [
@@ -789,15 +790,16 @@ Scenario _sharedDoubleCompletion() {
   // Sam's was recorded an hour earlier.
   log.done('2026-11-16', at: at('2026-11-16', 9));
   log.done('2026-11-16', at: at('2026-11-16', 8), user: 'sam', device: 'sams');
-  // Tuesday at the same instant: the device id breaks the tie.
+  // Tuesday at the same instant: the lower entry id breaks the tie (mine,
+  // written first here), though my device's name sorts after Sam's.
+  log.done('2026-11-17', at: at('2026-11-17', 7), device: 'tablet');
   log.done('2026-11-17', at: at('2026-11-17', 7), user: 'sam', device: 'sams');
-  log.done('2026-11-17', at: at('2026-11-17', 7));
   return Scenario(
     id: 'shared-double-completion-offline',
     title:
         'Both members mark the bins done offline: each day counts once, '
         'credited to the earlier recordedAt (Sam on Monday), and on a tie to '
-        'the lower device id (mine on Tuesday)',
+        'the lower entry id, not the device (mine on Tuesday)',
     rules: ['SC1', 'SY1', 'SY2', 'SY6'],
     today: '2026-11-18',
     from: '2026-11-16',

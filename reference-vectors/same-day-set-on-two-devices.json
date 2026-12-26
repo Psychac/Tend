@@ -1,8 +1,9 @@
 {
   "id": "same-day-set-on-two-devices",
-  "title": "A set at the same instant on two devices: the order is (recordedAt, deviceId, id), so the tablet's 5 wins over the phone's 3",
+  "title": "A set at the same instant on two devices: the order is (recordedAt, id), so the later id's 3 wins over the tablet's 5, whatever the devices are called",
   "rules": [
-    "E1"
+    "E1",
+    "SY6"
   ],
   "user": "me",
   "today": "2026-11-16",
@@ -11,10 +12,10 @@
   "data": {
     "entries": [
       {
-        "amount": 3,
-        "device_id": "phone",
-        "id": "i1-e2",
-        "idempotency_key": "i1-k2",
+        "amount": 5,
+        "device_id": "tablet",
+        "id": "i1-e1",
+        "idempotency_key": "i1-k1",
         "item_id": "i1",
         "occurred_on": "2026-11-16",
         "op": "set",
@@ -25,10 +26,10 @@
         "visibility": "private"
       },
       {
-        "amount": 5,
-        "device_id": "tablet",
-        "id": "i1-e1",
-        "idempotency_key": "i1-k1",
+        "amount": 3,
+        "device_id": "phone",
+        "id": "i1-e2",
+        "idempotency_key": "i1-k2",
         "item_id": "i1",
         "occurred_on": "2026-11-16",
         "op": "set",
@@ -115,21 +116,21 @@
             "end": "2026-11-16",
             "due": "2026-11-16",
             "state": "open",
-            "progress": 5,
+            "progress": 3,
             "target": 8,
-            "ratio": 0.625,
+            "ratio": 0.375,
             "overdue": false,
             "daysLate": 0,
             "severity": "none",
             "tracks": {
-              "main": 5
+              "main": 3
             }
           }
         ],
         "view": {
           "status": {
             "kind": "amount",
-            "done": 5,
+            "done": 3,
             "target": 8,
             "type": "count",
             "periodDays": 1
@@ -157,7 +158,7 @@
         "severity": "none",
         "status": {
           "kind": "amount",
-          "done": 5,
+          "done": 3,
           "target": 8,
           "type": "count",
           "periodDays": 1

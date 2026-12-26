@@ -87,13 +87,16 @@ void main() {
       expect(judge(it, [theirs, mine]).single.creditedTo, 'u2');
     });
 
-    test('SY2 SY6 a tie on recordedAt is broken by device id', () {
+    test('SY2 SY6 a tie on recordedAt is broken by entry id, never by the '
+        'device, which a received entry lacks (SH1)', () {
       final it = shared(daily());
-      final out = judge(it, [
-        by('u2', EntryOp.complete, sec: 5), // device d-u2
-        by('u1', EntryOp.complete, sec: 5, device: 'd-zz'),
-      ]);
-      expect(out.single.creditedTo, 'u2');
+      final mine = by('u1', EntryOp.complete, sec: 5, id: 'a', device: 'zz');
+      final theirs = by('u2', EntryOp.complete, sec: 5, id: 'b');
+      // On Sam's phone my entry arrives with no device; on mine, his does.
+      final onSams = mine.copyWith(deviceId: '');
+      final onMine = theirs.copyWith(deviceId: '');
+      expect(judge(it, [mine, onMine]).single.creditedTo, 'u1');
+      expect(judge(it, [onSams, theirs]).single.creditedTo, 'u1');
     });
 
     test('SY2 a counted period is credited to whoever reached the target', () {

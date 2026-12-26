@@ -34,7 +34,7 @@ List<Entry> entriesToJudge(
 }
 
 /// The member credited with a completed period (SY2): the one whose entry,
-/// in fold order `(recordedAt, deviceId, id)` (SY6), first made the period
+/// in fold order `(recordedAt, id)` (SY6), first made the period
 /// met. Two members completing the same occurrence offline both keep their
 /// entries; the earlier one is credited. Null when the period is not
 /// completed.

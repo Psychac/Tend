@@ -119,7 +119,7 @@ Evaluation evaluate({
 ```
 
 - [TX5] **Determinism.** No `DateTime.now()`, randomness, locale, platform time zone or I/O inside `tend_domain`. Time arrives as `Clock`, `today` and `asOf`. The same inputs give identical results on any device (X7).
-- [TX6] **Ordering.** Entries are ordered `(recordedAt, deviceId, id)` everywhere (SY6). Server receive time is never an input.
+- [TX6] **Ordering.** Entries are ordered `(recordedAt, id)` everywhere (SY6; the device stopped breaking ties in v0.3, fix list SH1, since `shared_entries` leaves it out). Server receive time is never an input.
 - [TX7] Results are values; the UI never recomputes domain logic. Display strings come from `views`, which already follow the plain-words rules in the UX spec.
 
 ### 3.4 Data flow
@@ -224,7 +224,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 | `id`                           | uuid             |                                                                 |
 | `item_id`                      | uuid             |                                                                 |
 | `user_id`                      | uuid             | writer                                                          |
-| `device_id`                    | uuid             | tie-break (SY6)                                                 |
+| `device_id`                    | uuid             | which device wrote it (not a tie-break since SH1)              |
 | `track_id`                     | text null        |                                                                 |
 | `sub_item_id`                  | uuid null        | checklist, routine item or milestone                            |
 | `meter_id`                     | uuid null        | for `reading`                                                   |
@@ -471,7 +471,7 @@ The rules are domain spec 12.4, tested as in section 12.
 | Undo                                                   | A `void` retracts only the voider's own entry (SY3, TX26)                                             |
 | Two edits to a shared definition                       | Last write wins per field, as a new version (SY4)                                                     |
 | Together copies                                        | No conflict possible: each person writes only to their own copy                                       |
-| Clock skew                                             | Order `(recorded_at, device_id, id)` (SY6, TX6)                                                       |
+| Clock skew                                             | Order `(recorded_at, id)` (SY6, TX6)                                                                  |
 | Period boundaries                                      | Item zone (SY5, T5)                                                                                   |
 | Pause end set twice                                    | L4: the end only moves earlier; the earliest wins (TX29)                                              |
 | Item metadata edited on two phones                     | Only changed columns are sent (`patch`); per column, the later upload wins                            |

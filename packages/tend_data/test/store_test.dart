@@ -112,18 +112,21 @@ void main() {
       expect(await count(db, 'entries'), 2);
     });
 
-    test('entries load in fold order', () async {
-      final (_, s) = await open();
-      final b = base(
-        entries: [
-          entry('b', 'i1', sec: 2),
-          entry('a', 'i1', sec: 1),
-          entry('c', 'i1', sec: 2, device: 'a'),
-        ],
-      );
-      await s.save(b);
-      expect((await s.load()).entries.map((e) => e.id), ['a', 'c', 'b']);
-    });
+    test(
+      'SY6 entries load in fold order: a tie goes by id, not device',
+      () async {
+        final (_, s) = await open();
+        final b = base(
+          entries: [
+            entry('b', 'i1', sec: 2),
+            entry('a', 'i1', sec: 1),
+            entry('c', 'i1', sec: 2, device: 'a'),
+          ],
+        );
+        await s.save(b);
+        expect((await s.load()).entries.map((e) => e.id), ['a', 'b', 'c']);
+      },
+    );
 
     test('a loaded backup can be saved straight back', () async {
       final (_, s, _) = await saved();

@@ -13,7 +13,7 @@ abstract class TendStore {
   /// or exported as the person's own. A store with no sync has none.
   Future<List<Entry>> othersEntries() async => const [];
 
-  /// This phone's id, which every entry it writes carries (SY6), or null
+  /// This phone's id, which every entry it writes carries, or null
   /// for a store that keeps none (the controller then makes one per run).
   Future<String?> deviceId() async => null;
 

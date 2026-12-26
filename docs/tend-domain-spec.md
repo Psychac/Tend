@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.11, 26 December 2026 (3.11: SY2 credit is whoever first made a period met; folding honours SY3. 3.10: a cheer is its own record, never an entry, SO11. 3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.12, 26 December 2026 (3.12: SY6 ties broken by entry id, not device. 3.11: SY2 credit is whoever first made a period met; folding honours SY3. 3.10: a cheer is its own record, never an entry, SO11. 3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
@@ -282,7 +282,7 @@ Entry {
 | `trigger`  | An event happened that opens an occurrence (6.2)                                                                    |
 | `void`     | Retracts the entry named in `refs.voids`                                                                            |
 
-- **[E1]** **Day progress** for a track on a date is a left fold over that day's effective `add` and `set` entries ordered by `(recordedAt, deviceId, id)`: `add` increments, `set` replaces. `set` always applies to the **day** it carries, never to a whole week.
+- **[E1]** **Day progress** for a track on a date is a left fold over that day's effective `add` and `set` entries ordered by `(recordedAt, id)` (SY6): `add` increments, `set` replaces. `set` always applies to the **day** it carries, never to a whole week.
 - **[E2]** **Period progress** is the sum of day progress over the period's days, or the count of days with progress above zero when the target aggregates by distinct days (5.4).
 - **[E3]** `complete` makes the period count as meeting its target regardless of numeric progress. Numeric entries on the same period are still recorded.
 - **[E4]** `amount` must be zero or more. To remove progress, `void` the entry or `set` a lower value. `add` never takes a negative. One `add` or `set` carries at most `maxCountAmount` for a count (default 10,000), `maxQuantityAmount` for a quantity (default 1,000,000) and `maxDurationSeconds` for a duration (default 86,400, 24 hours); more is refused as a likely typo, not counted. A rating is bounded by its scale (RT1).
@@ -833,7 +833,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 - **[SY3]** A `void` may only retract an entry written by the **same user**.
 - **[SY4]** **Definition edits:** last write wins per field, applied as a new version (V1).
 - **[SY5]** Period boundaries use the item's timezone (T5).
-- **[SY6]** Order for `set` and for credit ties: `(recordedAt, deviceId, id)`.
+- **[SY6]** Order for `set` and for credit ties: `(recordedAt, id)`. A tie is broken by the entry id, which every member's phone holds, never by the device: another member's entry arrives without its device (PV2), so a device tie-break would order the same entries differently on each phone.
 
 ---
 
@@ -887,7 +887,7 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Edit a target mid-week                         | V2, V3: applies from the next period unless the person restarts the current one                    |
 | Change the schedule kind (daily to weekly)     | New version; old periods keep the old schedule; the streak spans the change period by period       |
-| Same-day concurrent `set` on two devices       | E1 order `(recordedAt, deviceId, id)`: the later wins, both stay in history                        |
+| Same-day concurrent `set` on two devices       | E1 order `(recordedAt, id)`: the later wins, both stay in history                                 |
 | Double tap on increment                        | E8 idempotency                                                                                     |
 | Entry before `startOn`                         | Allowed, kept in totals, not evaluated                                                             |
 | Entry on an archived item                      | Rejected; restore first                                                                            |
@@ -936,7 +936,7 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 
 - **[Q1]** Every rule ID in this document has at least one test; the ID appears in the test name.
 - **[Q2]** Evaluation is pure: `(definitions, entries, settings, today) → results`. Tests need no clock or database.
-- **[Q3]** Property tests: the result is independent of entry order for entries with distinct `(recordedAt, deviceId, id)`; voiding then re-adding an entry restores the same results; `asOf` before an entry's `recordedAt` ignores it (E10).
+- **[Q3]** Property tests: the result is independent of entry order for entries with distinct `(recordedAt, id)`; voiding then re-adding an entry restores the same results; `asOf` before an entry's `recordedAt` ignores it (E10).
 - **[Q4]** Golden tests for each worked example in section 16 and each row in section 15.
 - **[Q5]** Boundary tests: day start at 4am, week start Sunday, DST transitions, month-end clamps, leap day.
 

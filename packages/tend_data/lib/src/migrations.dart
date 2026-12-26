@@ -32,7 +32,7 @@ final _uuid = RegExp(
 /// `device_id`. It never left the phone in v0.1, but the server's column is a
 /// uuid and refuses it, and a push is all or nothing, so one such entry held
 /// back the first upload. Entries are append-only (TX12), but their device is
-/// a label for SY6's tie-break, not something they say, so this one-time
+/// a label, not something they say, so this one-time
 /// rewrite to the phone's own id is safe; the queued uploads of those entries
 /// are rewritten with them. The device id is in local_state by then
 /// ([TendDataStore.open] makes it before migrating).

@@ -78,7 +78,7 @@ class TendDataStore {
     [itemId],
   )).isNotEmpty;
 
-  /// This device's id, the tie-break for entries (SY6).
+  /// This device's id, which every entry it writes carries.
   Future<String> deviceId() async => (await localState(deviceIdKey))!;
 
   /// One local-state value, or null.

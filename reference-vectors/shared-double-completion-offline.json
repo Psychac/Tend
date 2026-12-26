@@ -1,6 +1,6 @@
 {
   "id": "shared-double-completion-offline",
-  "title": "Both members mark the bins done offline: each day counts once, credited to the earlier recordedAt (Sam on Monday), and on a tie to the lower device id (mine on Tuesday)",
+  "title": "Both members mark the bins done offline: each day counts once, credited to the earlier recordedAt (Sam on Monday), and on a tie to the lower entry id, not the device (mine on Tuesday)",
   "rules": [
     "SC1",
     "SY1",
@@ -40,9 +40,9 @@
         "visibility": "private"
       },
       {
-        "device_id": "phone",
-        "id": "i1-e4",
-        "idempotency_key": "i1-k4",
+        "device_id": "tablet",
+        "id": "i1-e3",
+        "idempotency_key": "i1-k3",
         "item_id": "i1",
         "occurred_on": "2026-11-17",
         "op": "complete",
@@ -54,8 +54,8 @@
       },
       {
         "device_id": "sams",
-        "id": "i1-e3",
-        "idempotency_key": "i1-k3",
+        "id": "i1-e4",
+        "idempotency_key": "i1-k4",
         "item_id": "i1",
         "occurred_on": "2026-11-17",
         "op": "complete",

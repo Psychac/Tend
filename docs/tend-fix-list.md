@@ -13,12 +13,6 @@ Open bugs, gaps and code-quality items in what is built. Each says what is wrong
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | ST1 | Settings resolve item version, then category default, then user, then app. No category-level defaults exist in the code (categories hold only name, colour and order). Owner decided (1 Dec 2026): ST1 waits; exempt in `tool/rule_tests_exempt.txt`. | Deferred |
 
-## 1a. Open in v0.3
-
-| ID  | What is wrong | Status |
-| --- | ------------- | ------ |
-| SH1 | **A same-millisecond tie between two members is credited differently on each phone.** SY6 breaks a `recordedAt` tie by `deviceId`, but `shared_entries` leaves `device_id` out (TX27), so a received entry folds with `deviceId` `''`. On my phone Sam's entry wins the tie; on Sam's, mine does. The same goes for the order of two members' `set` on one day. Found in v0.3 step 3. Fix, owner to choose: (a) send `device_id` in `shared_entries` (a random install id, not personal; TX27 and 9.4 change), or (b) break a tie between two different people by `id` alone, which both phones hold (SY6 changes). Test: the sync harness with a tie, both phones showing the same credit (v0.3 step 4) | Open |
-
 ## 2. Code quality sweep, 24 Dec 2026
 
 A review of all three packages against the guiding principles (simple, configurable, extensible, modular, fast, intuitive; [tend-product.md](tend-product.md) section 3), aimed at the code itself: is it readable, modular and easy to find your way in. At the same time the lint rules were tightened in all three packages (strict casts, inference and raw types; `unawaited_futures`, `prefer_final_locals`, `directives_ordering`, `avoid_dynamic_calls` and others), and every resulting issue was fixed.
