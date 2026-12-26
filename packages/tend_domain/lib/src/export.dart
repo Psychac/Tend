@@ -185,19 +185,46 @@ class TendBackup {
   }
 
   /// The items with their versions and events put back.
-  List<Item> get assembledItems => [
-    for (final i in items)
-      i.copyWith(
-        versions: [
-          for (final v in versions)
-            if (v.itemId == i.id) v,
-        ],
-        events: [
-          for (final e in events)
-            if (e.itemId == i.id) e,
-        ],
-      ),
-  ];
+  List<Item> get assembledItems =>
+      assembledItemsKeeping(const TendBackup(), const []);
+
+  /// [assembledItems], in one pass over versions and events, keeping each
+  /// item of [previous] (assembled from [before]) whose row, versions and
+  /// events are the very same objects here. A write touches one item, so
+  /// the rest stay identical and caches keyed on them hold (QS96).
+  List<Item> assembledItemsKeeping(TendBackup before, List<Item> previous) {
+    final versionsOf = <String, List<ItemVersion>>{};
+    for (final v in versions) {
+      (versionsOf[v.itemId] ??= []).add(v);
+    }
+    final eventsOf = <String, List<ItemEvent>>{};
+    for (final e in events) {
+      (eventsOf[e.itemId] ??= []).add(e);
+    }
+    final rowsBefore = {for (final i in before.items) i.id: i};
+    final kept = {for (final i in previous) i.id: i};
+    return [
+      for (final i in items)
+        if (kept[i.id] case final old?
+            when identical(rowsBefore[i.id], i) &&
+                _sameObjects(old.versions, versionsOf[i.id] ?? const []) &&
+                _sameObjects(old.events, eventsOf[i.id] ?? const []))
+          old
+        else
+          i.copyWith(
+            versions: versionsOf[i.id] ?? const [],
+            events: eventsOf[i.id] ?? const [],
+          ),
+    ];
+  }
+
+  static bool _sameObjects<T>(List<T> a, List<T> b) {
+    if (a.length != b.length) return false;
+    for (var n = 0; n < a.length; n++) {
+      if (!identical(a[n], b[n])) return false;
+    }
+    return true;
+  }
 
   /// The preset ids the items use (XP1), sorted.
   List<String> get presetIds => ({

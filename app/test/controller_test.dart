@@ -78,6 +78,27 @@ void main() {
     expect(store.loads, greaterThanOrEqualTo(3)); // read again after the tap
   });
 
+  test('QS96 a write rebuilds only the items it touched', () async {
+    final c = await make();
+    await c.addFromPreset(preset('walk'));
+    await c.addFromPreset(preset('water'));
+    final items = c.items;
+    final settings = c.settings;
+    // A tap adds an entry: no item, version or event changed.
+    await c.markDone(c.reads.viewFor(items.first));
+    expect(identical(c.items, items), isTrue);
+    expect(identical(c.settings, settings), isTrue);
+    // Archiving one keeps the other's object.
+    await c.archive(items.first);
+    expect(identical(c.items[1], items[1]), isTrue);
+    expect(identical(c.items.first, items.first), isFalse);
+    // A settings change reads the settings again, not the items.
+    final before = c.items;
+    await c.saveSettings(c.settings.copyWith(snoozeMinutes: 20));
+    expect(identical(c.items, before), isTrue);
+    expect(c.settings.snoozeMinutes, 20);
+  });
+
   test('QS91 no API is kept only for tests', () {
     final controller = File('lib/state/controller.dart').readAsStringSync();
     expect(controller, isNot(contains('List<Entry> get entries')));

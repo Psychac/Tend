@@ -175,12 +175,26 @@ class TendController extends ChangeNotifier implements ReadSource {
     if (filled != null) await _writes.write(filled, from: read!);
   }
 
+  /// Takes [data] as what is held. Items and settings are worked out again
+  /// only from tables that changed, and items that did not change keep
+  /// their objects, so a tap does not rebuild every item (QS96).
   void _setData(TendBackup data) {
+    final before = _data;
     _data = data;
-    _items = data.assembledItems;
-    _settings = SettingRow.toSettings(userId, data.settings);
-    _day.reschedule(); // the day start hour may have changed
+    if (!identical(data.items, before.items) ||
+        !identical(data.versions, before.versions) ||
+        !identical(data.events, before.events)) {
+      _items = data.assembledItemsKeeping(before, _items);
+    }
+    if (!identical(data.settings, before.settings) || _settingsUser != userId) {
+      _settings = SettingRow.toSettings(userId, data.settings);
+      _settingsUser = userId;
+      _day.reschedule(); // the day start hour may have changed
+    }
   }
+
+  /// Whose rows [_settings] were read for.
+  String? _settingsUser;
 
   /// Coming back to the app (QS28). Storage is read again for what a
   /// background isolate wrote meanwhile (a reminder's Done, TX44); views of
@@ -225,13 +239,17 @@ class TendController extends ChangeNotifier implements ReadSource {
         versions.isEmpty &&
         events.isEmpty &&
         reminders.isEmpty;
+    // A table nothing is added to keeps its list, so what is worked out
+    // from it is kept too (QS96).
+    List<T> plus<T>(List<T> held, List<T> more) =>
+        more.isEmpty ? held : [...held, ...more];
     return _commit(
       _data.copyWith(
-        items: [..._data.items, ...items],
-        versions: [..._data.versions, ...versions],
-        events: [..._data.events, ...events],
-        entries: [..._data.entries, ...added],
-        reminders: [..._data.reminders, ...reminders],
+        items: plus(_data.items, items),
+        versions: plus(_data.versions, versions),
+        events: plus(_data.events, events),
+        entries: plus(_data.entries, added),
+        reminders: plus(_data.reminders, reminders),
       ),
       onlyEntries: onlyEntries ? added : null,
     );
