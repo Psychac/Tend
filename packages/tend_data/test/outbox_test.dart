@@ -195,6 +195,32 @@ void main() {
     });
   });
 
+  test(
+    'QS102 a queue rewrite decodes only the rows its filter picks',
+    () async {
+      final (db, s) = await open();
+      await s.moveToAccount('u1');
+      await s.save(base());
+      await s.appendEntries([entry('e2', 'i1', sec: 1)]);
+      final seen = <Object?>[];
+      await db.transaction((tx) async {
+        await rewriteQueuedEntries(
+          tx,
+          where: "json_extract(data, '\$.id') = ?",
+          args: ['e2'],
+          (data) {
+            seen.add(data['id']);
+            return {...data, 'rewritten': true};
+          },
+        );
+      });
+      expect(seen, ['e2']);
+      final out = await s.outbox();
+      expect(out.last.data!['rewritten'], isTrue);
+      expect(out[2].data!['rewritten'], isNull);
+    },
+  );
+
   group('purge (L3, TX23)', () {
     test(
       'drops the item\'s unsent changes and asks the server to purge it',

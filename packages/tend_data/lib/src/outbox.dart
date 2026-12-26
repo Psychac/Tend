@@ -242,10 +242,15 @@ Future<void> rewriteQueuedEntries(
   SqlRunner tx,
   Map<String, Object?>? Function(Map<String, Object?> data) change, {
   bool resend = false,
+  String? where,
+  List<Object?> args = const [],
 }) async {
+  // [where] narrows the rows in SQL (on `data`, with json_extract), so
+  // only those that may change are decoded (QS102).
   for (final row in await tx.getAll(
     "SELECT seq, data FROM sync_outbox WHERE table_name = 'entries' "
-    'AND data IS NOT NULL',
+    'AND data IS NOT NULL${where == null ? '' : ' AND ($where)'}',
+    args,
   )) {
     final data = jsonDecode(row['data'] as String);
     if (data is! Map<String, Object?>) continue;

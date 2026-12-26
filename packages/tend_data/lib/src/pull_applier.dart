@@ -84,13 +84,12 @@ class PullApplier {
       case PulledRow():
         return await _applyRow(tx, c, unsent);
       case PulledRemoval(table: PulledRemoval.itemPurged):
-        final removed = await _forgetItem(
+        return await _forgetItem(
           tx,
           c.itemId ?? c.rowId,
           purged: true,
+          unsent: unsent,
         );
-        await _reread(tx, unsent);
-        return removed;
       case PulledRemoval():
         final table = tendSchema.pulled(c.table);
         if (table == null) return const {};
@@ -98,8 +97,12 @@ class PullApplier {
           // Access ended: the item goes. The id is "<item_id>:<user_id>".
           await tx.execute('DELETE FROM ${c.table} WHERE id = ?', [c.rowId]);
           final itemId = c.itemId ?? c.rowId.split(':').first;
-          final removed = await _forgetItem(tx, itemId, purged: false);
-          await _reread(tx, unsent);
+          final removed = await _forgetItem(
+            tx,
+            itemId,
+            purged: false,
+            unsent: unsent,
+          );
           return {c.table, ...removed};
         }
         if (table.synced && _isUnsent(unsent, c)) {
@@ -113,21 +116,14 @@ class PullApplier {
   /// The rows with changes not yet acknowledged (TX69), read once per
   /// transaction as "table/id" (QS15). Applying pulled changes never adds
   /// to the outbox, but forgetting an item or replacing an entry takes
-  /// from it: those re-read the set ([_reread]) so later changes in the
-  /// same page are not skipped for changes that are gone (QS21).
+  /// from it: those take the same keys out of the set, so later changes in
+  /// the same page are not skipped for changes that are gone (QS21, QS102).
   Future<Set<String>> _unsentRows(SqlRunner tx) async => {
     for (final r in await tx.getAll(
       'SELECT DISTINCT table_name, row_id FROM sync_outbox',
     ))
       '${r['table_name']}/${r['row_id']}',
   };
-
-  Future<void> _reread(SqlRunner tx, Set<String> unsent) async {
-    final now = await _unsentRows(tx);
-    unsent
-      ..clear()
-      ..addAll(now);
-  }
 
   /// Whether the local row of [c] is in [unsent].
   bool _isUnsent(Set<String> unsent, PulledChange c) {
@@ -167,10 +163,9 @@ class PullApplier {
         'SELECT id FROM entries WHERE idempotency_key = ? AND id != ?',
         [c.row['idempotency_key'], c.id],
       );
-      for (final d in dup) {
-        await _replaceEntry(tx, d['id'] as String, c.id);
-      }
-      if (dup.isNotEmpty) await _reread(tx, unsent);
+      final old = [for (final d in dup) d['id'] as String];
+      if (old.isNotEmpty) await _replaceEntries(tx, old, c.id);
+      unsent.removeAll(old.map((id) => 'entries/$id'));
     }
     final names = [
       'id',
@@ -207,29 +202,45 @@ class PullApplier {
     }
   }
 
-  /// The local entry [old] gives way to the pulled entry [kept] with the
-  /// same idempotency key (9.4): it goes with its unsent upload, and what
-  /// named it, as a void or a correction, names [kept] instead. Those
-  /// changes are sent again, since the server refused them or would.
-  Future<void> _replaceEntry(SqlRunner tx, String old, String kept) async {
-    await tx.execute('DELETE FROM entries WHERE id = ?', [old]);
+  /// The local entries [old] give way to the pulled entry [kept] with the
+  /// same idempotency key (9.4): they go with their unsent uploads, and
+  /// what named them, as a void or a correction, names [kept] instead.
+  /// Those changes are sent again, since the server refused them or would.
+  /// One pass over the queue for all of them (QS102).
+  Future<void> _replaceEntries(
+    SqlRunner tx,
+    List<String> old,
+    String kept,
+  ) async {
+    final marks = List.filled(old.length, '?').join(', ');
+    await tx.execute('DELETE FROM entries WHERE id IN ($marks)', old);
     await tx.execute(
-      "DELETE FROM sync_outbox WHERE table_name = 'entries' AND row_id = ?",
-      [old],
+      "DELETE FROM sync_outbox WHERE table_name = 'entries' "
+      'AND row_id IN ($marks)',
+      old,
     );
     for (final column in const ['voids', 'supersedes']) {
-      await tx.execute('UPDATE entries SET $column = ? WHERE $column = ?', [
-        kept,
-        old,
-      ]);
+      await tx.execute(
+        'UPDATE entries SET $column = ? WHERE $column IN ($marks)',
+        [kept, ...old],
+      );
     }
-    await rewriteQueuedEntries(tx, resend: true, (data) {
-      final named = [
-        for (final column in const ['voids', 'supersedes'])
-          if (data[column] == old) column,
-      ];
-      return named.isEmpty ? null : {...data, for (final c in named) c: kept};
-    });
+    final gone = old.toSet();
+    await rewriteQueuedEntries(
+      tx,
+      resend: true,
+      where:
+          "json_extract(data, '\$.voids') IN ($marks) "
+          "OR json_extract(data, '\$.supersedes') IN ($marks)",
+      args: [...old, ...old],
+      (data) {
+        final named = [
+          for (final column in const ['voids', 'supersedes'])
+            if (gone.contains(data[column])) column,
+        ];
+        return named.isEmpty ? null : {...data, for (final c in named) c: kept};
+      },
+    );
   }
 
   /// JSON from the server as SQLite stores it (TX16): numbers and text as
@@ -262,8 +273,17 @@ class PullApplier {
     SqlRunner tx,
     String itemId, {
     required bool purged,
+    required Set<String> unsent,
   }) async {
+    // Its queued changes go with it: their keys leave [unsent] too.
+    final queued = await tx.getAll(
+      'SELECT DISTINCT table_name, row_id FROM sync_outbox WHERE item_id = ?',
+      [itemId],
+    );
     final removed = await deleteItemRows(tx, itemId);
+    unsent.removeAll([
+      for (final r in queued) '${r['table_name']}/${r['row_id']}',
+    ]);
     if (purged && removed.containsKey('items')) {
       await appendPurgeRecord(
         tx,
