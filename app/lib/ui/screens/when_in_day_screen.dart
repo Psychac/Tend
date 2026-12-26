@@ -214,41 +214,38 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
     Widget partCard(String? part) {
       final on = part == null ? _anytime : _slots.contains(part);
       return Expanded(
-        child: Semantics(
-          button: true,
+        child: Pressable(
           selected: on,
-          child: Pressable(
-            key: ValueKey('part-${part ?? 'anytime'}'),
-            onTap: () => _pickPart(part),
-            child: AnimatedContainer(
-              duration: Fade.state,
-              padding: const EdgeInsets.all(Space.x16),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: Corner.radius(Corner.lg),
-                border: Border.all(
-                  color: on ? colors.ink : colors.card,
-                  width: 2,
+          key: ValueKey('part-${part ?? 'anytime'}'),
+          onTap: () => _pickPart(part),
+          child: AnimatedContainer(
+            duration: Fade.state,
+            padding: const EdgeInsets.all(Space.x16),
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: Corner.radius(Corner.lg),
+              border: Border.all(
+                color: on ? colors.ink : colors.card,
+                width: 2,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  part == null
+                      ? 'Anytime'
+                      : slotLabel(part, h24: context.clock24),
+                  style: t.callout,
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    part == null
-                        ? 'Anytime'
-                        : slotLabel(part, h24: context.clock24),
-                    style: t.callout,
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    part == null
-                        ? 'No set time'
-                        : dayPartHours(part, _settings, h24: context.clock24),
-                    style: t.subhead,
-                  ),
-                ],
-              ),
+                const SizedBox(height: Space.x2),
+                Text(
+                  part == null
+                      ? 'No set time'
+                      : dayPartHours(part, _settings, h24: context.clock24),
+                  style: t.subhead,
+                ),
+              ],
             ),
           ),
         ),

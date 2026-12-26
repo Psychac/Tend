@@ -694,31 +694,29 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
+    return Pressable(
       selected: on,
       inMutuallyExclusiveGroup: tab,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.96,
-        semanticLabel: label,
-        child: AnimatedContainer(
-          duration: Fade.state,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: Space.x16),
-          decoration: BoxDecoration(
-            color: on ? colors.ink : colors.paper,
-            borderRadius: Corner.radius(radius),
-          ),
-          alignment: Alignment.center,
-          child: ExcludeSemantics(
-            child: Text(
-              label,
-              style: context.type.chip.copyWith(
-                color: on ? colors.card : colors.ink,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      onTap: onTap,
+      pressedScale: 0.96,
+      semanticLabel: label,
+      child: AnimatedContainer(
+        duration: Fade.state,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: Space.x16),
+        decoration: BoxDecoration(
+          color: on ? colors.ink : colors.paper,
+          borderRadius: Corner.radius(radius),
+        ),
+        alignment: Alignment.center,
+        child: ExcludeSemantics(
+          child: Text(
+            label,
+            style: context.type.chip.copyWith(
+              color: on ? colors.card : colors.ink,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ),
@@ -769,30 +767,28 @@ class _MonthGrid extends StatelessWidget {
     Widget cell(int d, String label) {
       final colors = context.colors;
       final on = isOn(d);
-      return Semantics(
+      return Pressable(
         selected: on,
-        child: Pressable(
-          key: ValueKey(
-            d == MonthDays.lastDay ? 'month-day-last' : 'month-day-$d',
+        key: ValueKey(
+          d == MonthDays.lastDay ? 'month-day-last' : 'month-day-$d',
+        ),
+        onTap: () => onPick(d),
+        pressedScale: 0.94,
+        semanticLabel: d == MonthDays.lastDay ? 'Last day' : monthDayWord(d),
+        child: AnimatedContainer(
+          duration: Fade.state,
+          height: 40,
+          decoration: BoxDecoration(
+            color: on ? colors.ink : colors.paper,
+            borderRadius: Corner.radius(Corner.sm),
           ),
-          onTap: () => onPick(d),
-          pressedScale: 0.94,
-          semanticLabel: d == MonthDays.lastDay ? 'Last day' : monthDayWord(d),
-          child: AnimatedContainer(
-            duration: Fade.state,
-            height: 40,
-            decoration: BoxDecoration(
-              color: on ? colors.ink : colors.paper,
-              borderRadius: Corner.radius(Corner.sm),
-            ),
-            alignment: Alignment.center,
-            child: ExcludeSemantics(
-              child: Text(
-                label,
-                style: context.type.footnote
-                    .weight(FontWeight.w700)
-                    .copyWith(color: on ? colors.card : colors.ink),
-              ),
+          alignment: Alignment.center,
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              style: context.type.footnote
+                  .weight(FontWeight.w700)
+                  .copyWith(color: on ? colors.card : colors.ink),
             ),
           ),
         ),

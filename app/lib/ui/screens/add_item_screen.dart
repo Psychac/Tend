@@ -1237,29 +1237,27 @@ class _ColourDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
+    return Pressable(
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.9,
-        semanticLabel: capitalise(colourKey),
-        // A 28 px dot inside a 36 px hit area.
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Center(
-            child: AnimatedContainer(
-              duration: Fade.state,
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ItemPalette.of(colourKey),
-                border: Border.all(
-                  color: selected ? colors.ink : colors.card,
-                  width: 3,
-                ),
+      onTap: onTap,
+      pressedScale: 0.9,
+      semanticLabel: capitalise(colourKey),
+      // A 28 px dot inside a 36 px hit area.
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Center(
+          child: AnimatedContainer(
+            duration: Fade.state,
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: ItemPalette.of(colourKey),
+              border: Border.all(
+                color: selected ? colors.ink : colors.card,
+                width: 3,
               ),
             ),
           ),
@@ -1285,27 +1283,25 @@ class _IconChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
+    return Pressable(
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.9,
-        semanticLabel: capitalise(iconKey),
-        child: AnimatedContainer(
-          duration: Fade.state,
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: selected ? hue : colors.paper,
-            borderRadius: BorderRadius.circular(Corner.xs),
-          ),
-          alignment: Alignment.center,
-          child: LineIcon(
-            iconKey,
-            size: 18,
-            color: selected ? colors.card : colors.inkSecondary,
-          ),
+      onTap: onTap,
+      pressedScale: 0.9,
+      semanticLabel: capitalise(iconKey),
+      child: AnimatedContainer(
+        duration: Fade.state,
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: selected ? hue : colors.paper,
+          borderRadius: BorderRadius.circular(Corner.xs),
+        ),
+        alignment: Alignment.center,
+        child: LineIcon(
+          iconKey,
+          size: 18,
+          color: selected ? colors.card : colors.inkSecondary,
         ),
       ),
     );
@@ -1351,35 +1347,33 @@ class _MeasureGrid extends StatelessWidget {
     final colors = context.colors;
     final (label, sub) = _labels[m]!;
     final on = m == selected;
-    return Semantics(
+    return Pressable(
       selected: on,
       inMutuallyExclusiveGroup: true,
-      child: Pressable(
-        key: ValueKey('measure-${m.name}'),
-        onTap: () => onPick(m),
-        pressedScale: 0.98,
-        semanticLabel: '$label, $sub',
-        child: AnimatedContainer(
-          duration: Fade.state,
-          constraints: const BoxConstraints(minHeight: 60),
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.x12,
-            vertical: Space.x8,
-          ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: Corner.radius(Corner.md),
-            border: Border.all(color: on ? colors.ink : colors.track, width: 2),
-          ),
-          child: ExcludeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(label, style: t.chip.weight(FontWeight.w800)),
-                Text(sub, style: t.subhead),
-              ],
-            ),
+      key: ValueKey('measure-${m.name}'),
+      onTap: () => onPick(m),
+      pressedScale: 0.98,
+      semanticLabel: '$label, $sub',
+      child: AnimatedContainer(
+        duration: Fade.state,
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x12,
+          vertical: Space.x8,
+        ),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: Corner.radius(Corner.md),
+          border: Border.all(color: on ? colors.ink : colors.track, width: 2),
+        ),
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, style: t.chip.weight(FontWeight.w800)),
+              Text(sub, style: t.subhead),
+            ],
           ),
         ),
       ),

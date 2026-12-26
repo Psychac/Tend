@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +57,50 @@ void main() {
       await tester.tap(find.text('Save'));
       expect(saves, 2); // free again once the save ended
       pending.complete();
+    });
+
+    testWidgets('QS71 a picked choice is read as selected on its button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(
+          Pressable(
+            key: const ValueKey('choice'),
+            selected: true,
+            inMutuallyExclusiveGroup: true,
+            onTap: () {},
+            semanticLabel: 'Blue',
+            child: const SizedBox(width: 40, height: 40),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('choice'))),
+        isSemantics(
+          label: 'Blue',
+          isButton: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    test('QS71 no Semantics(selected:) wraps a Pressable from outside', () {
+      final outside = RegExp(
+        r'Semantics\(\s*(?:\w+: [^,()]+,\s*)*selected:[^,()]+,'
+        r'\s*(?:\w+: [^,()]+,\s*)*child: Pressable\(',
+      );
+      final slips = <String>[
+        for (final f in Directory('lib/ui').listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              outside.hasMatch(f.readAsStringSync()))
+            f.path,
+      ];
+      expect(slips, isEmpty);
     });
 
     testWidgets('a tile is 124 tall, white until done, then its colour', (

@@ -20,6 +20,8 @@ class Pressable extends StatefulWidget {
     this.semanticLabel,
     this.minSize = Space.hit,
     this.haptic = false,
+    this.selected,
+    this.inMutuallyExclusiveGroup = false,
   });
 
   final Widget child;
@@ -34,6 +36,14 @@ class Pressable extends StatefulWidget {
 
   /// Light impact on tap, for things that commit.
   final bool haptic;
+
+  /// Whether this choice is picked, for screen readers. It belongs on the
+  /// button's own node, so it is set here, not by a [Semantics] around it
+  /// (QS71). Null for things that are not a choice.
+  final bool? selected;
+
+  /// One of a set where a single choice is picked (a radio group).
+  final bool inMutuallyExclusiveGroup;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -70,6 +80,8 @@ class _PressableState extends State<Pressable>
       container: true,
       button: true,
       enabled: enabled,
+      selected: widget.selected,
+      inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup ? true : null,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
