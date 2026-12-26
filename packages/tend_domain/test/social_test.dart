@@ -1,7 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'support/fixtures.dart' show d, count, ver;
+import 'support/fixtures.dart' show count, d, en, ver;
 
 /// Together (domain spec 12.3) and what others did lately, over the rows a
 /// phone receives (tech spec 9.4).
@@ -121,6 +121,23 @@ TogetherView view(SocialData social, {List<Entry> mine = const []}) =>
     together(social, mine: mine)!;
 
 void main() {
+  test('QS99 shared entries are grouped by person and item', () {
+    final a = en(EntryOp.complete, on: '2026-11-16', itemId: 'x', user: 'sam');
+    final b = en(EntryOp.complete, on: '2026-11-17', itemId: 'y', user: 'sam');
+    final c = en(EntryOp.complete, on: '2026-11-18', itemId: 'x', user: 'sam');
+    final social = SocialData(sharedEntries: [a, b, c]);
+    expect(social.sharedEntriesOf('sam', 'x'), [a, c]);
+    expect(social.sharedEntriesOf('sam', 'y'), [b]);
+    expect(social.sharedEntriesOf('kim', 'x'), isEmpty);
+    expect(
+      identical(
+        social.sharedEntriesOf('sam', 'x'),
+        social.sharedEntriesOf('sam', 'x'),
+      ),
+      isTrue,
+    );
+  });
+
   group('Together (12.3)', () {
     test('SO7 each person keeps their own copy, linked by the pairing', () {
       final v = view(pair());

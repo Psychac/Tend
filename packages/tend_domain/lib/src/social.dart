@@ -237,6 +237,24 @@ class SocialData {
   /// Cheers the person sent and received, past pairings included (SO11).
   final List<Cheer> cheers;
 
+  /// [userId]'s shared entries on [itemId], oldest first as stored. Grouped
+  /// once per list of shared entries, not filtered per item (QS99).
+  List<Entry> sharedEntriesOf(String userId, String itemId) =>
+      (_sharedBy[sharedEntries] ??= _group(sharedEntries))[(userId, itemId)] ??
+      const [];
+
+  static final _sharedBy = Expando<Map<(String, String), List<Entry>>>(
+    'shared entries by person and item',
+  );
+
+  static Map<(String, String), List<Entry>> _group(List<Entry> entries) {
+    final by = <(String, String), List<Entry>>{};
+    for (final e in entries) {
+      (by[(e.userId, e.itemId)] ??= []).add(e);
+    }
+    return by;
+  }
+
   /// [id]'s name, or null for someone the phone has no name for.
   String? nameOf(String id) {
     for (final p in people) {
@@ -396,11 +414,7 @@ TogetherView? togetherView({
     myDays: _sessionDays(entries.where((e) => e.itemId == item.id)),
     theirDays: theirs == null
         ? const {}
-        : _sessionDays(
-            social.sharedEntries.where(
-              (e) => e.itemId == theirs!.itemId && e.userId == theirs.userId,
-            ),
-          ),
+        : _sessionDays(social.sharedEntriesOf(theirs.userId, theirs.itemId)),
     month: LocalDate(today.year, today.month, 1),
     today: today,
   );

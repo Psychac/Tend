@@ -104,6 +104,34 @@ void main() {
     });
   });
 
+  test(
+    'QS99 a Together view is worked out once until something changes',
+    () async {
+      final r = await Rig.start();
+      final item = await r.gym();
+      await r.social.invite(item, goal: const PairGoal(20));
+      final pairing = r.social.together(item)!.pairing.id;
+      r.fake.partnerJoins(pairing, item, name: 'Sam');
+      r.fake.partnerDid(pairing, LocalDate(2026, 12, 9));
+      await r.social.load();
+
+      final v = r.social.together(item)!;
+      expect(identical(r.social.together(item), v), isTrue);
+      expect(v.theirs, 1);
+
+      // The partner did more: new social data, a new view.
+      r.fake.partnerDid(pairing, LocalDate(2026, 12, 10));
+      await r.social.load();
+      final after = r.social.together(item)!;
+      expect(identical(after, v), isFalse);
+      expect(after.theirs, 2);
+
+      // My own tap: new entries, a new view.
+      await r.controller.markDone(r.controller.reads.viewFor(item));
+      expect(r.social.together(item)!.mine, 1);
+    },
+  );
+
   group('an invite, the other person\'s side (UX 3.9)', () {
     test('a link opens as a preview and waits on the People tab', () async {
       final r = await Rig.start();

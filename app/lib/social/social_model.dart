@@ -264,13 +264,39 @@ class SocialModel extends ChangeNotifier {
 
   // ---- What the screens read ----------------------------------------------
 
-  /// [item] as a Together item, or null (SO7).
-  TogetherView? together(Item item) => togetherView(
-    me: me,
-    item: item,
-    entries: controller.reads.entriesOf(item),
-    social: _data,
-    today: controller.today,
+  /// [item] as a Together item, or null (SO7). Worked out once per item
+  /// until the social data, the entries, the items or the day change: every
+  /// tile asks on every build (QS99).
+  TogetherView? together(Item item) {
+    final key = (_data, controller.data.entries, controller.items);
+    final today = controller.today;
+    final memo = _together;
+    if (!identical(memo.key.$1, key.$1) ||
+        !identical(memo.key.$2, key.$2) ||
+        !identical(memo.key.$3, key.$3) ||
+        memo.today != today) {
+      _together = (key: key, today: today, views: {});
+    }
+    final views = _together.views;
+    if (views.containsKey(item.id)) return views[item.id];
+    return views[item.id] = togetherView(
+      me: me,
+      item: item,
+      entries: controller.reads.entriesOf(item),
+      social: _data,
+      today: today,
+    );
+  }
+
+  ({
+    (SocialData, List<Entry>, List<Item>) key,
+    LocalDate? today,
+    Map<String, TogetherView?> views,
+  })
+  _together = (
+    key: (SocialData.empty, const [], const []),
+    today: null,
+    views: {},
   );
 
   /// Every Together item, for the People tab and Today's tiles.
