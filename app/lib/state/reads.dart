@@ -13,11 +13,6 @@ abstract interface class ReadSource {
   DateTime get now;
 }
 
-/// Whether [pause] covers [item] on [day]: it is the item's own pause, or one
-/// for everything (L2).
-bool pauseCoversItem(Pause pause, Item item, LocalDate day) =>
-    pause.appliesTo(item.id) && pause.covers(day);
-
 /// Every question the screens ask of the data. Nothing here writes; the
 /// rules themselves live in `tend_domain`.
 class TendReads {
@@ -254,12 +249,12 @@ class TendReads {
   // ---- Pauses -----------------------------------------------------------
 
   bool isPaused(Item item) =>
-      _pauses.any((p) => pauseCoversItem(p, item, _today));
+      pausesCovering(_pauses, item.id, _today).isNotEmpty;
 
   /// Days in the last [days] on which a pause covered [item].
   Set<LocalDate> pausedDays(Item item, {int days = 35}) => {
     for (var i = 0; i < days; i++)
-      if (_pauses.any((p) => pauseCoversItem(p, item, _today.addDays(-i))))
+      if (pausesCovering(_pauses, item.id, _today.addDays(-i)).isNotEmpty)
         _today.addDays(-i),
   };
 
@@ -267,10 +262,8 @@ class TendReads {
   /// since it says the most about when the item comes back.
   Pause? coveringPause(Item item) {
     Pause? best;
-    for (final p in _pauses) {
-      if (pauseCoversItem(p, item, _today)) {
-        if (best == null || (best.to != null && p.to == null)) best = p;
-      }
+    for (final p in pausesCovering(_pauses, item.id, _today)) {
+      if (best == null || (best.to != null && p.to == null)) best = p;
     }
     return best;
   }

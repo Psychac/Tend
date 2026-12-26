@@ -469,6 +469,62 @@ Pause pauseItem(
 /// Ends a pause on [on], open-ended or dated. The end only moves earlier (L4).
 Pause resumePause(Pause pause, LocalDate on) => pause.close(on);
 
+/// The pauses that cover the item [itemId] on [day]: its own and those for
+/// every item (L2).
+List<Pause> pausesCovering(
+  Iterable<Pause> pauses,
+  String itemId,
+  LocalDate day,
+) => [
+  for (final p in pauses)
+    if (p.appliesTo(itemId) && p.covers(day)) p,
+];
+
+/// When [covering] pauses end: null when one is open-ended ("until
+/// resumed"), else the latest end.
+LocalDate? pausedUntil(List<Pause> covering) =>
+    covering.any((p) => p.to == null)
+    ? null
+    : covering.map((p) => p.to!).reduce((a, b) => a.isAfter(b) ? a : b);
+
+/// Resumes [items] on [today]: every pause covering one of them today ends
+/// yesterday (L4). A pause for every item ends too, so the items in
+/// [othersPaused] get a pause of their own from today to its old end and
+/// stay paused (QS68). [ends] says how each resumed item was paused, so an
+/// Undo can pause it again as it was.
+({List<Pause> pauses, Map<String, LocalDate?> ends}) resumeItems(
+  WriteContext ctx,
+  List<Pause> pauses, {
+  required List<Item> items,
+  required Iterable<Item> othersPaused,
+  required LocalDate today,
+}) {
+  final ids = {for (final i in items) i.id};
+  final ends = <String, LocalDate?>{};
+  for (final item in items) {
+    final covering = pausesCovering(pauses, item.id, today);
+    if (covering.isNotEmpty) ends[item.id] = pausedUntil(covering);
+  }
+  final yesterday = today.addDays(-1);
+  final out = <Pause>[];
+  for (final p in pauses) {
+    final ending =
+        p.covers(today) && (p.itemId == null || ids.contains(p.itemId));
+    if (!ending) {
+      out.add(p);
+      continue;
+    }
+    out.add(resumePause(p, yesterday));
+    if (p.itemId == null) {
+      for (final other in othersPaused) {
+        if (ids.contains(other.id)) continue;
+        out.add(pauseItem(ctx, item: other, from: today, until: p.to));
+      }
+    }
+  }
+  return (pauses: out, ends: ends);
+}
+
 // ---------------------------------------------------------------------------
 // Creating and editing items
 

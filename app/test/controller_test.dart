@@ -35,6 +35,29 @@ void main() {
     },
   );
 
+  test('QS68 Resume works under a pause for every item, and keeps the '
+      'others paused', () async {
+    final first = await make();
+    final a = await first.addFromPreset(preset('walk'));
+    final b = await first.addFromPreset(preset('water'));
+    final all = Pause(
+      id: 'all',
+      from: first.today.addDays(-2),
+      createdAt: t0,
+      createdBy: 'u1',
+    );
+    final c = await make(
+      store: MemoryStore(first.data.copyWith(pauses: [all])),
+    );
+    expect(c.isPaused(a), isTrue);
+    expect(c.isPaused(b), isTrue);
+
+    final ends = await c.resumeAll([a]);
+    expect(ends, {a: null});
+    expect(c.isPaused(a), isFalse);
+    expect(c.isPaused(b), isTrue);
+  });
+
   test('QS67 a tap made while a reload reads stays on screen', () async {
     final store = _HeldLoads();
     final c = await make(store: store);

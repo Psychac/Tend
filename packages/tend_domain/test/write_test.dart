@@ -792,6 +792,32 @@ void main() {
       final p = pauseItem(c, item: n.item, until: d('2026-12-10'));
       expect(resumePause(p, d('2026-12-01')).to, d('2026-12-01'));
     });
+
+    test('QS68 resuming one item out of a pause for every item keeps the '
+        'others paused', () {
+      final c = ctx();
+      final a = make(c, dailySchedule(c)).item;
+      final b = make(c, dailySchedule(c)).item;
+      final all = pauseItem(c, from: d('2026-11-10'), until: d('2026-11-30'));
+      final today = d('2026-11-16');
+      expect(pausesCovering([all], a.id, today), [all]);
+
+      final r = resumeItems(
+        c,
+        [all],
+        items: [a],
+        othersPaused: [a, b],
+        today: today,
+      );
+      expect(r.ends, {a.id: d('2026-11-30')});
+      expect(pausesCovering(r.pauses, a.id, today), isEmpty);
+      final kept = pausesCovering(r.pauses, b.id, today).single;
+      expect(kept.itemId, b.id);
+      expect(kept.from, today);
+      expect(kept.to, d('2026-11-30'));
+      // The days before today stay paused for both.
+      expect(pausesCovering(r.pauses, a.id, d('2026-11-15')), isNotEmpty);
+    });
   });
 
   group('behaviour is stored with the version (U6)', () {

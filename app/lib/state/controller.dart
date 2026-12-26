@@ -754,27 +754,20 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// never moves an end later); Undo adds a pause from today.
   Future<Map<Item, LocalDate?>> resumeAll(List<Item> items) async {
     final ids = {for (final i in items) i.id};
-    final ends = <Item, LocalDate?>{};
-    for (final item in items) {
-      final covering = [
-        for (final p in _data.pauses)
-          if (p.itemId == item.id && p.covers(today)) p,
-      ];
-      if (covering.isEmpty) continue;
-      ends[item] = covering.any((p) => p.to == null)
-          ? null
-          : covering.map((p) => p.to!).reduce((a, b) => a.isAfter(b) ? a : b);
-    }
-    await _commit(
-      _data.copyWith(
-        pauses: [
-          for (final p in _data.pauses)
-            ids.contains(p.itemId) && p.covers(today)
-                ? resumePause(p, today.addDays(-1))
-                : p,
-        ],
-      ),
+    final resumed = resumeItems(
+      _ctx,
+      _data.pauses,
+      items: items,
+      othersPaused: [
+        for (final i in activeItems)
+          if (!ids.contains(i.id) && _reads.isPaused(i)) i,
+      ],
+      today: today,
     );
-    return ends;
+    await _commit(_data.copyWith(pauses: resumed.pauses));
+    return {
+      for (final item in items)
+        if (resumed.ends.containsKey(item.id)) item: resumed.ends[item.id],
+    };
   }
 }
