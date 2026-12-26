@@ -204,7 +204,7 @@ void main() {
     await tapKey(tester, 'pick-due');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(find.text('Due Tue 24 Nov'), findsOneWidget);
+    expect(find.text('Due by Tue 24 Nov'), findsOneWidget);
     await tapKey(tester, 'save');
     final rule = c.items.single.versions.single.schedule.rule;
     expect(rule, isA<OneTime>());

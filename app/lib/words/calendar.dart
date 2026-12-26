@@ -63,6 +63,20 @@ String formatDate(LocalDate date, LocalDate today) {
 String plainDate(LocalDate date) =>
     '${weekdayShort(date.isoWeekday)} ${date.day} ${monthShort(date.month)}';
 
+/// A one-off's due date, the one way the screens say it: "by Tue 1 Dec"
+/// (QS106).
+String dueByWord(LocalDate due) => 'by ${plainDate(due)}';
+
+/// How long before a date something shows: "On the day", "A day before",
+/// "A week before", "Two weeks before", or "5 days before" (QS106).
+String daysBeforeWord(int days) => switch (days) {
+  0 => 'On the day',
+  1 => 'A day before',
+  7 => 'A week before',
+  14 => 'Two weeks before',
+  _ => '$days days before',
+};
+
 /// "3 days ago", "yesterday", "today".
 String daysAgo(LocalDate then, LocalDate today) {
   final n = then.daysUntil(today);

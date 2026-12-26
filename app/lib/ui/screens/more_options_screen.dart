@@ -296,11 +296,9 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                 for (final n in <int?>[null, 1, 3, 7, 14])
                   RadioCard(
                     key: ValueKey('warn-${n ?? 'default'}'),
-                    label: n == null
-                        ? 'As in Settings'
-                        : '$n ${n == 1 ? 'day' : 'days'} before',
+                    label: n == null ? 'As in Settings' : daysBeforeWord(n),
                     subtitle: n == null
-                        ? '${c.settings.dueSoonDays} days before'
+                        ? daysBeforeWord(c.settings.dueSoonDays)
                         : null,
                     selected: d.warnBefore == n,
                     onTap: () => _set((d) => d.warnBefore = n),

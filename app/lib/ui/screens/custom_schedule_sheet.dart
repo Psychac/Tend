@@ -197,9 +197,6 @@ class _HowOftenState extends State<_HowOften> {
     }
   }
 
-  String _dateWord(LocalDate d) =>
-      '${weekdayShort(d.isoWeekday)} ${d.day} ${monthShort(d.month)}';
-
   /// The sentence for the kind on show, as words and tappable parts.
   List<Widget> _parts() {
     Widget word(String text) => _SentenceText(text);
@@ -276,7 +273,7 @@ class _HowOftenState extends State<_HowOften> {
       case _Kind.once:
         return [
           word('Just once, by'),
-          part(_Part.once, _dueOn == null ? 'no date' : _dateWord(_dueOn!)),
+          part(_Part.once, _dueOn == null ? 'no date' : plainDate(_dueOn!)),
         ];
     }
   }
@@ -343,7 +340,7 @@ class _HowOftenState extends State<_HowOften> {
           'In each',
           _Choices<QuotaPeriod>(
             values: QuotaPeriod.values,
-            label: (p) => p.name,
+            label: quotaPeriodWord,
             isOn: (p) => p == _period,
             onPick: (p) => _set(() => _period = p),
           ),
@@ -422,12 +419,12 @@ class _HowOftenState extends State<_HowOften> {
                       ? 'Today'
                       : i == 1
                       ? 'Tomorrow'
-                      : _dateWord(d),
+                      : plainDate(d),
                   on: _dueOn == d,
                   onTap: () => _set(() => _dueOn = d),
                 ),
               if (_dueOn != null && !soon.contains(_dueOn))
-                _Pill(label: _dateWord(_dueOn!), on: true, onTap: () {}),
+                _Pill(label: plainDate(_dueOn!), on: true, onTap: () {}),
               TendChip(
                 key: const ValueKey('once-pick'),
                 label: 'Pick a date…',

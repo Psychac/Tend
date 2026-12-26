@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // QS12: everything the app says built from domain values. The domain
 // returns values (ItemStatus, schedules, slots); these are the words.
 
@@ -24,6 +26,23 @@ Schedule daily({List<String> slots = const []}) =>
     Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
 
 void main() {
+  test('QS106 one way to say days before and a due date', () {
+    expect(daysBeforeWord(0), 'On the day');
+    expect(daysBeforeWord(1), 'A day before'); // never "1 days before"
+    expect(daysBeforeWord(3), '3 days before');
+    expect(daysBeforeWord(14), 'Two weeks before');
+    expect(dueByWord(LocalDate(2026, 12, 1)), 'by Tue 1 Dec');
+    final slips = <String>[
+      for (final f in Directory('lib/ui').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            RegExp(r"days before'|label: \(p\) => p\.name")
+                .hasMatch(f.readAsStringSync()))
+          f.path,
+    ];
+    expect(slips, isEmpty);
+  });
+
   group('shared pieces (QS41)', () {
     test('QS41 numbers, capitals, ordinals and units are written once', () {
       expect(formatAmount(3.0), '3');

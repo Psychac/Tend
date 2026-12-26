@@ -47,7 +47,7 @@ String scheduleSentence(Schedule schedule) {
       final n = rule.dates.length;
       return n == 1 ? 'On 1 date' : 'On $n dates';
     case PeriodQuota():
-      final per = rule.period == QuotaPeriod.week ? 'week' : 'month';
+      final per = quotaPeriodWord(rule.period);
       return 'Any days in the $per';
     case AfterCompletion():
       final every = rule.n == 1
@@ -57,7 +57,7 @@ String scheduleSentence(Schedule schedule) {
     case OneTime():
       return rule.dueOn == null
           ? 'Just once'
-          : 'Just once, by ${plainDate(rule.dueOn!)}';
+          : 'Just once, ${dueByWord(rule.dueOn!)}';
     case AsNeeded():
       return 'No schedule';
     case Usage():

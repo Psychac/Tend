@@ -570,7 +570,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         children: [
           Expanded(
             child: Text(
-              dueOn == null ? 'No due date' : 'Due ${plainDate(dueOn)}',
+              dueOn == null ? 'No due date' : 'Due ${dueByWord(dueOn)}',
               style: t.body,
             ),
           ),

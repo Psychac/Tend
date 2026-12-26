@@ -124,12 +124,7 @@ class SettingsScreen extends StatelessWidget {
               values: const [0, 3, 7],
               selected: s.oneOffLeadDays,
               sort: true,
-              label: (d) => switch (d) {
-                0 => 'On the day',
-                1 => 'A day before',
-                7 => 'A week before',
-                _ => '$d days before',
-              },
+              label: (d) => daysBeforeWord(d.toInt()),
               onSelect: (d) =>
                   c.saveSettings(s.copyWith(oneOffLeadDays: d.toInt())),
             ),
@@ -143,13 +138,7 @@ class SettingsScreen extends StatelessWidget {
               values: const [3, 7, 14],
               selected: s.dueSoonDays,
               sort: true,
-              label: (d) => switch (d) {
-                0 => 'On the day',
-                1 => 'A day before',
-                7 => 'A week before',
-                14 => 'Two weeks before',
-                _ => '$d days before',
-              },
+              label: (d) => daysBeforeWord(d.toInt()),
               onSelect: (d) =>
                   c.saveSettings(s.copyWith(dueSoonDays: d.toInt())),
             ),
