@@ -11,14 +11,14 @@ import '../platform/notifications.dart';
 import '../social/lately_text.dart';
 import 'app_sync.dart';
 
-/// Push (tech spec TX45, TX45a). The server sends a data message that only
-/// says "sync"; the phone runs a round and, for what arrived from others,
-/// shows one line ("Sam did Gym", "Sam cheered you on Gym").
-///
-/// Needs `android/app/google-services.json` at build time; without it
-/// Firebase does not start, and the app syncs without push (9.6: start,
-/// resume, writes, network back, every 2 minutes in the foreground, and the
-/// hourly task).
+// Push (tech spec TX45, TX45a). The server sends a data message that only
+// says "sync"; the phone runs a round and, for what arrived from others,
+// shows one line ("Sam did Gym", "Sam cheered you on Gym").
+//
+// Needs `android/app/google-services.json` at build time; without it
+// Firebase does not start, and the app syncs without push (9.6: start,
+// resume, writes, network back, every 2 minutes in the foreground, and the
+// hourly task).
 
 void _trace(String line) => debugPrint('tend/push: $line');
 

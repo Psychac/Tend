@@ -106,7 +106,7 @@ class TendReads {
     ),
   );
 
-  /// Archived items, newest name order, for Everything's Archived filter.
+  /// Archived items by name, for Everything's Done and archived section.
   List<ItemView> get archivedViews => _memoised(
     'archivedViews',
     () => [

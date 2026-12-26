@@ -11,7 +11,7 @@ import '../scope.dart';
 import 'amount_sheet.dart';
 
 /// "I did it on another day" (UX spec 3.2, LogDay.dc.html): a month calendar
-/// of the last 60 days. Done days are filled with the item's colour, missed
+/// that goes back to the month the item started (QS53). Done days are filled with the item's colour, missed
 /// days are grey and tappable; today and later are not here. A line says
 /// what logging will do before it happens.
 class LogDayScreen extends StatefulWidget {

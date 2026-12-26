@@ -415,7 +415,8 @@ class _ColourDot extends StatelessWidget {
       onTap: onTap,
       pressedScale: 0.9,
       semanticLabel: capitalise(colourKey),
-      // A 28 px dot inside a 36 px hit area.
+      // A 28 px dot in a 36 px box; Pressable makes the tap target at least
+      // 44 px (Space.hit).
       child: SizedBox(
         width: 36,
         height: 36,
