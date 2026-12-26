@@ -346,7 +346,7 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 **Done action**
 
 - [TX44] The Done action runs in a **background isolate**, opens the database itself, calls the same domain write function as the UI, appends the entry, re-plans, and cancels the notification. It must work with the app killed.
-- [TX45] Server push (v0.2+) is a **hint to sync**, never data. On receipt the app syncs; a newly arrived completion entry causes the next plan to cancel the matching reminder (v0.3: clearing another member's reminder).
+- [TX45] Server push (v0.2+) is a **hint to sync**, never data. On receipt the app syncs; a newly arrived completion entry causes the next plan to cancel the matching reminder (v0.3: clearing another member's reminder). A shared entry wakes the other people in a Together pairing and, from v0.3, the other active members of a Shared item, never the writer (`entries_push`).
 - [TX45a] Push is sent by one small server function (a Supabase Edge Function calling FCM, **Decided** 21 Dec 2026, section 15 decision 12), called by a database trigger when a partner's entry on a Together item or a cheer is inserted. It holds the FCM credentials, which is why it cannot be plain Postgres. It never sends for a missed period or broken streak. A self-hosted server needs its own copy of it, or goes without push (section 14).
 
 ## 9. Sync (v0.2 and later)

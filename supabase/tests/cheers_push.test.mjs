@@ -1,6 +1,7 @@
 // Cheers (domain SO11, tech spec TX29a) and the push trigger (TX45, TX45a),
 // over the world of fixtures.mjs: u1 and u3 keep t1/t3 together, u2 is a
-// Shared member of s1, u4 shares nothing.
+// Shared member of s1, u4 shares nothing. Entries on s1 wake its other
+// members (v0.3 step 5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { refused, rows, uuid } from './db.mjs';
@@ -113,7 +114,7 @@ const sent = async (db) =>
     .map((r) => ({ to: r.body.token, secret: r.headers['x-tend-push-secret'] }));
 
 // Each person's phone token, as fixtures.mjs registers it.
-const phoneOf = { [u1]: 'token-Asha', [u3]: 'token-Chen' };
+const phoneOf = { [u1]: 'token-Asha', [u2]: 'token-Ben', [u3]: 'token-Chen' };
 
 test('TX45a a partner\'s shared entries wake the other phone once per push', async () => {
   const { db } = await world();
@@ -143,13 +144,35 @@ test('TX45 a person with no phone token gets no push', async () => {
   assert.deepEqual(await sent(db), []);
 });
 
-test('TX45 nothing is sent for private entries, Shared items, repeats or refusals', async () => {
+test('TX45 nothing is sent for private entries, repeats or refusals', async () => {
   const { db, pairing } = await world();
   await withPush(db);
   await push(db, u1, [entry('e1', t1, u1, { visibility: 'private' })]);
-  await push(db, u1, [entry('e2', s1, u1, { visibility: 'shared' })]);
+  await push(db, u1, [entry('e2', s1, u1, { visibility: 'private' })]);
   await push(db, u1, [entry('e-t1-shared', t1, u1, { visibility: 'shared', note: 'mine' })]);
+  await push(db, u1, [entry('e-s1-shared', s1, u1, { visibility: 'shared' })]);
   await refused(push(db, u4, [cheer('c1', pairing, u4, u1)]), '42501');
+  assert.deepEqual(await sent(db), []);
+});
+
+test('TX45 SC1 a shared entry on a Shared item wakes its other members, never the writer', async () => {
+  const { db } = await world();
+  await withPush(db);
+  await push(db, u1, [
+    entry('e1', s1, u1, { visibility: 'shared', op: 'complete' }),
+    entry('e2', s1, u1, { visibility: 'shared', occurred_on: '2026-12-02' }),
+  ]);
+  assert.deepEqual(await sent(db), [{ to: phoneOf[u2], secret: 'the-secret' }]);
+
+  await push(db, u2, [entry('e3', s1, u2, { visibility: 'shared' })]);
+  assert.deepEqual((await sent(db)).map((s) => s.to), [phoneOf[u2], phoneOf[u1]]);
+});
+
+test('TX45 a member who left a Shared item is woken no more', async () => {
+  const { db } = await world();
+  await withPush(db);
+  await call(db, u2, 'select leave_item($1)', [s1]);
+  await push(db, u1, [entry('e1', s1, u1, { visibility: 'shared' })]);
   assert.deepEqual(await sent(db), []);
 });
 

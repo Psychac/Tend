@@ -16,6 +16,7 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261207000500_push_pull.sql` | `push` and `pull`, and how rows travel: JSON as text, instants as TX14 text |
 | `migrations/20261207000400_sync.sql` | Change tracking for sync: `sync_xid` on every synced table, `sync_removals` and its triggers, and the 90-day pruning with `sync_retention` (tech spec 9.4) |
 | `migrations/20261223000100_cheers_and_push.sql` | The `cheers` table and its rules (SO11, TX29a), cheers in `push` and `pull`, and the push trigger: `push_settings` and `queue_push`, through `pg_net` (TX45a) |
+| `migrations/20261226000100_shared_push.sql` | v0.3: a shared entry on a Shared item wakes its other members (TX45). **Not yet run on the hosted project**: run it in the SQL editor before 0.3.0 goes on the phones (v0.3 step 14). Harmless earlier, since no item is shared yet |
 | `functions/push/index.ts` | The Edge Function that sends an FCM "sync now" message to one phone (TX45, TX45a) |
 
 The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only. Push uses `pg_net` where it exists and is skipped where it does not, so sync works without it.
