@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tend/data/store.dart';
@@ -75,6 +77,26 @@ List<DateTime> week({int minute = 0, int from = 17}) => [
 ];
 
 void main() {
+  test('QS81 replan plans what the controller holds', () async {
+    final (c, _) = await setUp();
+    await addMorningItem(c);
+    final port = FakePort();
+    await replan(c, port);
+    expect(times(port), week());
+  });
+
+  test('QS81 only the reminders file calls reconcileReminders', () {
+    final callers = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            !f.path.endsWith('reminders.dart') &&
+            f.readAsStringSync().contains('reconcileReminders('))
+          f.path,
+    ];
+    expect(callers, isEmpty);
+  });
+
   group('reconciling reminders with the OS (TX40, TX42)', () {
     test('schedules what is planned and remembers it', () async {
       final (c, store) = await setUp();

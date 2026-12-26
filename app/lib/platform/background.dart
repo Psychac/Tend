@@ -1,9 +1,13 @@
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
+import 'package:tend_domain/tend_domain.dart';
 
 import '../data/sqlite_store.dart';
 import '../state/controller.dart';
+import '../state/reminders.dart';
+import 'notifications.dart';
+import 'today_widget.dart';
 import 'zones.dart';
 
 /// Runs [body] with no screen: opens the database, loads a controller over
@@ -46,4 +50,19 @@ Future<void> runInBackground(
   } catch (e, s) {
     trace('FAILED ${e.runtimeType}: $e\n$s');
   }
+}
+
+/// After a background write or sync: reminders planned again and put on the
+/// OS, and the Today widget redrawn (QS81). [port] defaults to one that never
+/// asks for permission, as nobody is there to answer.
+Future<PlanDiff> replanAndRepublish(
+  TendController controller, {
+  ReminderPort? port,
+}) async {
+  final diff = await replan(
+    controller,
+    port ?? LocalNotificationsPort(canAsk: false),
+  );
+  await publishTodayWidget(controller);
+  return diff;
 }

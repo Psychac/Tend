@@ -209,19 +209,12 @@ Future<void> onBackgroundNotificationResponse(
   final payload = ReminderPayload.decode(response.payload);
   if (payload == null) return;
 
-  await runInBackground('reminder-$action', (controller, store, trace) async {
+  await runInBackground('reminder-$action', (controller, _, trace) async {
     final wrote = action == doneActionId
         ? await recordDone(controller, payload)
         : await recordSnooze(controller, payload);
     trace(wrote ? 'entry written' : 'nothing written');
-    await reconcileReminders(
-      store: store,
-      port: LocalNotificationsPort(canAsk: false),
-      data: controller.data,
-      now: controller.now,
-      zones: controller.zones,
-      userId: controller.userId,
-    );
+    await replanAndRepublish(controller);
     trace('planned again');
   });
 }

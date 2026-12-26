@@ -8,9 +8,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../platform/background.dart';
 import '../platform/config.dart';
 import '../platform/notifications.dart';
-import '../platform/today_widget.dart';
 import '../social/lately_text.dart';
-import '../state/reminders.dart';
 import 'app_sync.dart';
 
 /// Push (tech spec TX45, TX45a). The server sends a data message that only
@@ -120,13 +118,7 @@ Future<void> pushInBackground(RemoteMessage message) async {
     );
     final before = await read();
 
-    final (:account, :engine) = syncEngineFor(config, store, label: 'push');
-    final result = await engine.sync();
-    await engine.dispose();
-    trace(
-      'sync ${result.skipped ? 'skipped: the lease is held' : result.status.state.name}, '
-      'pulled ${result.pulled}',
-    );
+    final result = await syncOnce(config, store, label: 'push', trace: trace);
     if (result.pulled == 0) return;
     await controller.load();
 
@@ -142,14 +134,6 @@ Future<void> pushInBackground(RemoteMessage message) async {
       trace('shown ${arrived.length}');
     }
     // A partner's entry may change what is due (TX45).
-    await reconcileReminders(
-      store: store,
-      port: port,
-      data: controller.data,
-      now: controller.now,
-      zones: controller.zones,
-      userId: controller.userId,
-    );
-    await publishTodayWidget(controller);
+    await replanAndRepublish(controller, port: port);
   });
 }

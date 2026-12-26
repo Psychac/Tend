@@ -76,6 +76,20 @@ class ReminderPayload {
   );
 }
 
+/// [reconcileReminders] for what [controller] holds now: its data, items,
+/// settings and clock. Every caller with a controller uses this (QS81).
+Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
+    reconcileReminders(
+      store: controller.store,
+      port: port,
+      data: controller.data,
+      items: controller.items,
+      settings: controller.settings,
+      now: controller.now,
+      zones: controller.zones,
+      userId: controller.userId,
+    );
+
 /// Makes the OS match the plan (TX40). Plans the notifications for [data] at
 /// [now], compares them with what was last scheduled (the store's record,
 /// never the OS), and schedules or cancels only the difference. Returns the
@@ -90,26 +104,29 @@ Future<PlanDiff> reconcileReminders({
   required TendBackup data,
   required DateTime now,
   required ZoneResolver zones,
-  String userId = 'local',
+  List<Item>? items,
+  UserSettings? settings,
+  String userId = TendController.localUser,
 }) async {
-  final settings = SettingRow.toSettings(userId, data.settings);
+  // A controller passes what it already holds (QS96); otherwise worked out.
+  final s = settings ?? SettingRow.toSettings(userId, data.settings);
   final planned = planReminders(
-    items: data.assembledItems,
+    items: items ?? data.assembledItems,
     entries: data.entries,
     reminders: data.reminders,
     pauses: data.pauses,
     overrides: data.overrides,
-    settings: settings,
+    settings: s,
     now: now,
     zones: zones,
   );
   // What each says, worded once: compared with what was recorded, so a
   // rename or a change of clock or snooze length reschedules it (QS34).
   String body(PlannedNotification p) =>
-      reminderLine(p.schedule, clock: p.clock, h24: settings.clock24);
+      reminderLine(p.schedule, clock: p.clock, h24: s.clock24);
   final reminders = {for (final r in data.reminders) r.id: r};
   String snooze(PlannedNotification p) =>
-      snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], settings));
+      snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));
   String content(PlannedNotification p) =>
       '${p.title}\n${body(p)}\n${snooze(p)}';
   final diff = diffPlan(planned, await store.scheduled(), contentOf: content);
@@ -211,17 +228,9 @@ class ReminderSync {
   /// Plans and reconciles once, after any run already under way.
   Future<void> run() => _running = _running.then((_) async {
     if (!controller.canWrite) return;
-    final data = controller.data;
-    _seen = data;
+    _seen = controller.data;
     try {
-      await reconcileReminders(
-        store: controller.store,
-        port: port,
-        data: data,
-        now: controller.now,
-        zones: controller.zones,
-        userId: controller.userId,
-      );
+      await replan(controller, port);
     } catch (_) {
       // Planned again at the next change or the next time the app opens.
     }

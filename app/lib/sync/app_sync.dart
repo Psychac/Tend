@@ -72,6 +72,28 @@ class WriteWatchingStore implements TendStore {
   return (account: account, engine: engine);
 }
 
+/// One sync round with no screen (a background task or a push), then the
+/// engine and its client are let go (QS81).
+Future<SyncResult> syncOnce(
+  TendConfig config,
+  SqliteStore store, {
+  required String label,
+  required void Function(String step) trace,
+}) async {
+  final (:account, :engine) = syncEngineFor(config, store, label: label);
+  try {
+    final result = await engine.sync();
+    trace(
+      'sync ${result.skipped ? 'skipped: the lease is held' : result.status.state.name}, '
+      'pushed ${result.pushed}, pulled ${result.pulled}',
+    );
+    return result;
+  } finally {
+    await engine.dispose();
+    await account.client.dispose();
+  }
+}
+
 /// Sync while the app is open: the engine and its scheduler, fed by the
 /// app's lifecycle, the network and local writes (9.6). FCM nudges (TX45)
 /// come later.

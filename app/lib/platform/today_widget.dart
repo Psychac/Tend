@@ -10,7 +10,6 @@ import '../state/controller.dart';
 import '../state/reminders.dart';
 import '../words/words.dart';
 import 'background.dart';
-import 'notifications.dart';
 
 /// The home-screen widget's provider class (`TodayWidget.kt`).
 const todayWidgetAndroidName = 'app.tend.tend.TodayWidget';
@@ -114,7 +113,7 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
   final itemId = uri.queryParameters['item'];
   if (itemId == null) return;
   final slot = uri.queryParameters['slot'];
-  await runInBackground('widget-done', (controller, store, trace) async {
+  await runInBackground('widget-done', (controller, _, trace) async {
     final item = controller.reads.itemById(itemId);
     if (item == null) return trace('item gone');
     final entry = await controller.markDone(
@@ -122,14 +121,6 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
       slot: slot,
     );
     trace(entry == null ? 'nothing written' : 'entry written');
-    await publishTodayWidget(controller);
-    await reconcileReminders(
-      store: store,
-      port: LocalNotificationsPort(canAsk: false),
-      data: controller.data,
-      now: controller.now,
-      zones: controller.zones,
-      userId: controller.userId,
-    );
+    await replanAndRepublish(controller);
   });
 }
