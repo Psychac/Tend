@@ -610,26 +610,8 @@ class TendController extends ChangeNotifier implements ReadSource {
     }
     final result = importData(json, existing: _data);
     final add = result.toAdd;
-    final ended = {for (final p in result.endedPauses) p.id: p};
-    if (!add.isEmpty || ended.isNotEmpty) {
-      await _commit(
-        TendBackup(
-          categories: [..._data.categories, ...add.categories],
-          tags: [..._data.tags, ...add.tags],
-          items: [..._data.items, ...add.items],
-          versions: [..._data.versions, ...add.versions],
-          events: [..._data.events, ...add.events],
-          entries: [..._data.entries, ...add.entries],
-          pauses: [
-            for (final p in _data.pauses) ended[p.id] ?? p,
-            ...add.pauses,
-          ],
-          overrides: [..._data.overrides, ...add.overrides],
-          reminders: [..._data.reminders, ...add.reminders],
-          // Settings stay as they are: the person's own win over a file's.
-          settings: _data.settings,
-        ),
-      );
+    if (!add.isEmpty || result.endedPauses.isNotEmpty) {
+      await _commit(_data.merge(add, endedPauses: result.endedPauses));
     }
     return result.report;
   }

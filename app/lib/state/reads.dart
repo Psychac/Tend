@@ -308,48 +308,7 @@ class TendReads {
   /// One item's export (UX 3.2): the item with its versions, events,
   /// history, pauses, moved dates, reminders, and its category and tags.
   /// It imports like any export, adding only what is new.
-  String exportItemJson(Item item) {
-    final id = item.id;
-    final d = _data;
-    final row = d.items.firstWhere((i) => i.id == id);
-    return _encode(
-      TendBackup(
-        categories: [
-          for (final k in d.categories)
-            if (k.id == row.categoryId) k,
-        ],
-        tags: [
-          for (final t in d.tags)
-            if (row.tags.contains(t.id)) t,
-        ],
-        items: [row],
-        versions: [
-          for (final v in d.versions)
-            if (v.itemId == id) v,
-        ],
-        events: [
-          for (final e in d.events)
-            if (e.itemId == id) e,
-        ],
-        entries: [
-          for (final e in d.entries)
-            if (e.itemId == id) e,
-        ],
-        pauses: [
-          for (final p in d.pauses)
-            if (p.itemId == id) p,
-        ],
-        overrides: [
-          for (final o in d.overrides)
-            if (o.itemId == id) o,
-        ],
-        reminders: [
-          for (final r in d.reminders)
-            if (r.itemId == id) r,
-        ],
-      ),
-    );
-  }
+  String exportItemJson(Item item) => _encode(_data.forItem(item.id));
 
   String _encode(TendBackup data) =>
       const JsonEncoder.withIndent('  ')

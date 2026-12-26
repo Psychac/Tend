@@ -206,6 +206,39 @@ Map<String, Object?> exported({TendBackup? b, bool includePrivate = true}) =>
     );
 
 void main() {
+  group('QS84 merging and slicing a backup', () {
+    String rows(TendBackup b) =>
+        jsonEncode(exportData(b, exportedAt: t0)..remove('exportedAt'));
+
+    test('QS84 merge appends every table and keeps the person\'s settings', () {
+      final full = sample();
+      expect(
+        rows(const TendBackup().merge(full)),
+        rows(full.copyWith(settings: const [])),
+      );
+      final mine = TendBackup(settings: full.settings);
+      expect(mine.merge(full).settings, full.settings);
+    });
+
+    test('QS84 merge replaces an ended pause by id', () {
+      final full = sample();
+      final ended = full.pauses.single.close(d('2026-12-05'));
+      final merged = full.merge(const TendBackup(), endedPauses: [ended]);
+      expect(merged.pauses.single.to, d('2026-12-05'));
+    });
+
+    test('QS84 forItem keeps the item and what belongs to it', () {
+      final one = sample().forItem('i2');
+      expect(one.items.map((i) => i.id), ['i2']);
+      expect(one.categories.map((c) => c.id), ['c1']);
+      expect(one.tags.map((t) => t.id), ['t1']);
+      expect(one.entries.map((e) => e.id), ['e3']);
+      expect(one.reminders, isEmpty);
+      expect(one.settings, isEmpty);
+      expect(sample().forItem('i1').overrides.map((o) => o.id), ['o1']);
+    });
+  });
+
   group('format (XP1, XP2, TX50, TX51)', () {
     test('XP2 the file names the app and carries a format version', () {
       final j = exported();

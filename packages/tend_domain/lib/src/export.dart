@@ -122,6 +122,68 @@ class TendBackup {
     settings: settings ?? this.settings,
   );
 
+  /// This data with [add]'s rows appended to every table, and each pause in
+  /// [endedPauses] replacing the one with its id (an import ending a pause,
+  /// L4). Settings stay as they are: the person's own win over a file's
+  /// (QS84). The one place every table is merged, beside [copyWith].
+  TendBackup merge(TendBackup add, {Iterable<Pause> endedPauses = const []}) {
+    final ended = {for (final p in endedPauses) p.id: p};
+    return TendBackup(
+      categories: [...categories, ...add.categories],
+      tags: [...tags, ...add.tags],
+      items: [...items, ...add.items],
+      versions: [...versions, ...add.versions],
+      events: [...events, ...add.events],
+      entries: [...entries, ...add.entries],
+      pauses: [for (final p in pauses) ended[p.id] ?? p, ...add.pauses],
+      overrides: [...overrides, ...add.overrides],
+      reminders: [...reminders, ...add.reminders],
+      settings: settings,
+    );
+  }
+
+  /// Just the item [itemId] and what belongs to it: its category, tags,
+  /// versions, events, entries, own pauses, overrides and reminders (UX 3.2,
+  /// QS84). Settings are left out.
+  TendBackup forItem(String itemId) {
+    final row = items.firstWhere((i) => i.id == itemId);
+    return TendBackup(
+      categories: [
+        for (final k in categories)
+          if (k.id == row.categoryId) k,
+      ],
+      tags: [
+        for (final t in tags)
+          if (row.tags.contains(t.id)) t,
+      ],
+      items: [row],
+      versions: [
+        for (final v in versions)
+          if (v.itemId == itemId) v,
+      ],
+      events: [
+        for (final e in events)
+          if (e.itemId == itemId) e,
+      ],
+      entries: [
+        for (final e in entries)
+          if (e.itemId == itemId) e,
+      ],
+      pauses: [
+        for (final p in pauses)
+          if (p.itemId == itemId) p,
+      ],
+      overrides: [
+        for (final o in overrides)
+          if (o.itemId == itemId) o,
+      ],
+      reminders: [
+        for (final r in reminders)
+          if (r.itemId == itemId) r,
+      ],
+    );
+  }
+
   /// The items with their versions and events put back.
   List<Item> get assembledItems => [
     for (final i in items)
