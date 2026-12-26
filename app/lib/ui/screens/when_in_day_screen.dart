@@ -350,33 +350,15 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(Space.x16),
-            child: MergeSemantics(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Remind me', style: t.headline),
-                        const SizedBox(height: Space.x2),
-                        Text(remindSub, style: t.subhead),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: Space.x12),
-                  Switch(
-                    key: const ValueKey('remind-switch'),
-                    value: _reminder.on,
-                    onChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _touched = true;
-                        _reminder = _reminder.copyWith(on: v);
-                      });
-                    },
-                  ),
-                ],
-              ),
+            child: SwitchRow(
+              switchKey: const ValueKey('remind-switch'),
+              title: 'Remind me',
+              subtitle: remindSub,
+              value: _reminder.on,
+              onChanged: (v) => setState(() {
+                _touched = true;
+                _reminder = _reminder.copyWith(on: v);
+              }),
             ),
           ),
           if (_reminder.on) ...[

@@ -171,20 +171,27 @@ class DashedBox extends CustomPainter {
   bool shouldRepaint(DashedBox old) => old.color != color;
 }
 
-/// Asks for a due date, from today up to five years ahead, starting on
-/// [initial] or a week from [today]. Null when the person backs out.
+/// Asks for a date, by default a due date from today up to five years
+/// ahead, starting on [initial] or a week from [today]. [first], [last] and
+/// [helpText] change the range and the heading. Null when the person backs
+/// out.
 Future<LocalDate?> pickDueDate(
   BuildContext context, {
   required LocalDate today,
   LocalDate? initial,
+  LocalDate? first,
+  LocalDate? last,
+  String helpText = 'Due by',
 }) async {
   DateTime at(LocalDate d) => DateTime(d.year, d.month, d.day);
   final picked = await showDatePicker(
     context: context,
-    helpText: 'Due by',
+    helpText: helpText,
     initialDate: at(initial ?? today.addDays(7)),
-    firstDate: at(today),
-    lastDate: DateTime(today.year + 5, today.month, today.day),
+    firstDate: at(first ?? today),
+    lastDate: last == null
+        ? DateTime(today.year + 5, today.month, today.day)
+        : at(last),
   );
   return picked == null
       ? null

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../platform/device_settings.dart';
+import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -98,12 +99,9 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
   Future<void> _open(ChecklistStep step) async {
     final opened = await _device.open(step);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not open that page. Look in Settings, Apps, Tend.',
-          ),
-        ),
+      showMessage(
+        context,
+        'Could not open that page. Look in Settings, Apps, Tend.',
       );
     }
   }

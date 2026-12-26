@@ -237,8 +237,7 @@ class _Menu extends StatelessWidget {
       message = 'Couldn’t save the file.';
     }
     if (message == null) return;
-    messenger.clearSnackBars();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.say(message);
   }
 
   Future<void> _archive(BuildContext context) async {
@@ -247,13 +246,10 @@ class _Menu extends StatelessWidget {
     final nav = Navigator.of(context);
     await c.archive(item);
     nav.pop();
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      undoSnackBar(
-        c.settings,
-        'Archived ${item.name}',
-        () => c.unarchive(item),
-      ),
+    messenger.sayUndo(
+      c.settings,
+      'Archived ${item.name}',
+      () => c.unarchive(item),
     );
   }
 
@@ -451,13 +447,7 @@ class _Calendar extends StatelessWidget {
     final entry = await c.markDoneOn(view, day, amount: amount);
     if (!context.mounted) return;
     if (entry == null) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(notLoggableText(c.reads.whyNotLoggable(view, day))),
-          ),
-        );
+      showMessage(context, notLoggableText(c.reads.whyNotLoggable(view, day)));
       return;
     }
     showUndo(
@@ -701,13 +691,11 @@ class _DoneBefore extends StatelessWidget {
               child: Text('Not done yet', style: t.subhead),
             ),
           for (var i = 0; i < shown.length; i++)
-            Container(
+            CardRow(
+              last: i == shown.length - 1,
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
                 vertical: Space.x12,
-              ),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.rowLine)),
               ),
               child: Row(
                 children: [

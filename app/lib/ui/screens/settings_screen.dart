@@ -56,18 +56,7 @@ class SettingsScreen extends StatelessWidget {
 
     Widget card(String title, String explain, Widget body) => Padding(
       padding: const EdgeInsets.only(top: Space.x16),
-      child: TendCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(header: true, child: Text(title, style: t.headline)),
-            const SizedBox(height: Space.x2),
-            Text(explain, style: t.subhead.copyWith(height: 1.45)),
-            const SizedBox(height: Space.x12),
-            body,
-          ],
-        ),
-      ),
+      child: ExplainedCard(title: title, explain: explain, children: [body]),
     );
 
     return Scaffold(
@@ -219,33 +208,13 @@ class SettingsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: Space.x16),
             child: TendCard(
-              child: MergeSemantics(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('24-hour clock', style: t.headline),
-                          const SizedBox(height: Space.x2),
-                          Text(
-                            'Times show as ${slotLabel('20:30', h24: s.clock24)}.',
-                            style: t.subhead,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Space.x12),
-                    Switch(
-                      key: const ValueKey('clock24-switch'),
-                      value: s.clock24,
-                      onChanged: (v) {
-                        HapticFeedback.selectionClick();
-                        c.saveSettings(s.copyWith(clock24: v));
-                      },
-                    ),
-                  ],
-                ),
+              child: SwitchRow(
+                switchKey: const ValueKey('clock24-switch'),
+                title: '24-hour clock',
+                subtitle:
+                    'Times show as ${slotLabel('20:30', h24: s.clock24)}.',
+                value: s.clock24,
+                onChanged: (v) => c.saveSettings(s.copyWith(clock24: v)),
               ),
             ),
           ),
@@ -257,37 +226,14 @@ class SettingsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  MergeSemantics(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Reminders', style: t.headline),
-                              const SizedBox(height: Space.x2),
-                              Text(
-                                s.reminders
-                                    ? 'On. Each thing sets its own in More '
-                                          'options.'
-                                    : 'Off for everything. Today still shows '
-                                          'what is due.',
-                                style: t.subhead.copyWith(height: 1.45),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: Space.x12),
-                        Switch(
-                          key: const ValueKey('reminders-switch'),
-                          value: s.reminders,
-                          onChanged: (v) {
-                            HapticFeedback.selectionClick();
-                            c.saveSettings(s.copyWith(reminders: v));
-                          },
-                        ),
-                      ],
-                    ),
+                  SwitchRow(
+                    switchKey: const ValueKey('reminders-switch'),
+                    title: 'Reminders',
+                    subtitle: s.reminders
+                        ? 'On. Each thing sets its own in More options.'
+                        : 'Off for everything. Today still shows what is due.',
+                    value: s.reminders,
+                    onChanged: (v) => c.saveSettings(s.copyWith(reminders: v)),
                   ),
                   if (s.reminders) ...[
                     const SizedBox(height: Space.x16),

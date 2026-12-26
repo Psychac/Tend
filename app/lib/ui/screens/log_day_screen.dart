@@ -56,13 +56,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
       _picked = null;
     });
     if (entry == null) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(notLoggableText(c.reads.whyNotLoggable(view, date))),
-          ),
-        );
+      showMessage(context, notLoggableText(c.reads.whyNotLoggable(view, date)));
       return;
     }
     showUndo(

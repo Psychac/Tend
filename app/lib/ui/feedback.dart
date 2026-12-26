@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../social/app_social.dart';
 import '../state/controller.dart';
 import '../words/words.dart';
+import 'kit/dates.dart';
 import 'kit/kit.dart';
 import 'kit/primitives.dart';
 import 'kit/tokens.dart';
@@ -22,17 +23,34 @@ SnackBar undoSnackBar(
   action: SnackBarAction(label: 'Undo', onPressed: undo),
 );
 
+/// Bottom-of-screen messages, each replacing any other. On the messenger so
+/// a caller can take it before an await and still use it after.
+extension TendMessages on ScaffoldMessengerState {
+  /// A short message.
+  void say(String text) {
+    clearSnackBars();
+    showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// [message] with Undo: see [undoSnackBar].
+  void sayUndo(UserSettings settings, String message, VoidCallback undo) {
+    clearSnackBars();
+    showSnackBar(undoSnackBar(settings, message, undo));
+  }
+}
+
+/// A short message at the bottom of the screen, replacing any other.
+void showMessage(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).say(text);
+
 /// Shows [undoSnackBar] in [context]'s messenger, replacing any other.
 void showUndo(
   BuildContext context,
   String message,
   Future<void> Function() undo,
-) {
-  final settings = TendScope.read(context).settings;
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(undoSnackBar(settings, message, undo));
-}
+) =>
+    ScaffoldMessenger.of(context)
+        .sayUndo(TendScope.read(context).settings, message, undo);
 
 /// One tap done. Count items add one. Shows the undo toast.
 Future<void> doneWithUndo(
@@ -189,10 +207,6 @@ class _AmountSheetState extends State<AmountSheet> {
   }
 }
 
-DateTime _asDateTime(LocalDate d) => DateTime(d.year, d.month, d.day);
-
-LocalDate _asLocalDate(DateTime d) => LocalDate(d.year, d.month, d.day);
-
 /// "I did it on another day": opens the calendar of past days (UX 3.2,
 /// LogDay.dc.html). Logging counts for the period that day falls in (FP1),
 /// so today's is untouched.
@@ -269,16 +283,17 @@ class _PauseSheetState extends State<_PauseSheet> {
   late LocalDate _end = _quick[1];
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickDueDate(
+      context,
+      today: widget.today,
       helpText: 'Back on',
-      initialDate: _asDateTime(_end),
+      initial: _end,
       // Back today would pause nothing.
-      firstDate: _asDateTime(widget.today.addDays(1)),
-      lastDate: _asDateTime(widget.today.addDays(365)),
+      first: widget.today.addDays(1),
+      last: widget.today.addDays(365),
     );
     if (picked == null || !mounted) return;
-    setState(() => _end = _asLocalDate(picked));
+    setState(() => _end = picked);
   }
 
   @override

@@ -307,59 +307,55 @@ class _EverythingRow extends StatelessWidget {
     final t = context.type;
     final item = view.item;
     final (whenText, whenColor) = _when(context);
-    return Pressable(
+    return CardRow(
       key: ValueKey('every-${item.id}'),
-      pressedScale: 1,
-      dim: 0.5,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ItemDetailScreen(itemId: item.id),
         ),
       ),
+      last: last,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x16,
+        vertical: Space.x12,
+      ),
       child: Opacity(
         opacity: dim ? 0.7 : 1,
-        child: CardRow(
-          last: last,
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.x16,
-            vertical: Space.x12,
-          ),
-          child: Row(
-            children: [
-              IconSquare(iconKey: item.icon, colourKey: item.colour),
-              const SizedBox(width: Space.x12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: t.callout,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: Space.x2),
-                    Text(
-                      versionSentence(view.version),
-                      style: t.subhead,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+        child: Row(
+          children: [
+            IconSquare(iconKey: item.icon, colourKey: item.colour),
+            const SizedBox(width: Space.x12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    style: t.callout,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: Space.x2),
+                  Text(
+                    versionSentence(view.version),
+                    style: t.subhead,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-              if (whenText.isNotEmpty) ...[
-                const SizedBox(width: Space.x8),
-                Text(
-                  whenText,
-                  textAlign: TextAlign.right,
-                  style: t.subhead
-                      .weight(FontWeight.w800)
-                      .copyWith(color: whenColor ?? colors.ink),
-                ),
-              ],
+            ),
+            if (whenText.isNotEmpty) ...[
+              const SizedBox(width: Space.x8),
+              Text(
+                whenText,
+                textAlign: TextAlign.right,
+                style: t.subhead
+                    .weight(FontWeight.w800)
+                    .copyWith(color: whenColor ?? colors.ink),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

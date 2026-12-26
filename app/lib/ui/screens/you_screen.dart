@@ -5,6 +5,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../platform/build_info.dart';
 import '../../state/controller.dart';
 import '../../words/words.dart';
+import '../feedback.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
@@ -83,15 +84,7 @@ class YouScreen extends StatelessWidget {
                     await Clipboard.setData(
                       ClipboardData(text: c.reads.exportJson()),
                     );
-                    messenger
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Backup copied. Paste it somewhere safe.',
-                          ),
-                        ),
-                      );
+                    messenger.say('Backup copied. Paste it somewhere safe.');
                   },
                 ),
               ],
@@ -144,9 +137,7 @@ class YouScreen extends StatelessWidget {
       message = 'Couldn’t save the file. Try copying it as text instead.';
     }
     if (message == null) return;
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.say(message);
   }
 }
 

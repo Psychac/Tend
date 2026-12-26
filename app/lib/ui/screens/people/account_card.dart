@@ -3,6 +3,7 @@ import 'package:tend_data/tend_data.dart' show SyncState, SyncStatus;
 
 import '../../../social/app_social.dart';
 import '../../../social/social_model.dart';
+import '../../feedback.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
@@ -19,50 +20,36 @@ class AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final social = SocialScope.maybeOf(context);
     if (social == null || !social.hasServer) return const SizedBox.shrink();
-    final t = context.type;
     final status = social.syncStatus;
     final signedIn = social.signedIn;
     return Padding(
       padding: const EdgeInsets.only(top: Space.x16),
-      child: TendCard(
+      child: ExplainedCard(
         key: const ValueKey('account-card'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(header: true, child: Text('Account', style: t.headline)),
-            const SizedBox(height: Space.x2),
-            Text(
-              signedIn
-                  ? 'Signed in. Your things are kept in your account, so '
-                        'you can share them.'
-                  : 'Not signed in. Everything stays on this phone. Sign in '
-                        'to do things with other people.',
-              style: t.subhead.copyWith(height: 1.45),
-            ),
-            if (signedIn) ...[
-              const SizedBox(height: Space.x12),
-              _StatusLine(status: status),
-            ],
-            if (signedIn && status.state == SyncState.needsAttention) ...[
-              const SizedBox(height: Space.x12),
-              _Refused(social: social, status: status),
-            ],
-            const SizedBox(height: Space.x12),
-            signedIn
-                ? TendButton(
-                    key: const ValueKey('sign-out'),
-                    label: 'Sign out',
-                    tone: TendButtonTone.secondary,
-                    onPressed: () => _signOut(context, social),
-                  )
-                : TendButton(
-                    key: const ValueKey('sign-in'),
-                    label: 'Sign in',
-                    tone: TendButtonTone.ink,
-                    onPressed: () => ensureSignedIn(context),
-                  ),
-          ],
-        ),
+        title: 'Account',
+        explain: signedIn
+            ? 'Signed in. Your things are kept in your account, so you can '
+                  'share them.'
+            : 'Not signed in. Everything stays on this phone. Sign in to do '
+                  'things with other people.',
+        children: [
+          if (signedIn) _StatusLine(status: status),
+          if (signedIn && status.state == SyncState.needsAttention)
+            _Refused(social: social, status: status),
+          signedIn
+              ? TendButton(
+                  key: const ValueKey('sign-out'),
+                  label: 'Sign out',
+                  tone: TendButtonTone.secondary,
+                  onPressed: () => _signOut(context, social),
+                )
+              : TendButton(
+                  key: const ValueKey('sign-in'),
+                  label: 'Sign in',
+                  tone: TendButtonTone.ink,
+                  onPressed: () => ensureSignedIn(context),
+                ),
+        ],
       ),
     );
   }

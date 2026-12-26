@@ -458,74 +458,35 @@ class _PresetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final t = context.type;
-    final hue = ItemPalette.of(preset.colour);
-    final def = preset.definition(today);
-    final fill = reduceMotion(context) ? Duration.zero : Fade.fill;
-    return Pressable(
-      onTap: onTap,
-      pressedScale: Fade.pressScale,
-      haptic: true,
+    return ItemTile(
+      name: preset.name,
+      iconKey: preset.icon,
+      colourKey: preset.colour,
+      meta: scheduleSentence(preset.definition(today).schedule),
+      done: picked,
+      selected: picked,
       semanticLabel: preset.name,
-      child: Semantics(
-        selected: picked,
-        child: AnimatedContainer(
-          duration: fill,
-          constraints: const BoxConstraints(minHeight: 96),
-          padding: const EdgeInsets.all(Space.x16),
-          decoration: BoxDecoration(
-            color: picked ? hue : c.card,
-            borderRadius: Corner.radius(Corner.lg),
-          ),
-          child: ExcludeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconSquare(
-                      iconKey: preset.icon,
-                      colourKey: preset.colour,
-                      size: 32,
-                      filled: picked,
-                    ),
-                    picked
-                        ? TickMark(done: true, colour: hue)
-                        : Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: c.control, width: 2),
-                            ),
-                            alignment: Alignment.center,
-                            child: LineIcon.ui(
-                              UiIcon.add,
-                              size: 14,
-                              color: c.inkSecondary,
-                              strokeWidth: 3.2,
-                            ),
-                          ),
-                  ],
-                ),
-                const SizedBox(height: Space.x8),
-                Text(
-                  preset.name,
-                  style: t.callout.copyWith(color: picked ? c.card : c.ink),
-                ),
-                const SizedBox(height: Space.x2),
-                Text(
-                  scheduleSentence(def.schedule),
-                  style: t.subhead.copyWith(
-                    color: picked ? c.card.withValues(alpha: 0.9) : null,
-                  ),
-                ),
-              ],
+      minHeight: 96,
+      iconSize: 32,
+      onTap: onTap,
+      // Unpicked, a + ring where the tick goes.
+      badge: picked
+          ? null
+          : Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: c.control, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: LineIcon.ui(
+                UiIcon.add,
+                size: 14,
+                color: c.inkSecondary,
+                strokeWidth: 3.2,
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -658,22 +619,14 @@ class _AmountCardState extends State<AmountCard> {
     final entry = await c.markDone(view, slot: widget.slot, amount: amount);
     if (entry == null) {
       // Refused (QS69): say so, and leave the sheet open to change it.
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('That couldn’t be added. Check the number?'),
-        ),
-      );
+      messenger.say('That couldn’t be added. Check the number?');
       return;
     }
     navigator.pop();
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      undoSnackBar(
-        c.settings,
-        'Added ${formatAmount(amount)} ${unitWord(view)}',
-        () => c.undo(entry),
-      ),
+    messenger.sayUndo(
+      c.settings,
+      'Added ${formatAmount(amount)} ${unitWord(view)}',
+      () => c.undo(entry),
     );
   }
 

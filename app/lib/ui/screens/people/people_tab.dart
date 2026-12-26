@@ -5,6 +5,7 @@ import '../../../social/app_social.dart';
 import '../../../social/lately_text.dart';
 import '../../../social/social_model.dart';
 import '../../../words/words.dart';
+import '../../feedback.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
@@ -63,7 +64,7 @@ class _PeopleTabState extends State<PeopleTab> {
         ],
         if (together.isNotEmpty) ...[
           const SizedBox(height: Space.x20),
-          const _Header('Doing it together', aside: 'we each do it'),
+          const GroupHeader(name: 'Doing it together', note: 'we each do it'),
           const SizedBox(height: Space.x12),
           for (final v in together) ...[
             _TogetherCard(view: v, me: social.me),
@@ -72,12 +73,12 @@ class _PeopleTabState extends State<PeopleTab> {
         ],
         if (lately.isNotEmpty) ...[
           const SizedBox(height: Space.x20),
-          const _Header('Lately'),
+          const GroupHeader(name: 'Lately'),
           const SizedBox(height: Space.x12),
           _LatelyCard(lines: lately, today: c.today, now: c.now, me: social.me),
         ],
         const SizedBox(height: Space.x20),
-        const _Header('Your people'),
+        const GroupHeader(name: 'Your people'),
         const SizedBox(height: Space.x12),
         Wrap(
           spacing: Space.x12,
@@ -112,25 +113,6 @@ class _PeopleTabState extends State<PeopleTab> {
           tone: TendButtonTone.secondary,
           onPressed: () => _enterCode(context),
         ),
-      ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header(this.text, {this.aside});
-  final String text;
-  final String? aside;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(header: true, child: Text(text, style: t.headline)),
-        ),
-        if (aside != null) Text(aside!, style: t.subhead),
       ],
     );
   }

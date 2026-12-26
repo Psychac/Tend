@@ -822,6 +822,7 @@ class _MonthGrid extends StatelessWidget {
   }
 }
 
+/// A − n + stepper between [min] and [max], on the sheet's paper.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     super.key,
@@ -836,29 +837,18 @@ class _Stepper extends StatelessWidget {
   final void Function(int) onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    Widget button(String text, String label, VoidCallback? onTap) => StepButton(
-      text: text,
-      label: label,
-      onTap: onTap,
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: CountStepper(
+      value: '$value',
       size: StepSize.medium,
       fill: context.colors.paper,
-    );
-    return Row(
-      children: [
-        button('−', 'Fewer', value > min ? () => onChanged(value - 1) : null),
-        SizedBox(
-          width: Dim.stepValue,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: context.type.largeTitle,
-          ),
-        ),
-        button('+', 'More', value < max ? () => onChanged(value + 1) : null),
-      ],
-    );
-  }
+      lessLabel: 'Fewer',
+      moreLabel: 'More',
+      onMinus: value > min ? () => onChanged(value - 1) : null,
+      onPlus: value < max ? () => onChanged(value + 1) : null,
+    ),
+  );
 }
 
 /// Plain words in the sentence, between the tappable ones.

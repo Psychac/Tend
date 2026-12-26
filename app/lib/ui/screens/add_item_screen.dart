@@ -5,6 +5,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../state/controller.dart';
 import '../../state/item_draft.dart';
 import '../../words/words.dart';
+import '../feedback.dart';
 import '../kit/dates.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -145,13 +146,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       Navigator.of(context).pop();
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Couldn’t save that. Check the schedule and goal.'),
-        ),
-      );
+    showMessage(context, 'Couldn’t save that. Check the schedule and goal.');
   }
 
   /// The colour and icon on show: the chosen ones, or what a new item gets.
@@ -246,10 +241,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
           ),
           const SizedBox(height: Space.x8),
-          _NameField(
+          TendField(
+            key: const ValueKey('name-field'),
             controller: _name,
+            hint: 'Water the plants, gym, call Mum…',
             autofocus: !_editing && widget.initialName == null,
-            onChanged: () => _draft.edit((d) => d.name = _name.text),
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            style: t.entry,
+            outlineWhenFilled: true,
+            onChanged: (_) => _draft.edit((d) => d.name = _name.text),
           ),
           if (showPresets) ...[
             const SizedBox(height: Space.x16),
@@ -599,48 +600,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
 }
 
 /// The name field: white, 56 tall, an ink border once there is text.
-class _NameField extends StatelessWidget {
-  const _NameField({
-    required this.controller,
-    required this.autofocus,
-    required this.onChanged,
-  });
-  final TextEditingController controller;
-  final bool autofocus;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.type;
-    final filled = controller.text.isNotEmpty;
-    OutlineInputBorder border(Color c) => OutlineInputBorder(
-      borderRadius: Corner.radius(Corner.md),
-      borderSide: BorderSide(color: c, width: 2),
-    );
-    return TextField(
-      key: const ValueKey('name-field'),
-      controller: controller,
-      autofocus: autofocus,
-      textCapitalization: TextCapitalization.sentences,
-      textInputAction: TextInputAction.done,
-      style: t.entry,
-      decoration: InputDecoration(
-        hintText: 'Water the plants, gym, call Mum…',
-        filled: true,
-        fillColor: colors.card,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: Space.x16,
-          vertical: Space.x16,
-        ),
-        enabledBorder: border(filled ? colors.ink : colors.card),
-        focusedBorder: border(colors.ink),
-      ),
-      onChanged: (_) => onChanged(),
-    );
-  }
-}
-
 /// Preset tiles in two columns: icon square, name, and how often.
 class _PresetGrid extends StatelessWidget {
   const _PresetGrid({
@@ -664,27 +623,10 @@ class _PresetGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < presets.length; i += 2) {
-      if (i > 0) rows.add(const SizedBox(height: Space.x8));
-      rows.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _tile(context, presets[i])),
-              const SizedBox(width: Space.x8),
-              Expanded(
-                child: i + 1 < presets.length
-                    ? _tile(context, presets[i + 1])
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Column(children: rows);
+    return TileGrid(
+      gap: Space.x8,
+      children: [for (final p in presets) _tile(context, p)],
+    );
   }
 
   Widget _tile(BuildContext context, Preset p) {
@@ -1019,32 +961,18 @@ class _MoreOptionsState extends State<_MoreOptions> {
                           style: t.chip,
                         ),
                       ),
-                      StepButton(
+                      CountStepper(
                         size: StepSize.small,
-                        key: const ValueKey('target-less'),
-                        text: '−',
-                        label: 'Less',
-                        onTap: d.target > targetStep
+                        keyPrefix: 'target',
+                        value: d.howCounted == HowCounted.time
+                            ? '${formatAmount(d.target)} min'
+                            : formatAmount(d.target),
+                        lessLabel: 'Less',
+                        moreLabel: 'More',
+                        onMinus: d.target > targetStep
                             ? () => _set((d) => d.target -= targetStep)
                             : null,
-                      ),
-                      SizedBox(
-                        width: Dim.stepValue,
-                        child: Text(
-                          d.howCounted == HowCounted.time
-                              ? '${formatAmount(d.target)} min'
-                              : formatAmount(d.target),
-                          key: const ValueKey('target-value'),
-                          textAlign: TextAlign.center,
-                          style: t.title3,
-                        ),
-                      ),
-                      StepButton(
-                        size: StepSize.small,
-                        key: const ValueKey('target-more'),
-                        text: '+',
-                        label: 'More',
-                        onTap: () => _set((d) => d.target += targetStep),
+                        onPlus: () => _set((d) => d.target += targetStep),
                       ),
                     ],
                   ),
@@ -1323,23 +1251,9 @@ class _MeasureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const values = HowCounted.values;
-    return Column(
-      children: [
-        for (var i = 0; i < values.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: Space.x8),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _card(context, values[i])),
-                const SizedBox(width: Space.x8),
-                Expanded(child: _card(context, values[i + 1])),
-              ],
-            ),
-          ),
-        ],
-      ],
+    return TileGrid(
+      gap: Space.x8,
+      children: [for (final m in HowCounted.values) _card(context, m)],
     );
   }
 

@@ -134,11 +134,22 @@ class ItemTile extends StatelessWidget {
     this.badge,
     this.onTap,
     this.onLongPress,
+    this.minHeight = Dim.tile,
+    this.iconSize = Dim.iconSquare,
+    this.selected,
   });
 
   final String name;
   final String iconKey;
   final String colourKey;
+
+  /// At least this tall (124 on Today); grows with large text.
+  final double minHeight;
+  final double iconSize;
+
+  /// Set on a tile picked from a set (the first-run presets): read as
+  /// selected or not.
+  final bool? selected;
 
   /// The line under the name ("Every day", "3 of 8 glasses", "Done").
   final String meta;
@@ -168,12 +179,12 @@ class ItemTile extends StatelessWidget {
       onLongPress: onLongPress,
       pressedScale: Fade.pressScale,
       haptic: true,
+      selected: selected,
       semanticLabel: semanticLabel,
       child: AnimatedContainer(
         duration: fill,
         curve: Curves.easeOut,
-        // At least 124; grows with large text instead of clipping.
-        constraints: const BoxConstraints(minHeight: Dim.tile),
+        constraints: BoxConstraints(minHeight: minHeight),
         padding: const EdgeInsets.all(Space.x16),
         decoration: BoxDecoration(
           color: done ? hue : c.card,
@@ -192,6 +203,7 @@ class ItemTile extends StatelessWidget {
                   IconSquare(
                     iconKey: iconKey,
                     colourKey: colourKey,
+                    size: iconSize,
                     filled: done,
                   ),
                   badge ?? TickMark(done: done, colour: hue),
@@ -274,24 +286,25 @@ class TickMark extends StatelessWidget {
   }
 }
 
-/// Two tiles per row, 12 apart.
+/// Two tiles per row, [gap] apart (12 unless given).
 class TileGrid extends StatelessWidget {
-  const TileGrid({super.key, required this.children});
+  const TileGrid({super.key, required this.children, this.gap = Space.inGroup});
   final List<Widget> children;
+  final double gap;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (var i = 0; i < children.length; i += 2) ...[
-        if (i > 0) const SizedBox(height: Space.inGroup),
+        if (i > 0) SizedBox(height: gap),
         // A pair shares one height, the taller of the two.
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: children[i]),
-              const SizedBox(width: Space.inGroup),
+              SizedBox(width: gap),
               Expanded(
                 child: i + 1 < children.length
                     ? children[i + 1]
@@ -559,47 +572,101 @@ class SheetHeader extends StatelessWidget {
   }
 }
 
-/// A − number + stepper (TodayActions.dc.html): white 52 px buttons on a
-/// field card, a big number and its unit line between them.
+/// A − number + stepper. At [StepSize.large] (TodayActions.dc.html): white
+/// 52 px buttons on a field card, a big number and its [unitLine] between
+/// them, filling the row. Smaller sizes sit inline: the buttons and the
+/// number in a fixed-width box, as wide as they need. [keyPrefix] keys the
+/// parts `prefix-less`, `prefix-value` and `prefix-more`.
 class CountStepper extends StatelessWidget {
   const CountStepper({
     super.key,
     required this.value,
-    required this.unitLine,
+    this.unitLine,
     required this.onMinus,
     required this.onPlus,
+    this.size = StepSize.large,
+    this.fill,
+    this.lessLabel = 'One less',
+    this.moreLabel = 'One more',
+    this.keyPrefix,
   });
 
   final String value;
-  final String unitLine;
+  final String? unitLine;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
+  final StepSize size;
+
+  /// Behind the signs; the card colour when null.
+  final Color? fill;
+  final String lessLabel;
+  final String moreLabel;
+  final String? keyPrefix;
 
   @override
   Widget build(BuildContext context) {
     final t = context.type;
+    Key? key(String part) =>
+        keyPrefix == null ? null : ValueKey('$keyPrefix-$part');
+    Widget button(String text, String label, VoidCallback? onTap, Key? k) =>
+        StepButton(
+          key: k,
+          text: text,
+          label: label,
+          onTap: onTap,
+          size: size,
+          fill: fill,
+        );
+    final less = button('−', lessLabel, onMinus, key('less'));
+    final more = button('+', moreLabel, onPlus, key('more'));
+    final said = unitLine == null ? value : '$value $unitLine';
+    if (size != StepSize.large) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          less,
+          Semantics(
+            liveRegion: true,
+            label: said,
+            excludeSemantics: true,
+            child: SizedBox(
+              width: Dim.stepValue,
+              child: Text(
+                value,
+                key: key('value'),
+                textAlign: TextAlign.center,
+                style: size == StepSize.medium ? t.largeTitle : t.title3,
+              ),
+            ),
+          ),
+          more,
+        ],
+      );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        StepButton(label: 'One less', text: '−', onTap: onMinus),
+        less,
         Expanded(
           child: Semantics(
             liveRegion: true,
-            label: '$value $unitLine',
+            label: said,
             excludeSemantics: true,
             child: Column(
+              key: key('value'),
               children: [
                 RollingText(value, style: t.numeralLarge),
-                Text(
-                  unitLine,
-                  style: t.subhead.weight(FontWeight.w700),
-                  textAlign: TextAlign.center,
-                ),
+                if (unitLine != null)
+                  Text(
+                    unitLine!,
+                    style: t.subhead.weight(FontWeight.w700),
+                    textAlign: TextAlign.center,
+                  ),
               ],
             ),
           ),
         ),
-        StepButton(label: 'One more', text: '+', onTap: onPlus),
+        more,
       ],
     );
   }
@@ -1056,6 +1123,167 @@ class TendTabBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A text field on the paper: a white box, an ink outline when focused (and
+/// when it has text, if [outlineWhenFilled]).
+class TendField extends StatelessWidget {
+  const TendField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    this.label,
+    this.keyboardType,
+    this.autofocus = false,
+    this.autofillHints,
+    this.textCapitalization = TextCapitalization.none,
+    this.onChanged,
+    this.onSubmitted,
+    this.maxLength,
+    this.textInputAction,
+    this.style,
+    this.outlineWhenFilled = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+
+  /// Read by screen readers.
+  final String? label;
+  final TextInputType? keyboardType;
+  final bool autofocus;
+  final Iterable<String>? autofillHints;
+  final TextCapitalization textCapitalization;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final int? maxLength;
+  final TextInputAction? textInputAction;
+
+  /// The typed text; title 3 when null.
+  final TextStyle? style;
+  final bool outlineWhenFilled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    OutlineInputBorder border(Color c) => OutlineInputBorder(
+      borderRadius: Corner.radius(Corner.md),
+      borderSide: BorderSide(color: c, width: 2),
+    );
+    return TextField(
+      controller: controller,
+      autofocus: autofocus,
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
+      textCapitalization: textCapitalization,
+      maxLength: maxLength,
+      textInputAction: textInputAction,
+      style: style ?? context.type.title3,
+      decoration: InputDecoration(
+        hintText: hint,
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.never,
+        counterText: '',
+        filled: true,
+        fillColor: colors.card,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Space.x16,
+          vertical: Space.x16,
+        ),
+        enabledBorder: border(
+          outlineWhenFilled && controller.text.isNotEmpty
+              ? colors.ink
+              : colors.card,
+        ),
+        focusedBorder: border(colors.ink),
+      ),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+    );
+  }
+}
+
+/// A card with a heading, a line explaining it and, 12 below, each of
+/// [children] (a setting's choices, a status and a button).
+class ExplainedCard extends StatelessWidget {
+  const ExplainedCard({
+    super.key,
+    required this.title,
+    required this.explain,
+    this.children = const [],
+  });
+
+  final String title;
+  final String explain;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return TendCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: Text(title, style: t.headline)),
+          const SizedBox(height: Space.x2),
+          Text(explain, style: t.subhead.copyWith(height: 1.45)),
+          for (final child in children) ...[
+            const SizedBox(height: Space.x12),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A heading and a line beside a switch, read as one control. Clicks on
+/// change.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.switchKey,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Key? switchKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: t.headline),
+                const SizedBox(height: Space.x2),
+                Text(subtitle, style: t.subhead.copyWith(height: 1.45)),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.x12),
+          Switch(
+            key: switchKey,
+            value: value,
+            onChanged: (v) {
+              HapticFeedback.selectionClick();
+              onChanged(v);
+            },
+          ),
+        ],
       ),
     );
   }
