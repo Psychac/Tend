@@ -35,7 +35,15 @@ class _TodayScreenState extends State<TodayScreen> {
       return ListView(
         padding: const EdgeInsets.only(bottom: Space.pageEnd),
         children: [
-          ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x24,
+              Space.margin,
+              Space.x8,
+            ),
+            child: ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
+          ),
           const SizedBox(height: Space.x16),
           const TodaySkeleton(),
         ],
@@ -47,7 +55,15 @@ class _TodayScreenState extends State<TodayScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x24,
+              Space.margin,
+              Space.x8,
+            ),
+            child: ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
+          ),
           const Expanded(
             child: EmptyState(
               icon: UiIcon.close,
@@ -81,7 +97,16 @@ class _TodayScreenState extends State<TodayScreen> {
         Space.pageEnd,
       ),
       children: [
-        _Header(date: dateLine(c.today), left: left, done: done, total: total),
+        ScreenHeader(
+          eyebrow: dateLine(c.today),
+          title: left == 0 ? 'All done' : 'Today',
+          subtitle: left == 0
+              ? 'Nothing left. Enjoy the rest of your day.'
+              : left == 1
+              ? '1 thing left'
+              : '$left things left',
+          trailing: total > 0 ? DayRing(done: done, total: total) : null,
+        ),
         for (final g in TodayGroup.values)
           if (groups[g] != null) ...[
             const SizedBox(height: Space.group),
@@ -97,57 +122,6 @@ class _TodayScreenState extends State<TodayScreen> {
           const SizedBox(height: Space.group),
           _PausedLine(key: const ValueKey('paused-line'), items: paused),
         ],
-      ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.date,
-    required this.left,
-    required this.done,
-    required this.total,
-  });
-
-  final String date;
-  final int left;
-  final int done;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    final allDone = left == 0;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(date, style: t.subhead),
-              const SizedBox(height: Space.x4),
-              Semantics(
-                header: true,
-                child: Text(
-                  allDone ? 'All done' : 'Today',
-                  style: t.largeTitle,
-                ),
-              ),
-              const SizedBox(height: Space.x4),
-              Text(
-                allDone
-                    ? 'Nothing left. Enjoy the rest of your day.'
-                    : left == 1
-                    ? '1 thing left'
-                    : '$left things left',
-                style: t.body.copyWith(color: t.subhead.color),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: Space.x16),
-        if (total > 0) DayRing(done: done, total: total),
       ],
     );
   }
@@ -380,18 +354,11 @@ class _FirstRunState extends State<FirstRun> {
           children: [
             Text(dateLine(c.today), style: t.subhead),
             const SizedBox(height: Space.x8),
-            Semantics(
-              header: true,
-              child: Text(
-                'What do you want to keep up with?',
-                style: t.largeTitle,
-              ),
-            ),
-            const SizedBox(height: Space.x8),
-            Text(
-              'Tap a few to start. Tend works out what is due each day, so '
-              'you only tap when it is done.',
-              style: t.body.copyWith(color: colors.inkSecondary),
+            const ScreenHeader(
+              title: 'What do you want to keep up with?',
+              subtitle:
+                  'Tap a few to start. Tend works out what is due each day, so '
+                  'you only tap when it is done.',
             ),
             for (final g in firstRunGroups.entries) ...[
               const SizedBox(height: Space.group),

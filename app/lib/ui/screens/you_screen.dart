@@ -21,7 +21,6 @@ class YouScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final t = context.type;
     final active = c.reads.activeItems.length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -31,7 +30,7 @@ class YouScreen extends StatelessWidget {
         Space.pageEnd,
       ),
       children: [
-        Semantics(header: true, child: Text('You', style: t.largeTitle)),
+        const ScreenHeader(title: 'You'),
         const SizedBox(height: Space.x20),
         if (active > 0) ...[
           _ThisWeek(

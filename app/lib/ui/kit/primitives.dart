@@ -322,124 +322,50 @@ class _DashedPill extends CustomPainter {
   bool shouldRepaint(_DashedPill old) => old.color != color;
 }
 
-/// Icon-only button: scales to 0.88 and dims on touch-down, 44 × 44 target.
-class TendIconButton extends StatelessWidget {
-  const TendIconButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Tooltip(
-      message: label,
-      child: Pressable(
-        onTap: onTap,
-        pressedScale: 0.88,
-        dim: 0.4,
-        semanticLabel: label,
-        child: SizedBox(
-          width: Space.hit,
-          height: Space.hit,
-          child: Icon(icon, size: 22, color: color ?? c.inkSecondary),
-        ),
-      ),
-    );
-  }
-}
-
 /// The title at the top of a root screen (TodayRefined.dc.html): an
-/// optional small line above (the date), 30 px at 800, a line below.
+/// optional small line above (the date), 30 px at 800, an optional line
+/// below, and an optional [trailing] widget beside them. No padding: the
+/// screen's list sets the margins.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
     super.key,
     required this.title,
     this.eyebrow,
     this.subtitle,
-    this.count,
-    this.countUnit,
+    this.trailing,
   });
 
   final String title;
   final String? eyebrow;
   final String? subtitle;
-
-  /// A number shown before [countUnit] that rolls when it changes.
-  final int? count;
-  final String? countUnit;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final t = context.type;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.margin,
-        Space.x24,
-        Space.margin,
-        Space.x8,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (eyebrow != null) ...[
-            Text(eyebrow!, style: t.subhead),
-            const SizedBox(height: Space.x4),
-          ],
-          Semantics(header: true, child: Text(title, style: t.largeTitle)),
-          if (subtitle != null) ...[
-            const SizedBox(height: Space.x4),
-            Text(subtitle!, style: t.body.copyWith(color: t.subhead.color)),
-          ],
-          if (count != null) ...[
-            const SizedBox(height: Space.x8),
-            Row(
-              children: [
-                RollingText('$count', style: t.subhead),
-                Flexible(child: Text(' $countUnit', style: t.subhead)),
-              ],
-            ),
-          ],
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (eyebrow != null) ...[
+          Text(eyebrow!, style: t.subhead),
+          const SizedBox(height: Space.x4),
         ],
-      ),
+        Semantics(header: true, child: Text(title, style: t.largeTitle)),
+        if (subtitle != null) ...[
+          const SizedBox(height: Space.x4),
+          Text(subtitle!, style: t.body.copyWith(color: t.subhead.color)),
+        ],
+      ],
+    );
+    if (trailing == null) return text;
+    return Row(
+      children: [
+        Expanded(child: text),
+        const SizedBox(width: Space.x16),
+        trailing!,
+      ],
     );
   }
-}
-
-/// A group's name above its rows: 15 px at 800, no box.
-class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.top = Space.group});
-  final String text;
-  final double top;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(Space.margin, top, Space.margin, Space.x8),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: context.type.headline),
-    ),
-  );
-}
-
-/// A faint line between rows, inset to line up with the row text.
-class Hairline extends StatelessWidget {
-  const Hairline({super.key, this.indent = Space.margin});
-  final double indent;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(left: indent, right: Space.margin),
-    child: Divider(color: context.colors.rowLine, thickness: 1, height: 1),
-  );
 }
 
 /// Empty and finished states: a large mark, a title, one line, one optional

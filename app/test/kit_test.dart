@@ -103,6 +103,71 @@ void main() {
       expect(slips, isEmpty);
     });
 
+    test('QS85 every public kit widget is used outside the kit', () {
+      String read(FileSystemEntity f) => (f as File).readAsStringSync();
+      bool dart(FileSystemEntity f) => f is File && f.path.endsWith('.dart');
+      final kit = Directory('lib/ui/kit').listSync().where(dart).toList();
+      final rest = Directory('lib')
+          .listSync(recursive: true)
+          .where((f) => dart(f) && !f.path.contains('kit'))
+          .map(read)
+          .join('\n');
+      final unused = <String>[
+        for (final f in kit)
+          for (final m in RegExp(
+            r'^class ([A-Z]\w*) extends State(less|ful)Widget',
+            multiLine: true,
+          ).allMatches(read(f)))
+            if (!RegExp('\\b${m[1]}\\b').hasMatch(rest) &&
+                !kit.any(
+                  (k) =>
+                      RegExp('\\b${m[1]}\\(').allMatches(read(k)).length >
+                      (k.path == f.path ? 1 : 0),
+                ))
+              m[1]!,
+      ];
+      expect(unused, isEmpty);
+    });
+
+    test('QS85 tab titles come from ScreenHeader, not a hand-rolled Text', () {
+      final tabs = [
+        'lib/ui/screens/today_screen.dart',
+        'lib/ui/screens/everything_screen.dart',
+        'lib/ui/screens/you_screen.dart',
+        'lib/ui/screens/people/people_tab.dart',
+      ];
+      for (final path in tabs) {
+        final src = File(path).readAsStringSync();
+        expect(src, contains('ScreenHeader('), reason: path);
+        expect(
+          RegExp(r'header: true,\s*child: Text\(').hasMatch(src) &&
+              src.contains('largeTitle'),
+          isFalse,
+          reason: path,
+        );
+      }
+    });
+
+    testWidgets('QS85 ScreenHeader puts a trailing widget beside the title', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          const ScreenHeader(
+            title: 'Today',
+            eyebrow: 'Sat 26 Dec',
+            subtitle: '2 things left',
+            trailing: SizedBox(key: ValueKey('ring'), width: 40, height: 40),
+          ),
+        ),
+      );
+      expect(find.text('2 things left'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('ring'))).dx,
+        greaterThan(tester.getTopRight(find.text('Today')).dx),
+      );
+    });
+
     testWidgets('a tile is 124 tall, white until done, then its colour', (
       tester,
     ) async {

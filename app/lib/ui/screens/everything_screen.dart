@@ -80,14 +80,12 @@ class _EverythingScreenState extends State<EverythingScreen> {
       ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        Semantics(header: true, child: Text('Everything', style: t.largeTitle)),
-        const SizedBox(height: Space.x2),
-        Text(
-          total == 0
+        ScreenHeader(
+          title: 'Everything',
+          subtitle: total == 0
               ? 'Nothing here yet'
               : '$total ${total == 1 ? 'thing' : 'things'}, sorted by when '
                     'they are due',
-          style: t.intro,
         ),
         const SizedBox(height: Space.x16),
         TextField(

@@ -56,7 +56,7 @@ class _PeopleTabState extends State<PeopleTab> {
         Space.pageEnd,
       ),
       children: [
-        Semantics(header: true, child: Text('People', style: t.largeTitle)),
+        const ScreenHeader(title: 'People'),
         for (final w in social.waiting) ...[
           const SizedBox(height: Space.x20),
           _WaitingCard(invite: w),
