@@ -444,8 +444,11 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                       style: t.callout.copyWith(color: colors.accentText),
                     ),
                     const SizedBox(width: Space.x24),
+                    // The snooze button as the notification will word it:
+                    // reminders made here take the snooze setting (QS93).
                     Text(
-                      'In 1 hour',
+                      snoozeLabel(snoozeMinutesFor(null, _settings)),
+                      key: const ValueKey('preview-snooze'),
                       style: t.callout.copyWith(color: colors.accentText),
                     ),
                   ],

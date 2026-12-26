@@ -36,6 +36,20 @@ List<Reminder> _remindersOf(TendController c, String name) {
 
 void main() {
   group('When in the day (UX spec 3.5, AddTime.dc.html)', () {
+    testWidgets('QS93 the preview snooze says the snooze setting', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester);
+      await c.saveSettings(c.settings.copyWith(snoozeMinutes: 30));
+      await tester.pumpAndSettle();
+      await _openFor(tester, 'Teeth');
+      await _tap(tester, 'part-evening');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('preview-snooze'))).data,
+        'In 30 min',
+      );
+    });
+
     testWidgets('anytime has no reminder until one is asked for', (
       tester,
     ) async {
