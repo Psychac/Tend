@@ -243,6 +243,12 @@ class SocialModel extends ChangeNotifier {
     await load();
   }
 
+  /// Erases this phone's data so another account can sign in (TX86).
+  Future<void> eraseThisPhone() async {
+    await controls.eraseThisPhone();
+    await load();
+  }
+
   Future<List<OutboxChange>> refused() => controls.refused();
 
   Future<void> retryRefused() async {

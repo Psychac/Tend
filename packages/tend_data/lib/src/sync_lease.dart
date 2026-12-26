@@ -42,8 +42,12 @@ class SyncLease {
     }
     await _write(tx, now);
     await deleteLocalState(tx, requestedKey);
+    _took = true;
     return true;
   });
+
+  /// This isolate took the lease and has not released it.
+  bool _took = false;
 
   Future<void> _write(SqlRunner tx, DateTime now) => writeLocalState(
     tx,
@@ -68,14 +72,18 @@ class SyncLease {
   );
 
   /// Whether no other isolate holds the lease: this one does, or it is
-  /// free (released, so nobody else is running).
+  /// free (released, so nobody else is running). Gone while this isolate
+  /// had taken it means the phone was erased meanwhile: lost, so the round
+  /// writes nothing back into the erased database (QS83).
   Future<bool> holds(SqlRunner tx) async {
     final held = await readLocalState(tx, key);
-    return held == null || (jsonDecode(held) as Map)['owner'] == owner;
+    if (held == null) return !_took;
+    return (jsonDecode(held) as Map)['owner'] == owner;
   }
 
   /// Gives the lease up, if this isolate still holds it.
   Future<void> release() => db.transaction((tx) async {
+    _took = false;
     final held = await readLocalState(tx, key);
     if (held != null && (jsonDecode(held) as Map)['owner'] == owner) {
       await deleteLocalState(tx, key);

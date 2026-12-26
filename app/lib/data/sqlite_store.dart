@@ -108,6 +108,9 @@ class SqliteStore implements TendStore {
   Future<AccountMove> moveToAccount(String accountId) =>
       _store.moveToAccount(accountId);
 
+  /// Erases everything this phone holds, its account included (TX86).
+  Future<void> erase() => _store.erase();
+
   /// What the phone holds about other people (tech spec 9.2).
   Future<SocialData> loadSocial() => _store.loadSocial();
 

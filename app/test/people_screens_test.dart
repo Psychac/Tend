@@ -362,6 +362,44 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('QS83 another account\'s data here: erase, then sign in', (
+      tester,
+    ) async {
+      final r = await Rig.pump(tester, signedIn: false);
+      r.controls.otherAccountHere = true;
+      await openSettings(tester);
+      await tapKey(tester, 'sign-in');
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-name')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-email')),
+        'alex@example.com',
+      );
+      await tapKey(tester, 'send-code');
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-code')),
+        '12345678',
+      );
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isFalse);
+      await tapKey(tester, 'erase-phone');
+      expect(find.text('Erase this phone’s data?'), findsOneWidget);
+      await tapKey(tester, 'erase-confirm');
+      expect(r.controls.erased, 1);
+      expect(find.byKey(const ValueKey('erase-phone')), findsNothing);
+
+      // Back to the start: a new code signs in.
+      await tapKey(tester, 'send-code');
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-code')),
+        '12345678',
+      );
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isTrue);
+    });
+
     testWidgets('signed out: sign in with an emailed code', (tester) async {
       final r = await Rig.pump(tester, signedIn: false);
       await openSettings(tester);

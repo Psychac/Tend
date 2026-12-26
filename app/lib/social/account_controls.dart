@@ -90,6 +90,11 @@ abstract class AccountControls {
   /// Stops sync; the data and any unsent changes stay (TX86).
   Future<void> signOut();
 
+  /// The way out when another account's data is here (TX86, QS83): signs
+  /// out and erases everything this phone holds, unsent changes included.
+  /// The screen asks first and suggests a backup.
+  Future<void> eraseThisPhone();
+
   /// Every change of sync's status, and the latest (TX48).
   Stream<SyncStatus> get statuses;
   SyncStatus get status;
@@ -156,6 +161,14 @@ class AppAccountControls implements AccountControls {
   }
 
   @override
+  Future<void> eraseThisPhone() async {
+    await signOut();
+    // A round under way finds its lease gone and writes nothing back.
+    await store.erase();
+    await controller.load();
+  }
+
+  @override
   Stream<SyncStatus> get statuses => app.engine.statuses;
 
   @override
@@ -195,6 +208,8 @@ class NoServerAccountControls implements AccountControls {
   }) => throw _no;
   @override
   Future<void> signOut() async {}
+  @override
+  Future<void> eraseThisPhone() => throw _no;
   @override
   Stream<SyncStatus> get statuses => const Stream.empty();
   @override
@@ -257,6 +272,16 @@ class FakeAccountControls implements AccountControls {
   Future<void> signOut() async {
     fake.signedIn = false;
     _statuses.add(status);
+  }
+
+  /// Times [eraseThisPhone] ran, for tests.
+  int erased = 0;
+
+  @override
+  Future<void> eraseThisPhone() async {
+    await signOut();
+    erased++;
+    otherAccountHere = false;
   }
 
   @override

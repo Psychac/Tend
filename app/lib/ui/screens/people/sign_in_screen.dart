@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../social/account_controls.dart';
 import '../../../social/app_social.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
@@ -38,6 +39,9 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Another account's data is on this phone (TX86): offer to erase it.
+  bool _otherAccount = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -56,11 +60,18 @@ class _SignInScreenState extends State<SignInScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _otherAccount = false;
     });
     try {
       await f();
     } on Object catch (e) {
-      if (mounted) setState(() => _error = socialMessage(e));
+      if (mounted) {
+        setState(() {
+          _error = socialMessage(e);
+          _otherAccount =
+              e is SignInError && e.failure == SignInFailure.otherAccount;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -70,6 +81,37 @@ class _SignInScreenState extends State<SignInScreen> {
     await SocialScope.read(context).sendCode(_email.text);
     if (mounted) setState(() => _codeSent = true);
   });
+
+  /// Erases this phone's data after asking, so the person can sign in
+  /// (TX86, QS83). Unsent changes and everything here are lost.
+  Future<void> _erase() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Erase this phone’s data?'),
+        content: const Text(
+          'Everything on this phone goes, including anything not yet '
+          'shared. Save a backup from You first if you want to keep it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('erase-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Erase'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _run(() async {
+      await SocialScope.read(context).eraseThisPhone();
+      if (mounted) setState(() => _codeSent = false);
+    });
+  }
 
   Future<void> _verify() => _run(() async {
     final nav = Navigator.of(context);
@@ -158,6 +200,15 @@ class _SignInScreenState extends State<SignInScreen> {
                 style: t.callout.copyWith(color: colors.warning),
               ),
             ),
+            if (_otherAccount) ...[
+              const SizedBox(height: Space.x8),
+              TendButton(
+                key: const ValueKey('erase-phone'),
+                label: 'Erase this phone’s data',
+                tone: TendButtonTone.quiet,
+                onPressed: _busy ? null : _erase,
+              ),
+            ],
           ],
           const SizedBox(height: Space.x20),
           if (!_codeSent)

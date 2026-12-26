@@ -838,6 +838,23 @@ void main() {
       expect(out.map((c) => c.state), everyElement(OutboxState.pending));
     });
 
+    test('QS83 erased during a pull: nothing is written back', () async {
+      final a = await saved();
+      await a.sync();
+      final b = await Phone.signIn(server, 'u1');
+      final engine = SyncEngine(
+        b.db,
+        _ErasedOnPull(server.as('u1'), b.store),
+        owner: 'main',
+        clock: () => t0,
+      );
+      final result = await engine.sync();
+      expect(result.status.state, isNot(SyncState.upToDate));
+      expect(await b.ids('items'), isEmpty);
+      expect(await readLocalState(b.db, SyncEngine.cursorKey), isNull);
+      expect(await readLocalState(b.db, accountIdKey), isNull);
+    });
+
     test('an expired lease is taken over', () async {
       final a = await saved();
       await leaseUntil(a.db, -1);
@@ -867,6 +884,24 @@ class _OnePage implements SyncServer {
 
 /// A server whose pull lets another isolate take the lease first, as when a
 /// round outlives its lease.
+/// Erases the phone while a pull is under way (QS83).
+class _ErasedOnPull implements SyncServer {
+  _ErasedOnPull(this.inner, this.store);
+
+  final SyncServer inner;
+  final TendDataStore store;
+
+  @override
+  Future<void> push(List<PushChange> changes) => inner.push(changes);
+
+  @override
+  Future<PullPage> pull(String? cursor) async {
+    final page = await inner.pull(cursor);
+    await store.erase();
+    return page;
+  }
+}
+
 /// Refuses every push, after another isolate took the lease over (QS66).
 class _TakenOverOnPush implements SyncServer {
   _TakenOverOnPush(this.inner, this.db);
