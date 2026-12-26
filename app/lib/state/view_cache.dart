@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:tend_domain/tend_domain.dart';
 
 /// Item views kept between recomputes (TX9). A write touches one item, so
@@ -20,10 +22,11 @@ class ViewCache {
     required List<OccurrenceOverride> overrides,
   }) {
     final context = _Context(today, settingRows, pauses, overrides);
-    if (context != _context) {
-      _views.clear();
-      _context = context;
-    }
+    if (context != _context) _views.clear();
+    // Adopted even when equal: after a reload the lists are new but their
+    // rows the same, and holding the new ones makes the next check a cheap
+    // `identical` instead of encoding every row again (QS97).
+    _context = context;
     final key = _fingerprint(item, itemEntries);
     final kept = _views[item.id];
     if (kept != null && kept.$1 == key) return kept.$2;
@@ -55,6 +58,10 @@ class ViewCache {
   ].join('|');
 
   static final _itemKeys = Expando<String>('item fingerprint');
+
+  /// How many times lists were compared row by row, for tests (QS97).
+  @visibleForTesting
+  static int rowComparisons = 0;
 }
 
 /// What every view depends on: the day and these lists. Lists are the same
@@ -82,6 +89,7 @@ class _Context {
   ) =>
       identical(a, b) ||
       (a.length == b.length &&
+          ++ViewCache.rowComparisons > 0 &&
           jsonEncode([for (final r in a) row(r)]) ==
               jsonEncode([for (final r in b) row(r)]));
 
