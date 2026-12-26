@@ -186,33 +186,20 @@ PlanDiff diffPlan(
   );
 }
 
-/// The local date of [instant] in [zone].
-LocalDate localDateInZone(DateTime instant, String zone, ZoneResolver zones) {
-  final utc = DateTime.fromMillisecondsSinceEpoch(
-    instant.millisecondsSinceEpoch,
-    isUtc: true,
-  );
-  final local = utc.add(zones.offsetAt(zone, utc));
-  return LocalDate(local.year, local.month, local.day);
-}
-
 /// The instant a local wall-clock time "HH:mm" on [date] is, in [zone]
-/// (TX38). A time that does not exist (the hour skipped when clocks go
-/// forward) lands on the instant the clock jumps over.
+/// (TX38): [instantOfWallClock].
 DateTime localToInstant(
   LocalDate date,
   String time,
   String zone,
   ZoneResolver zones,
-) {
-  final h = int.parse(time.substring(0, 2));
-  final m = int.parse(time.substring(3));
-  final asUtc = DateTime.utc(date.year, date.month, date.day, h, m);
-  var guess = asUtc.subtract(zones.offsetAt(zone, asUtc));
-  // Refine once, in case the offset differs at the guessed instant (a DST edge).
-  guess = asUtc.subtract(zones.offsetAt(zone, guess));
-  return guess;
-}
+) => instantOfWallClock(
+  date,
+  int.parse(time.substring(0, 2)),
+  int.parse(time.substring(3)),
+  zone,
+  zones,
+);
 
 /// When, relative to the item's time, a reminder comes (the add screen's
 /// "When" choice, UX spec 3.3).

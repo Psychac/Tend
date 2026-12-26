@@ -36,6 +36,16 @@ class FakeZones implements ZoneResolver {
           instant.isBefore(DateTime.utc(2026, 3, 29, 1))
               ? const Duration(hours: 1)
               : const Duration(hours: 2),
+        // Falls back at 2026-10-25 01:00 UTC: 03:00 local becomes 02:00.
+        'Europe/Back' =>
+          instant.isBefore(DateTime.utc(2026, 10, 25, 1))
+              ? const Duration(hours: 2)
+              : const Duration(hours: 1),
+        // Springs forward at 2026-03-08 07:00 UTC: 02:00 local becomes 03:00.
+        'America/Test' =>
+          instant.isBefore(DateTime.utc(2026, 3, 8, 7))
+              ? const Duration(hours: -5)
+              : const Duration(hours: -4),
         _ => Duration.zero,
       };
 }

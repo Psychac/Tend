@@ -83,4 +83,38 @@ void main() {
       }
     });
   });
+
+  group('wall clock to instant (TX38, QS72)', () {
+    test('QS72 a time skipped by the clocks lands on the jump, either side '
+        'of UTC', () {
+      // 02:30 does not exist: the clock goes from 02:00 to 03:00.
+      expect(
+        instantOfWallClock(d('2026-03-29'), 2, 30, 'Europe/Test', zones),
+        DateTime.utc(2026, 3, 29, 1),
+      );
+      expect(
+        instantOfWallClock(d('2026-03-08'), 2, 30, 'America/Test', zones),
+        DateTime.utc(2026, 3, 8, 7),
+      );
+    });
+
+    test('QS72 a time the clocks go through twice is the first', () {
+      expect(
+        instantOfWallClock(d('2026-10-25'), 2, 30, 'Europe/Back', zones),
+        DateTime.utc(2026, 10, 25, 0, 30),
+      );
+    });
+
+    test('QS72 an ordinary time either side of a change is exact', () {
+      for (final (date, zone, want) in [
+        ('2026-03-07', 'America/Test', DateTime.utc(2026, 3, 7, 14)),
+        ('2026-03-09', 'America/Test', DateTime.utc(2026, 3, 9, 13)),
+        ('2026-10-24', 'Europe/Back', DateTime.utc(2026, 10, 24, 7)),
+        ('2026-10-26', 'Europe/Back', DateTime.utc(2026, 10, 26, 8)),
+      ]) {
+        expect(instantOfWallClock(d(date), 9, 0, zone, zones), want);
+        expect(localToInstant(d(date), '09:00', zone, zones), want);
+      }
+    });
+  });
 }
