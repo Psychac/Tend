@@ -6,6 +6,7 @@ library;
 export 'src/appearance.dart';
 export 'src/core.dart';
 export 'src/counting.dart';
+export 'src/day_state.dart';
 export 'src/editing.dart';
 export 'src/entry.dart';
 export 'src/evaluate.dart';

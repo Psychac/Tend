@@ -165,8 +165,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
                       _dayCell(
                         context,
                         LocalDate(_month.year, _month.month, d),
+                        item: item,
                         today: today,
-                        start: start,
                         done: done,
                         hue: hue,
                       ),
@@ -224,16 +224,18 @@ class _LogDayScreenState extends State<LogDayScreen> {
   Widget _dayCell(
     BuildContext context,
     LocalDate date, {
+    required Item item,
     required LocalDate today,
-    required LocalDate start,
     required Set<LocalDate> done,
     required Color hue,
   }) {
     final colors = context.colors;
     final t = context.type;
+    final state = TendScope.read(context).dayState(item, date, done);
     final isToday = date == today;
-    final isDone = done.contains(date);
-    final off = !date.isBefore(today) || date.isBefore(start) || isDone;
+    final isDone = state == DayState.done;
+    // Only a missed day can be logged; a paused one had nothing due (QS74).
+    final off = state != DayState.missed;
     final picked = date == _picked;
     final bg = picked
         ? colors.ink
@@ -254,11 +256,12 @@ class _LogDayScreenState extends State<LogDayScreen> {
     // excludeSemantics drops the detector's own action, so the tap is given
     // here too, for screen readers (QS70).
     return Semantics(
-      label: isDone
-          ? '$name, already done'
-          : off
-          ? '$name, not available'
-          : '$name, missed',
+      label: switch (state) {
+        DayState.done => '$name, already done',
+        DayState.paused => '$name, paused',
+        DayState.missed => '$name, missed',
+        DayState.today || DayState.coming => '$name, not available',
+      },
       selected: picked,
       button: !off,
       onTap: pick,

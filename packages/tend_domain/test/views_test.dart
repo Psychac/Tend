@@ -11,6 +11,23 @@ ItemView view(
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
 
 void main() {
+  test('QS74 a day state is the same rule for both calendars', () {
+    DayState at(String day) => dayStateOf(
+      d(day),
+      itemId: 'i1',
+      today: d('2026-11-18'),
+      firstStart: d('2026-11-10'),
+      done: {d('2026-11-12')},
+      pauses: [pause('2026-11-14', to: '2026-11-15', itemId: 'i1')],
+    );
+    expect(at('2026-11-09'), DayState.coming); // before it started
+    expect(at('2026-11-11'), DayState.missed);
+    expect(at('2026-11-12'), DayState.done);
+    expect(at('2026-11-14'), DayState.paused);
+    expect(at('2026-11-18'), DayState.today);
+    expect(at('2026-11-20'), DayState.coming);
+  });
+
   test('QS73 a weekly occurrence moved to Thursday shows Thursday', () {
     final moved = Occurrence(
       itemId: 'i1',

@@ -574,6 +574,40 @@ void main() {
       expect(c.entries.last.op, EntryOp.void_);
     });
 
+    testWidgets('QS74 Log a day does not offer a paused day', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final first = await make();
+      final item = await first.addFromPreset(preset('walk'));
+      final store = MemoryStore(
+        first.data.copyWith(
+          pauses: [
+            Pause(
+              id: 'p',
+              itemId: item.id,
+              from: d('2026-11-17'),
+              to: d('2026-11-17'),
+              createdAt: t0,
+              createdBy: 'u1',
+            ),
+          ],
+        ),
+      );
+      await pumpApp(
+        tester,
+        store: store,
+        clock: () => DateTime.utc(2026, 11, 18, 9),
+      );
+
+      await openDetail(tester, item);
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-earlier');
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('log-day-2026-11-17'))),
+        isSemantics(label: '17 November, paused', hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('QS70 a screen reader can tap a missed day on both '
         'calendars', (tester) async {
       final semantics = tester.ensureSemantics();

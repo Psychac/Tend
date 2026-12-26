@@ -476,8 +476,6 @@ class _Calendar extends StatelessWidget {
     final start = grid.rowStartOf(today).addDays(-28);
     final end = start.addDays(34);
     final done = c.doneDays(item, days: 36);
-    final paused = c.pausedDays(item, days: 36);
-    final itemStart = item.firstStart;
     final hue = ItemPalette.of(item.colour);
     final title = start.month == end.month
         ? monthName(start.month)
@@ -503,22 +501,13 @@ class _Calendar extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final day = start.addDays(i);
-                    final future = day.isAfter(today);
+                    final state = c.dayState(item, day, done);
                     final isToday = day == today;
-                    final isDone = done.contains(day);
-                    final isPaused = !isDone && paused.contains(day);
-                    final before = day.isBefore(itemStart);
-                    final missed =
-                        !future && !isToday && !isDone && !isPaused && !before;
-                    final kind = isDone
-                        ? 'done'
-                        : isToday
-                        ? 'today'
-                        : isPaused
-                        ? 'paused'
-                        : future || before
-                        ? 'coming'
-                        : 'missed';
+                    final isDone = state == DayState.done;
+                    final isPaused = state == DayState.paused;
+                    final missed = state == DayState.missed;
+                    final coming = state == DayState.coming;
+                    final kind = state.name;
                     final bg = isDone
                         ? hue
                         : missed
@@ -530,7 +519,7 @@ class _Calendar extends StatelessWidget {
                         ? colors.card
                         : isToday
                         ? hue
-                        : future || before
+                        : coming
                         ? colors.muted
                         : colors.inkSecondary;
                     final cell = Container(

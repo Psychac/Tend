@@ -301,9 +301,9 @@ class TendController extends ChangeNotifier implements ReadSource {
   Set<LocalDate> doneDays(Item item, {int? days = 28}) =>
       _reads.doneDays(item, days: days);
 
-  /// Days in the last [days] on which a pause covered [item].
-  Set<LocalDate> pausedDays(Item item, {int days = 35}) =>
-      _reads.pausedDays(item, days: days);
+  /// What [day] is for [item] on a calendar, given the days [done] (QS74).
+  DayState dayState(Item item, LocalDate day, Set<LocalDate> done) =>
+      _reads.dayState(item, day, done);
 
   /// The pause that covers [item] today, or null (open-ended wins).
   Pause? coveringPause(Item item) => _reads.coveringPause(item);
