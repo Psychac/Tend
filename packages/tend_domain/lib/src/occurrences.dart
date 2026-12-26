@@ -142,9 +142,11 @@ List<LocalDate> completionDatesOf(Iterable<Entry> entries) => ({
 /// its `effectiveFrom` up to the next version's. A period already open when
 /// a new version starts finishes under the version it started with (V2).
 ///
-/// [completions] are the effective completion dates, for `AfterCompletion`
-/// (S6); [weekStart] is the first ISO weekday of a week period (4.5), and
-/// [weeks], when given, says where weeks fell over time instead (T2).
+/// [completions] are the dates that anchor an `AfterCompletion` chain
+/// (`chainDates` in evaluate.dart: completions, and skips, cancels and
+/// fails, CH4, S6).
+/// [weeks] says where weeks fell over time (4.5, T2); weeks start on Monday
+/// when it is not given.
 List<Occurrence> occurrences({
   required String itemId,
   required List<ItemVersion> versions,
@@ -336,7 +338,9 @@ List<Occurrence> _generate(
 
   Occurrence day(LocalDate d) => build(d, d, d);
 
-  // Days of the query range, padded back so long periods are found.
+  // The days scanned for day-based rules: from the asked start, but never
+  // before the schedule starts. A period already open at [from] was found
+  // by the caller moving [from] back to its start.
   final scanFrom = _max(lower, from);
   final days = <LocalDate>[];
   List<LocalDate> eachDay(LocalDate a, LocalDate b) {

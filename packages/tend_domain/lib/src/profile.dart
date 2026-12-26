@@ -76,7 +76,6 @@ int approxRecurrenceDays(ScheduleRule rule) => switch (rule) {
 ProfileInfo profileOf(Item item, ItemVersion version) =>
     profileFor(item.structure, version);
 
-/// [profileOf] for an item of [structure], before the item itself exists.
 /// What a miss does for [version] of a [structure] item when the person has
 /// not chosen: the profile's default (U2, D1), whatever the version stores.
 OnMiss defaultOnMiss(Structure structure, ItemVersion version) => profileFor(
@@ -84,6 +83,7 @@ OnMiss defaultOnMiss(Structure structure, ItemVersion version) => profileFor(
   version.copyWith(policy: version.policy.withDerivedBehaviour()),
 ).onMiss;
 
+/// [profileOf] for an item of [structure], before the item itself exists.
 ProfileInfo profileFor(Structure structure, ItemVersion version) {
   final policy = version.policy;
   final rule = version.schedule.rule;
