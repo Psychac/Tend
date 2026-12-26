@@ -7,15 +7,20 @@ import 'occurrences.dart';
 import 'period.dart';
 import 'profile.dart';
 import 'settings.dart';
+import 'shared_item.dart';
 
 // ---------------------------------------------------------------------------
 // Whole item
 
 /// An occurrence with its result.
 class EvaluatedPeriod {
-  const EvaluatedPeriod(this.occurrence, this.result);
+  const EvaluatedPeriod(this.occurrence, this.result, {this.creditedTo});
   final Occurrence occurrence;
   final PeriodResult result;
+
+  /// On a shared item, the member credited with a completed period (SY2);
+  /// null otherwise, and always null on other items.
+  final String? creditedTo;
 }
 
 /// Evaluates every occurrence of [item] overlapping `from` to `to`, each
@@ -25,6 +30,9 @@ class EvaluatedPeriod {
 /// [asOf] ignores entries recorded later, to explain a past result (E10).
 /// [log], when given, is the item's entries already folded; [entries] and
 /// [asOf] are then not read.
+///
+/// For a shared item, [entries] are every member's (SC1), and each completed
+/// period says who is credited with it (SY2).
 List<EvaluatedPeriod> evaluateItem({
   required Item item,
   required Iterable<Entry> entries,
@@ -58,21 +66,28 @@ List<EvaluatedPeriod> evaluateItem({
   );
 
   final profiles = <String, ProfileInfo>{};
-  final first = [
-    for (final o in occs)
-      EvaluatedPeriod(o, () {
-        final v = versionsById[o.versionId]!;
-        return evaluatePeriod(
-          occurrence: o,
-          version: v,
-          entries: entriesForOccurrence(folded, o),
-          today: today,
-          profile: profiles.putIfAbsent(v.id, () => profileOf(item, v)),
-          pauses: itemPauses,
-          archived: spans,
-        );
-      }()),
-  ];
+  final shared = item.mode == ItemMode.shared;
+  EvaluatedPeriod evaluate(Occurrence o) {
+    final v = versionsById[o.versionId]!;
+    final entries = entriesForOccurrence(folded, o);
+    PeriodResult judge(List<Entry> es) => evaluatePeriod(
+      occurrence: o,
+      version: v,
+      entries: es,
+      today: today,
+      profile: profiles.putIfAbsent(v.id, () => profileOf(item, v)),
+      pauses: itemPauses,
+      archived: spans,
+    );
+    final result = judge(entries);
+    return EvaluatedPeriod(
+      o,
+      result,
+      creditedTo: shared ? creditFor(entries, result, judge) : null,
+    );
+  }
+
+  final first = [for (final o in occs) evaluate(o)];
 
   // The overdue count only changes severity (S4a), so with several overdue
   // periods only their severity is worked out again, not the whole period.
@@ -92,6 +107,7 @@ List<EvaluatedPeriod> evaluateItem({
               overdue,
             ),
           ),
+          creditedTo: p.creditedTo,
         ),
   ];
 }

@@ -6,6 +6,8 @@ import 'track.dart';
 ///
 /// - A `void` entry retracts the entry named in `voids`; a `void` cannot
 ///   itself be voided (E5), so a void that names another void is ignored.
+///   A void only retracts an entry by the same person (SY3): on a shared
+///   item another member's void of your entry is ignored.
 /// - Entries with the same idempotency key are one entry (E8); the first in
 ///   fold order is kept.
 /// - [asOf] ignores entries recorded later, so past results can be explained
@@ -26,7 +28,11 @@ class EntryLog {
     for (final e in all) {
       if (e.op != EntryOp.void_) continue;
       final target = byId[e.voids];
-      if (target != null && target.op != EntryOp.void_) voided.add(target.id);
+      if (target != null &&
+          target.op != EntryOp.void_ &&
+          target.userId == e.userId) {
+        voided.add(target.id);
+      }
     }
     return EntryLog._(
       List.unmodifiable(all),

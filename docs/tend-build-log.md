@@ -554,7 +554,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 1 | A shared item is judged on every member's effective entries: a period is met once (SC1), credit goes to the earlier `recordedAt` with SY6's tie order (SY2), each period says who did it, and a per-member count over a window (SO6) | Here | Domain tests name SC1, SY2, SO6; a just-me item's results are unchanged | |
+| 1 | A shared item is judged on every member's effective entries: a period is met once (SC1), credit goes to the earlier `recordedAt` with SY6's tie order (SY2), each period says who did it, and a per-member count over a window (SO6) | Here | Domain tests name SC1, SY2, SO6; a just-me item's results are unchanged | Done 26 Dec: `EvaluatedPeriod.creditedTo` on shared items only (`shared_item.dart`: `creditFor`, `doneCounts`); the fold ignores a void of another person's entry (SY3). `shared_item_test.dart` |
 | 2 | Reference vectors for shared items (TX61), including an offline double completion counted once with the right credit | Here | Vectors written by `make.dart` and passing | |
 | 3 | Other members' shared entries reach item views, Today and reminder planning for shared items | Here | A store test: the other member's done makes my item done and suppresses its reminder (RM2) | |
 | 4 | Sync harness: the merged result counts once; every 9.8 row has a test (TX62) | Here | Sim tests assert results, not only rows | |

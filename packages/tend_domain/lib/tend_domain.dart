@@ -29,6 +29,7 @@ export 'src/profile.dart';
 export 'src/reminder.dart';
 export 'src/schedule.dart';
 export 'src/settings.dart';
+export 'src/shared_item.dart';
 export 'src/slots.dart';
 export 'src/social.dart';
 export 'src/stats.dart';
