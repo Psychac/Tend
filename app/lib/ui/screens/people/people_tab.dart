@@ -209,11 +209,7 @@ class _TogetherCard extends StatelessWidget {
       key: ValueKey('together-${v.item.id}'),
       pressedScale: 0.98,
       semanticLabel: '${v.item.name} with $partner. ${togetherLine(v)}',
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ItemDetailScreen(itemId: v.item.id),
-        ),
-      ),
+      onTap: () => openItem(context, v.item.id),
       child: TendCard(
         child: ExcludeSemantics(
           child: Column(

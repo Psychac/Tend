@@ -30,8 +30,9 @@ class TendScope extends InheritedNotifier<TendController> {
   /// from taps.
   static TendFiles filesOf(BuildContext context) => _find(context).files;
 
-  static DeviceSettings deviceOf(BuildContext context) =>
-      _scope(context).device;
+  /// The phone's settings pages. Read without depending, like [filesOf]:
+  /// a test swaps it before the screen is built, never after.
+  static DeviceSettings deviceOf(BuildContext context) => _find(context).device;
 
   static TendScope _scope(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<TendScope>();

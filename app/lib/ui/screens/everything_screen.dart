@@ -299,11 +299,7 @@ class _EverythingRow extends StatelessWidget {
     final (whenText, whenColor) = _when(context);
     return CardRow(
       key: ValueKey('every-${item.id}'),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ItemDetailScreen(itemId: item.id),
-        ),
-      ),
+      onTap: () => openItem(context, item.id),
       last: last,
       padding: const EdgeInsets.symmetric(
         horizontal: Space.x16,

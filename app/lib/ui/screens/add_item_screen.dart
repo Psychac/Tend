@@ -15,6 +15,15 @@ import 'custom_schedule_sheet.dart';
 import 'more_options_screen.dart';
 import 'when_in_day_screen.dart';
 
+/// Opens the editor for [item], from Today's sheet or the item's menu.
+Future<void> openEditor(BuildContext context, Item item) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AddItemScreen(existing: item),
+        fullscreenDialog: true,
+      ),
+    );
+
 /// Add (or edit) an item (UX spec 3.5, AddFlow.dc.html): a name, then one
 /// sentence read back with its schedule and time of day as tappable words.
 /// Everything else is under "More options" (AddMore.dc.html).
@@ -197,7 +206,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final hasName = name.isNotEmpty;
     final picks = _draft.quickPicks;
     final when = _draft.when;
-    final typed = _name.text.trim().isNotEmpty;
     final presetMatches = filterPresets(_name.text).take(6).toList();
     final showPresets =
         !_editing && _draft.preset == null && presetMatches.isNotEmpty;
@@ -258,7 +266,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             Padding(
               padding: const EdgeInsets.only(left: Space.x4),
               child: Text(
-                typed ? 'Did you mean' : 'Popular, or type your own',
+                hasName ? 'Did you mean' : 'Popular, or type your own',
                 style: t.subhead.weight(FontWeight.w700),
               ),
             ),

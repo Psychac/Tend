@@ -25,7 +25,7 @@ class AddSomeoneScreen extends StatefulWidget {
 }
 
 class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
-  int _step = 1;
+  _Step _step = _Step.mode;
   late int _goal = suggestedPairGoal(widget.item.versions.last).perMonth;
   String? _token;
   bool _busy = false;
@@ -33,24 +33,24 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   String? _error;
 
   void _back() {
-    if (_step == 1 || _step == 4) {
+    if (_step == _Step.mode || _step == _Step.invite) {
       Navigator.of(context).pop();
       return;
     }
     setState(() {
-      _step = _step == 3 ? 2 : _step - 1;
+      _step = _step == _Step.signIn ? _Step.goal : _Step.mode;
       _error = null;
     });
   }
 
   Future<void> _next() async {
-    if (_step == 1) {
-      setState(() => _step = 2);
-    } else if (_step == 2) {
+    if (_step == _Step.mode) {
+      setState(() => _step = _Step.goal);
+    } else if (_step == _Step.goal) {
       if (SocialScope.read(context).signedIn) {
         await _invite();
       } else {
-        setState(() => _step = 3);
+        setState(() => _step = _Step.signIn);
       }
     }
   }
@@ -70,7 +70,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
       if (mounted) {
         setState(() {
           _token = token;
-          _step = 4;
+          _step = _Step.invite;
         });
       }
     } on Object catch (e) {
@@ -97,14 +97,14 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
     final colors = context.colors;
     final item = widget.item;
     final title = switch (_step) {
-      1 => 'How do you want to share it?',
-      2 => 'Your goal together',
-      3 => 'Sign in to share',
-      _ => 'Invite them',
+      _Step.mode => 'How do you want to share it?',
+      _Step.goal => 'Your goal together',
+      _Step.signIn => 'Sign in to share',
+      _Step.invite => 'Invite them',
     };
 
     final body = <Widget>[
-      if (_step == 1) ...[
+      if (_step == _Step.mode) ...[
         _ModeCard(
           key: const ValueKey('mode-each'),
           label: 'We each do it',
@@ -127,7 +127,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           comingLater: true,
         ),
       ],
-      if (_step == 2) ...[
+      if (_step == _Step.goal) ...[
         TendCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,7 +179,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           ),
         ),
       ],
-      if (_step == 3) ...[
+      if (_step == _Step.signIn) ...[
         Text(
           'Sharing needs an account so your phones can sync. Your other '
           'things stay on this phone and private.',
@@ -193,7 +193,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           onPressed: _busy ? null : _signIn,
         ),
       ],
-      if (_step == 4) ...[
+      if (_step == _Step.invite) ...[
         TendCard(
           padding: const EdgeInsets.all(Space.x20),
           child: Column(
@@ -284,7 +284,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           ...body,
         ],
       ),
-      bottomNavigationBar: _step < 3
+      bottomNavigationBar: _step.index < _Step.signIn.index
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -306,27 +306,31 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   }
 }
 
+/// The four steps: how to share, the goal, signing in (skipped when
+/// already signed in), and the invite.
+enum _Step { mode, goal, signIn, invite }
+
 /// Four dots, the current one long (AddSomeone.dc.html).
 class _StepDots extends StatelessWidget {
   const _StepDots({required this.step});
-  final int step;
+  final _Step step;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Semantics(
-      label: 'Step $step of 4',
+      label: 'Step ${step.index + 1} of ${_Step.values.length}',
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 1; i <= 4; i++) ...[
-            if (i > 1) const SizedBox(width: Space.x8),
+          for (final s in _Step.values) ...[
+            if (s != _Step.mode) const SizedBox(width: Space.x8),
             AnimatedContainer(
               duration: Fade.standard,
-              width: i == step ? 22 : 6,
+              width: s == step ? 22 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: i <= step ? colors.ink : colors.control,
+                color: s.index <= step.index ? colors.ink : colors.control,
                 borderRadius: BorderRadius.circular(Corner.tick),
               ),
             ),

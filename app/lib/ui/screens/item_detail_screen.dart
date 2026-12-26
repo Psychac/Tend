@@ -14,6 +14,12 @@ import 'amount_sheet.dart';
 import 'pause_sheet.dart';
 import 'people/together_section.dart';
 
+/// Opens the item's page.
+Future<void> openItem(BuildContext context, String itemId) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: itemId)),
+    );
+
 /// The item page (UX spec 3.4): a habit (ItemPage.dc.html) shows streaks and
 /// a five-week calendar; a chore, task or one-off (ItemChore.dc.html) shows a
 /// status card and what was done before. Archived ones dim and offer
@@ -260,57 +266,69 @@ class _Menu extends StatelessWidget {
     final c = TendScope.of(context);
     final colors = context.colors;
     final t = context.type;
-    PopupMenuItem<String> entry(String value, String label, {Color? color}) =>
-        PopupMenuItem<String>(
-          key: ValueKey('menu-$value'),
-          value: value,
-          height: 46,
-          child: Text(label, style: t.callout.copyWith(color: color)),
-        );
-    return PopupMenuButton<String>(
+    PopupMenuItem<_MenuAction> entry(
+      _MenuAction value,
+      String label, {
+      Color? color,
+    }) => PopupMenuItem<_MenuAction>(
+      key: ValueKey('menu-${value.name}'),
+      value: value,
+      height: 46,
+      child: Text(label, style: t.callout.copyWith(color: color)),
+    );
+    return PopupMenuButton<_MenuAction>(
       key: const ValueKey('item-menu'),
       tooltip: 'More actions',
       icon: Icon(Icons.more_horiz, color: colors.ink),
       position: PopupMenuPosition.under,
       onSelected: (v) async {
         switch (v) {
-          case 'edit':
-            await Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AddItemScreen(existing: item),
-                fullscreenDialog: true,
-              ),
-            );
-          case 'pause':
+          case _MenuAction.edit:
+            await openEditor(context, item);
+          case _MenuAction.pause:
             await pauseFlow(context, item);
-          case 'resume':
+          case _MenuAction.resume:
             await c.resume(item);
-          case 'earlier':
+          case _MenuAction.earlier:
             await logEarlier(context, view);
-          case 'export':
+          case _MenuAction.export:
             await _export(context);
-          case 'archive':
+          case _MenuAction.archive:
             await _archive(context);
-          case 'restore':
+          case _MenuAction.restore:
             await c.unarchive(item);
-          case 'leave':
+          case _MenuAction.leave:
             await leaveTogether(context, together!);
         }
       },
       itemBuilder: (_) => [
         if (!archived) ...[
-          entry('edit', 'Edit'),
-          canResume ? entry('resume', 'Resume') : entry('pause', 'Pause'),
-          entry('earlier', 'Log another day'),
+          entry(_MenuAction.edit, 'Edit'),
+          canResume
+              ? entry(_MenuAction.resume, 'Resume')
+              : entry(_MenuAction.pause, 'Pause'),
+          entry(_MenuAction.earlier, 'Log another day'),
         ],
-        entry('export', 'Export'),
-        if (together != null) entry('leave', 'Leave'),
+        entry(_MenuAction.export, 'Export'),
+        if (together != null) entry(_MenuAction.leave, 'Leave'),
         archived
-            ? entry('restore', 'Bring it back')
-            : entry('archive', 'Archive', color: colors.danger),
+            ? entry(_MenuAction.restore, 'Bring it back')
+            : entry(_MenuAction.archive, 'Archive', color: colors.danger),
       ],
     );
   }
+}
+
+/// What the item's menu offers; each one's name is in its key.
+enum _MenuAction {
+  edit,
+  pause,
+  resume,
+  earlier,
+  export,
+  archive,
+  restore,
+  leave,
 }
 
 class _PausedCard extends StatelessWidget {

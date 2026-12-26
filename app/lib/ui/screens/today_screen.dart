@@ -505,7 +505,7 @@ Future<void> showActions(
 }) async {
   final item = view.item;
   final isCount = countsEachTap(view, slot: slot);
-  final action = await showTendSheet<String>(
+  final action = await showTendSheet<_SheetAction>(
     context,
     builder: (ctx) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -529,28 +529,28 @@ Future<void> showActions(
           icon: UiIcon.skip,
           label: 'Skip today',
           subtitle: 'It will not count against you',
-          onTap: () => Navigator.pop(ctx, 'skip'),
+          onTap: () => Navigator.pop(ctx, _SheetAction.skip),
         ),
         SheetRow(
           key: const ValueKey('action-earlier'),
           icon: UiIcon.calendar,
           label: 'I did it on another day',
           subtitle: 'Log a past day',
-          onTap: () => Navigator.pop(ctx, 'earlier'),
+          onTap: () => Navigator.pop(ctx, _SheetAction.earlier),
         ),
         SheetRow(
           key: const ValueKey('action-pause'),
           icon: UiIcon.pause,
           label: 'Pause',
           subtitle: 'Away, ill, or taking a break',
-          onTap: () => Navigator.pop(ctx, 'pause'),
+          onTap: () => Navigator.pop(ctx, _SheetAction.pause),
         ),
         SheetRow(
           key: const ValueKey('action-edit'),
           icon: UiIcon.edit,
           label: 'Edit',
           subtitle: 'Name, schedule, options',
-          onTap: () => Navigator.pop(ctx, 'edit'),
+          onTap: () => Navigator.pop(ctx, _SheetAction.edit),
         ),
         SheetRow(
           key: const ValueKey('action-open'),
@@ -558,34 +558,28 @@ Future<void> showActions(
           label: 'Open',
           subtitle: 'History and streak',
           last: true,
-          onTap: () => Navigator.pop(ctx, 'open'),
+          onTap: () => Navigator.pop(ctx, _SheetAction.open),
         ),
       ],
     ),
   );
   if (action == null || !context.mounted) return;
   switch (action) {
-    case 'skip':
+    case _SheetAction.skip:
       await skipWithUndo(context, view);
-    case 'earlier':
+    case _SheetAction.earlier:
       await logEarlier(context, view);
-    case 'edit':
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => AddItemScreen(existing: item),
-          fullscreenDialog: true,
-        ),
-      );
-    case 'pause':
+    case _SheetAction.edit:
+      await openEditor(context, item);
+    case _SheetAction.pause:
       await pauseFlow(context, item);
-    case 'open':
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ItemDetailScreen(itemId: item.id),
-        ),
-      );
+    case _SheetAction.open:
+      await openItem(context, item.id);
   }
 }
+
+/// What the actions sheet offers.
+enum _SheetAction { skip, earlier, pause, edit, open }
 
 /// The amount entry on top of the actions sheet: a big number with − and +,
 /// shortcuts, a bar, and Save. Saving adds the amount and shows Undo.
