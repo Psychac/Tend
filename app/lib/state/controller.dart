@@ -657,16 +657,6 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// Saves user settings. They affect the future only (T2): stored entry
   /// dates are never re-bucketed.
   Future<void> saveSettings(UserSettings next) {
-    if (next.weekStart != _settings.weekStart) {
-      // Dated, so past weeks keep their start and this one stretches (T2).
-      // Every other field comes from [next] as it is, so none is dropped.
-      next = next
-          .copyWith(
-            weekStart: _settings.weekStart,
-            weekStartChanges: _settings.weekStartChanges,
-          )
-          .withWeekStart(next.weekStart, today);
-    }
     final rows = SettingRow.of(userId, next, now);
     return _commit(
       _data.copyWith(

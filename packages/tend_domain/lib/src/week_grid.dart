@@ -43,13 +43,10 @@ class WeekStartChange {
 /// is lost and closed weeks are never re-judged. The stretched week (8 to 13
 /// days) keeps the same target.
 class WeekGrid {
-  WeekGrid(int weekStart, [List<WeekStartChange> changes = const []])
-    : _changes = [...changes]..sort((a, b) => a.from.compareTo(b.from)),
-      _initial = changes.isEmpty
-          ? weekStart
-          : ([
-              ...changes,
-            ]..sort((a, b) => a.from.compareTo(b.from))).first.before;
+  /// Weeks starting on [initial] until the first of [changes], if any.
+  WeekGrid(int initial, [List<WeekStartChange> changes = const []])
+    : _initial = initial,
+      _changes = [...changes]..sort((a, b) => a.from.compareTo(b.from));
 
   /// A grid whose weeks always start on [weekStart].
   WeekGrid.fixed(int weekStart) : this(weekStart);
@@ -109,17 +106,14 @@ class WeekGrid {
     ];
     final now = WeekGrid(_initial, kept);
     final current = now.weekStartOn(today);
-    if (current == weekStart) return now._withCurrent(weekStart);
+    if (current == weekStart) return now;
     final (_, end) = now.weekOf(today);
     final from = _firstOnOrAfter(end.addDays(1), weekStart);
-    return WeekGrid(weekStart, [
+    return WeekGrid(_initial, [
       ...kept,
       WeekStartChange(from: from, weekStart: weekStart, before: current),
     ]);
   }
-
-  WeekGrid _withCurrent(int weekStart) =>
-      _changes.isEmpty ? WeekGrid(weekStart) : WeekGrid(weekStart, _changes);
 
   static LocalDate _startOf(LocalDate date, int weekStart) =>
       date.addDays(-((date.isoWeekday - weekStart) % 7));

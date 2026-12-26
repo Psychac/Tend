@@ -108,7 +108,8 @@ class SettingsScreen extends StatelessWidget {
               ],
               selected: s.weekStart,
               label: (d) => weekdayName(d.toInt()),
-              onSelect: (d) => c.saveSettings(s.copyWith(weekStart: d.toInt())),
+              onSelect: (d) =>
+                  c.saveSettings(s.withWeekStart(d.toInt(), c.today)),
             ),
           ),
           card(

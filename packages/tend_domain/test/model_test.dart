@@ -44,6 +44,24 @@ Schedule roundTrip(Schedule s) => Schedule.fromJson(
 );
 
 void main() {
+  test('QS76 the week start and its grid never disagree', () {
+    var s = UserSettings();
+    for (final (start, on) in [
+      (DateTime.sunday, '2026-11-17'),
+      (DateTime.saturday, '2026-12-02'),
+      (DateTime.monday, '2027-01-12'),
+    ]) {
+      s = s.withWeekStart(start, d(on)).copyWith(dayStartHour: 4);
+      expect(s.weekStart, start);
+      expect(s.weekGrid.weekStartOn(d('2028-01-01')), start);
+      // Weeks before the first change keep the first start.
+      expect(s.weekGrid.weekStartOn(d('2026-11-01')), DateTime.monday);
+      final again = UserSettings.fromKeyValues(s.toKeyValues());
+      expect(again, s);
+      expect(again.weekGrid.weekStartOn(d('2026-11-01')), DateTime.monday);
+    }
+  });
+
   group('instants (TX14)', () {
     test('TX14 format is UTC text with milliseconds and a Z', () {
       expect(formatInstant(t0), '2026-11-19T08:30:00.123Z');

@@ -200,7 +200,7 @@ void main() {
     test('they persist and replace the old values', () async {
       final store = MemoryStore();
       final c = await make(store: store);
-      await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
+      await c.saveSettings(c.settings.withWeekStart(DateTime.sunday, c.today));
       await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
       final again = await make(store: store);
       expect(again.settings.weekStart, DateTime.sunday);
@@ -215,12 +215,13 @@ void main() {
       () async {
         final c = await make();
         await c.saveSettings(
-          c.settings.copyWith(
-            weekStart: DateTime.sunday,
-            reminders: false,
-            maxCountAmount: 50000,
-            defaultReminderTime: '07:45',
-          ),
+          c.settings
+              .withWeekStart(DateTime.sunday, c.today)
+              .copyWith(
+                reminders: false,
+                maxCountAmount: 50000,
+                defaultReminderTime: '07:45',
+              ),
         );
         expect(c.settings.weekStart, DateTime.sunday);
         expect(c.settings.weekStartChanges, isNotEmpty);

@@ -251,7 +251,7 @@ void main() {
     var now = t0;
     final c = await pumpApp(tester, clock: () => now);
     final walk = await c.addFromPreset(preset('walk'));
-    await c.saveSettings(c.settings.copyWith(weekStart: DateTime.sunday));
+    await c.saveSettings(c.settings.withWeekStart(DateTime.sunday, c.today));
     await tester.pumpAndSettle();
     Future<void> openWalk() async {
       await openTab(tester, 'Everything');

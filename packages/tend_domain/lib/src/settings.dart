@@ -267,7 +267,16 @@ class UserSettings {
 
   /// Where weeks fall over time: past weeks keep the start they had (T2).
   /// Built once per settings value.
-  late final WeekGrid weekGrid = WeekGrid(weekStart, weekStartChanges);
+  /// [weekStart] is the newest choice; the grid starts from the one before
+  /// the first change (QS76).
+  late final WeekGrid weekGrid = WeekGrid(
+    weekStartChanges.isEmpty
+        ? weekStart
+        : weekStartChanges
+              .reduce((a, b) => a.from.isBefore(b.from) ? a : b)
+              .before,
+    weekStartChanges,
+  );
 
   /// The "HH:mm" of [slot]: a day part's time from these settings, or the
   /// slot itself for a specific time.
@@ -280,10 +289,15 @@ class UserSettings {
 
   /// These settings with the week start changed to [next] on [today]. The
   /// current week keeps its start and runs on to the first week on the new
-  /// start; closed weeks never move (T2).
+  /// start; closed weeks never move (T2). The one way to change the week
+  /// start, so it and its history never disagree (QS76).
   UserSettings withWeekStart(int next, LocalDate today) {
     final grid = weekGrid.change(next, today);
-    return copyWith(weekStart: next, weekStartChanges: grid.changes);
+    return UserSettings._checked({
+      ..._values,
+      'weekStart': next,
+      'weekStartChanges': [for (final c in grid.changes) c.toJson()],
+    });
   }
 
   /// Builds settings from stored key and value pairs. Missing keys take their
@@ -303,17 +317,16 @@ class UserSettings {
 
   static bool _unset(Object? v) => v == null || (v is List && v.isEmpty);
 
-  /// These settings with some changed. [homeTimezone] takes a function, so
+  /// These settings with some changed. The week start changes only through
+  /// [withWeekStart]. [homeTimezone] takes a function, so
   /// `homeTimezone: () => null` goes back to the phone's zone.
   UserSettings copyWith({
     String? Function()? homeTimezone,
     int? dayStartHour,
-    int? weekStart,
     Duration? futureTolerance,
     int? oneOffLeadDays,
     String? defaultReminderTime,
     bool? reminders,
-    List<WeekStartChange>? weekStartChanges,
     num? maxCountAmount,
     num? maxQuantityAmount,
     num? maxDurationSeconds,
@@ -330,14 +343,11 @@ class UserSettings {
     ..._values,
     if (homeTimezone != null) 'homeTimezone': homeTimezone(),
     'dayStartHour': ?dayStartHour,
-    'weekStart': ?weekStart,
     if (futureTolerance != null)
       'futureToleranceMinutes': futureTolerance.inMinutes,
     'oneOffLeadDays': ?oneOffLeadDays,
     'defaultReminderTime': ?defaultReminderTime,
     'reminders': ?reminders,
-    if (weekStartChanges != null)
-      'weekStartChanges': [for (final c in weekStartChanges) c.toJson()],
     'maxCountAmount': ?maxCountAmount,
     'maxQuantityAmount': ?maxQuantityAmount,
     'maxDurationSeconds': ?maxDurationSeconds,

@@ -599,7 +599,9 @@ void main() {
         final store = MemoryStore();
         final c = await make(store: store); // Tue 17 Nov
         await c.saveSettings(
-          c.settings.copyWith(weekStart: DateTime.sunday, dayStartHour: 4),
+          c.settings
+              .withWeekStart(DateTime.sunday, c.today)
+              .copyWith(dayStartHour: 4),
         );
         expect(c.settings.weekStart, DateTime.sunday);
         expect(c.settings.dayStartHour, 4);
