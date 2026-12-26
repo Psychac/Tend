@@ -557,7 +557,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | 1 | A shared item is judged on every member's effective entries: a period is met once (SC1), credit goes to the earlier `recordedAt` with SY6's tie order (SY2), each period says who did it, and a per-member count over a window (SO6) | Here | Domain tests name SC1, SY2, SO6; a just-me item's results are unchanged | Done 26 Dec: `EvaluatedPeriod.creditedTo` on shared items only (`shared_item.dart`: `creditFor`, `doneCounts`); the fold ignores a void of another person's entry (SY3). `shared_item_test.dart` |
 | 2 | Reference vectors for shared items (TX61), including an offline double completion counted once with the right credit | Here | Vectors written by `make.dart` and passing | Done 26 Dec: `shared-double-completion-offline`, `shared-count-together`, `shared-undo-only-own`; periods carry `creditedTo` and shared items `doneCounts` (README). The 20 earlier files are unchanged |
 | 3 | Other members' shared entries reach item views, Today and reminder planning for shared items | Here | A store test: the other member's done makes my item done and suppresses its reminder (RM2) | Done 26 Dec: the store reads `othersEntries()` apart from `load()`, so they are never saved, exported or uploaded; the controller's `judgedEntries` (own plus others' on shared items, `entriesToJudge`) feed reads and `replan`. Undo offers only my own entry. Tests: `tend_data` `shared_entries_test.dart`, app `shared_item_test.dart`. Found SH1 (fix list) |
-| 4 | Sync harness: the merged result counts once; every 9.8 row has a test (TX62) | Here | Sim tests assert results, not only rows | |
+| 4 | Sync harness: the merged result counts once; every 9.8 row has a test (TX62) | Here | Sim tests assert results, not only rows | Done 26 Dec: every 9.8 row and TX62 case already had a test. Added, under every fault run: an offline double completion reconciling to one with the same credit on every phone; a same-millisecond tie between two people credited the same everywhere (fails under the old device tie-break); a member's undo reopening the occurrence on every phone. Found SH1 (fixed, below) and SH2 (fix list) |
 | 5 | `entries_push` also wakes active members of a shared item, never the writer; server tests for push and member writes | Here | Server tests pass | |
 
 *B. Screens*
@@ -578,6 +578,10 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | |
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
 | 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), release 0.3.0 after the v0.2 gate | Phones | Release published | |
+
+### Found and fixed while building
+
+- **SH1, 26 Dec (step 3).** SY6 broke a `recordedAt` tie by device, but another member's entry arrives without its device (TX27), so a same-millisecond double completion was credited to a different person on each phone. Ties are now broken by entry id (SY6, TX6; domain spec 3.12). Two vectors changed on purpose (`same-day-set-on-two-devices`, `shared-double-completion-offline`). Tests: `E1 SY6 entries fold in (recordedAt, id) order`, the sync harness's same-millisecond tie.
 
 ### Test suite cleanup (24 Dec 2026)
 

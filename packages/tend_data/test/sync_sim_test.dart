@@ -66,15 +66,17 @@ extension Acts on SimPhone {
     String day = '2026-11-16',
     bool shared = true,
     DateTime? recordedAt,
+    bool complete = false,
+    String? id,
   }) async {
     final uid = await me();
     final e = Entry(
-      id: nid(),
+      id: id ?? nid(),
       userId: uid,
       deviceId: await deviceId(),
       itemId: itemId,
-      op: EntryOp.add,
-      amount: 1,
+      op: complete ? EntryOp.complete : EntryOp.add,
+      amount: complete ? null : 1,
       visibility: shared ? EntryVisibility.shared : EntryVisibility.private,
       occurredOn: d(day),
       recordedAt: recordedAt ?? world.now,
@@ -93,6 +95,7 @@ extension Acts on SimPhone {
       deviceId: await deviceId(),
       itemId: target.itemId,
       op: EntryOp.void_,
+      visibility: target.visibility,
       occurredOn: target.occurredOn,
       recordedAt: world.now,
       tz: 'UTC',
@@ -102,6 +105,25 @@ extension Acts on SimPhone {
     await store.appendEntries([e]);
     return e;
   }
+
+  /// [itemId]'s periods from 15 to 17 Nov as this phone's screens judge
+  /// them: its own entries plus other members' on shared items (SC1).
+  Future<List<EvaluatedPeriod>> judged(String itemId) async {
+    final data = await store.load();
+    final items = data.assembledItems;
+    return evaluateItem(
+      item: items.firstWhere((i) => i.id == itemId),
+      entries: entriesToJudge(items, data.entries, await store.othersEntries()),
+      today: d('2026-11-17'),
+      from: d('2026-11-15'),
+      to: d('2026-11-17'),
+    );
+  }
+
+  /// The 16 Nov period of [itemId], as [judged].
+  Future<EvaluatedPeriod> monday(String itemId) async =>
+      (await judged(itemId))
+          .firstWhere((p) => p.occurrence.periodStart == d('2026-11-16'));
 
   Future<Item?> item(String id) async {
     for (final i in (await store.load()).items) {
@@ -204,6 +226,60 @@ void main() {
         expect(await s.a1.ids('shared_entries'), contains(theirs.id));
         expect(await s.b.ids('entries'), contains(theirs.id));
         expect(await s.b.ids('shared_entries'), contains(mine.id));
+      });
+
+      test('an offline double completion reconciles to one, credited the '
+          'same on every phone (SC1, SY2)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.b]);
+        // u2 marks it first, but u1's phone uploads first.
+        await s.b.done('s1', complete: true, recordedAt: t0);
+        await s.a1.done(
+          's1',
+          complete: true,
+          recordedAt: t0.add(const Duration(minutes: 1)),
+        );
+        s.offline([s.a1], false);
+        await s.a1.sync();
+        s.offline([s.b], false);
+        await s.syncAndSettle();
+
+        for (final p in s.w.phones) {
+          final monday = await p.monday('s1');
+          expect(monday.result.state, PeriodState.completed, reason: '$p');
+          expect(monday.creditedTo, 'u2', reason: '$p');
+        }
+      });
+
+      test('a same-millisecond tie between two people is credited the same '
+          'on every phone (SY6, fix list SH1)', () async {
+        final s = await People.start(faults, seed);
+        s.offline([s.a1, s.b]);
+        // The lower id wins, whatever the devices are called.
+        await s.b.done('s1', complete: true, recordedAt: t0, id: 'tie-b');
+        await s.a1.done('s1', complete: true, recordedAt: t0, id: 'tie-a');
+        s.offline([s.a1, s.b], false);
+        await s.syncAndSettle();
+
+        for (final p in s.w.phones) {
+          expect((await p.monday('s1')).creditedTo, 'u1', reason: '$p');
+        }
+      });
+
+      test('a member\'s undo reopens the shared occurrence on every phone '
+          '(SY3, E5)', () async {
+        final s = await People.start(faults, seed);
+        final theirs = await s.b.done('s1', complete: true);
+        await s.syncAndSettle();
+        expect((await s.a1.monday('s1')).result.state, PeriodState.completed);
+        await s.b.undo(theirs);
+        await s.syncAndSettle();
+
+        for (final p in s.w.phones) {
+          final monday = await p.monday('s1');
+          expect(monday.result.state, isNot(PeriodState.completed));
+          expect(monday.creditedTo, isNull, reason: '$p');
+        }
       });
 
       test('an undo retracts only the voider\'s own entry (SY3)', () async {

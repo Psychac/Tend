@@ -13,6 +13,12 @@ Open bugs, gaps and code-quality items in what is built. Each says what is wrong
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | ST1 | Settings resolve item version, then category default, then user, then app. No category-level defaults exist in the code (categories hold only name, colour and order). Owner decided (1 Dec 2026): ST1 waits; exempt in `tool/rule_tests_exempt.txt`. | Deferred |
 
+## 1a. Open in v0.3
+
+| ID  | What is wrong | Status |
+| --- | ------------- | ------ |
+| SH2 | **History from before an item was shared is seen only by its creator.** Entries on a `just_me` item are `private` (PV1) and entries never change (TX12), so when the item becomes shared the member never receives them. The creator's phone counts that history (past periods, streak, "You 2 · Sam 3") and the member's does not. Current and later periods agree on both phones. Found in v0.3 step 4; the spec says nothing. Owner to choose: (a) both phones judge a shared item only from the day it was shared, and older history shows only to its writer; (b) sharing offers to share the history too, which needs a way to change an entry's visibility; (c) accept the difference. Test: the sync harness, the creator's history before sharing, both phones' streaks | Open |
+
 ## 2. Code quality sweep, 24 Dec 2026
 
 A review of all three packages against the guiding principles (simple, configurable, extensible, modular, fast, intuitive; [tend-product.md](tend-product.md) section 3), aimed at the code itself: is it readable, modular and easy to find your way in. At the same time the lint rules were tightened in all three packages (strict casts, inference and raw types; `unawaited_futures`, `prefer_final_locals`, `directives_ordering`, `avoid_dynamic_calls` and others), and every resulting issue was fixed.
