@@ -10,6 +10,8 @@ import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
 import 'add_item_screen.dart';
+import 'amount_sheet.dart';
+import 'pause_sheet.dart';
 import 'people/together_section.dart';
 
 /// The item page (UX spec 3.4): a habit (ItemPage.dc.html) shows streaks and
@@ -739,24 +741,15 @@ class _ComingUp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final t = context.type;
     final dates = c.reads.nextDatesOf(view);
     if (dates.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: Space.x16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: Space.x4),
-            child: Semantics(
-              header: true,
-              child: Text('Coming up', style: t.headline),
-            ),
-          ),
-          const SizedBox(height: Space.x8),
-          DateCards(dates: dates, today: c.today, count: 5),
-        ],
+      child: ComingUpDates(
+        dates: dates,
+        today: c.today,
+        count: 5,
+        bigHeading: true,
       ),
     );
   }

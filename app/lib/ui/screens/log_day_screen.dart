@@ -8,6 +8,7 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import 'amount_sheet.dart';
 
 /// "I did it on another day" (UX spec 3.2, LogDay.dc.html): a month calendar
 /// of the last 60 days. Done days are filled with the item's colour, missed

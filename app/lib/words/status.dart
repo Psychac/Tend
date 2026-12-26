@@ -69,3 +69,11 @@ String statusLine(ItemView v, {String? slot, bool h24 = false}) {
 
 /// What is counted: "glasses", or "times" when no unit was set.
 String unitWord(ItemView view) => unitOf(view) ?? 'times';
+
+/// Why a past day could not be logged, in words fit to show (UX spec 3.6).
+String notLoggableText(NotLoggable reason) => switch (reason) {
+  NotLoggable.future => 'That day hasn’t come yet.',
+  NotLoggable.beforeStart => 'That day is before this started.',
+  NotLoggable.notDue => 'It wasn’t due that day.',
+  NotLoggable.other => 'Couldn’t log that day.',
+};

@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tend/ui/feedback.dart';
 import 'package:tend/ui/kit/theme.dart';
+import 'package:tend/ui/screens/amount_sheet.dart';
+import 'package:tend/words/words.dart';
 
 void main() {
   group('amount entry (N2)', () {

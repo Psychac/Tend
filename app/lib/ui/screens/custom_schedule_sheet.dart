@@ -564,7 +564,8 @@ class _HowOftenState extends State<_HowOften> {
   }
 }
 
-/// "Coming up": the next dates as small cards, live as choices change.
+/// "Coming up" for a schedule being chosen: its next dates, live as the
+/// choices change, or a line for a schedule with none.
 class ComingUp extends StatelessWidget {
   const ComingUp({
     super.key,
@@ -579,14 +580,12 @@ class ComingUp extends StatelessWidget {
   final List<Track>? tracks;
   final int count;
 
-  /// Off a card: a 15/800 "Coming up" heading and white date cards, rather
-  /// than a small label and paper-coloured boxes.
+  /// See [ComingUpDates.bigHeading].
   final bool bigHeading;
 
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final t = context.type;
     final dates = when.isQuota
         ? const <LocalDate>[]
         : c.reads.previewDates(schedule, tracks: tracks, count: count);
@@ -596,36 +595,12 @@ class ComingUp extends StatelessWidget {
       PeriodQuota() => '${when.sentence}, any days you like.',
       _ => dates.isEmpty ? 'Nothing coming up.' : null,
     };
-    return Semantics(
-      label:
-          note ??
-          'Coming up: ${dates.map((d) => formatDate(d, c.today)).join(', ')}',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (bigHeading)
-            Padding(
-              padding: const EdgeInsets.only(left: Space.x4),
-              child: Text('Coming up', style: t.headline),
-            )
-          else
-            Text('COMING UP', style: t.label.copyWith(letterSpacing: 0.5)),
-          const SizedBox(height: Space.x8),
-          if (note != null)
-            Padding(
-              padding: EdgeInsets.only(left: bigHeading ? Space.x4 : 0),
-              child: Text(note, style: t.subhead),
-            )
-          else
-            DateCards(
-              dates: dates,
-              today: c.today,
-              count: count,
-              onCard: !bigHeading,
-            ),
-        ],
-      ),
+    return ComingUpDates(
+      dates: dates,
+      today: c.today,
+      note: note,
+      count: count,
+      bigHeading: bigHeading,
     );
   }
 }

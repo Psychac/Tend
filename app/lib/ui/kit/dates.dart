@@ -8,6 +8,65 @@ import 'tokens.dart';
 /// The date pieces shared by the schedule sheet, item detail and Log a day:
 /// a row of date cards, a month grid with its key, and the due-date picker.
 
+/// "Coming up" over the next [dates] as small cards, or over [note] when
+/// there are no dates to show ("Never due…"). Read as one line.
+class ComingUpDates extends StatelessWidget {
+  const ComingUpDates({
+    super.key,
+    required this.dates,
+    required this.today,
+    this.note,
+    this.count = 4,
+    this.bigHeading = false,
+  });
+
+  final List<LocalDate> dates;
+  final LocalDate today;
+  final String? note;
+  final int count;
+
+  /// Off a card: a 15/800 "Coming up" heading and white date cards, rather
+  /// than a small label and paper-coloured boxes.
+  final bool bigHeading;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final note = this.note;
+    return Semantics(
+      label:
+          note ??
+          'Coming up: ${dates.map((d) => formatDate(d, today)).join(', ')}',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (bigHeading)
+            Padding(
+              padding: const EdgeInsets.only(left: Space.x4),
+              child: Text('Coming up', style: t.headline),
+            )
+          else
+            Text('COMING UP', style: t.label.copyWith(letterSpacing: 0.5)),
+          const SizedBox(height: Space.x8),
+          if (note != null)
+            Padding(
+              padding: EdgeInsets.only(left: bigHeading ? Space.x4 : 0),
+              child: Text(note, style: t.subhead),
+            )
+          else
+            DateCards(
+              dates: dates,
+              today: today,
+              count: count,
+              onCard: !bigHeading,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The next dates as small cards: the weekday (or "Today") over the day.
 ///
 /// [onCard] is for a row inside a white card: paper-coloured boxes with a

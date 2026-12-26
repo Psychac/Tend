@@ -46,3 +46,14 @@ String quotaPeriodWord(QuotaPeriod p) => switch (p) {
   QuotaPeriod.week => 'week',
   QuotaPeriod.month => 'month',
 };
+
+/// What is wrong with [text] as an amount, or null when it is fine. [max]
+/// is the most one entry may add.
+String? amountProblem(String text, {required bool wholeOnly, num? max}) {
+  final v = num.tryParse(text.trim().replaceAll(',', '.'));
+  if (v == null || v.isNaN || v.isInfinite) return 'Type a number, like 2';
+  if (v <= 0) return 'It needs to be more than 0';
+  if (wholeOnly && v != v.roundToDouble()) return 'Whole numbers only';
+  if (max != null && v > max) return 'That’s more than ${formatAmount(max)}';
+  return null;
+}
