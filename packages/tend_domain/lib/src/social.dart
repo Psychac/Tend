@@ -345,9 +345,8 @@ class TogetherView {
 /// recurrences (at least 1).
 int sessionsPerMonth(ItemVersion version) {
   final rule = version.schedule.rule;
-  final quota = version.tracks.isEmpty
-      ? null
-      : version.tracks.first.target?.value;
+  // The item's own target, as everywhere else (QS75).
+  final quota = mainTrack(version)?.target?.value;
   final n = quota == null || quota < 1 ? 1 : quota.round();
   return switch (rule) {
     PeriodQuota(period: QuotaPeriod.week) => n * 4,

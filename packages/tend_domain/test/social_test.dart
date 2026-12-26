@@ -266,6 +266,18 @@ void main() {
     });
   });
 
+  test('QS75 the goal reads the main track, not the first one', () {
+    final version = ver(
+      const Schedule(PeriodQuota(QuotaPeriod.week)),
+      from: '2026-12-01',
+      tracks: [
+        count(1, id: 'extra', required: false),
+        count(3),
+      ],
+    );
+    expect(sessionsPerMonth(version), 12);
+  });
+
   group('received rows', () {
     test('QS52 a member row reads its role as an enum', () {
       Map<String, Object?> row(String role) => {
