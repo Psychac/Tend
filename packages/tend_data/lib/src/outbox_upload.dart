@@ -19,17 +19,16 @@ class OutboxUpload {
   /// The most changes sent in one push; a bigger transaction is split.
   final int maxPushSize;
 
-  /// Local transactions acknowledged since the caller last set this to 0.
-  int pushed = 0;
-
-  /// Pushes every waiting transaction, oldest first, counting them in
-  /// [pushed]. Throws [SyncError] when the server cannot be reached, or
-  /// when it refuses a transaction for the first time: the order is kept
-  /// and the next round tries again (TX72, TX85).
-  Future<void> pushAll() async {
+  /// Pushes every waiting transaction, oldest first. Returns how many the
+  /// server acknowledged, and what stopped it early, if anything: the
+  /// server could not be reached, or refused a transaction for the first
+  /// time, so the order is kept and the next round tries again (TX72,
+  /// TX85). The count holds either way.
+  Future<({int pushed, SyncError? stoppedBy})> pushAll() async {
+    var pushed = 0;
     while (true) {
       final batch = await _nextTransaction();
-      if (batch.isEmpty) return;
+      if (batch.isEmpty) return (pushed: pushed, stoppedBy: null);
       for (var start = 0; start < batch.length; start += maxPushSize) {
         final part = batch.sublist(
           start,
@@ -38,10 +37,12 @@ class OutboxUpload {
         try {
           await server.push([for (final c in part) PushChange.of(c)]);
         } on SyncError catch (e) {
-          if (e.kind == SyncErrorKind.transient) rethrow;
+          if (e.kind == SyncErrorKind.transient) {
+            return (pushed: pushed, stoppedBy: e);
+          }
           // Refused: the rest of this transaction is not sent either.
           final rest = batch.sublist(start);
-          if (await _refused(rest, e)) rethrow;
+          if (await _refused(rest, e)) return (pushed: pushed, stoppedBy: e);
           break; // quarantined: go on with the next transaction
         }
         await _acknowledge(part);

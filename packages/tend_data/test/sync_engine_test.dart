@@ -240,6 +240,14 @@ void main() {
     });
   });
 
+  test('QS104 the backoff caps itself however long it has failed', () {
+    const t = SyncTuning();
+    expect(t.backoff(1), const Duration(seconds: 2));
+    expect(t.backoff(2), const Duration(seconds: 4));
+    expect(t.backoff(1000), t.maxBackoff);
+    expect(t.backoff(64), t.maxBackoff); // a shift this far would overflow
+  });
+
   test('QS95 the engine asks for pages of its tuned size', () async {
     server = FakeSyncServer(); // would give up to 1,000 a page
     final a = await Phone.signIn(server, 'u1');

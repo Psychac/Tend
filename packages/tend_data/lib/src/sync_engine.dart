@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'database.dart';
 import 'local_state.dart';
@@ -69,10 +68,13 @@ class SyncResult {
   /// Local transactions the server acknowledged.
   final int pushed;
 
-  /// Rows and removals applied.
+  /// Pulled rows and removals handled: applied, or skipped because a local
+  /// change to the row is not sent yet (TX69).
   final int pulled;
 
-  /// When the caller should try again after a failure (TX85), or null.
+  /// When the caller should try again (TX85): a backoff while offline, soon
+  /// when the server was reached but changes still wait. Null when nothing
+  /// waits.
   final Duration? retryAfter;
 
   /// Another isolate holds the lease; it was asked to run again (TX84).
@@ -124,9 +126,11 @@ class SyncTuning {
   /// above what the server gives, [maxPullChanges].
   final int pullPageSize;
 
-  /// The wait after [failures] failed rounds in a row (1 or more).
+  /// The wait after [failures] failed rounds in a row (1 or more). The
+  /// doubling stops at 30: past that the shift would overflow, and the wait
+  /// is long since capped at [maxBackoff].
   Duration backoff(int failures) {
-    final wait = firstBackoff * (1 << (failures - 1));
+    final wait = firstBackoff * (1 << (failures.clamp(1, 30) - 1));
     return wait > maxBackoff ? maxBackoff : wait;
   }
 }
@@ -241,7 +245,7 @@ class SyncEngine {
     try {
       return await _sync();
     } catch (e) {
-      _failures = math.min(_failures + 1, 30);
+      _failures++;
       var status = SyncStatus(SyncState.needsAttention, error: '$e');
       try {
         status = _statusOf(
@@ -266,7 +270,7 @@ class SyncEngine {
     if (!await _lease.take()) {
       return SyncResult(_last, skipped: true);
     }
-    _upload.pushed = 0;
+    var pushed = 0;
     var pulled = 0;
     // Offline, or a push refused for the first time: both retry by themselves.
     SyncError? failure;
@@ -292,10 +296,10 @@ class SyncEngine {
       ) {
         _report(_statusOf(SyncState.syncing, await _upload.counts()));
         try {
-          try {
-            await _upload.pushAll();
-          } on SyncError catch (e) {
-            if (e.kind == SyncErrorKind.transient) rethrow;
+          final push = await _upload.pushAll();
+          pushed += push.pushed;
+          if (push.stoppedBy case final e?) {
+            if (e.kind == SyncErrorKind.transient) throw e;
             // Refused: uploads wait, but the pull goes on, since it may
             // resolve the refusal (TX85).
             failure = e;
@@ -327,7 +331,7 @@ class SyncEngine {
     // when a second refusal quarantines it. A stuck pull waits for the next
     // trigger and needs attention.
     final offline = failure?.kind == SyncErrorKind.transient;
-    _failures = offline ? math.min(_failures + 1, 30) : 0;
+    _failures = offline ? _failures + 1 : 0;
     final counts = await _upload.counts();
     final waiting =
         !offline && stuck == null && (failure != null || counts.pending > 0);
@@ -351,7 +355,7 @@ class SyncEngine {
     _report(status);
     return SyncResult(
       status,
-      pushed: _upload.pushed,
+      pushed: pushed,
       pulled: pulled,
       retryAfter: retryAfter,
     );

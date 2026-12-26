@@ -222,8 +222,10 @@ const Schema tendSchema = Schema([
     appendOnly: true,
   ),
 
-  // Local-only tables: never synced, never exported, safe to drop (TX13),
-  // except the outbox further down.
+  // Local-only tables: never synced, never exported (TX13). The period
+  // cache and the scheduled-notification records can be dropped and are
+  // worked out again; local_state (the device id, the signed-in account,
+  // the sync cursor) and the outbox further down cannot.
 
   // Closed periods only (TX19, TX20). `watermark` is computed from content.
   Table.localOnly(
