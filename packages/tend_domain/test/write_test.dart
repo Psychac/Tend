@@ -611,6 +611,22 @@ void main() {
   });
 
   group('other writes', () {
+    test('QS78 only done logs an item with nothing due; the others refuse', () {
+      final c = ctx();
+      final n = make(c, const Schedule(AsNeeded()));
+      final v = viewOf(n, c);
+      expect(markDone(c, v, itemEntries: const []).ok, isTrue);
+      for (final r in [
+        skipOccurrence(c, v, itemEntries: const []),
+        failOccurrence(c, v, itemEntries: const []),
+        snoozeOccurrence(c, v, itemEntries: const [], minutes: 10),
+        setProgress(c, v, itemEntries: const [], amount: 1),
+      ]) {
+        expect(r.ok, isFalse);
+        expect(r.issues.single.rule, 'DV1');
+      }
+    });
+
     test('E9 skip writes a skip and the occurrence stops being due', () {
       final c = ctx();
       final n = make(c, dailySchedule(c));

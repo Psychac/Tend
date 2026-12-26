@@ -185,6 +185,32 @@ const _noOccurrence = [
   ValidationIssue('DV1', 'Nothing is due for this item right now'),
 ];
 
+/// The occurrence a write is for: [given], else the current one. Only a
+/// done passes [orLog]: an item with nothing due (as needed, or nothing
+/// today) is logged as happening today. Skipping, failing or snoozing what
+/// is not due means nothing, so those are refused (QS78).
+Occurrence? _occurrenceFor(
+  WriteContext ctx,
+  WriteTarget view,
+  Occurrence? given, {
+  bool orLog = false,
+}) =>
+    given ??
+    view.current?.occurrence ??
+    (orLog ? _logOccurrence(ctx, view) : null);
+
+/// Every occurrence write: refused with nothing to write for, else [build]'s
+/// entry, validated against the item's entries.
+WriteResult<Entry> _write(
+  WriteContext ctx,
+  WriteTarget view,
+  Iterable<Entry> itemEntries,
+  Occurrence? occurrence,
+  Entry Function(Occurrence o) build,
+) => occurrence == null
+    ? const WriteResult.refused(_noOccurrence)
+    : _validated(ctx, view, build(occurrence), itemEntries);
+
 /// Marks an item done: one tap on Today (UX 3.1). For an item with no
 /// schedule it logs that it happened today.
 ///
@@ -211,8 +237,6 @@ WriteResult<Entry> markDone(
   int? durationSeconds,
   num? cost,
 }) {
-  final o = occurrence ?? view.current?.occurrence ?? _logOccurrence(ctx, view);
-  if (o == null) return const WriteResult.refused(_noOccurrence);
   final track = mainTrack(view.version) ?? view.version.tracks.first;
   final type = track.measurement.type;
 
@@ -236,23 +260,28 @@ WriteResult<Entry> markDone(
       }
   }
 
-  final entry = _buildEntry(
+  return _write(
     ctx,
     view,
-    o,
-    op,
-    amount: value,
-    slot: slot,
-    onDate: onDate,
-    trackId: track.id,
-    source: source,
-    idempotencyKey: idempotencyKey,
-    note: note,
-    performedBy: performedBy,
-    durationSeconds: durationSeconds,
-    cost: cost,
+    itemEntries,
+    _occurrenceFor(ctx, view, occurrence, orLog: true),
+    (o) => _buildEntry(
+      ctx,
+      view,
+      o,
+      op,
+      amount: value,
+      slot: slot,
+      onDate: onDate,
+      trackId: track.id,
+      source: source,
+      idempotencyKey: idempotencyKey,
+      note: note,
+      performedBy: performedBy,
+      durationSeconds: durationSeconds,
+      cost: cost,
+    ),
   );
-  return _validated(ctx, view, entry, itemEntries);
 }
 
 /// Replaces the day's progress with [amount] (a typed amount, `set`). `set 0`
@@ -267,21 +296,24 @@ WriteResult<Entry> setProgress(
   LocalDate? onDate,
   String? idempotencyKey,
 }) {
-  final o = occurrence ?? view.current?.occurrence;
-  if (o == null) return const WriteResult.refused(_noOccurrence);
   final track = mainTrack(view.version) ?? view.version.tracks.first;
-  final entry = _buildEntry(
+  return _write(
     ctx,
     view,
-    o,
-    EntryOp.set,
-    amount: amount,
-    slot: slot,
-    onDate: onDate,
-    trackId: track.id,
-    idempotencyKey: idempotencyKey,
+    itemEntries,
+    _occurrenceFor(ctx, view, occurrence),
+    (o) => _buildEntry(
+      ctx,
+      view,
+      o,
+      EntryOp.set,
+      amount: amount,
+      slot: slot,
+      onDate: onDate,
+      trackId: track.id,
+      idempotencyKey: idempotencyKey,
+    ),
   );
-  return _validated(ctx, view, entry, itemEntries);
 }
 
 /// "Not this time" (UX 3.1): skips the occurrence. Neutral for streaks.
@@ -292,16 +324,14 @@ WriteResult<Entry> skipOccurrence(
   Occurrence? occurrence,
   String? idempotencyKey,
 }) {
-  final o = occurrence ?? view.current?.occurrence;
-  if (o == null) return const WriteResult.refused(_noOccurrence);
-  final entry = _buildEntry(
+  return _write(
     ctx,
     view,
-    o,
-    EntryOp.skip,
-    idempotencyKey: idempotencyKey,
+    itemEntries,
+    _occurrenceFor(ctx, view, occurrence),
+    (o) =>
+        _buildEntry(ctx, view, o, EntryOp.skip, idempotencyKey: idempotencyKey),
   );
-  return _validated(ctx, view, entry, itemEntries);
 }
 
 /// Snooze (RM3): holds the reminder for [minutes]. The entry's `occurredAt`
@@ -315,18 +345,21 @@ WriteResult<Entry> snoozeOccurrence(
   Occurrence? occurrence,
   String? idempotencyKey,
 }) {
-  final o = occurrence ?? view.current?.occurrence;
-  if (o == null) return const WriteResult.refused(_noOccurrence);
-  final entry = _buildEntry(
+  return _write(
     ctx,
     view,
-    o,
-    EntryOp.snooze,
-    idempotencyKey: idempotencyKey,
-    at: ctx.now.add(Duration(minutes: minutes)),
-    nameOccurrence: true,
+    itemEntries,
+    _occurrenceFor(ctx, view, occurrence),
+    (o) => _buildEntry(
+      ctx,
+      view,
+      o,
+      EntryOp.snooze,
+      idempotencyKey: idempotencyKey,
+      at: ctx.now.add(Duration(minutes: minutes)),
+      nameOccurrence: true,
+    ),
   );
-  return _validated(ctx, view, entry, itemEntries);
 }
 
 /// The person states they did not do it (E9). A deliberate resolution.
@@ -337,16 +370,14 @@ WriteResult<Entry> failOccurrence(
   Occurrence? occurrence,
   String? idempotencyKey,
 }) {
-  final o = occurrence ?? view.current?.occurrence;
-  if (o == null) return const WriteResult.refused(_noOccurrence);
-  final entry = _buildEntry(
+  return _write(
     ctx,
     view,
-    o,
-    EntryOp.fail,
-    idempotencyKey: idempotencyKey,
+    itemEntries,
+    _occurrenceFor(ctx, view, occurrence),
+    (o) =>
+        _buildEntry(ctx, view, o, EntryOp.fail, idempotencyKey: idempotencyKey),
   );
-  return _validated(ctx, view, entry, itemEntries);
 }
 
 /// Undo (the toast): retracts [entryId] with a `void` entry (E5). Nothing is
