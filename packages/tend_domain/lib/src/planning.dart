@@ -300,17 +300,15 @@ bool isChosenReminder(ReminderRule rule) =>
 /// times of day, one per slot, at the slot or [ReminderLead]'s minutes
 /// before it. Anytime, one at the default time in Settings (it follows the
 /// setting if that changes). The day before is at the item's first time, or
-/// at the default reminder time in [settings].
+/// at the default reminder time, both looked up when planning.
 List<Reminder> remindersFor(
   Item item,
   ItemVersion version,
   ReminderChoice choice, {
   required IdGenerator newId,
   required DateTime now,
-  UserSettings? settings,
 }) {
   if (!choice.on) return const [];
-  final s = settings ?? UserSettings();
   final slots = version.schedule.slots;
   Reminder make(ReminderRule rule) => Reminder(
     id: newId(),
@@ -319,15 +317,8 @@ List<Reminder> remindersFor(
     repeat: choice.repeat,
     updatedAt: now,
   );
-  if (choice.lead.onDayBefore) {
-    return [
-      make(
-        DayBefore(
-          slots.isEmpty ? s.defaultReminderTime : slotClock(slots.first, s),
-        ),
-      ),
-    ];
-  }
+  // No time: planning follows the item's first time or the default (QS92).
+  if (choice.lead.onDayBefore) return [make(const DayBefore())];
   final offset = choice.lead.offsetMinutes;
   if (slots.isEmpty) return [make(RelativeToDue(offset))];
   return [for (final s in slots) make(AtSlot(s, offsetMinutes: offset))];
@@ -641,7 +632,7 @@ _When? _timeFor(
     case DayBefore():
       // A warning for the day before; once that day has passed it has
       // nothing left to warn about, so it is never carried forward.
-      return _When(at(day.addDays(-1), rule.time), null, null);
+      return _When(at(day.addDays(-1), rule.time ?? baseTime), null, null);
     case OnTrigger():
     case WhenUntilDue():
       return null;

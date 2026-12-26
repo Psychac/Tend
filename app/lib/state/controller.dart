@@ -337,7 +337,6 @@ class TendController extends ChangeNotifier implements ReadSource {
     choice,
     newId: () => _uuid.v4(),
     now: now,
-    settings: _settings,
   );
 
   /// Applies an edit from the edit screen. Presentational changes (the name)

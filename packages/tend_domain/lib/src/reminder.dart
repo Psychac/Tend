@@ -23,7 +23,7 @@ sealed class ReminderRule with JsonEquality {
       case 'relativeToDue':
         return RelativeToDue(field<int>(json, 'offsetMinutes'));
       case 'dayBefore':
-        return DayBefore(field<String>(json, 'time'));
+        return DayBefore(json['time'] as String?);
       case 'onTrigger':
         return const OnTrigger();
       case 'whenUntilDue':
@@ -70,13 +70,18 @@ class RelativeToDue extends ReminderRule {
   };
 }
 
-/// The day before it is due, at [time].
+/// The day before it is due, at [time]; with no time, at the item's first
+/// time of day or the default reminder time, looked up when planning so a
+/// change to either moves it (QS92).
 class DayBefore extends ReminderRule {
-  const DayBefore(this.time);
-  final String time;
+  const DayBefore([this.time]);
+  final String? time;
 
   @override
-  Map<String, Object?> toJson() => {'kind': 'dayBefore', 'time': time};
+  Map<String, Object?> toJson() => {
+    'kind': 'dayBefore',
+    if (time != null) 'time': time,
+  };
 }
 
 /// When a `trigger` entry opens an occurrence (v2).

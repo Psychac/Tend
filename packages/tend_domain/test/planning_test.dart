@@ -308,6 +308,43 @@ void main() {
       expect(out.single.occurrenceKey, d('2026-11-18'));
     });
 
+    test('QS92 the day before follows the item time and the default', () {
+      final evening = itemOn(const Schedule(Weekdays({3}), slots: ['evening']));
+      final made = remindersFor(
+        evening,
+        evening.versions.first,
+        const ReminderChoice(lead: ReminderLead.dayBefore),
+        newId: () => 'r${nextN()}',
+        now: t0,
+      ).single;
+      expect(made.rule, const DayBefore());
+      expect(made.rule.toJson(), {'kind': 'dayBefore'});
+      // Evening moves to 20:00: the day-before reminder moves with it.
+      final later = UserSettings(eveningTime: '20:00');
+      expect(
+        iso(plan([evening], [made], settings: later).single),
+        '2026-11-17T20:00:00.000Z',
+      );
+      // Anytime: the default reminder time, as it is now.
+      final anytime = itemOn(const Schedule(Weekdays({3})));
+      final r = reminder(anytime, const DayBefore());
+      expect(
+        iso(
+          plan(
+            [anytime],
+            [r],
+            settings: UserSettings(defaultReminderTime: '07:45'),
+          ).single,
+        ),
+        '2026-11-17T07:45:00.000Z',
+      );
+      // An old one with its time copied in keeps that time.
+      expect(
+        ReminderRule.fromJson(const {'kind': 'dayBefore', 'time': '18:00'}),
+        const DayBefore('18:00'),
+      );
+    });
+
     test('v2 rules plan nothing yet', () {
       final it = itemOn(daily());
       expect(plan([it], [reminder(it, const OnTrigger(), id: 'a')]), isEmpty);
