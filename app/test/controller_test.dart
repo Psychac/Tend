@@ -642,6 +642,25 @@ void main() {
     );
 
     test(
+      'QS98 the kept key set still refuses a repeat after a reload',
+      () async {
+        var at = t0;
+        final c = await make(clock: () => at);
+        final item = await c.addFromPreset(preset('water'));
+        await c.markDone(c.reads.viewFor(item));
+        await c.load(); // new lists from storage: the key set is built again
+        at = at.add(const Duration(milliseconds: 150));
+        expect(await c.markDone(c.reads.viewFor(item)), isNull);
+        at = at.add(const Duration(milliseconds: 600));
+        await c.markDone(c.reads.viewFor(item));
+        at = at.add(const Duration(milliseconds: 150));
+        // The key added by the last append is known without a rebuild.
+        expect(await c.markDone(c.reads.viewFor(item)), isNull);
+        expect(c.data.entries, hasLength(2));
+      },
+    );
+
+    test(
       'T2a changing the week start keeps past weeks and is saved with its date',
       () async {
         final store = MemoryStore();

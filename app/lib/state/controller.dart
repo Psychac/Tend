@@ -243,12 +243,18 @@ class TendController extends ChangeNotifier implements ReadSource {
     // from it is kept too (QS96).
     List<T> plus<T>(List<T> held, List<T> more) =>
         more.isEmpty ? held : [...held, ...more];
+    final allEntries = plus(_data.entries, added);
+    if (added.isNotEmpty && identical(_keysFor, _data.entries)) {
+      // The key set follows the append instead of being built again.
+      _keys.addAll(added.map((e) => e.idempotencyKey));
+      _keysFor = allEntries;
+    }
     return _commit(
       _data.copyWith(
         items: plus(_data.items, items),
         versions: plus(_data.versions, versions),
         events: plus(_data.events, events),
-        entries: plus(_data.entries, added),
+        entries: allEntries,
         reminders: plus(_data.reminders, reminders),
       ),
       onlyEntries: onlyEntries ? added : null,
@@ -259,12 +265,26 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// TX32): writing the same thing twice, such as a retried notification
   /// Done, adds it once.
   List<Entry> _newEntries(List<Entry> entries) {
-    final seen = {for (final e in _data.entries) e.idempotencyKey};
+    final held = _entryKeys;
+    final seen = <String>{};
     return [
       for (final e in entries)
-        if (seen.add(e.idempotencyKey)) e,
+        if (!held.contains(e.idempotencyKey) && seen.add(e.idempotencyKey)) e,
     ];
   }
+
+  /// The idempotency keys of the stored entries: built once per entries
+  /// list and kept up to date by appends, not built on every tap (QS98).
+  Set<String> get _entryKeys {
+    if (!identical(_keysFor, _data.entries)) {
+      _keys = {for (final e in _data.entries) e.idempotencyKey};
+      _keysFor = _data.entries;
+    }
+    return _keys;
+  }
+
+  Set<String> _keys = {};
+  List<Entry>? _keysFor;
 
   // ---- The day ----------------------------------------------------------
 
