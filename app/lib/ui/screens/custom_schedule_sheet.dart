@@ -512,8 +512,8 @@ class _HowOftenState extends State<_HowOften> {
                   liveRegion: true,
                   child: Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 4,
+                    spacing: Space.x8,
+                    runSpacing: Space.x4,
                     children: _parts(),
                   ),
                 ),

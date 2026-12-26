@@ -150,8 +150,8 @@ class DayGrid extends StatelessWidget {
       crossAxisCount: 7,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 6,
-      crossAxisSpacing: 6,
+      mainAxisSpacing: Space.x8,
+      crossAxisSpacing: Space.x8,
       childAspectRatio: cellAspectRatio,
       children: [
         for (var i = 0; i < 7; i++)

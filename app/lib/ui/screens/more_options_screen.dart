@@ -151,8 +151,8 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                       ),
                       const SizedBox(height: Space.x8),
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: Space.x8,
+                        runSpacing: Space.x8,
                         children: [
                           for (final key in ItemIcons.keys)
                             _IconChoice(

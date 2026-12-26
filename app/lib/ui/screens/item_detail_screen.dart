@@ -551,7 +551,7 @@ class _Calendar extends StatelessWidget {
           ),
           const SizedBox(height: Space.x12),
           Wrap(
-            spacing: 14,
+            spacing: Space.x12,
             runSpacing: Space.x4,
             children: [
               DayKey(fill: hue, label: 'Done'),

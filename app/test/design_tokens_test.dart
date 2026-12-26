@@ -93,6 +93,18 @@ void main() {
     expect(_rawSpacing('lib/ui'), isEmpty);
   });
 
+  test('QS107 no raw gaps in rows of chips and grids', () {
+    expect(
+      _hits(
+        'lib/ui',
+        RegExp(
+          r'\b(runSpacing|spacing|mainAxisSpacing|crossAxisSpacing):\s*\d',
+        ),
+      ),
+      isEmpty,
+    );
+  });
+
   test('QS18 day and month names come from the domain', () {
     expect(
       _hits(
