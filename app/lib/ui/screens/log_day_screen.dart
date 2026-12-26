@@ -34,11 +34,6 @@ class _LogDayScreenState extends State<LogDayScreen> {
     _month = LocalDate(today.year, today.month, 1);
   }
 
-  LocalDate _shiftMonth(LocalDate m, int by) {
-    final i = m.year * 12 + (m.month - 1) + by;
-    return LocalDate(i ~/ 12, i % 12 + 1, 1);
-  }
-
   Future<void> _save(ItemView view) async {
     final date = _picked;
     if (date == null || _saving) return;
@@ -86,10 +81,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
 
     // The grid starts on the person's week start (T2).
     final weekStart = c.settings.weekGrid.weekStartOn(today);
-    final weekStart0 = weekStart % 7; // DateTime 1..7 to 0..6
-    final lead = (_month.weekday0 - weekStart0 + 7) % 7;
-    final next = _shiftMonth(_month, 1);
-    final days = next.addDays(-1).day;
+    final lead = WeekGrid.daysIntoRow(_month, weekStart);
+    final days = _month.lastOfMonth.day;
 
     final picked = _picked;
     final pickedName = picked == null ? null : formatDate(picked, today);
@@ -131,7 +124,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                       icon: UiIcon.back,
                       onTap: canPrev
                           ? () => setState(() {
-                              _month = _shiftMonth(_month, -1);
+                              _month = _month.addMonths(-1);
                               _picked = null;
                             })
                           : null,
@@ -142,7 +135,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                       icon: UiIcon.open,
                       onTap: canNext
                           ? () => setState(() {
-                              _month = _shiftMonth(_month, 1);
+                              _month = _month.addMonths(1);
                               _picked = null;
                             })
                           : null,

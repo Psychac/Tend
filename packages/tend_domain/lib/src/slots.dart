@@ -12,6 +12,15 @@ bool isDayPart(String slot) => dayParts.contains(slot);
 bool isTimeSlot(String slot) => _timeSlot.hasMatch(slot);
 bool isValidSlot(String slot) => isDayPart(slot) || isTimeSlot(slot);
 
+/// Minutes after midnight of a clock time "HH:mm".
+int minutesOfClock(String clock) =>
+    int.parse(clock.substring(0, 2)) * 60 + int.parse(clock.substring(3));
+
+/// The clock time "HH:mm" [minutes] after midnight (0 to 1439).
+String clockOfMinutes(int minutes) =>
+    '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
+    '${(minutes % 60).toString().padLeft(2, '0')}';
+
 final _standard = UserSettings();
 
 /// "HH:mm" used to order slots and to remind. A day part stands for the time

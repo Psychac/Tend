@@ -68,6 +68,21 @@ class LocalDate implements Comparable<LocalDate> {
   LocalDate get lastOfMonth =>
       LocalDate._(year, month, _monthLength(year, month));
 
+  /// Which of its weekday in the month this is, counting from the first
+  /// (1 to 5).
+  int get nthWeekdayInMonth => (day - 1) ~/ 7 + 1;
+
+  /// As [nthWeekdayInMonth], but a fifth is "the last" (-1): the n a
+  /// monthly "nth weekday" schedule picked from this day uses.
+  int get nthWeekdayOrLast {
+    final n = nthWeekdayInMonth;
+    return n > 4 ? -1 : n;
+  }
+
+  /// The most days [month] (1 to 12) ever has, counting February as 29 so 29
+  /// February can be picked for a yearly date (S1).
+  static int longestMonth(int month) => _monthLength(2024, month);
+
   int daysUntil(LocalDate other) => other._epochDay - _epochDay;
 
   bool isBefore(LocalDate o) => compareTo(o) < 0;

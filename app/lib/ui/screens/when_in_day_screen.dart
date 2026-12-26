@@ -106,12 +106,12 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
       context: context,
       helpText: help,
       initialTime: TimeOfDay(
-        hour: _minutes(from) ~/ 60,
-        minute: _minutes(from) % 60,
+        hour: minutesOfClock(from) ~/ 60,
+        minute: minutesOfClock(from) % 60,
       ),
     );
     if (picked == null) return null;
-    return _clock(picked.hour * 60 + picked.minute);
+    return clockOfMinutes(picked.hour * 60 + picked.minute);
   }
 
   /// Picks a new time on the clock and adds it (or, when only one time is
@@ -142,9 +142,9 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
   }
 
   void _moveTime(String time, int minutes) => _set(() {
-    final m = (_minutes(time) + minutes) % (24 * 60);
+    final m = (minutesOfClock(time) + minutes) % (24 * 60);
     // Dart's % is never negative for a positive divisor.
-    final moved = _clock(m);
+    final moved = clockOfMinutes(m);
     _slots = normalizeSlots([
       for (final t in _times)
         if (t != time) t,
@@ -158,13 +158,6 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
         if (t != time) t,
     ];
   });
-
-  static int _minutes(String clock) =>
-      int.parse(clock.substring(0, 2)) * 60 + int.parse(clock.substring(3));
-
-  static String _clock(int m) =>
-      '${(m ~/ 60).toString().padLeft(2, '0')}:'
-      '${(m % 60).toString().padLeft(2, '0')}';
 
   String get _names => lowerFirst(slotsSentence(_slots, h24: context.clock24));
 

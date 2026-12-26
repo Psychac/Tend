@@ -39,16 +39,6 @@ enum _Part {
 
 const _nthWords = ['first', 'second', 'third', 'fourth', 'fifth'];
 
-/// Days in [month], counting February as 29 so 29 February can be picked
-/// (it falls on the 28th in other years, S1).
-int _daysIn(int month) => DateTime.utc(2024, month + 1, 0).day;
-
-/// Which of [d]'s weekday in its month it is: 1 to 4, or the last (-1).
-int _nthOf(LocalDate d) {
-  final n = (d.day - 1) ~/ 7 + 1;
-  return n > 4 ? -1 : n;
-}
-
 /// The "How often?" screen (AddCustom.dc.html). Opened from "Custom…".
 Future<When?> showCustomSchedule(
   BuildContext context, {
@@ -83,7 +73,7 @@ class _HowOftenState extends State<_HowOften> {
   /// fourth or last of a weekday.
   bool _byWeekday = false;
   late Set<int> _monthDays = {widget.today.day};
-  late int _nth = _nthOf(widget.today);
+  late int _nth = widget.today.nthWeekdayOrLast;
   late int _nthDay = widget.today.isoWeekday;
 
   /// Each year: one month and day.
@@ -395,7 +385,8 @@ class _HowOftenState extends State<_HowOften> {
             isOn: (m) => m == _yearMonth,
             onPick: (m) => _set(() {
               _yearMonth = m;
-              if (_yearDay > _daysIn(m)) _yearDay = _daysIn(m);
+              final longest = LocalDate.longestMonth(m);
+              if (_yearDay > longest) _yearDay = longest;
             }),
           ),
         );
@@ -406,7 +397,7 @@ class _HowOftenState extends State<_HowOften> {
             key: const ValueKey('year-day'),
             value: _yearDay,
             min: 1,
-            max: _daysIn(_yearMonth),
+            max: LocalDate.longestMonth(_yearMonth),
             onChanged: (v) => _set(() => _yearDay = v),
           ),
         );

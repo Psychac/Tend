@@ -115,4 +115,45 @@ void main() {
       expect(after.last.occurrence.periodEnd, d('2026-12-05'));
     });
   });
+
+  group('QS87 date and clock maths the screens used to do', () {
+    test('a month calendar leaves the right blanks before its first day', () {
+      // 1 Dec 2026 is a Tuesday.
+      expect(WeekGrid.daysIntoRow(d('2026-12-01'), DateTime.monday), 1);
+      expect(WeekGrid.daysIntoRow(d('2026-12-01'), DateTime.sunday), 2);
+      expect(WeekGrid.daysIntoRow(d('2026-12-01'), DateTime.tuesday), 0);
+      expect(WeekGrid.daysIntoRow(d('2026-12-01'), DateTime.wednesday), 6);
+    });
+
+    test('which weekday of the month, a fifth being the last', () {
+      expect(d('2026-12-01').nthWeekdayOrLast, 1);
+      expect(d('2026-12-22').nthWeekdayOrLast, 4);
+      expect(d('2026-12-29').nthWeekdayInMonth, 5);
+      expect(d('2026-12-29').nthWeekdayOrLast, -1);
+    });
+
+    test('the longest a month gets counts 29 February', () {
+      expect(LocalDate.longestMonth(2), 29);
+      expect(LocalDate.longestMonth(4), 30);
+      expect(LocalDate.longestMonth(12), 31);
+    });
+
+    test('clock times and minutes convert both ways', () {
+      expect(minutesOfClock('00:00'), 0);
+      expect(minutesOfClock('20:30'), 1230);
+      expect(clockOfMinutes(1230), '20:30');
+      expect(clockOfMinutes(5), '00:05');
+      for (var m = 0; m < 24 * 60; m += 7) {
+        expect(minutesOfClock(clockOfMinutes(m)), m);
+      }
+    });
+
+    test('pause quick dates live in the domain', () {
+      expect(pauseBackOnDates(d('2026-11-17'), WeekGrid.monday), [
+        d('2026-11-23'),
+        d('2026-11-30'),
+        d('2026-12-07'),
+      ]);
+    });
+  });
 }

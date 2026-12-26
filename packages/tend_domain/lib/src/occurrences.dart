@@ -470,7 +470,7 @@ bool _monthDayMatches(Set<int> days, LocalDate d) {
 bool _nthWeekdayMatches(NthWeekday r, LocalDate d) {
   if (d.isoWeekday != r.weekday) return false;
   if (r.n == -1) return d.addDays(7).month != d.month;
-  return (d.day - 1) ~/ 7 + 1 == r.n;
+  return d.nthWeekdayInMonth == r.n;
 }
 
 bool _yearDateMatches(YearDate yd, LocalDate d) {

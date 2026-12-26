@@ -242,20 +242,6 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   );
 }
 
-/// The pause sheet's quick "back on" days: the start of next week, of the
-/// week after, and of the first week of next month, on the person's week
-/// start (T2, QS53).
-List<LocalDate> pauseBackOnDates(LocalDate today, WeekGrid grid) {
-  LocalDate nextWeek(LocalDate d) => grid.weekOf(d).$2.addDays(1);
-  final a = nextWeek(today);
-  final b = nextWeek(a);
-  var c = today.firstOfMonth.addMonths(1);
-  while (grid.weekOf(c).$1 != c) {
-    c = c.addDays(1);
-  }
-  return [a, b, if (c != a && c != b) c];
-}
-
 class _PauseChoice {
   const _PauseChoice(this.backOn);
 

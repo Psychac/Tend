@@ -115,9 +115,29 @@ class WeekGrid {
     ]);
   }
 
+  /// How far into a seven-day row starting on [weekStart] (ISO 1 to 7)
+  /// [date] falls: 0 on the week start, up to 6. A month calendar leaves
+  /// this many cells blank before its first day.
+  static int daysIntoRow(LocalDate date, int weekStart) =>
+      (date.isoWeekday - weekStart) % 7;
+
   static LocalDate _startOf(LocalDate date, int weekStart) =>
-      date.addDays(-((date.isoWeekday - weekStart) % 7));
+      date.addDays(-daysIntoRow(date, weekStart));
 
   static LocalDate _firstOnOrAfter(LocalDate date, int weekday) =>
       date.addDays((weekday - date.isoWeekday) % 7);
+}
+
+/// The pause sheet's quick "back on" days: the start of next week, of the
+/// week after, and of the first week of next month, on [grid]'s week start
+/// (T2, QS53).
+List<LocalDate> pauseBackOnDates(LocalDate today, WeekGrid grid) {
+  LocalDate nextWeek(LocalDate d) => grid.weekOf(d).$2.addDays(1);
+  final a = nextWeek(today);
+  final b = nextWeek(a);
+  var c = today.firstOfMonth.addMonths(1);
+  while (grid.weekOf(c).$1 != c) {
+    c = c.addDays(1);
+  }
+  return [a, b, if (c != a && c != b) c];
 }

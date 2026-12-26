@@ -195,8 +195,8 @@ DateTime localToInstant(
   ZoneResolver zones,
 ) => instantOfWallClock(
   date,
-  int.parse(time.substring(0, 2)),
-  int.parse(time.substring(3)),
+  minutesOfClock(time) ~/ 60,
+  minutesOfClock(time) % 60,
   zone,
   zones,
 );
