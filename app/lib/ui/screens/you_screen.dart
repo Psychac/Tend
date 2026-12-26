@@ -22,7 +22,7 @@ class YouScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final t = context.type;
-    final active = c.activeItems.length;
+    final active = c.reads.activeItems.length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         Space.margin,
@@ -36,7 +36,7 @@ class YouScreen extends StatelessWidget {
         if (active > 0) ...[
           _ThisWeek(
             glance: WeekGlance.of(
-              c.activeItems.map(c.viewFor),
+              c.reads.activeItems.map(c.reads.viewFor),
               today: c.today,
               grid: c.settings.weekGrid,
             ),
@@ -82,7 +82,7 @@ class YouScreen extends StatelessWidget {
                   onTap: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     await Clipboard.setData(
-                      ClipboardData(text: c.exportJson()),
+                      ClipboardData(text: c.reads.exportJson()),
                     );
                     messenger
                       ..clearSnackBars()
@@ -138,7 +138,9 @@ class YouScreen extends StatelessWidget {
     final name = 'tend-backup-${c.today.toIso()}.json';
     String? message;
     try {
-      if (await files.saveText(name, c.exportJson())) message = 'Saved $name';
+      if (await files.saveText(name, c.reads.exportJson())) {
+        message = 'Saved $name';
+      }
     } catch (_) {
       message = 'Couldn’t save the file. Try copying it as text instead.';
     }

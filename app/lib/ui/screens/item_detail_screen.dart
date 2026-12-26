@@ -25,7 +25,7 @@ class ItemDetailScreen extends StatelessWidget {
     final c = TendScope.of(context);
     final t = context.type;
     final colors = context.colors;
-    final item = c.itemById(itemId);
+    final item = c.reads.itemById(itemId);
     if (item == null) {
       return Scaffold(
         appBar: AppBar(),
@@ -37,12 +37,12 @@ class ItemDetailScreen extends StatelessWidget {
       );
     }
     final archived = isArchived(item.events);
-    final v = c.viewFor(item);
+    final v = c.reads.viewFor(item);
     final slots = v.version.schedule.slots;
-    final cover = c.coveringPause(item);
+    final cover = c.reads.coveringPause(item);
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
-    final doneEntry = c.doneToday(item);
+    final doneEntry = c.reads.doneToday(item);
     // Together (v0.2): only when the app has people.
     final social = SocialScope.maybeOf(context);
     final together = social?.together(item);
@@ -100,7 +100,7 @@ class ItemDetailScreen extends StatelessWidget {
             if (cover != null) ...[
               const SizedBox(height: Space.x16),
               _PausedCard(
-                text: switch (c.backOn(item)) {
+                text: switch (c.reads.backOn(item)) {
                   null => 'Paused until you resume',
                   final back => 'Paused until ${formatDate(back, c.today)}',
                 },
@@ -230,7 +230,7 @@ class _Menu extends StatelessWidget {
     final name = 'tend-${slug.isEmpty ? 'item' : slug}-${c.today.toIso()}.json';
     String? message;
     try {
-      if (await files.saveText(name, c.exportItemJson(item))) {
+      if (await files.saveText(name, c.reads.exportItemJson(item))) {
         message = 'Saved $name';
       }
     } catch (_) {
@@ -454,7 +454,9 @@ class _Calendar extends StatelessWidget {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          SnackBar(content: Text(notLoggableText(c.whyNotLoggable(view, day)))),
+          SnackBar(
+            content: Text(notLoggableText(c.reads.whyNotLoggable(view, day))),
+          ),
         );
       return;
     }
@@ -475,7 +477,7 @@ class _Calendar extends StatelessWidget {
     final weekStart = grid.weekStartOn(today);
     final start = grid.rowStartOf(today).addDays(-28);
     final end = start.addDays(34);
-    final done = c.doneDays(item, days: 36);
+    final done = c.reads.doneDays(item, days: 36);
     final hue = ItemPalette.of(item.colour);
     final title = start.month == end.month
         ? monthName(start.month)
@@ -501,7 +503,7 @@ class _Calendar extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final day = start.addDays(i);
-                    final state = c.dayState(item, day, done);
+                    final state = c.reads.dayState(item, day, done);
                     final isToday = day == today;
                     final isDone = state == DayState.done;
                     final isPaused = state == DayState.paused;
@@ -659,7 +661,7 @@ class _DoneBefore extends StatelessWidget {
     final t = context.type;
     final today = c.today;
     final hue = ItemPalette.of(item.colour);
-    final days = c.doneDays(item, days: null).toList()
+    final days = c.reads.doneDays(item, days: null).toList()
       ..sort((a, b) => b.compareTo(a));
     final shown = days.take(5).toList();
     String note(LocalDate day, int i) {
@@ -750,7 +752,7 @@ class _ComingUp extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final t = context.type;
-    final dates = c.nextDatesOf(view);
+    final dates = c.reads.nextDatesOf(view);
     if (dates.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: Space.x16),

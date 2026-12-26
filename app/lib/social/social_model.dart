@@ -261,7 +261,7 @@ class SocialModel extends ChangeNotifier {
   TogetherView? together(Item item) => togetherView(
     me: me,
     item: item,
-    entries: controller.entriesOf(item),
+    entries: controller.reads.entriesOf(item),
     social: _data,
     today: controller.today,
   );
@@ -374,7 +374,7 @@ class SocialModel extends ChangeNotifier {
     if (p.kind == InviteKind.together) {
       final saved = await prefs.invites();
       copyId = saved[token];
-      if (copyId == null || controller.itemById(copyId) == null) {
+      if (copyId == null || controller.reads.itemById(copyId) == null) {
         final copy = await controller.addItem(
           name: p.itemName!,
           schedule: p.schedule!,

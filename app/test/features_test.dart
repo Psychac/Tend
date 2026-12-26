@@ -61,7 +61,7 @@ void main() {
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('walk'));
       now = DateTime.utc(2026, 11, 18, 9); // the next day
-      final view = c.viewFor(item);
+      final view = c.reads.viewFor(item);
       expect(view.isDue, isTrue);
       expect(view.streak.current, 0);
 
@@ -69,7 +69,7 @@ void main() {
       expect(e, isNotNull);
       expect(e!.occurredOn, d('2026-11-17'));
       expect(e.forPeriod, isNull); // it is inside its own day
-      final after = c.viewFor(item);
+      final after = c.reads.viewFor(item);
       expect(after.isDue, isTrue); // today's is still to do
       expect(after.periods.first.result.state, PeriodState.completed);
       expect(after.streak.current, 1);
@@ -80,9 +80,12 @@ void main() {
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('walk'));
       now = DateTime.utc(2026, 11, 18, 9);
-      final e = (await c.markDoneOn(c.viewFor(item), d('2026-11-17')))!;
+      final e = (await c.markDoneOn(c.reads.viewFor(item), d('2026-11-17')))!;
       await c.undo(e);
-      expect(c.viewFor(item).periods.first.result.state, PeriodState.failed);
+      expect(
+        c.reads.viewFor(item).periods.first.result.state,
+        PeriodState.failed,
+      );
     });
 
     test('a counted item logs the amount for that day', () async {
@@ -91,12 +94,15 @@ void main() {
       final item = await c.addFromPreset(preset('water'));
       now = DateTime.utc(2026, 11, 18, 9);
       final e = (await c.markDoneOn(
-        c.viewFor(item),
+        c.reads.viewFor(item),
         d('2026-11-17'),
         amount: 8,
       ))!;
       expect(e.amount, 8);
-      expect(c.viewFor(item).periods.first.result.state, PeriodState.completed);
+      expect(
+        c.reads.viewFor(item).periods.first.result.state,
+        PeriodState.completed,
+      );
     });
 
     test('an item with no schedule can be logged for an earlier day', () async {
@@ -105,18 +111,21 @@ void main() {
         name: 'Headache',
         schedule: const Schedule(AsNeeded()),
       ))!;
-      final e = await c.markDoneOn(c.viewFor(item), d('2026-11-15'));
+      final e = await c.markDoneOn(c.reads.viewFor(item), d('2026-11-15'));
       expect(e, isNotNull);
-      expect(statusLine(c.viewFor(item)), 'Last: 2 days ago');
+      expect(statusLine(c.reads.viewFor(item)), 'Last: 2 days ago');
     });
 
     test('a day before the item started is refused', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      expect(await c.markDoneOn(c.viewFor(item), d('2026-11-10')), isNull);
+      expect(
+        await c.markDoneOn(c.reads.viewFor(item), d('2026-11-10')),
+        isNull,
+      );
       expect(c.entries, isEmpty);
       expect(
-        c.whyNotLoggable(c.viewFor(item), d('2026-11-10')),
+        c.reads.whyNotLoggable(c.reads.viewFor(item), d('2026-11-10')),
         NotLoggable.beforeStart,
       );
     });
@@ -128,15 +137,18 @@ void main() {
         schedule: const Schedule(Weekdays({DateTime.monday})),
       ))!;
       // Created Tue 17 Nov, a day it is not due.
-      final v = c.viewFor(item);
+      final v = c.reads.viewFor(item);
       expect(await c.markDoneOn(v, d('2026-11-17')), isNull);
-      expect(c.whyNotLoggable(v, d('2026-11-17')), NotLoggable.notDue);
+      expect(c.reads.whyNotLoggable(v, d('2026-11-17')), NotLoggable.notDue);
     });
 
     test('a future day is refused', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      expect(await c.markDoneOn(c.viewFor(item), d('2026-11-20')), isNull);
+      expect(
+        await c.markDoneOn(c.reads.viewFor(item), d('2026-11-20')),
+        isNull,
+      );
     });
 
     test('a chore done late is recorded against its own period', () async {
@@ -144,13 +156,13 @@ void main() {
       final c = await make(clock: () => now);
       final item = await c.addFromPreset(preset('plants')); // every 3 days
       now = DateTime.utc(2026, 11, 30, 9);
-      final v = c.viewFor(item);
+      final v = c.reads.viewFor(item);
       expect(v.isOverdue, isTrue);
       final e = await c.markDoneOn(v, d('2026-11-25'));
       expect(e, isNotNull);
       // Done on the 25th: the next one is due 28 Nov, so still overdue today,
       // but by fewer days than before.
-      expect(c.viewFor(item).overdueSince, d('2026-11-28'));
+      expect(c.reads.viewFor(item).overdueSince, d('2026-11-28'));
     });
   });
 
@@ -162,15 +174,15 @@ void main() {
         final c = await make(clock: () => now);
         final item = await c.addFromPreset(preset('walk'));
         await c.pause(item, until: d('2026-11-19'));
-        expect(c.isPaused(item), isTrue);
-        expect(c.coveringPause(item)!.to, d('2026-11-19'));
-        expect(c.todayRows, isEmpty);
-        expect(c.pausedItems.single.id, item.id);
+        expect(c.reads.isPaused(item), isTrue);
+        expect(c.reads.coveringPause(item)!.to, d('2026-11-19'));
+        expect(c.reads.todayRows, isEmpty);
+        expect(c.reads.pausedItems.single.id, item.id);
 
         now = DateTime.utc(2026, 11, 20, 9);
-        expect(c.isPaused(item), isFalse);
-        expect(c.todayRows, hasLength(1));
-        expect(c.pausedItems, isEmpty);
+        expect(c.reads.isPaused(item), isFalse);
+        expect(c.reads.todayRows, hasLength(1));
+        expect(c.reads.pausedItems, isEmpty);
       },
     );
 
@@ -181,14 +193,14 @@ void main() {
       final b = await c.addFromPreset(preset('read'));
       await c.pause(a);
       await c.pause(b, until: d('2026-11-30'));
-      expect(c.coveringPause(a)!.to, isNull);
+      expect(c.reads.coveringPause(a)!.to, isNull);
       now = t0;
       await c.resume(a);
       await c.resume(b);
       final byItem = {for (final p in c.pauses) p.itemId: p};
       expect(byItem[a.id]!.to, d('2026-11-16')); // paused through yesterday
       expect(byItem[b.id]!.to, d('2026-11-16')); // ended early (L4)
-      expect(c.pausedItems, isEmpty);
+      expect(c.reads.pausedItems, isEmpty);
       // Resuming again does not move an end later.
       now = t0.add(const Duration(days: 2));
       await c.resume(b);
@@ -241,7 +253,7 @@ void main() {
     test('changing them never re-sorts a day already recorded (T2)', () async {
       final c = await make(clock: () => DateTime.utc(2026, 11, 17, 2));
       final item = await c.addFromPreset(preset('walk'));
-      final e = (await c.markDone(c.viewFor(item)))!;
+      final e = (await c.markDone(c.reads.viewFor(item)))!;
       expect(e.occurredOn, d('2026-11-17'));
       await c.saveSettings(c.settings.copyWith(dayStartHour: 4));
       expect(c.entries.single.occurredOn, d('2026-11-17'));
@@ -252,8 +264,8 @@ void main() {
     Future<String> sourceExport() async {
       final src = await make();
       final item = await src.addFromPreset(preset('water'));
-      await src.markDone(src.viewFor(item));
-      return src.exportJson();
+      await src.markDone(src.reads.viewFor(item));
+      return src.reads.exportJson();
     }
 
     test('adds what is not here, once', () async {
@@ -282,7 +294,7 @@ void main() {
     test('the person\'s own settings win over a file\'s', () async {
       final src = await make();
       await src.saveSettings(src.settings.copyWith(dayStartHour: 5));
-      final text = src.exportJson();
+      final text = src.reads.exportJson();
       final c = await make();
       await c.saveSettings(c.settings.copyWith(dayStartHour: 3));
       await c.importText(text);
@@ -306,7 +318,7 @@ void main() {
     });
 
     test('an empty export imports as nothing', () async {
-      final empty = (await make()).exportJson();
+      final empty = (await make()).reads.exportJson();
       final c = await make();
       final r = await c.importText(empty);
       expect(r.totalAdded, 0);
@@ -321,15 +333,18 @@ void main() {
         final item = await a.addFromPreset(preset('walk'));
         await a.pause(item, until: d('2026-11-30'));
         final b = await make(clock: () => now);
-        await b.importText(a.exportJson());
+        await b.importText(a.reads.exportJson());
 
         now = t0;
         await b.resume(b.items.single);
-        final r = await a.importText(b.exportJson());
+        final r = await a.importText(b.reads.exportJson());
         expect(r.pausesEnded, 1);
         expect(a.pauses.single.to, d('2026-11-16'));
-        expect(a.isPaused(item), isFalse);
-        expect((await a.importText(b.exportJson())).changedAnything, isFalse);
+        expect(a.reads.isPaused(item), isFalse);
+        expect(
+          (await a.importText(b.reads.exportJson())).changedAnything,
+          isFalse,
+        );
       },
     );
 
@@ -429,7 +444,7 @@ void main() {
     testWidgets('You: this week shows what was done', (tester) async {
       final c = await pumpApp(tester);
       final walk = await c.addFromPreset(preset('walk'));
-      await c.markDone(c.viewFor(walk));
+      await c.markDone(c.reads.viewFor(walk));
       await openYou(tester);
       expect(find.byKey(const ValueKey('this-week')), findsOneWidget);
       expect(find.text('Today is done.'), findsOneWidget);
@@ -440,8 +455,8 @@ void main() {
     ) async {
       final src = await make();
       final item = await src.addFromPreset(preset('gym'));
-      await src.markDone(src.viewFor(item));
-      final text = src.exportJson();
+      await src.markDone(src.reads.viewFor(item));
+      final text = src.reads.exportJson();
 
       final c = await pumpApp(tester);
       await openYou(tester);
@@ -501,7 +516,7 @@ void main() {
     testWidgets('Import: choose a file and see what was added', (tester) async {
       final src = await make();
       await src.addFromPreset(preset('gym'));
-      final files = FakeFiles()..toPick = src.exportJson();
+      final files = FakeFiles()..toPick = src.reads.exportJson();
 
       final c = await pumpApp(tester, files: files);
       await openYou(tester);
@@ -668,10 +683,10 @@ void main() {
       expect(find.text('Resume'), findsOneWidget); // can end early (L4)
       // QS29: picked as the day it is back (Monday 30 Nov, the chosen
       // date), so the pause covers through the Sunday before, not Monday.
-      final pause = c.coveringPause(item)!;
+      final pause = c.reads.coveringPause(item)!;
       expect(pause.to, d('2026-11-29'));
       expect(pause.covers(d('2026-11-30')), isFalse);
-      expect(c.backOn(item), d('2026-11-30'));
+      expect(c.reads.backOn(item), d('2026-11-30'));
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -694,13 +709,13 @@ void main() {
 
       await tester.tap(find.text('Resume'));
       await tester.pumpAndSettle();
-      expect(c.pausedItems, isEmpty);
+      expect(c.reads.pausedItems, isEmpty);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
 
-      expect(c.backOn(walk), d('2026-11-25')); // through 24 Nov again
-      expect(c.isPaused(read), isTrue);
-      expect(c.coveringPause(read)!.to, isNull); // still until resumed
+      expect(c.reads.backOn(walk), d('2026-11-25')); // through 24 Nov again
+      expect(c.reads.isPaused(read), isTrue);
+      expect(c.reads.coveringPause(read)!.to, isNull); // still until resumed
     });
 
     testWidgets('QS31 redoing an undone tile marks the same time of day', (
@@ -717,11 +732,11 @@ void main() {
         tracks: [perSlotTrack(2)], // done once per time of day
         policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
       ))!;
-      await c.markDone(c.viewFor(item), slot: 'morning');
+      await c.markDone(c.reads.viewFor(item), slot: 'morning');
       now = now.add(const Duration(seconds: 1)); // the evening is the latest
-      await c.markDone(c.viewFor(item), slot: 'evening');
+      await c.markDone(c.reads.viewFor(item), slot: 'evening');
       await tester.pumpAndSettle();
-      final done = c.todayTiles.single; // both done: one done row
+      final done = c.reads.todayTiles.single; // both done: one done row
       expect(done.isDone, isTrue);
 
       now = now.add(const Duration(seconds: 2)); // past the double-tap window
@@ -729,7 +744,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('tile-${done.key}')));
       await tester.pumpAndSettle();
-      List<TodayRow> open() => c.todayTiles.where((r) => !r.isDone).toList();
+      List<TodayRow> open() =>
+          c.reads.todayTiles.where((r) => !r.isDone).toList();
       expect(open().single.slot, 'evening'); // open again
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
@@ -745,7 +761,7 @@ void main() {
       await tester.pumpAndSettle();
       await openDetail(tester, item);
       await tapKey(tester, 'resume');
-      expect(c.isPaused(item), isFalse);
+      expect(c.reads.isPaused(item), isFalse);
       // Started today and ended today: it covers no days at all.
       expect(c.pauses.single.covers(d('2026-11-17')), isFalse);
     });
@@ -759,9 +775,9 @@ void main() {
       await tapKey(tester, 'menu-pause');
       await tapKey(tester, 'pause-open');
       await tapKey(tester, 'pause-confirm');
-      expect(c.isPaused(item), isTrue);
+      expect(c.reads.isPaused(item), isTrue);
       await tapKey(tester, 'resume');
-      expect(c.isPaused(item), isFalse);
+      expect(c.reads.isPaused(item), isFalse);
     });
 
     testWidgets('everything paused: Today says so instead of all done', (

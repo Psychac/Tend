@@ -209,7 +209,7 @@ void main() {
     final rule = c.items.single.versions.single.schedule.rule;
     expect(rule, isA<OneTime>());
     expect((rule as OneTime).dueOn, LocalDate(2026, 11, 24));
-    expect(c.viewFor(c.items.single).info.profile, Profile.task);
+    expect(c.reads.viewFor(c.items.single).info.profile, Profile.task);
   });
 
   testWidgets('G1 a one-off with no date is due from today', (tester) async {
@@ -222,7 +222,9 @@ void main() {
       (c.items.single.versions.single.schedule.rule as OneTime).dueOn,
       isNull,
     );
-    expect(c.todayRows.map((r) => r.view.item.name), ['Call the plumber']);
+    expect(c.reads.todayRows.map((r) => r.view.item.name), [
+      'Call the plumber',
+    ]);
   });
 
   testWidgets('G5 N5 an archived item is found under Archived and restored', (
@@ -238,7 +240,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('every-${walk.id}')));
     await tester.pumpAndSettle();
     await tapKey(tester, 'restore');
-    expect(isArchived(c.itemById(walk.id)!.events), isFalse);
+    expect(isArchived(c.reads.itemById(walk.id)!.events), isFalse);
     expect(
       find.byKey(const ValueKey('item-done')),
       findsOneWidget,
@@ -496,7 +498,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.entries.single.slot, 'morning');
     expect(find.text('Take meds'), findsOneWidget);
-    expect(c.todayRows.single.slot, 'evening');
+    expect(c.reads.todayRows.single.slot, 'evening');
   });
 
   testWidgets('the Reminder row tells the truth and opens the time choices', (
@@ -548,7 +550,7 @@ void main() {
   ) async {
     final c = await pumpApp(tester);
     final item = await c.addFromPreset(preset('gym'));
-    await c.markDone(c.viewFor(item));
+    await c.markDone(c.reads.viewFor(item));
     await tester.pumpAndSettle();
     await openTab(tester, 'Everything');
     await tester.tap(find.byKey(ValueKey('every-${item.id}')));
@@ -592,7 +594,7 @@ void main() {
     await tester.pumpAndSettle();
     await closeMore(tester);
     await tapKey(tester, 'save');
-    final saved = c.itemById(item.id)!;
+    final saved = c.reads.itemById(item.id)!;
     expect(currentVersion(saved, saved.firstStart.addDays(400)).warnBefore, 14);
   });
 

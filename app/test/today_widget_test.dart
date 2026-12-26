@@ -42,7 +42,7 @@ void main() {
       await c.addItem(name: 'Read', schedule: _daily());
       expect(todayWidgetData(c)['count'], '0 of 2 done');
 
-      await c.markDone(c.viewFor(a));
+      await c.markDone(c.reads.viewFor(a));
       final d = todayWidgetData(c);
       expect(d['count'], '1 of 2 done');
       final rows = [for (final r in d['rows']! as List) r as Map];

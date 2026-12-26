@@ -59,7 +59,7 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
         : 'Done. $who will see ${together.total} of '
               '${together.goal!.perMonth}.';
   }
-  final after = c.viewFor(view.item);
+  final after = c.reads.viewFor(view.item);
   if (after.isDue) {
     return '${view.item.name}: ${statusLine(after, h24: c.settings.clock24)}';
   }

@@ -72,7 +72,6 @@ class TendController extends ChangeNotifier implements ReadSource {
   List<Item> _items = const [];
   UserSettings _settings = UserSettings();
 
-  late final _reads = TendReads(this);
   late final _writes = WriteQueue(store, onFailedChanged: notifyListeners);
   late final _day = DayClock(
     now: () => now,
@@ -266,103 +265,26 @@ class TendController extends ChangeNotifier implements ReadSource {
     super.dispose();
   }
 
-  // ---- Reading (see TendReads) ------------------------------------------
+  // ---- Reading ------------------------------------------------------------
 
-  /// Items that are not archived (L1).
-  List<Item> get activeItems => _reads.activeItems;
+  /// Every question the screens ask of the data (QS80): `c.reads.everything`,
+  /// `c.reads.viewFor(item)` and so on. Nothing there writes.
+  late final TendReads reads = TendReads(this);
 
-  /// Everything due now, grouped for Today (DV1).
-  List<TodayRow> get todayRows => _reads.todayRows;
-
-  /// Today's tiles: everything due now, plus what was done today (DV1a).
-  List<TodayRow> get todayTiles => _reads.todayTiles;
-
-  /// Active items by next due, for Everything.
-  List<ItemView> get everything => _reads.everything;
-
-  /// Finished one-offs, for Everything's Done filter (UX 3.2).
-  List<ItemView> get everythingDone => _reads.everythingDone;
-
-  /// Archived items, in name order, for Everything's Archived filter.
-  List<ItemView> get archivedViews => _reads.archivedViews;
-
-  ItemView viewFor(Item item) => _reads.viewFor(item);
-
-  /// The next dates [view]'s item is due, as evaluation sees them (DV2).
-  List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) =>
-      _reads.nextDatesOf(view, count: count);
-
-  Item? itemById(String id) => _reads.itemById(id);
-
-  bool isPaused(Item item) => _reads.isPaused(item);
-
-  /// The days in the last [days] days on which [item] was done or had
-  /// progress.
-  Set<LocalDate> doneDays(Item item, {int? days = 28}) =>
-      _reads.doneDays(item, days: days);
-
-  /// What [day] is for [item] on a calendar, given the days [done] (QS74).
-  DayState dayState(Item item, LocalDate day, Set<LocalDate> done) =>
-      _reads.dayState(item, day, done);
-
-  /// The pause that covers [item] today, or null (open-ended wins).
-  Pause? coveringPause(Item item) => _reads.coveringPause(item);
-
-  /// The day a dated pause covering today gives [item] back: the day after
-  /// its last paused day (`Pause.covers` is inclusive). Null when it is not
-  /// paused or paused until resumed. Screens show this, never the end
-  /// itself (QS29).
-  LocalDate? backOn(Item item) => coveringPause(item)?.to?.addDays(1);
-
-  /// Active items that are paused today.
-  List<Item> get pausedItems => _reads.pausedItems;
-
-  /// The entry that makes [item] done today, the one "tap to undo" takes
-  /// back (DV1a); null if it is not done today.
-  Entry? doneToday(Item item) => _reads.doneToday(item);
-
-  /// Why [markDoneOn] wrote nothing for [date]; the screen words it.
-  NotLoggable whyNotLoggable(ItemView view, LocalDate date) =>
-      notLoggableReason(view, date, today);
-
-  /// The next dates [schedule] would be due, for the live preview while
-  /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
-  List<LocalDate> previewDates(
-    Schedule schedule, {
-    List<Track>? tracks,
-    int count = 4,
-  }) => _reads.previewDates(_ctx, schedule, tracks: tracks, count: count);
-
-  /// How long a Snooze on reminder [reminderId] lasts: its own snooze, or
-  /// the setting (RM3, QS54).
-  int snoozeMinutesOf(String? reminderId) => snoozeMinutesFor(
-    _data.reminders.where((r) => r.id == reminderId).firstOrNull,
-    _settings,
-  );
-
-  /// What the item's reminders are, as the add screen shows them.
-  ReminderChoice reminderChoiceFor(Item item) => _reads.reminderChoiceFor(item);
-
-  /// All data as export JSON (XP1).
-  String exportJson() => _reads.exportJson();
-
-  /// One item's export (UX 3.2), which imports like any export.
-  String exportItemJson(Item item) => _reads.exportItemJson(item);
-
-  /// [item]'s entries, oldest first, from an index rebuilt once per change.
-  List<Entry> entriesOf(Item item) => _reads.entriesOf(item);
+  @override
+  WriteContext get writeContext => _ctx;
 
   // ---- Items ------------------------------------------------------------
 
   /// The colours of the active items, so a new item without a preset takes
   /// the least-used one (AP2).
-  Iterable<String> get _coloursInUse => activeItems.map((i) => i.colour);
+  Iterable<String> get _coloursInUse => reads.activeItems.map((i) => i.colour);
 
   /// Adds a ready-made item (11.2) in one tap.
   Future<Item> addFromPreset(Preset preset) async {
     final n = createFromPreset(_ctx, preset).require;
     await _saveNew(n);
-    return itemById(n.item.id)!;
+    return reads.itemById(n.item.id)!;
   }
 
   /// Creates an item from the add screen. Returns null if the definition was
@@ -392,7 +314,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     );
     if (!r.ok) return null;
     await _saveNew(r.require, reminder: reminder);
-    return itemById(r.require.item.id);
+    return reads.itemById(r.require.item.id);
   }
 
   /// Saves a new item with its reminders: [reminder] if the person chose,
@@ -435,7 +357,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     ReminderChoice? reminder,
     Map<String, Object?>? extra,
   }) async {
-    final item = itemById(given.id) ?? given;
+    final item = reads.itemById(given.id) ?? given;
     final current = currentVersion(item, today);
     final changed = definitionChanged(
       current,
@@ -473,7 +395,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     // Reminders are made again when the person changed them, or when the
     // times they hang on changed. With no new choice, the old one carries
     // over (10.1).
-    final was = reminderChoiceFor(item);
+    final was = reads.reminderChoiceFor(item);
     final choice =
         reminder ??
         carriedReminder(
@@ -545,7 +467,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = domain.markDone(
       _ctx,
       view,
-      itemEntries: entriesOf(view.item),
+      itemEntries: reads.entriesOf(view.item),
       occurrence: named,
       slot: slot,
       amount: amount,
@@ -578,7 +500,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = domain.markDone(
       _ctx,
       view,
-      itemEntries: entriesOf(view.item),
+      itemEntries: reads.entriesOf(view.item),
       occurrence: occurrence,
       amount: amount,
       onDate: date,
@@ -594,9 +516,9 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// own period when it is still open, otherwise the item's current one.
   ItemView _fresh(ItemView view) {
     if (view.today == today) return view;
-    final item = itemById(view.item.id);
+    final item = reads.itemById(view.item.id);
     if (item == null) return view;
-    final now = viewFor(item);
+    final now = reads.viewFor(item);
     final key = view.current?.occurrence.key;
     for (final p in now.periods) {
       if (p.occurrence.key == key && p.result.state == PeriodState.open) {
@@ -608,7 +530,11 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   Future<Entry?> skip(ItemView view) async {
     view = _fresh(view);
-    final r = skipOccurrence(_ctx, view, itemEntries: entriesOf(view.item));
+    final r = skipOccurrence(
+      _ctx,
+      view,
+      itemEntries: reads.entriesOf(view.item),
+    );
     if (!r.ok) return null;
     await _append(entries: [r.require]);
     return r.require;
@@ -630,7 +556,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final r = snoozeOccurrence(
       _ctx,
       view,
-      itemEntries: entriesOf(view.item),
+      itemEntries: reads.entriesOf(view.item),
       minutes: minutes,
       occurrence: o,
     );
@@ -641,12 +567,12 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   /// Undo: retracts [entry] with a `void` entry. Nothing is deleted (E5).
   Future<void> undo(Entry entry) async {
-    final item = itemById(entry.itemId);
+    final item = reads.itemById(entry.itemId);
     if (item == null) return;
     final r = undoEntry(
       _ctx,
-      viewFor(item),
-      itemEntries: entriesOf(item),
+      reads.viewFor(item),
+      itemEntries: reads.entriesOf(item),
       entryId: entry.id,
     );
     if (r.ok) await _append(entries: [r.require]);
@@ -749,8 +675,8 @@ class TendController extends ChangeNotifier implements ReadSource {
       _data.pauses,
       items: items,
       othersPaused: [
-        for (final i in activeItems)
-          if (!ids.contains(i.id) && _reads.isPaused(i)) i,
+        for (final i in reads.activeItems)
+          if (!ids.contains(i.id) && reads.isPaused(i)) i,
       ],
       today: today,
     );

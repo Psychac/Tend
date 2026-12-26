@@ -598,7 +598,7 @@ class ComingUp extends StatelessWidget {
     final t = context.type;
     final dates = when.isQuota
         ? const <LocalDate>[]
-        : c.previewDates(schedule, tracks: tracks, count: count);
+        : c.reads.previewDates(schedule, tracks: tracks, count: count);
     final String? note = switch (when.rule) {
       AsNeeded() => 'Never due. Log it whenever it happens.',
       OneTime(dueOn: null) => 'No set day. It stays until you do it.',

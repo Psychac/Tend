@@ -60,13 +60,13 @@ class _TodayScreenState extends State<TodayScreen> {
         ],
       );
     }
-    if (c.activeItems.isEmpty) return const FirstRun();
+    if (c.reads.activeItems.isEmpty) return const FirstRun();
 
-    final rows = c.todayTiles;
+    final rows = c.reads.todayTiles;
     final total = rows.length;
     final done = rows.where((r) => r.isDone).length;
     final left = total - done;
-    final paused = c.pausedItems;
+    final paused = c.reads.pausedItems;
 
     final groups = <TodayGroup, List<TodayRow>>{};
     for (final r in rows) {
@@ -220,11 +220,11 @@ class _Tile extends StatelessWidget {
       await c.undo(undone);
       if (!context.mounted) return;
       showUndo(context, '${item.name} not done', () async {
-        final fresh = c.itemById(item.id);
+        final fresh = c.reads.itemById(item.id);
         // Redo what was undone, in its slot (QS31). A done row has no slot
         // of its own; the entry has.
         if (fresh != null) {
-          await c.markDone(c.viewFor(fresh), slot: undone.slot);
+          await c.markDone(c.reads.viewFor(fresh), slot: undone.slot);
         }
       });
       return;

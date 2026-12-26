@@ -60,7 +60,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            content: Text(notLoggableText(c.whyNotLoggable(view, date))),
+            content: Text(notLoggableText(c.reads.whyNotLoggable(view, date))),
           ),
         );
       return;
@@ -77,13 +77,13 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final c = TendScope.of(context);
     final colors = context.colors;
     final t = context.type;
-    final item = c.itemById(widget.itemId);
+    final item = c.reads.itemById(widget.itemId);
     if (item == null) return const Scaffold();
-    final view = c.viewFor(item);
+    final view = c.reads.viewFor(item);
     final today = c.today;
     // Any day since the item started can be logged (QS53).
     final start = item.firstStart;
-    final done = c.doneDays(item, days: null);
+    final done = c.reads.doneDays(item, days: null);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
     final firstMonth = LocalDate(start.year, start.month, 1);
@@ -231,7 +231,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
   }) {
     final colors = context.colors;
     final t = context.type;
-    final state = TendScope.read(context).dayState(item, date, done);
+    final state = TendScope.read(context).reads.dayState(item, date, done);
     final isToday = date == today;
     final isDone = state == DayState.done;
     // Only a missed day can be logged; a paused one had nothing due (QS74).

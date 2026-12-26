@@ -133,7 +133,7 @@ Future<void> _demoInvite(SocialModel social, FakeSocial fake) async {
 /// the app closed, in a background isolate.
 Future<void> _startReminders(TendController controller) async {
   void openItem(String itemId) {
-    if (controller.itemById(itemId) == null) return;
+    if (controller.reads.itemById(itemId) == null) return;
     _navigator.currentState?.push(
       MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: itemId)),
     );

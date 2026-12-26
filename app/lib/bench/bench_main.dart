@@ -87,7 +87,7 @@ Future<void> _run(
   final c = TendController(store: store, timezone: 'UTC', clock: () => _now);
   await c.load();
   final loaded = sw.elapsedMilliseconds;
-  final first = c.todayTiles;
+  final first = c.reads.todayTiles;
   final ready = sw.elapsedMilliseconds;
   say(
     'open db: $opened ms; load: ${loaded - opened} ms; '
@@ -99,7 +99,7 @@ Future<void> _run(
   final today = <int>[];
   for (var i = 0; i < 15; i++) {
     final s = Stopwatch()..start();
-    c.todayTiles;
+    c.reads.todayTiles;
     today.add(s.elapsedMicroseconds);
   }
   say('Today recompute: ${_stats(today)}');
@@ -107,13 +107,13 @@ Future<void> _run(
   final every = <int>[];
   for (var i = 0; i < 5; i++) {
     final s = Stopwatch()..start();
-    c.everything;
+    c.reads.everything;
     every.add(s.elapsedMicroseconds);
   }
   say('Everything: ${_stats(every)}');
 
   // Mark done, tap to persisted (budget under 100 ms).
-  final due = [for (final row in c.todayRows) row.view];
+  final due = [for (final row in c.reads.todayRows) row.view];
   final done = <int>[];
   final rebuild = <int>[];
   for (final v in due.take(8)) {
@@ -121,7 +121,7 @@ Future<void> _run(
     await c.markDone(v);
     done.add(s.elapsedMicroseconds);
     final r = Stopwatch()..start();
-    c.todayTiles;
+    c.reads.todayTiles;
     rebuild.add(r.elapsedMicroseconds);
   }
   say('mark done to persisted: ${_stats(done)}');

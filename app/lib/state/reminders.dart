@@ -144,10 +144,10 @@ Future<bool> recordDone(
   TendController controller,
   ReminderPayload payload,
 ) async {
-  final item = controller.itemById(payload.itemId);
+  final item = controller.reads.itemById(payload.itemId);
   if (item == null) return false;
   final entry = await controller.markDone(
-    controller.viewFor(item),
+    controller.reads.viewFor(item),
     slot: payload.slot,
     occurrence: payload.occurrence, // the one it reminded of (QS32)
   );
@@ -161,11 +161,11 @@ Future<bool> recordSnooze(
   TendController controller,
   ReminderPayload payload,
 ) async {
-  final item = controller.itemById(payload.itemId);
+  final item = controller.reads.itemById(payload.itemId);
   if (item == null) return false;
   final entry = await controller.snooze(
-    controller.viewFor(item),
-    minutes: controller.snoozeMinutesOf(payload.reminderId),
+    controller.reads.viewFor(item),
+    minutes: controller.reads.snoozeMinutesOf(payload.reminderId),
     occurrence: payload.occurrence,
   );
   return entry != null;

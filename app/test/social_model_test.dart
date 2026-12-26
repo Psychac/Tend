@@ -152,7 +152,7 @@ void main() {
 
       final copyId = await r.social.join(token);
       expect(r.controller.items, hasLength(before + 1));
-      final copy = r.controller.itemById(copyId!)!;
+      final copy = r.controller.reads.itemById(copyId!)!;
       expect(copy.name, source.name);
       expect(
         copy.versions.last.schedule.toJson(),
@@ -181,7 +181,10 @@ void main() {
       r.fake.offline = false;
       final copyId = await r.social.join(token);
       expect(r.controller.items, hasLength(before + 1));
-      expect(r.social.together(r.controller.itemById(copyId!)!), isNotNull);
+      expect(
+        r.social.together(r.controller.reads.itemById(copyId!)!),
+        isNotNull,
+      );
     });
 
     test('a used invite cannot be joined', () async {
@@ -220,7 +223,7 @@ void main() {
 
       await r.social.leave(r.social.together(item)!);
       expect(r.social.together(item), isNull);
-      expect(r.controller.itemById(item.id), isNotNull);
+      expect(r.controller.reads.itemById(item.id), isNotNull);
     });
 
     test('SO10 the partner leaving ends it too, quietly', () async {

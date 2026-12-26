@@ -142,7 +142,7 @@ void main() {
         (n) => n.scheduledFor == DateTime.utc(2026, 11, 17, 8),
       );
 
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
       final diff = await run(c, store, port);
 
       // Only today's is cancelled; the rest of the week stays as it was.
@@ -224,7 +224,7 @@ void main() {
 
       expect(c.entries, hasLength(1));
       expect(c.entries.single.itemId, item.id);
-      expect(c.viewFor(item).isDue, isFalse);
+      expect(c.reads.viewFor(item).isDue, isFalse);
     });
 
     test(
@@ -243,7 +243,10 @@ void main() {
         expect(await recordDone(c, monday), isTrue);
 
         expect(c.entries.single.forPeriod, LocalDate(2026, 11, 16));
-        expect(c.viewFor(c.itemById(item.id)!).isDue, isTrue); // Tuesday waits
+        expect(
+          c.reads.viewFor(c.reads.itemById(item.id)!).isDue,
+          isTrue,
+        ); // Tuesday waits
       },
     );
 
@@ -258,7 +261,7 @@ void main() {
           slot: '08:00',
         );
         expect(await recordDone(c, old), isTrue);
-        expect(c.viewFor(c.itemById(item.id)!).isDue, isFalse);
+        expect(c.reads.viewFor(c.reads.itemById(item.id)!).isDue, isFalse);
       },
     );
 
@@ -278,7 +281,7 @@ void main() {
       final (c, store) = await setUp();
       final item = await addMorningItem(c);
       final port = FakePort();
-      final e = (await c.markDone(c.viewFor(item)))!;
+      final e = (await c.markDone(c.reads.viewFor(item)))!;
       await run(c, store, port);
       expect(times(port), week(from: 18));
       await c.undo(e);
@@ -338,7 +341,7 @@ void main() {
       // Back at 09:01 today, still not done, and tomorrow is untouched.
       expect(times(port).first, DateTime.utc(2026, 11, 17, 9, 1));
       expect(times(port)[1], DateTime.utc(2026, 11, 18, 8));
-      expect(c.viewFor(item).isDue, isTrue);
+      expect(c.reads.viewFor(item).isDue, isTrue);
     });
 
     test(
@@ -450,7 +453,7 @@ void main() {
         openItem: (_) {},
       );
       expect(c.entries.single.op, EntryOp.snooze);
-      expect(c.viewFor(item).isDue, isTrue);
+      expect(c.reads.viewFor(item).isDue, isTrue);
     });
   });
 }

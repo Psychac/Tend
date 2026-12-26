@@ -49,11 +49,11 @@ class _EverythingScreenState extends State<EverythingScreen> {
     final q = _query.trim().toLowerCase();
     bool hit(ItemView v) => q.isEmpty || v.item.name.toLowerCase().contains(q);
 
-    final active = c.everything;
+    final active = c.reads.everything;
     final weekEnd = c.settings.weekGrid.weekOf(c.today).$2.addDays(1);
     final sections = {for (final s in _Section.values) s: <ItemView>[]};
     for (final v in active) {
-      final section = c.isPaused(v.item)
+      final section = c.reads.isPaused(v.item)
           ? _Section.paused
           : v.isOverdue
           ? _Section.waiting
@@ -63,8 +63,8 @@ class _EverythingScreenState extends State<EverythingScreen> {
       sections[section]!.add(v);
     }
     sections[_Section.finished]!
-      ..addAll(c.everythingDone)
-      ..addAll(c.archivedViews);
+      ..addAll(c.reads.everythingDone)
+      ..addAll(c.reads.archivedViews);
     final total = active.length;
     final shown = {
       for (final e in sections.entries) e.key: e.value.where(hit).toList(),
@@ -275,8 +275,8 @@ class _EverythingRow extends StatelessWidget {
     final item = view.item;
     if (view.archived) return ('Archived', colors.inkSecondary);
     if (view.dropped) return ('Skipped', colors.inkSecondary);
-    if (c.isPaused(item)) {
-      final back = c.backOn(item);
+    if (c.reads.isPaused(item)) {
+      final back = c.reads.backOn(item);
       return (
         back == null ? 'Paused' : 'Until ${formatDate(back, today)}',
         colors.inkSecondary,

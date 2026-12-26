@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,21 +18,21 @@ void main() {
     () async {
       final c = await make();
       final walk = await c.addFromPreset(preset('walk'));
-      final everything = c.everything;
-      final tiles = c.todayTiles;
-      expect(identical(c.everything, everything), isTrue);
-      expect(identical(c.todayTiles, tiles), isTrue);
+      final everything = c.reads.everything;
+      final tiles = c.reads.todayTiles;
+      expect(identical(c.reads.everything, everything), isTrue);
+      expect(identical(c.reads.todayTiles, tiles), isTrue);
       const weekly = Schedule(Weekdays({1, 4}));
-      final preview = c.previewDates(weekly);
-      expect(identical(c.previewDates(weekly), preview), isTrue);
+      final preview = c.reads.previewDates(weekly);
+      expect(identical(c.reads.previewDates(weekly), preview), isTrue);
       expect(
-        identical(c.previewDates(const Schedule(Weekdays({2}))), preview),
+        identical(c.reads.previewDates(const Schedule(Weekdays({2}))), preview),
         isFalse,
       );
 
-      await c.markDone(c.viewFor(walk));
-      expect(identical(c.everything, everything), isFalse);
-      expect(identical(c.todayTiles, tiles), isFalse);
+      await c.markDone(c.reads.viewFor(walk));
+      expect(identical(c.reads.everything, everything), isFalse);
+      expect(identical(c.reads.todayTiles, tiles), isFalse);
     },
   );
 
@@ -49,13 +50,13 @@ void main() {
     final c = await make(
       store: MemoryStore(first.data.copyWith(pauses: [all])),
     );
-    expect(c.isPaused(a), isTrue);
-    expect(c.isPaused(b), isTrue);
+    expect(c.reads.isPaused(a), isTrue);
+    expect(c.reads.isPaused(b), isTrue);
 
     final ends = await c.resumeAll([a]);
     expect(ends, {a: null});
-    expect(c.isPaused(a), isFalse);
-    expect(c.isPaused(b), isTrue);
+    expect(c.reads.isPaused(a), isFalse);
+    expect(c.reads.isPaused(b), isTrue);
   });
 
   test('QS67 a tap made while a reload reads stays on screen', () async {
@@ -66,7 +67,7 @@ void main() {
     store.hold = Completer<void>();
     final reload = c.load();
     await Future<void>.delayed(Duration.zero); // the read has started
-    final tap = c.markDone(c.viewFor(walk));
+    final tap = c.markDone(c.reads.viewFor(walk));
     store.hold!.complete();
     store.hold = null;
     await reload;
@@ -75,6 +76,13 @@ void main() {
     expect(c.data.entries, hasLength(1));
     expect((await store.load()).entries, hasLength(1));
     expect(store.loads, greaterThanOrEqualTo(3)); // read again after the tap
+  });
+
+  test('QS80 the controller does not forward reads one by one', () {
+    final source = File('lib/state/controller.dart').readAsStringSync();
+    // A member whose whole body is a call on reads.
+    final forward = RegExp(r'=>\s*reads\.\w+(\([^()]*\))?;');
+    expect(forward.allMatches(source), isEmpty);
   });
 
   _writePathTests();
@@ -115,14 +123,14 @@ void main() {
         store: _DeviceStore('7d0c9a1e-3b52-4f6a-8e21-9c4d5b6a7f80'),
       );
       final item = await c.addFromPreset(preset('walk'));
-      final e = await c.markDone(c.viewFor(item));
+      final e = await c.markDone(c.reads.viewFor(item));
       expect(e!.deviceId, '7d0c9a1e-3b52-4f6a-8e21-9c4d5b6a7f80');
     });
 
     test('a store with none gets a made id, never a placeholder', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      final e = await c.markDone(c.viewFor(item));
+      final e = await c.markDone(c.reads.viewFor(item));
       expect(
         e!.deviceId,
         matches(
@@ -140,25 +148,28 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       expect(c.items.single.id, item.id);
       expect(c.items.single.versions, hasLength(1));
-      expect(c.activeItems, hasLength(1));
+      expect(c.reads.activeItems, hasLength(1));
     });
 
     test('a quota item counts to its target, one per day (G2)', () async {
       var at = t0; // Tuesday
       final c = await make(clock: () => at);
       final item = await c.addFromPreset(preset('gym'));
-      var v = c.viewFor(item);
+      var v = c.reads.viewFor(item);
       expect(statusLine(v), '0 of 3 this week');
       await c.markDone(v);
-      v = c.viewFor(item);
+      v = c.reads.viewFor(item);
       expect(statusLine(v), '1 of 3 this week');
       await c.markDone(v); // the same day again does not count
-      expect(statusLine(c.viewFor(item)), '1 of 3 this week');
+      expect(statusLine(c.reads.viewFor(item)), '1 of 3 this week');
       at = at.add(const Duration(days: 1));
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
       at = at.add(const Duration(days: 1));
-      await c.markDone(c.viewFor(item));
-      expect(c.viewFor(item).isDue, isFalse); // met: nothing left this week
+      await c.markDone(c.reads.viewFor(item));
+      expect(
+        c.reads.viewFor(item).isDue,
+        isFalse,
+      ); // met: nothing left this week
     });
 
     test('a "just log" item is logged without ever being due', () async {
@@ -167,10 +178,10 @@ void main() {
         name: 'Headache',
         schedule: const Schedule(AsNeeded()),
       ))!;
-      expect(c.todayRows, isEmpty);
-      final e = await c.markDone(c.viewFor(item));
+      expect(c.reads.todayRows, isEmpty);
+      final e = await c.markDone(c.reads.viewFor(item));
       expect(e, isNotNull);
-      expect(statusLine(c.viewFor(item)), 'Last: today');
+      expect(statusLine(c.reads.viewFor(item)), 'Last: today');
     });
 
     test('a refused definition adds nothing', () async {
@@ -186,33 +197,33 @@ void main() {
     test('archive hides an item everywhere and undo brings it back', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      expect(c.todayRows, hasLength(1));
+      expect(c.reads.todayRows, hasLength(1));
       await c.archive(item);
-      expect(c.activeItems, isEmpty);
-      expect(c.todayRows, isEmpty);
-      expect(c.everything, isEmpty);
+      expect(c.reads.activeItems, isEmpty);
+      expect(c.reads.todayRows, isEmpty);
+      expect(c.reads.everything, isEmpty);
       expect(c.entries, isEmpty); // nothing was deleted
       await c.unarchive(item);
-      expect(c.activeItems, hasLength(1));
-      expect(c.todayRows, hasLength(1));
+      expect(c.reads.activeItems, hasLength(1));
+      expect(c.reads.todayRows, hasLength(1));
     });
 
     test('pause takes an item off Today and resume puts it back', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
       await c.pause(item);
-      expect(c.isPaused(item), isTrue);
-      expect(c.todayRows, isEmpty);
+      expect(c.reads.isPaused(item), isTrue);
+      expect(c.reads.todayRows, isEmpty);
       await c.resume(item);
-      expect(c.isPaused(item), isFalse);
-      expect(c.todayRows, hasLength(1));
+      expect(c.reads.isPaused(item), isFalse);
+      expect(c.reads.todayRows, hasLength(1));
     });
 
     test('doneDays lists the days with a completion', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      await c.markDone(c.viewFor(item));
-      expect(c.doneDays(item), {LocalDate(2026, 11, 17)});
+      await c.markDone(c.reads.viewFor(item));
+      expect(c.reads.doneDays(item), {LocalDate(2026, 11, 17)});
     });
   });
 
@@ -325,7 +336,7 @@ void main() {
         final v = c.items.single.versions;
         expect(v.last.effectiveFrom, LocalDate(2026, 11, 23)); // next Monday
         // This week is still judged by the old target of 3.
-        expect(statusLine(c.viewFor(c.items.single)), '0 of 3 this week');
+        expect(statusLine(c.reads.viewFor(c.items.single)), '0 of 3 this week');
       },
     );
 
@@ -341,7 +352,7 @@ void main() {
           ),
         ))!;
         // The reminders are in the saved data (exported), one per slot.
-        final json = jsonDecode(c.exportJson()) as Map<String, dynamic>;
+        final json = jsonDecode(c.reads.exportJson()) as Map<String, dynamic>;
         expect((json['data'] as Map)['reminders'] as List, hasLength(2));
 
         await c.updateItem(
@@ -352,7 +363,7 @@ void main() {
             slots: ['08:00'],
           ),
         );
-        final after = jsonDecode(c.exportJson()) as Map<String, dynamic>;
+        final after = jsonDecode(c.reads.exportJson()) as Map<String, dynamic>;
         expect((after['data'] as Map)['reminders'] as List, hasLength(1));
       },
     );
@@ -362,10 +373,10 @@ void main() {
     test('undo retracts the entry and the item is due again', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));
-      final e = (await c.markDone(c.viewFor(item)))!;
-      expect(c.viewFor(item).isDue, isFalse);
+      final e = (await c.markDone(c.reads.viewFor(item)))!;
+      expect(c.reads.viewFor(item).isDue, isFalse);
       await c.undo(e);
-      expect(c.viewFor(item).isDue, isTrue);
+      expect(c.reads.viewFor(item).isDue, isTrue);
       expect(c.entries, hasLength(2)); // the void is an entry
       expect(c.entries.last.op, EntryOp.void_);
     });
@@ -384,12 +395,12 @@ void main() {
         ),
         clock: () => DateTime.utc(2026, 12, 20, 9),
       );
-      final v = later.viewFor(later.items.single);
+      final v = later.reads.viewFor(later.items.single);
       expect(v.isOverdue, isTrue);
       final e = (await later.markDone(v))!;
-      expect(later.viewFor(later.items.single).isOverdue, isFalse);
+      expect(later.reads.viewFor(later.items.single).isOverdue, isFalse);
       await later.undo(e);
-      expect(later.viewFor(later.items.single).isOverdue, isTrue);
+      expect(later.reads.viewFor(later.items.single).isOverdue, isTrue);
       expect(item.id, later.items.single.id);
     });
   });
@@ -433,10 +444,13 @@ void main() {
         final store = _Loads();
         final c = await make(store: store);
         final item = await c.addFromPreset(preset('walk'));
-        final before = c.viewFor(item);
+        final before = c.reads.viewFor(item);
         await c.resumed();
         expect(store.loads, 2); // read again, for a background write
-        expect(identical(c.viewFor(c.itemById(item.id)!), before), isTrue);
+        expect(
+          identical(c.reads.viewFor(c.reads.itemById(item.id)!), before),
+          isTrue,
+        );
       },
     );
 
@@ -456,7 +470,7 @@ void main() {
       final store = MemoryStore();
       final c = await make(store: store);
       final item = await c.addFromPreset(preset('water'));
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
       final again = await make(store: store);
       expect(again.items.single.name, 'Drink water');
       expect(again.entries, hasLength(1));
@@ -467,12 +481,15 @@ void main() {
       final store = PrefsStore();
       final c = await make(store: store);
       final item = await c.addFromPreset(preset('gym'));
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
 
       final again = await make(store: PrefsStore());
       expect(again.items.single.name, 'Go to the gym');
       expect(again.entries, hasLength(1));
-      expect(statusLine(again.viewFor(again.items.single)), '1 of 3 this week');
+      expect(
+        statusLine(again.reads.viewFor(again.items.single)),
+        '1 of 3 this week',
+      );
     });
 
     test('a damaged save is refused rather than half read', () async {
@@ -489,14 +506,14 @@ void main() {
       final c = await make();
       final walk = await c.addFromPreset(preset('walk'));
       await c.addFromPreset(preset('water'));
-      await c.markDone(c.viewFor(walk));
-      final r = importData(jsonDecode(c.exportItemJson(walk)));
+      await c.markDone(c.reads.viewFor(walk));
+      final r = importData(jsonDecode(c.reads.exportItemJson(walk)));
       expect(r.toAdd.items.map((i) => i.name), ['Walk']);
       expect(r.toAdd.entries, hasLength(1));
 
       // Into an empty app it adds just that item.
       final other = await make();
-      final report = await other.importText(c.exportItemJson(walk));
+      final report = await other.importText(c.reads.exportItemJson(walk));
       expect(other.items.map((i) => i.name), ['Walk']);
       expect(report.added['entries'], 1);
     });
@@ -510,14 +527,14 @@ void main() {
           name: 'Passport',
           schedule: const Schedule(OneTime()),
         ))!;
-        await c.markDone(c.viewFor(once));
-        expect(c.everythingDone.map((v) => v.item.name), ['Passport']);
-        expect(c.everything.map((v) => v.item.name), ['Walk']);
+        await c.markDone(c.reads.viewFor(once));
+        expect(c.reads.everythingDone.map((v) => v.item.name), ['Passport']);
+        expect(c.reads.everything.map((v) => v.item.name), ['Walk']);
         await c.archive(walk);
-        expect(c.archivedViews.map((v) => v.item.name), ['Walk']);
-        await c.unarchive(c.itemById(walk.id)!);
-        expect(c.archivedViews, isEmpty);
-        expect(c.everything.map((v) => v.item.name), ['Walk']);
+        expect(c.reads.archivedViews.map((v) => v.item.name), ['Walk']);
+        await c.unarchive(c.reads.itemById(walk.id)!);
+        expect(c.reads.archivedViews, isEmpty);
+        expect(c.reads.everything.map((v) => v.item.name), ['Walk']);
       },
     );
 
@@ -525,7 +542,7 @@ void main() {
       final first = await make();
       final item = await first.addFromPreset(preset('walk'));
       // Strip the stored behaviour, as data saved before U6 looks.
-      final data = importData(jsonDecode(first.exportJson())).toAdd;
+      final data = importData(jsonDecode(first.reads.exportJson())).toAdd;
       final bare = TendBackup(
         items: data.items,
         versions: [
@@ -545,7 +562,7 @@ void main() {
       expect(bare.versions.single.policy.onMiss, isNull);
       final store = _Counting(bare);
       final c = await make(store: store);
-      final v = c.itemById(item.id)!.versions.single;
+      final v = c.reads.itemById(item.id)!.versions.single;
       expect(v.policy.onMiss, OnMiss.fail); // a daily walk counts as missed
       expect(v.policy.trackStreak, isTrue);
       expect(store.saves, 1); // written back once
@@ -570,7 +587,7 @@ void main() {
       var at = DateTime.utc(2026, 11, 17, 23, 59, 30);
       final c = await make(clock: () => at);
       final item = await c.addFromPreset(preset('walk'));
-      final stale = c.viewFor(item); // built on the 17th
+      final stale = c.reads.viewFor(item); // built on the 17th
       at = DateTime.utc(2026, 11, 18, 0, 0, 20); // the day turned
       final e = (await c.markDone(stale))!;
       expect(e.occurredOn, LocalDate(2026, 11, 18));
@@ -583,12 +600,12 @@ void main() {
         var at = t0;
         final c = await make(clock: () => at);
         final item = await c.addFromPreset(preset('water'));
-        await c.markDone(c.viewFor(item));
+        await c.markDone(c.reads.viewFor(item));
         at = at.add(const Duration(milliseconds: 150));
-        expect(await c.markDone(c.viewFor(item)), isNull); // the same tap
+        expect(await c.markDone(c.reads.viewFor(item)), isNull); // the same tap
         expect(c.entries, hasLength(1));
         at = at.add(const Duration(milliseconds: 600));
-        await c.markDone(c.viewFor(item)); // a second glass
+        await c.markDone(c.reads.viewFor(item)); // a second glass
         expect(c.entries, hasLength(2));
       },
     );
@@ -732,7 +749,7 @@ void main() {
   group('preview', () {
     test('the next dates of a draft schedule', () async {
       final c = await make();
-      final dates = c.previewDates(
+      final dates = c.reads.previewDates(
         Schedule(Every(1, EveryUnit.week, LocalDate(2026, 11, 17))),
         count: 3,
       );
@@ -745,7 +762,7 @@ void main() {
 
     test('an invalid draft previews nothing', () async {
       final c = await make();
-      expect(c.previewDates(const Schedule(Weekdays({}))), isEmpty);
+      expect(c.reads.previewDates(const Schedule(Weekdays({}))), isEmpty);
     });
   });
 }
@@ -842,7 +859,7 @@ void _writePathTests() {
       final c = await make(store: store);
       final item = await c.addFromPreset(presets.first);
       expect(store.calls, ['save']);
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
       expect(store.calls, ['save', 'append 1']);
       expect((await store.load()).entries, hasLength(1));
     });
@@ -855,7 +872,7 @@ void _writePathTests() {
       expect(c.saveFailed, isTrue);
       store.fail = false;
       store.calls.clear();
-      await c.markDone(c.viewFor(item));
+      await c.markDone(c.reads.viewFor(item));
       expect(store.calls, ['save']);
       expect(c.saveFailed, isFalse);
       final saved = await store.load();
@@ -871,9 +888,9 @@ void _viewCacheTests() {
       final c = await make();
       final a = await c.addFromPreset(preset('water'));
       final b = await c.addFromPreset(preset('read'));
-      final before = {for (final v in c.everything) v.item.id: v};
-      await c.markDone(c.viewFor(a));
-      final after = {for (final v in c.everything) v.item.id: v};
+      final before = {for (final v in c.reads.everything) v.item.id: v};
+      await c.markDone(c.reads.viewFor(a));
+      final after = {for (final v in c.reads.everything) v.item.id: v};
       expect(identical(before[b.id], after[b.id]), isTrue);
       expect(identical(before[a.id], after[a.id]), isFalse);
     });
@@ -886,7 +903,7 @@ void _viewCacheTests() {
         final a = await c.addFromPreset(preset('water'));
         await c.addFromPreset(preset('read'));
         void same() {
-          for (final item in c.activeItems) {
+          for (final item in c.reads.activeItems) {
             final fresh = buildItemView(
               item,
               entries: [
@@ -898,7 +915,7 @@ void _viewCacheTests() {
               overrides: c.data.overrides,
               settings: c.settings,
             );
-            final cached = c.viewFor(item);
+            final cached = c.reads.viewFor(item);
             expect(cached.isDue, fresh.isDue);
             expect(cached.done, fresh.done);
             expect(cached.streak.current, fresh.streak.current);
@@ -907,7 +924,7 @@ void _viewCacheTests() {
         }
 
         same();
-        final e = await c.markDone(c.viewFor(a));
+        final e = await c.markDone(c.reads.viewFor(a));
         same();
         await c.undo(e!);
         same();

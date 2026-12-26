@@ -27,7 +27,7 @@ Future<void> _openFor(WidgetTester tester, String name) async {
 }
 
 List<Reminder> _remindersOf(TendController c, String name) {
-  final item = c.activeItems.firstWhere((i) => i.name == name);
+  final item = c.reads.activeItems.firstWhere((i) => i.name == name);
   return [
     for (final r in c.data.reminders)
       if (r.itemId == item.id) r,
@@ -140,7 +140,7 @@ void main() {
         reminder: const ReminderChoice(lead: ReminderLead.hourBefore),
       ))!;
       expect(
-        c.reminderChoiceFor(item),
+        c.reads.reminderChoiceFor(item),
         const ReminderChoice(lead: ReminderLead.hourBefore),
       );
       // A rename alone leaves the reminder as it was.
@@ -150,7 +150,7 @@ void main() {
         schedule: Schedule(_daily, slots: const ['evening']),
       );
       expect(
-        c.reminderChoiceFor(item),
+        c.reads.reminderChoiceFor(item),
         const ReminderChoice(lead: ReminderLead.hourBefore),
       );
       // Off by choice survives an edit that changes the time.
@@ -165,7 +165,7 @@ void main() {
         name: 'Evening walk',
         schedule: Schedule(_daily, slots: const ['morning']),
       );
-      expect(c.reminderChoiceFor(item).on, isFalse);
+      expect(c.reads.reminderChoiceFor(item).on, isFalse);
     });
   });
 }

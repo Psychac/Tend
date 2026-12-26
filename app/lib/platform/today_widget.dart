@@ -22,7 +22,7 @@ const todayWidgetRows = 5;
 /// date, how many are done, and a tile per thing, due ones first, then what
 /// was done today (DV1a). Colours go as ARGB numbers for the Kotlin side.
 Map<String, Object?> todayWidgetData(TendController c) {
-  final tiles = c.todayTiles;
+  final tiles = c.reads.todayTiles;
   final ordered = [
     for (final r in tiles)
       if (!r.isDone) r,
@@ -115,10 +115,10 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
   if (itemId == null) return;
   final slot = uri.queryParameters['slot'];
   await runInBackground('widget-done', (controller, store, trace) async {
-    final item = controller.itemById(itemId);
+    final item = controller.reads.itemById(itemId);
     if (item == null) return trace('item gone');
     final entry = await controller.markDone(
-      controller.viewFor(item),
+      controller.reads.viewFor(item),
       slot: slot,
     );
     trace(entry == null ? 'nothing written' : 'entry written');

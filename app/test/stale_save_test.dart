@@ -83,13 +83,16 @@ void main() {
       // A reminder's Done, in a "background isolate": its own controller over
       // its own connection to the same file.
       final (bg, _) = await app();
-      await bg.markDone(bg.viewFor(bg.itemById(item.id)!));
+      await bg.markDone(bg.reads.viewFor(bg.reads.itemById(item.id)!));
 
       // The app, which has not reloaded, renames the item: a full save.
       final changed = await ui.updateItem(
-        ui.itemById(item.id)!,
+        ui.reads.itemById(item.id)!,
         name: 'Ferns',
-        schedule: currentVersion(ui.itemById(item.id)!, ui.today).schedule,
+        schedule: currentVersion(
+          ui.reads.itemById(item.id)!,
+          ui.today,
+        ).schedule,
       );
 
       expect(changed, isTrue);
@@ -109,7 +112,7 @@ void main() {
     await ui.updateItem(item, name: 'First', schedule: schedule);
     expect(ui.saveFailed, isTrue);
 
-    await ui.archive(ui.itemById(item.id)!);
+    await ui.archive(ui.reads.itemById(item.id)!);
     expect(ui.saveFailed, isFalse);
     final stored = await store.load();
     expect(stored.items.single.name, 'First');
@@ -123,7 +126,7 @@ void main() {
 
     final first = ui.updateItem(item, name: 'One', schedule: schedule);
     final second = ui.updateItem(
-      ui.itemById(item.id)!,
+      ui.reads.itemById(item.id)!,
       name: 'Two',
       schedule: schedule,
     );

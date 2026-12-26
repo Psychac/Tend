@@ -11,6 +11,9 @@ abstract interface class ReadSource {
   UserSettings get settings;
   LocalDate get today;
   DateTime get now;
+
+  /// Who is asking and when, for reads that check a draft as a write would.
+  WriteContext get writeContext;
 }
 
 /// Every question the screens ask of the data. Nothing here writes; the
@@ -191,12 +194,14 @@ class TendReads {
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
   /// [ctx] is only used to build a draft item; nothing is written.
+  /// The next dates [schedule] would be due, for the live preview while
+  /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
   List<LocalDate> previewDates(
-    WriteContext ctx,
     Schedule schedule, {
     List<Track>? tracks,
     int count = 4,
   }) {
+    final ctx = _source.writeContext;
     // Asked on every rebuild of the add screen, a keystroke in the name
     // included: worked out again only when what it depends on changed (QS57).
     final key = jsonEncode([
@@ -261,6 +266,23 @@ class TendReads {
         done: done,
         pauses: _pauses,
       );
+
+  /// The day a dated pause covering today gives [item] back: the day after
+  /// its last paused day (`Pause.covers` is inclusive). Null when it is not
+  /// paused or paused until resumed. Screens show this, never the end
+  /// itself (QS29).
+  LocalDate? backOn(Item item) => coveringPause(item)?.to?.addDays(1);
+
+  /// Why a log for [date] wrote nothing; the screen words it.
+  NotLoggable whyNotLoggable(ItemView view, LocalDate date) =>
+      notLoggableReason(view, date, _today);
+
+  /// How long a Snooze on reminder [reminderId] lasts: its own snooze, or
+  /// the setting (RM3, QS54).
+  int snoozeMinutesOf(String? reminderId) => snoozeMinutesFor(
+    _data.reminders.where((r) => r.id == reminderId).firstOrNull,
+    _settings,
+  );
 
   /// The pause that covers [item] today, or null. An open-ended one wins,
   /// since it says the most about when the item comes back.

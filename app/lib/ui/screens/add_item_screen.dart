@@ -56,7 +56,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             e,
             today: c.today,
             settings: c.settings,
-            reminder: c.reminderChoiceFor(e),
+            reminder: c.reads.reminderChoiceFor(e),
           );
     _draft.addListener(_changed);
   }
@@ -156,7 +156,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   /// The colour and icon on show: the chosen ones, or what a new item gets.
   String _shownColour(TendController c) =>
-      _draft.colour ?? leastUsedColour(c.activeItems.map((i) => i.colour));
+      _draft.colour ??
+      leastUsedColour(c.reads.activeItems.map((i) => i.colour));
   String _shownIcon() => _draft.icon ?? fallbackIcon;
 
   String _timeWord() => timeWord(_draft.shownSlots, h24: context.clock24);
