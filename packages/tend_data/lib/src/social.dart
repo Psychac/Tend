@@ -34,12 +34,7 @@ Future<SocialData> readSocial(SqlRunner r) async {
       for (final row in await tableRows(r, 'partner_items'))
         partnerItemFromRows(row, versions[row['id']] ?? const []),
     ],
-    sharedEntries: [
-      for (final row in await r.getAll(
-        'SELECT * FROM shared_entries ORDER BY recorded_at, id',
-      ))
-        sharedEntryFromRow(row),
-    ],
+    sharedEntries: await readOthersEntries(r),
     cheers: [
       for (final row in await r.getAll(
         'SELECT * FROM cheers ORDER BY sent_at, id',
@@ -48,6 +43,15 @@ Future<SocialData> readSocial(SqlRunner r) async {
     ],
   );
 }
+
+/// Other people's shared entries, as received (TX71): on Together copies and
+/// on shared items. Never the person's own.
+Future<List<Entry>> readOthersEntries(SqlRunner r) async => [
+  for (final row in await r.getAll(
+    'SELECT * FROM shared_entries ORDER BY recorded_at, id',
+  ))
+    sharedEntryFromRow(row),
+];
 
 /// Records [cheer] in [tx] and queues it in [out] to upload. Refused while
 /// signed out ([out] is null): a cheer goes to someone, so it means nothing

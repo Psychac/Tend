@@ -87,6 +87,12 @@ class SqliteStore implements TendStore {
   @override
   Future<String?> deviceId() => _store.deviceId();
 
+  @override
+  Future<List<Entry>> othersEntries() async {
+    if (_openFailure != null) return const [];
+    return _store.othersEntries();
+  }
+
   /// Records a cheer the person sends and queues it (SO11).
   Future<void> addCheer(Cheer cheer) => _store.addCheer(cheer);
 

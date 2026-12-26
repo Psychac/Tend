@@ -1,5 +1,6 @@
 import 'entry.dart';
 import 'evaluate.dart';
+import 'item.dart';
 import 'period.dart';
 
 // ---------------------------------------------------------------------------
@@ -9,6 +10,28 @@ import 'period.dart';
 // (SC1): the caller passes them all to `evaluateItem`. A duplicate `complete`
 // by two members counts once, because a complete meets the period whatever
 // the numbers say (E3). What this file adds is who gets the credit.
+
+/// The entries results are worked out from (SC1): the person's [own], plus
+/// [others]' shared entries on the shared items among [items]. Other
+/// people's entries on anything else (a Together partner's copy) never count
+/// toward this person's items, so they are left out. Returns [own] itself
+/// when nothing is added, so a caller comparing identity sees no change.
+List<Entry> entriesToJudge(
+  Iterable<Item> items,
+  List<Entry> own,
+  Iterable<Entry> others,
+) {
+  if (others.isEmpty) return own;
+  final shared = {
+    for (final i in items)
+      if (i.mode == ItemMode.shared) i.id,
+  };
+  final theirs = [
+    for (final e in others)
+      if (shared.contains(e.itemId)) e,
+  ];
+  return theirs.isEmpty ? own : [...own, ...theirs];
+}
 
 /// The member credited with a completed period (SY2): the one whose entry,
 /// in fold order `(recordedAt, deviceId, id)` (SY6), first made the period

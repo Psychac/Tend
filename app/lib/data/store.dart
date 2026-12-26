@@ -8,6 +8,11 @@ import 'package:tend_domain/tend_domain.dart';
 abstract class TendStore {
   Future<TendBackup> load();
 
+  /// Other people's shared entries, received by sync (TX71). Shared items
+  /// are judged on them too (SC1); they are never in [load], so never saved
+  /// or exported as the person's own. A store with no sync has none.
+  Future<List<Entry>> othersEntries() async => const [];
+
   /// This phone's id, which every entry it writes carries (SY6), or null
   /// for a store that keeps none (the controller then makes one per run).
   Future<String?> deviceId() async => null;
@@ -35,8 +40,14 @@ abstract class TendStore {
 }
 
 class MemoryStore implements TendStore {
-  MemoryStore([this._data = const TendBackup()]);
+  MemoryStore([this._data = const TendBackup(), this.others = const []]);
   TendBackup _data;
+
+  /// What [othersEntries] returns; a test sets it as sync would.
+  List<Entry> others;
+
+  @override
+  Future<List<Entry>> othersEntries() async => others;
   final _scheduled = <String, ScheduledNotification>{};
 
   @override

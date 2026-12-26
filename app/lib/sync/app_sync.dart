@@ -30,6 +30,9 @@ class WriteWatchingStore implements TendStore {
   Future<String?> deviceId() => inner.deviceId();
 
   @override
+  Future<List<Entry>> othersEntries() => inner.othersEntries();
+
+  @override
   Future<void> save(TendBackup data, {TendBackup? base}) async {
     await inner.save(data, base: base);
     onWrite?.call();

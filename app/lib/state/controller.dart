@@ -70,6 +70,8 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   TendBackup _data = const TendBackup();
   List<Item> _items = const [];
+  List<Entry> _others = const [];
+  List<Entry> _judged = const [];
   UserSettings _settings = UserSettings();
 
   late final _writes = WriteQueue(store, onFailedChanged: notifyListeners);
@@ -88,6 +90,16 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// Every item with its versions and events.
   @override
   List<Item> get items => _items;
+
+  /// Other people's shared entries, as sync received them (TX71). Never in
+  /// [data], so never saved or exported as the person's own.
+  List<Entry> get othersEntries => _others;
+
+  /// What results are worked out from (SC1): the person's own entries plus
+  /// other members' on shared items. The same list as `data.entries` when
+  /// nothing is shared.
+  @override
+  List<Entry> get judgedEntries => _judged;
 
   @override
   UserSettings get settings => _settings;
@@ -158,6 +170,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       }
       read = data;
       _deviceId = await store.deviceId() ?? _deviceId;
+      _others = await store.othersEntries();
       // What was on screen and not saved is replaced by what is stored.
       _writes.dropUnsaved();
       // U6: versions saved before behaviour was stored get it written in,
@@ -191,6 +204,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       _settingsUser = userId;
       _day.reschedule(); // the day start hour may have changed
     }
+    _judged = entriesToJudge(_items, data.entries, _others);
   }
 
   /// Whose rows [_settings] were read for.

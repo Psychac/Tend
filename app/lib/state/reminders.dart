@@ -83,6 +83,7 @@ Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
       store: controller.store,
       port: port,
       data: controller.data,
+      entries: controller.judgedEntries,
       items: controller.items,
       settings: controller.settings,
       now: controller.now,
@@ -93,7 +94,9 @@ Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
 /// Makes the OS match the plan (TX40). Plans the notifications for [data] at
 /// [now], compares them with what was last scheduled (the store's record,
 /// never the OS), and schedules or cancels only the difference. Returns the
-/// difference, so callers can see what changed.
+/// difference, so callers can see what changed. [entries], when given, are
+/// what results are worked out from (the controller's `judgedEntries`);
+/// otherwise the person's own.
 ///
 /// Safe to run again at any time: a notification is replaced by id, and the
 /// record is written after the OS has been told, so a run cut short is put
@@ -105,6 +108,7 @@ Future<PlanDiff> reconcileReminders({
   required DateTime now,
   required ZoneResolver zones,
   List<Item>? items,
+  List<Entry>? entries,
   UserSettings? settings,
   String userId = TendController.localUser,
 }) async {
@@ -112,7 +116,9 @@ Future<PlanDiff> reconcileReminders({
   final s = settings ?? SettingRow.toSettings(userId, data.settings);
   final planned = planReminders(
     items: items ?? data.assembledItems,
-    entries: data.entries,
+    // Other members' entries on shared items too (SC1), so another member's
+    // done suppresses this phone's reminder (RM2).
+    entries: entries ?? data.entries,
     reminders: data.reminders,
     pauses: data.pauses,
     overrides: data.overrides,

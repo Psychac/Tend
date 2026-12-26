@@ -93,6 +93,11 @@ class TendDataStore {
   /// spec 9.2, 9.4), never written here.
   Future<SocialData> loadSocial() => db.transaction(readSocial);
 
+  /// Other people's shared entries (TX71), which a shared item's results
+  /// are worked out from too (SC1). Never part of [load], so they are never
+  /// saved, exported or uploaded as the person's own.
+  Future<List<Entry>> othersEntries() => readOthersEntries(db);
+
   /// Records a cheer the person sends (SO11) and queues it to upload, in
   /// one transaction. Only while signed in: a cheer goes to someone, so it
   /// means nothing on this phone alone. A repeat of the same cheer adds

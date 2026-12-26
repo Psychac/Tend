@@ -12,6 +12,10 @@ abstract interface class ReadSource {
   LocalDate get today;
   DateTime get now;
 
+  /// The person's entries plus other members' on shared items (SC1): what
+  /// results are worked out from.
+  List<Entry> get judgedEntries;
+
   /// Who is asking and when, for reads that check a draft as a write would.
   WriteContext get writeContext;
 }
@@ -28,7 +32,7 @@ class TendReads {
   List<Item> get _items => _source.items;
   UserSettings get _settings => _source.settings;
   LocalDate get _today => _source.today;
-  List<Entry> get _entries => _data.entries;
+  List<Entry> get _entries => _source.judgedEntries;
   List<Pause> get _pauses => _data.pauses;
 
   /// The derived lists built for the current data, settings and day, reused
@@ -37,7 +41,7 @@ class TendReads {
   final _memo = <String, (List<Object>, Object)>{};
 
   T _memoised<T extends Object>(String key, T Function() build) {
-    final inputs = <Object>[_data, _items, _settings, _today];
+    final inputs = <Object>[_data, _items, _settings, _today, _entries];
     final hit = _memo[key];
     if (hit != null && _same(hit.$1, inputs)) return hit.$2 as T;
     final value = build();
@@ -137,7 +141,7 @@ class TendReads {
     settings: _settings,
   );
 
-  /// [item]'s entries, oldest first.
+  /// [item]'s entries, oldest first: on a shared item, every member's.
   List<Entry> entriesOf(Item item) {
     final all = _entries;
     if (!identical(all, _indexed)) {
@@ -184,7 +188,14 @@ class TendReads {
 
   /// The entry that makes [item] done today, the one "tap to undo" takes
   /// back (DV1a); null if it is not done today.
-  Entry? doneToday(Item item) => doneTodayEntry(entriesOf(item), _today);
+  /// Only the person's own: another member's entry cannot be undone (SY3).
+  Entry? doneToday(Item item) {
+    final me = _source.writeContext.userId;
+    return doneTodayEntry([
+      for (final e in entriesOf(item))
+        if (e.userId == me) e,
+    ], _today);
+  }
 
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
