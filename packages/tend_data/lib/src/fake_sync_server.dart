@@ -823,7 +823,7 @@ class FakeSyncServer {
     }
   }
 
-  PullPage _pull(String uid, String? cursor) {
+  PullPage _pull(String uid, String? cursor, int limit) {
     var from = 0;
     var horizon = _horizon;
     List<Object?>? after;
@@ -871,8 +871,9 @@ class FakeSyncServer {
       for (final f in found)
         if (after == null || compare(f.$1, after) > 0) f,
     ];
-    final page = rest.take(pageSize).toList();
-    final done = rest.length <= pageSize;
+    final size = limit < pageSize ? limit : pageSize;
+    final page = rest.take(size).toList();
+    final done = rest.length <= size;
     return PullPage(
       changes: [for (final p in page) p.$2],
       cursor: encodeCursor(
@@ -910,7 +911,8 @@ class _UserView implements SyncServer {
       _server._push(_uid, changes);
 
   @override
-  Future<PullPage> pull(String? cursor) async => _server._pull(_uid, cursor);
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async =>
+      _server._pull(_uid, cursor, limit);
 }
 
 class _Row {

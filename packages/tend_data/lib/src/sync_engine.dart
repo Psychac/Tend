@@ -88,9 +88,14 @@ class SyncTuning {
     this.firstBackoff = const Duration(seconds: 2),
     this.maxBackoff = const Duration(minutes: 5),
     this.soonRetry = const Duration(seconds: 2),
+    this.pullPageSize = 250,
   }) : assert(
          maxPushSize >= 1 && maxPushSize <= maxPushChanges,
          'a push carries 1 to $maxPushChanges changes',
+       ),
+       assert(
+         pullPageSize >= 1 && pullPageSize <= maxPullChanges,
+         'a pull page holds 1 to $maxPullChanges changes',
        );
 
   /// The most changes one push carries (TX73): never above what the server
@@ -112,6 +117,12 @@ class SyncTuning {
   /// The wait before trying again when the server was reached but changes
   /// still wait: after a first refusal (TX85), or when [maxRounds] ran out.
   final Duration soonRetry;
+
+  /// The most changes one pull page asks for (QS95). Each page is applied
+  /// in one write transaction, which holds up the person's own writes, so
+  /// pages are kept small enough to apply quickly on a slow phone; never
+  /// above what the server gives, [maxPullChanges].
+  final int pullPageSize;
 
   /// The wait after [failures] failed rounds in a row (1 or more).
   Duration backoff(int failures) {
@@ -378,7 +389,7 @@ class SyncEngine {
     var applied = 0;
     var cursor = await readLocalState(db, cursorKey);
     while (true) {
-      final page = await server.pull(cursor);
+      final page = await server.pull(cursor, limit: tuning.pullPageSize);
       if (page.reset) return applied + await _reset();
       applied += page.changes.length;
       await _applyPage(page.changes, page.cursor);
@@ -422,7 +433,7 @@ class SyncEngine {
     final rows = <PulledRow>[];
     String? cursor;
     while (true) {
-      final page = await server.pull(cursor);
+      final page = await server.pull(cursor, limit: tuning.pullPageSize);
       if (page.reset) {
         throw const SyncError.transient('the server asked to reset twice');
       }

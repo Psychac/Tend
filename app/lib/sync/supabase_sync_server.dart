@@ -28,8 +28,8 @@ class SupabaseSyncServer implements SyncServer {
   }
 
   @override
-  Future<PullPage> pull(String? cursor) async {
-    final page = await _call('pull', {'p_cursor': cursor});
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async {
+    final page = await _call('pull', {'p_cursor': cursor, 'p_limit': limit});
     if (page is! Map) {
       throw SyncError.transient('pull returned ${page.runtimeType}');
     }

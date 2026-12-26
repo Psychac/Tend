@@ -158,15 +158,17 @@ class SimNet implements SyncServer {
   }
 
   @override
-  Future<PullPage> pull(String? cursor) async {
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async {
     final hook = beforePull;
     beforePull = null;
     await hook?.call();
     if (partitioned || world.chance(_f.dropRequest)) {
       throw const SyncError.transient('no network');
     }
-    var page = await _inner.pull(cursor);
-    if (world.chance(_f.duplicate)) page = await _inner.pull(cursor);
+    var page = await _inner.pull(cursor, limit: limit);
+    if (world.chance(_f.duplicate)) {
+      page = await _inner.pull(cursor, limit: limit);
+    }
     if (world.chance(_f.dropResponse)) {
       throw const SyncError.transient('connection reset');
     }

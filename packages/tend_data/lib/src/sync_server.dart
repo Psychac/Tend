@@ -7,6 +7,10 @@ import 'outbox.dart';
 /// server and `SyncTuning` both hold to it (TX73, QS56).
 const maxPushChanges = 500;
 
+/// The most changes one pull page brings: the server's `pull` gives no more
+/// (9.4).
+const maxPullChanges = 1000;
+
 /// The server as the phone's sync engine sees it (tech spec 9.3 and 9.4):
 /// two calls, made as the signed-in person. The real one calls the `push`
 /// and `pull` Postgres functions through Supabase; `FakeSyncServer`
@@ -18,8 +22,9 @@ abstract interface class SyncServer {
   Future<void> push(List<PushChange> changes);
 
   /// The next page of what changed since [cursor] (9.4), or everything when
-  /// [cursor] is null. Throws [SyncError].
-  Future<PullPage> pull(String? cursor);
+  /// [cursor] is null: at most [limit] changes (1 to [maxPullChanges]).
+  /// Throws [SyncError].
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges});
 }
 
 /// One change sent by [SyncServer.push]: an outbox row as the server reads

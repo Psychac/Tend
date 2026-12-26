@@ -68,6 +68,23 @@ void main() {
     expect(pages, 4);
   });
 
+  test('QS95 a pull asks for at most so many changes', () async {
+    final s = FakeSyncServer();
+    for (var i = 0; i < 7; i++) {
+      await s.as('u1').push([tag('t$i')]);
+    }
+    final seen = <String>[];
+    String? cursor;
+    while (true) {
+      final page = await s.as('u1').pull(cursor, limit: 3);
+      expect(page.changes.length, lessThanOrEqualTo(3));
+      seen.addAll(ids(page.changes));
+      cursor = page.cursor;
+      if (page.done) break;
+    }
+    expect(seen, hasLength(7));
+  });
+
   test(
     'TX79 a change made between two pages comes with the next pull',
     () async {

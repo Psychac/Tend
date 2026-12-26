@@ -20,6 +20,9 @@ class Flaky implements SyncServer {
   final pushes = <List<PushChange>>[];
   var pulls = 0;
 
+  /// The page size each pull asked for.
+  final limits = <int>[];
+
   /// While set, every call fails as if offline.
   bool offline = false;
 
@@ -43,14 +46,15 @@ class Flaky implements SyncServer {
   }
 
   @override
-  Future<PullPage> pull(String? cursor) async {
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async {
     if (offline) throw const SyncError.transient('no network');
     pulls++;
+    limits.add(limit);
     if (refusePull) {
       throw const SyncError.refused('sign in first', code: '42501');
     }
     await onPull?.call();
-    return inner.pull(cursor);
+    return inner.pull(cursor, limit: limit);
   }
 }
 
@@ -63,6 +67,7 @@ class Phone {
     String uid, {
     String owner = 'main',
     DateTime Function()? clock,
+    SyncTuning tuning = const SyncTuning(),
   }) async {
     final (db, store) = await open();
     await store.moveToAccount(uid);
@@ -72,6 +77,7 @@ class Phone {
       flaky,
       owner: owner,
       clock: clock ?? () => t0,
+      tuning: tuning,
     );
     return Phone._(db, store, flaky, engine);
   }
@@ -232,6 +238,25 @@ void main() {
       expect(b.server.pulls, greaterThan(3));
       expect(pulled.pulled, greaterThanOrEqualTo(8));
     });
+  });
+
+  test('QS95 the engine asks for pages of its tuned size', () async {
+    server = FakeSyncServer(); // would give up to 1,000 a page
+    final a = await Phone.signIn(server, 'u1');
+    final b = await Phone.signIn(
+      server,
+      'u1',
+      tuning: const SyncTuning(pullPageSize: 2),
+    );
+    await a.store.save(
+      base(entries: [for (var i = 0; i < 5; i++) entry('e$i', 'i1')]),
+    );
+    await a.sync();
+    await b.sync();
+    expect(await b.ids('entries'), ['e0', 'e1', 'e2', 'e3', 'e4']);
+    expect(b.server.limits, everyElement(2));
+    expect(b.server.pulls, greaterThan(3));
+    expect(const SyncTuning().pullPageSize, lessThan(maxPullChanges));
   });
 
   group('upload (TX72 to TX74)', () {
@@ -878,7 +903,7 @@ class _OnePage implements SyncServer {
       throw const SyncError.refused('refused on purpose', code: '23514');
 
   @override
-  Future<PullPage> pull(String? cursor) async =>
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async =>
       PullPage(changes: changes, cursor: 'c1', done: true);
 }
 
@@ -895,8 +920,8 @@ class _ErasedOnPull implements SyncServer {
   Future<void> push(List<PushChange> changes) => inner.push(changes);
 
   @override
-  Future<PullPage> pull(String? cursor) async {
-    final page = await inner.pull(cursor);
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async {
+    final page = await inner.pull(cursor, limit: limit);
     await store.erase();
     return page;
   }
@@ -916,7 +941,8 @@ class _TakenOverOnPush implements SyncServer {
   }
 
   @override
-  Future<PullPage> pull(String? cursor) => inner.pull(cursor);
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) =>
+      inner.pull(cursor, limit: limit);
 }
 
 class _TakenOverOnPull implements SyncServer {
@@ -929,8 +955,8 @@ class _TakenOverOnPull implements SyncServer {
   Future<void> push(List<PushChange> changes) => inner.push(changes);
 
   @override
-  Future<PullPage> pull(String? cursor) async {
+  Future<PullPage> pull(String? cursor, {int limit = maxPullChanges}) async {
     await leaseUntil(db, 600);
-    return inner.pull(cursor);
+    return inner.pull(cursor, limit: limit);
   }
 }
