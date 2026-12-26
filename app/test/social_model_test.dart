@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase/supabase.dart';
+import 'package:tend/platform/config.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
 import 'package:tend/social/social_server.dart';
@@ -278,7 +279,9 @@ void main() {
       expect(parseInviteToken('https://tend.example/i/abc123def'), 'abc123def');
       // The whole message the app shares, pasted as it is.
       expect(
-        parseInviteToken('Do “Gym” with me on Tend: $inviteSite/i/abc123def'),
+        parseInviteToken(
+          'Do “Gym” with me on Tend: ${TendConfig.defaultInviteSite}/i/abc123def',
+        ),
         'abc123def',
       );
       expect(

@@ -8,6 +8,7 @@ import 'package:tend_domain/tend_domain.dart' as domain show lately;
 import 'package:tend_domain/tend_domain.dart' hide lately;
 import 'package:uuid/uuid.dart';
 
+import '../platform/config.dart';
 import '../state/controller.dart';
 import 'account_controls.dart';
 import 'social_server.dart';
@@ -92,10 +93,6 @@ class SharedPrefsSocialPrefs implements SocialPrefs {
       );
 }
 
-/// Where invite links point: the static page with the app, the install
-/// guide and the code (site/, on Firebase Hosting).
-const inviteSite = 'https://tend-6035a.web.app';
-
 /// The invite token in [text]: a pasted code, or a link that carries it
 /// (`.../i/<token>`, or `?invite=<token>`). Null if there is none.
 String? parseInviteToken(String text) {
@@ -141,6 +138,7 @@ class SocialModel extends ChangeNotifier {
     this.controls = const NoServerAccountControls(),
     this.uploadTries = 4,
     this.retryWait = const Duration(seconds: 2),
+    this.inviteSite = TendConfig.defaultInviteSite,
     String Function()? newId,
   }) : newId = newId ?? const Uuid().v4 {
     _statuses = controls.statuses.listen((_) => notifyListeners());
@@ -158,6 +156,9 @@ class SocialModel extends ChangeNotifier {
   /// Signing in and the state of sync (9.9, TX48, TX85).
   final AccountControls controls;
   StreamSubscription<SyncStatus>? _statuses;
+
+  /// Where invite links point: the build's [TendConfig.inviteSite].
+  final String inviteSite;
 
   /// Rounds to try before saying an item could not be uploaded (offline),
   /// and the wait between them (another isolate may hold the lease).

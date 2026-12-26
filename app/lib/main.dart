@@ -61,7 +61,7 @@ Future<void> main() async {
             social.load();
           },
         );
-  social = _socialModel(controller, sqlite, sync);
+  social = _socialModel(controller, sqlite, sync, config);
   final controls = social.controls;
   // Paint first; Today shows a skeleton if reading storage takes a moment.
   runApp(
@@ -97,6 +97,7 @@ SocialModel _socialModel(
   TendController controller,
   SqliteStore? sqlite,
   AppSync? sync,
+  TendConfig config,
 ) {
   if (sqlite == null) {
     final fake = FakeSocial(me: controller.userId);
@@ -107,6 +108,7 @@ SocialModel _socialModel(
       sync: fake,
       prefs: MemorySocialPrefs(),
       controls: FakeAccountControls(fake),
+      inviteSite: config.inviteSite,
     );
   }
   const none = NoServerSocial();
@@ -119,6 +121,7 @@ SocialModel _socialModel(
     controls: sync == null
         ? const NoServerAccountControls()
         : AppAccountControls(sync, sqlite, controller),
+    inviteSite: config.inviteSite,
   );
 }
 

@@ -331,13 +331,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     Item item,
     ItemVersion version,
     ReminderChoice choice,
-  ) => remindersFor(
-    item,
-    version,
-    choice,
-    newId: () => _uuid.v4(),
-    now: now,
-  );
+  ) => remindersFor(item, version, choice, newId: () => _uuid.v4(), now: now);
 
   /// Applies an edit from the edit screen. Presentational changes (the name)
   /// replace the item's row; a change to what it expects appends a new

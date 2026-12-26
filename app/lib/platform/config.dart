@@ -15,7 +15,13 @@ class TendConfig {
     required this.environment,
     this.supabaseUrl,
     this.supabaseAnonKey,
+    this.inviteSite = defaultInviteSite,
   });
+
+  /// Where invite links point unless `TEND_INVITE_SITE` says otherwise: the
+  /// static page with the app, the install guide and the code (site/, on
+  /// Firebase Hosting).
+  static const defaultInviteSite = 'https://tend-6035a.web.app';
 
   /// No server: solo use only.
   static const none = TendConfig._(environment: TendEnvironment.none);
@@ -27,6 +33,7 @@ class TendConfig {
     'TEND_ENV': String.fromEnvironment('TEND_ENV'),
     'TEND_SUPABASE_URL': String.fromEnvironment('TEND_SUPABASE_URL'),
     'TEND_SUPABASE_ANON_KEY': String.fromEnvironment('TEND_SUPABASE_ANON_KEY'),
+    'TEND_INVITE_SITE': String.fromEnvironment('TEND_INVITE_SITE'),
   });
 
   /// The config from env-file values; empty means unset.
@@ -67,6 +74,18 @@ class TendConfig {
     if (environment == TendEnvironment.prod && local) {
       throw TendConfigError('A prod build cannot use a local server.');
     }
+    final site = value('TEND_INVITE_SITE');
+    final siteUri = site == null ? null : Uri.tryParse(site);
+    if (site != null &&
+        (siteUri == null ||
+            siteUri.scheme != 'https' ||
+            !siteUri.hasAuthority ||
+            siteUri.path.replaceAll('/', '').isNotEmpty)) {
+      throw TendConfigError(
+        'TEND_INVITE_SITE must be an https address with no path, like '
+        '${TendConfig.defaultInviteSite}.',
+      );
+    }
     if (_isSecret(key)) {
       throw TendConfigError(
         'TEND_SUPABASE_ANON_KEY is a secret (service role) key. It bypasses '
@@ -78,6 +97,7 @@ class TendConfig {
       environment: environment,
       supabaseUrl: uri.replace(path: ''),
       supabaseAnonKey: key,
+      inviteSite: siteUri?.replace(path: '').toString() ?? defaultInviteSite,
     );
   }
 
@@ -88,6 +108,10 @@ class TendConfig {
 
   /// The anon (publishable) key: public by design, guarded by RLS (TX56).
   final String? supabaseAnonKey;
+
+  /// Where invite links point (`<site>/i/<token>`), without a trailing
+  /// slash. Each environment can have its own (QS94).
+  final String inviteSite;
 
   /// Whether this build can sign in and sync at all.
   bool get hasServer => environment != TendEnvironment.none;

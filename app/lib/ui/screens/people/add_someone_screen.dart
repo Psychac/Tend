@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../../social/app_social.dart';
-import '../../../social/social_model.dart' show inviteSite;
 import '../../../words/words.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
@@ -84,7 +83,8 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   /// The invite page (tech spec 9.4, TX66): the app, how to install it,
   /// and the code. The app also takes this link pasted (parseInviteToken).
   String get _inviteText =>
-      'Do “${widget.item.name}” with me on Tend: $inviteSite/i/$_token';
+      'Do “${widget.item.name}” with me on Tend: '
+      '${SocialScope.read(context).inviteSite}/i/$_token';
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _inviteText));

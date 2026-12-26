@@ -48,6 +48,33 @@ void main() {
     expect(config.hasServer, isTrue);
   });
 
+  test('QS94 each build can point invites at its own site', () {
+    expect(
+      TendConfig.fromValues(env()).inviteSite,
+      TendConfig.defaultInviteSite,
+    );
+    expect(TendConfig.none.inviteSite, TendConfig.defaultInviteSite);
+    final own = TendConfig.fromValues({
+      ...env(),
+      'TEND_INVITE_SITE': 'https://invite.example/',
+    });
+    expect(own.inviteSite, 'https://invite.example');
+    expect(
+      () => TendConfig.fromValues({
+        ...env(),
+        'TEND_INVITE_SITE': 'http://invite.example',
+      }),
+      refused('TEND_INVITE_SITE'),
+    );
+    expect(
+      () => TendConfig.fromValues({
+        ...env(),
+        'TEND_INVITE_SITE': 'https://invite.example/i',
+      }),
+      refused('TEND_INVITE_SITE'),
+    );
+  });
+
   test('a trailing slash and spaces are forgiven', () {
     final config = TendConfig.fromValues(env(supabaseUrl: ' $url/ '));
     expect(config.supabaseUrl.toString(), url);
