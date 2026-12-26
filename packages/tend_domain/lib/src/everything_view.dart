@@ -7,6 +7,7 @@ import 'names.dart';
 import 'occurrences.dart';
 import 'schedule.dart';
 import 'settings.dart';
+import 'week_grid.dart';
 
 // Everything (UX 3.2): every active item, in order.
 
@@ -65,4 +66,34 @@ List<ItemView> buildEverything(
     return c != 0 ? c : compareNames(a.item.name, b.item.name);
   });
   return views;
+}
+
+/// Everything's sections, in the order shown (UX 3.3).
+enum EverythingSection { waiting, thisWeek, later, paused, finished }
+
+/// [active] (in [buildEverything]'s order) put in sections: paused ones,
+/// overdue ones waiting, those due before this week ends on [grid], and
+/// later ones; then [finished] (done one-offs and archived items). Every
+/// section is present, empty or not.
+Map<EverythingSection, List<ItemView>> everythingSections(
+  Iterable<ItemView> active, {
+  required LocalDate today,
+  required WeekGrid grid,
+  required bool Function(Item) isPaused,
+  Iterable<ItemView> finished = const [],
+}) {
+  final weekEnd = grid.weekOf(today).$2.addDays(1);
+  final sections = {for (final s in EverythingSection.values) s: <ItemView>[]};
+  for (final v in active) {
+    final section = isPaused(v.item)
+        ? EverythingSection.paused
+        : v.isOverdue
+        ? EverythingSection.waiting
+        : v.isDue || (v.nextDue != null && v.nextDue!.isBefore(weekEnd))
+        ? EverythingSection.thisWeek
+        : EverythingSection.later;
+    sections[section]!.add(v);
+  }
+  sections[EverythingSection.finished]!.addAll(finished);
+  return sections;
 }

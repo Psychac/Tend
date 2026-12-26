@@ -13,6 +13,61 @@ ItemView view(
 }) => buildItemView(it, entries: entries, today: d(today), pauses: pauses);
 
 void main() {
+  group('QS89 rules the screens used to work out', () {
+    test('how late a log was, from its period', () {
+      final it = itemOn(daily(), id: 'i1');
+      final v = view(it, '2026-11-18', entries: [done('2026-11-17')]);
+      expect(daysLateOn(v, d('2026-11-17')), 0);
+      expect(daysLateOn(v, d('2026-10-01')), isNull);
+      // Weekly from Monday 16 Nov: due on the Monday, done on Wednesday.
+      final weekly = itemOn(
+        Schedule(Every(1, EveryUnit.week, d(mon))),
+        id: 'i1',
+        from: mon,
+      );
+      final late = view(weekly, wed, entries: [done(wed)]);
+      expect(daysLateOn(late, d(wed)), 2);
+    });
+
+    test('a streak counts in the steps of its schedule', () {
+      final a = d('2026-11-01');
+      expect(streakUnitOf(Every(1, EveryUnit.day, a)), EveryUnit.day);
+      expect(streakUnitOf(Every(1, EveryUnit.month, a)), EveryUnit.month);
+      expect(
+        streakUnitOf(const PeriodQuota(QuotaPeriod.month)),
+        EveryUnit.month,
+      );
+      expect(streakUnitOf(const MonthDays({1})), EveryUnit.month);
+      expect(streakUnitOf(const MonthDays({1, 15})), EveryUnit.day);
+      expect(streakUnitOf(const AsNeeded()), isNull);
+    });
+
+    test('Everything puts each item in one section', () {
+      final paused = itemOn(daily(), id: 'p', name: 'Paused');
+      final due = itemOn(daily(), id: 'due', name: 'Due');
+      final later = itemOn(
+        Schedule(Every(1, EveryUnit.month, d('2026-12-01'))),
+        id: 'later',
+        name: 'Later',
+        from: '2026-12-01',
+      );
+      final views = [
+        for (final i in [paused, due, later]) view(i, wed),
+      ];
+      final s = everythingSections(
+        views,
+        today: d(wed),
+        grid: WeekGrid.monday,
+        isPaused: (i) => i.id == 'p',
+      );
+      expect(s.keys, EverythingSection.values);
+      expect(s[EverythingSection.paused]!.map((v) => v.item.id), ['p']);
+      expect(s[EverythingSection.thisWeek]!.map((v) => v.item.id), ['due']);
+      expect(s[EverythingSection.later]!.map((v) => v.item.id), ['later']);
+      expect(s[EverythingSection.finished], isEmpty);
+    });
+  });
+
   test('QS79 the draft rules live in the domain', () {
     final daily = Every(1, EveryUnit.day, d('2026-11-01'));
     const two = ['morning', 'evening'];

@@ -2,6 +2,7 @@ import 'entry.dart';
 import 'local_date.dart';
 import 'period.dart';
 import 'policy.dart';
+import 'schedule.dart';
 
 // ---------------------------------------------------------------------------
 // Streak (7.4)
@@ -73,3 +74,18 @@ LocalDate? lastDoneOn(Iterable<Entry> effective) {
   }
   return last;
 }
+
+/// What one step of [rule]'s streak is: a day, a week, a month or a year
+/// (a "3 week streak"). Null when the steps are not even (set dates, a
+/// one-off, as needed): the streak is then just a count in a row.
+EveryUnit? streakUnitOf(ScheduleRule rule) => switch (rule) {
+  PeriodQuota(period: QuotaPeriod.week) => EveryUnit.week,
+  PeriodQuota(period: QuotaPeriod.month) => EveryUnit.month,
+  Every(:final unit) || AfterCompletion(:final unit) => unit,
+  Weekdays() => EveryUnit.day,
+  MonthDays(:final days) when days.length == 1 => EveryUnit.month,
+  MonthDays() => EveryUnit.day,
+  NthWeekday() => EveryUnit.month,
+  YearDates(:final dates) when dates.length == 1 => EveryUnit.year,
+  _ => null,
+};

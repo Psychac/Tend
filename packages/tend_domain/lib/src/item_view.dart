@@ -370,3 +370,15 @@ List<String> _openSlots(
 /// [buildItemView] with the same day, settings, pauses and overrides: lets
 /// the app reuse views of items that did not change (TX9).
 typedef ItemViewOf = ItemView Function(Item item, List<Entry> itemEntries);
+
+/// How late a log on [day] was for [view]'s period holding it: 0 when on
+/// time or the period has no due date, else the days after it was due.
+/// Null when no period holds [day].
+int? daysLateOn(ItemView view, LocalDate day) {
+  for (final p in view.periods) {
+    if (!p.occurrence.contains(day)) continue;
+    final due = p.occurrence.dueOn;
+    return due == null || !day.isAfter(due) ? 0 : due.daysUntil(day);
+  }
+  return null;
+}

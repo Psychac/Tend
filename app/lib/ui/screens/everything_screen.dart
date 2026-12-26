@@ -18,14 +18,12 @@ class EverythingScreen extends StatefulWidget {
   State<EverythingScreen> createState() => _EverythingScreenState();
 }
 
-enum _Section { waiting, thisWeek, later, paused, finished }
-
 const _sectionNames = {
-  _Section.waiting: 'Waiting for you',
-  _Section.thisWeek: 'This week',
-  _Section.later: 'Later',
-  _Section.paused: 'Paused',
-  _Section.finished: 'Done and archived',
+  EverythingSection.waiting: 'Waiting for you',
+  EverythingSection.thisWeek: 'This week',
+  EverythingSection.later: 'Later',
+  EverythingSection.paused: 'Paused',
+  EverythingSection.finished: 'Done and archived',
 };
 
 class _EverythingScreenState extends State<EverythingScreen> {
@@ -33,7 +31,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
   String _query = '';
 
   /// Sections the person folded or opened; Done and archived starts folded.
-  final _folded = <_Section>{_Section.finished};
+  final _folded = <EverythingSection>{EverythingSection.finished};
 
   @override
   void dispose() {
@@ -50,21 +48,13 @@ class _EverythingScreenState extends State<EverythingScreen> {
     bool hit(ItemView v) => q.isEmpty || v.item.name.toLowerCase().contains(q);
 
     final active = c.reads.everything;
-    final weekEnd = c.settings.weekGrid.weekOf(c.today).$2.addDays(1);
-    final sections = {for (final s in _Section.values) s: <ItemView>[]};
-    for (final v in active) {
-      final section = c.reads.isPaused(v.item)
-          ? _Section.paused
-          : v.isOverdue
-          ? _Section.waiting
-          : v.isDue || (v.nextDue != null && v.nextDue!.isBefore(weekEnd))
-          ? _Section.thisWeek
-          : _Section.later;
-      sections[section]!.add(v);
-    }
-    sections[_Section.finished]!
-      ..addAll(c.reads.everythingDone)
-      ..addAll(c.reads.archivedViews);
+    final sections = everythingSections(
+      active,
+      today: c.today,
+      grid: c.settings.weekGrid,
+      isPaused: c.reads.isPaused,
+      finished: [...c.reads.everythingDone, ...c.reads.archivedViews],
+    );
     final total = active.length;
     final shown = {
       for (final e in sections.entries) e.key: e.value.where(hit).toList(),
@@ -110,7 +100,7 @@ class _EverythingScreenState extends State<EverythingScreen> {
             contentPadding: const EdgeInsets.symmetric(vertical: Space.x16),
           ),
         ),
-        if (total == 0 && sections[_Section.finished]!.isEmpty) ...[
+        if (total == 0 && sections[EverythingSection.finished]!.isEmpty) ...[
           const SizedBox(height: Space.x48),
           Text(
             'Tap + to add something you do regularly.',
@@ -118,10 +108,10 @@ class _EverythingScreenState extends State<EverythingScreen> {
             textAlign: TextAlign.center,
           ),
         ],
-        for (final s in _Section.values)
+        for (final s in EverythingSection.values)
           if (shown[s]!.isNotEmpty) ...[
             const SizedBox(height: Space.x16),
-            _SectionBlock(
+            EverythingSectionBlock(
               key: ValueKey('section-${s.name}'),
               section: s,
               views: shown[s]!,
@@ -159,8 +149,8 @@ class _EverythingScreenState extends State<EverythingScreen> {
   }
 }
 
-class _SectionBlock extends StatelessWidget {
-  const _SectionBlock({
+class EverythingSectionBlock extends StatelessWidget {
+  const EverythingSectionBlock({
     super.key,
     required this.section,
     required this.views,
@@ -168,17 +158,17 @@ class _SectionBlock extends StatelessWidget {
     required this.onToggle,
   });
 
-  final _Section section;
+  final EverythingSection section;
   final List<ItemView> views;
   final bool open;
   final VoidCallback onToggle;
 
   Color _dot(TendColors c) => switch (section) {
-    _Section.waiting => c.waiting,
-    _Section.thisWeek => c.accent,
-    _Section.later => c.later,
-    _Section.paused => c.muted,
-    _Section.finished => c.on,
+    EverythingSection.waiting => c.waiting,
+    EverythingSection.thisWeek => c.accent,
+    EverythingSection.later => c.later,
+    EverythingSection.paused => c.muted,
+    EverythingSection.finished => c.on,
   };
 
   @override
@@ -242,7 +232,7 @@ class _SectionBlock extends StatelessWidget {
                 for (var i = 0; i < views.length; i++)
                   _EverythingRow(
                     view: views[i],
-                    dim: section == _Section.paused,
+                    dim: section == EverythingSection.paused,
                     last: i == views.length - 1,
                   ),
               ],

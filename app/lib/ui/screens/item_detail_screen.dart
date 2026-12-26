@@ -412,22 +412,18 @@ class _Stats extends StatelessWidget {
     );
     return Row(
       children: [
-        stat('${view.streak.current}', '${_unitOf(view)} streak', filled: true),
+        stat('${view.streak.current}', switch (streakUnitOf(
+          view.version.schedule.rule,
+        )) {
+          final unit? => '${everyUnitWord(unit, 1)} streak',
+          null => 'in a row',
+        }, filled: true),
         const SizedBox(width: Space.x8),
         stat('${view.streak.best}', 'best streak'),
         const SizedBox(width: Space.x8),
         stat(month == null ? '–' : '$month%', 'this month'),
       ],
     );
-  }
-
-  static String _unitOf(ItemView v) {
-    final rule = v.version.schedule.rule;
-    if (rule is PeriodQuota) {
-      return rule.period == QuotaPeriod.week ? 'week' : 'month';
-    }
-    if (rule is Every && rule.unit == EveryUnit.week) return 'week';
-    return 'day';
   }
 }
 
@@ -658,14 +654,12 @@ class _DoneBefore extends StatelessWidget {
     final shown = days.take(5).toList();
     String note(LocalDate day, int i) {
       if (i == days.length - 1) return 'first time';
-      for (final p in view.periods) {
-        if (!p.occurrence.contains(day)) continue;
-        final due = p.occurrence.dueOn;
-        if (due == null || !day.isAfter(due)) return 'on time';
-        final late = due.daysUntil(day);
-        return late == 1 ? '1 day late' : '$late days late';
-      }
-      return '';
+      return switch (daysLateOn(view, day)) {
+        null => '',
+        0 => 'on time',
+        1 => '1 day late',
+        final late => '$late days late',
+      };
     }
 
     return TendCard(
