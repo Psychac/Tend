@@ -60,8 +60,8 @@ Future<void> checkSave(
     final was = curItems[i.id];
     final touched =
         was == null ||
-        !sameRow(was.toRow(), i.toRow()) ||
-        !_sameSet(was.tags, i.tags);
+        (!identical(was, i) &&
+            (!sameRow(was.toRow(), i.toRow()) || !_sameSet(was.tags, i.tags)));
     if (i.categoryId != null &&
         broken(i.categoryId!, categoryIds, hadCategories, touched)) {
       violate('TX17', 'Item "${i.name}" is in a category that does not exist.');
@@ -170,10 +170,13 @@ bool Function(T) _touched<T>(
   String Function(T) id,
   Map<String, Object?> Function(T) row,
 ) {
-  final had = {for (final r in cur) id(r): row(r)};
+  // Rows are made only for objects that are not the very ones the
+  // database gave: a rebased save keeps those for what it did not change
+  // (QS101).
+  final had = {for (final r in cur) id(r): r};
   return (r) {
     final was = had[id(r)];
-    return was == null || !sameRow(was, row(r));
+    return was == null || (!identical(was, r) && !sameRow(row(was), row(r)));
   };
 }
 

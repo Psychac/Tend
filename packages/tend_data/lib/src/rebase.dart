@@ -13,6 +13,9 @@ import 'backup_tables.dart';
 TendBackup rebase(TendBackup current, TendBackup base, TendBackup next) {
   var out = current;
   for (final t in backupTables) {
+    // The caller changed nothing in this table: it stays as the database
+    // holds it, the very list, so the steps after can skip it (QS101).
+    if (identical(t.of(base), t.of(next))) continue;
     out = t.put(
       out,
       mergeRows<Object?>(
@@ -62,6 +65,7 @@ List<T> mergeRows<T>(
       out[id] = n;
       continue;
     }
+    if (identical(was, n)) continue; // the same, without making rows
     final a = rowOf(was);
     final b = rowOf(n);
     if (sameRow(a, b)) continue;

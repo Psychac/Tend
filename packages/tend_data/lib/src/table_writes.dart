@@ -126,6 +126,7 @@ Future<void> _appendOnly<T>(
   required Map<String, Object?> Function(T) rowOf,
   OutboxWriter? out,
 }) async {
+  if (identical(existing, next)) return; // untouched (QS101)
   final have = {for (final e in existing) idOf(e): e};
   final want = {for (final n in next) idOf(n): n};
   for (final id in have.keys) {
@@ -137,7 +138,7 @@ Future<void> _appendOnly<T>(
     final was = have[idOf(n)];
     if (was == null) {
       await insertRow(tx, table, rowOf(n), out);
-    } else if (!sameRow(rowOf(was), rowOf(n))) {
+    } else if (!identical(was, n) && !sameRow(rowOf(was), rowOf(n))) {
       violate('TX12', 'A row in $table was changed; $table is append-only.');
     }
   }
@@ -154,6 +155,7 @@ Future<void> _lww<T>(
   bool deleteMissing = true,
   OutboxWriter? out,
 }) async {
+  if (identical(existing, next)) return; // untouched (QS101)
   final have = {for (final e in existing) idOf(e): e};
   final want = {for (final n in next) idOf(n)};
   if (deleteMissing) {
@@ -165,7 +167,7 @@ Future<void> _lww<T>(
     final was = have[idOf(n)];
     if (was == null) {
       await insertRow(tx, table, rowOf(n), out);
-    } else if (!sameRow(rowOf(was), rowOf(n))) {
+    } else if (!identical(was, n) && !sameRow(rowOf(was), rowOf(n))) {
       await updateRow(tx, table, rowOf(was), rowOf(n), out);
     }
   }
@@ -178,6 +180,7 @@ Future<void> _applyPauses(
   TendBackup next,
   OutboxWriter? out,
 ) async {
+  if (identical(cur.pauses, next.pauses)) return; // untouched (QS101)
   final have = {for (final p in cur.pauses) p.id: p};
   final want = {for (final p in next.pauses) p.id};
   for (final id in have.keys) {
@@ -191,6 +194,7 @@ Future<void> _applyPauses(
       await insertRow(tx, 'pauses', p.toRow(), out);
       continue;
     }
+    if (identical(was, p)) continue;
     final a = was.toRow();
     final b = p.toRow();
     final onlyEndChanged = sameRow(
@@ -217,6 +221,7 @@ Future<void> _applyItemTags(
   TendBackup next,
   OutboxWriter? out,
 ) async {
+  if (identical(cur.items, next.items)) return; // untouched (QS101)
   final had = {for (final i in cur.items) i.id: i.tags.toSet()};
   for (final i in next.items) {
     final before = had[i.id] ?? <String>{};
