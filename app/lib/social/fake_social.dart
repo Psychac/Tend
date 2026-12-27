@@ -50,6 +50,9 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
 
   /// The person's own items an invite made Shared, not pulled yet.
   final _madeShared = <String>{};
+
+  /// Shared items the person left, gone from the phone with the next round.
+  final _left = <String>{};
   int _n = 0;
   DateTime Function() clock = DateTime.now;
 
@@ -88,6 +91,10 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     if (offline) return;
     notUploaded.clear();
     if (store case final MemoryStore memory) memory.others = [..._entries];
+    for (final id in _left) {
+      await store!.purgeItem(id, userId: me);
+    }
+    _left.clear();
     if (_arriving.isEmpty && _madeShared.isEmpty) return;
     final data = await store!.load();
     await store!.save(
@@ -264,6 +271,14 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   Future<void> leaveItem(String itemId) async {
     calls.add('leave_item');
     _check();
+    final n = _itemMembers.indexWhere(
+      (m) => m.itemId == itemId && m.userId == me && m.active,
+    );
+    if (n < 0 || _itemMembers[n].role != MemberRole.member) {
+      throw const SocialError(SocialFailure.refused, 'not a member');
+    }
+    _itemMembers.removeAt(n);
+    _left.add(itemId);
   }
 
   void _endPairing(String pairingId) {

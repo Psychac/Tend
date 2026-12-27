@@ -27,8 +27,13 @@ class AddSomeoneScreen extends StatefulWidget {
 }
 
 class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
-  _Step _step = _Step.mode;
-  InviteKind _kind = InviteKind.together;
+  /// An item already Shared (nobody joined, or they left) can only be shared
+  /// again (SO1): how to share it is not asked.
+  late final bool _alreadyShared = widget.item.mode == ItemMode.shared;
+  late _Step _step = _alreadyShared ? _Step.details : _Step.mode;
+  late InviteKind _kind = _alreadyShared
+      ? InviteKind.shared
+      : InviteKind.together;
   late int _goal = suggestedPairGoal(widget.item.versions.last).perMonth;
   String? _token;
   bool _busy = false;
@@ -36,7 +41,9 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   String? _error;
 
   void _back() {
-    if (_step == _Step.mode || _step == _Step.invite) {
+    if (_step == _Step.mode ||
+        _step == _Step.invite ||
+        (_step == _Step.details && _alreadyShared)) {
       Navigator.of(context).pop();
       return;
     }

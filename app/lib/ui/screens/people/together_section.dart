@@ -18,43 +18,15 @@ class TogetherChip extends StatelessWidget {
   final TogetherView view;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    final colors = context.colors;
-    final v = view;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        key: const ValueKey('together-chip'),
-        padding: const EdgeInsets.fromLTRB(
-          Space.x4,
-          Space.x4,
-          Space.x12,
-          Space.x4,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(Corner.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (v.waiting)
-              LineIcon.ui(UiIcon.people, size: 20, color: colors.inkSecondary)
-            else
-              PersonAvatar(id: v.partnerId, name: v.partnerName, size: 22),
-            const SizedBox(width: Space.x8),
-            Text(
-              v.waiting
-                  ? 'Waiting for them to join'
-                  : 'Together with ${v.partnerName ?? 'them'}',
-              style: t.label.copyWith(color: colors.ink),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PeopleChip(
+    key: const ValueKey('together-chip'),
+    text: view.waiting
+        ? 'Waiting for them to join'
+        : 'Together with ${view.partnerName ?? 'them'}',
+    waiting: view.waiting,
+    id: view.partnerId,
+    name: view.partnerName,
+  );
 }
 
 /// "You: 3 times a week · Sam: 2 times a week".

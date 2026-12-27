@@ -2,7 +2,9 @@ import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
+import 'local_date.dart';
 import 'period.dart';
+import 'schedule.dart';
 
 // ---------------------------------------------------------------------------
 // Shared items ("one of us does it", 12.2), Anyone only (SO5)
@@ -34,15 +36,14 @@ List<Entry> entriesToJudge(
   return theirs.isEmpty ? own : [...own, ...theirs];
 }
 
-/// The member credited with a completed period (SY2): the one whose entry,
-/// in fold order `(recordedAt, id)` (SY6), first made the period
-/// met. Two members completing the same occurrence offline both keep their
+/// The entry credited with a completed period (SY2): the one that, in fold
+/// order `(recordedAt, id)` (SY6), first made the period met. Two members completing the same occurrence offline both keep their
 /// entries; the earlier one is credited. Null when the period is not
 /// completed.
 ///
 /// [entries] are the period's effective entries in fold order (see
 /// [entriesForOccurrence]); [judge] evaluates the period on a prefix of them.
-String? creditFor(
+Entry? creditFor(
   List<Entry> entries,
   PeriodResult result,
   PeriodResult Function(List<Entry> prefix) judge,
@@ -54,7 +55,7 @@ String? creditFor(
       continue;
     }
     if (judge(entries.sublist(0, i + 1)).state == PeriodState.completed) {
-      return entries[i].userId;
+      return entries[i];
     }
   }
   return null;
@@ -70,6 +71,31 @@ Map<String, int> doneCounts(Iterable<EvaluatedPeriod> periods) {
     if (who != null) counts[who] = (counts[who] ?? 0) + 1;
   }
   return counts;
+}
+
+/// One time a shared item was done, and who gets the credit.
+typedef DoneBy = ({LocalDate on, String userId});
+
+/// Every time [view]'s shared item was done, newest first, with who did it
+/// (SY2): one per completed period, so a double completion is one line. An
+/// item with no schedule has one per entry that counts.
+List<DoneBy> whoDidIt(ItemView view) {
+  final all = <DoneBy>[
+    if (view.version.schedule.rule is AsNeeded)
+      for (final e in view.log.effective) ...[
+        if (countsAsDone(e)) (on: e.occurredOn, userId: e.userId),
+      ]
+    else
+      for (final p in view.periods)
+        if (p.credit case final e?) (on: e.occurredOn, userId: e.userId),
+  ];
+  // Kept in the order made within one day.
+  final order = {for (final (i, d) in all.indexed) i: d}.entries.toList()
+    ..sort((a, b) {
+      final c = b.value.on.compareTo(a.value.on);
+      return c != 0 ? c : b.key.compareTo(a.key);
+    });
+  return [for (final e in order) e.value];
 }
 
 /// Who gets the credit for what [done], an entry on [view]'s item, made done

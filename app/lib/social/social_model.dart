@@ -471,6 +471,16 @@ class SocialModel extends ChangeNotifier {
     await _refresh();
   }
 
+  /// Leaves a Shared item (SO2): it goes from this phone, and what the
+  /// person did stays in the others' history. What they did last is
+  /// uploaded first, since leaving drops what is still waiting (TX80).
+  Future<void> leaveShared(Item item) async {
+    _requireAccount();
+    await _upload(item.id);
+    await server.leaveItem(item.id);
+    await _refresh();
+  }
+
   void _requireAccount() {
     if (!signedIn) throw const SocialError(SocialFailure.signedOut);
   }

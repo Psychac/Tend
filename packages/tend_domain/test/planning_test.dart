@@ -979,4 +979,47 @@ void main() {
       expect(back.occurrenceKey, a.occurrenceKey);
     });
   });
+
+  group('RM5 a shared item\'s times changed by someone else', () {
+    Schedule at(List<String> slots) =>
+        Schedule(Every(1, EveryUnit.day, d(mon)), slots: slots);
+
+    /// The first day's reminders of an item now on [slots], for a person
+    /// whose [mine] were made before.
+    List<String> planned(
+      List<String> slots,
+      List<ReminderRule> mine, {
+      ItemMode mode = ItemMode.shared,
+    }) {
+      final it = item([ver(at(slots))], mode: mode);
+      return [
+        for (final p in plan(
+          [it],
+          [for (final (i, r) in mine.indexed) reminder(it, r, id: 'r$i')],
+        ))
+          '${iso(p)} ${p.slot} ${p.reminderId}',
+      ];
+    }
+
+    test('RM5 my reminder follows to the new time, with its lead', () {
+      expect(planned(['09:00'], const [AtSlot('08:00', offsetMinutes: -15)]), [
+        '2026-11-16T08:45:00.000Z 09:00 r0',
+      ]);
+    });
+
+    test('RM5 a time added is reminded at too, and none twice', () {
+      expect(planned(['08:00', '20:00'], const [AtSlot('08:00')]), [
+        '2026-11-16T08:00:00.000Z 08:00 r0',
+        '2026-11-16T20:00:00.000Z 20:00 r0',
+      ]);
+    });
+
+    test('RM5 off stays off, and an item of one\'s own is untouched', () {
+      expect(planned(['09:00'], const []), isEmpty);
+      expect(
+        planned(['09:00'], const [AtSlot('08:00')], mode: ItemMode.justMe),
+        isEmpty,
+      );
+    });
+  });
 }

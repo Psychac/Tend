@@ -400,10 +400,18 @@ List<PlannedNotification> planReminders({
     );
 
     final byReminder = {for (final r in mine) r: plan.candidates(r, periods)};
+    // Someone else may have changed a shared item's times: the person's
+    // reminder follows to the new ones (RM5).
+    for (final (r, slot) in _movedSlots(item, mine)) {
+      byReminder[r] = [
+        for (final c in plan.candidates(r, periods))
+          if (c.occurrence.slots.contains(slot)) c,
+      ];
+    }
     final kept = _nearestOccurrences(byReminder.values, maxPerItem);
     if (kept.isEmpty) continue;
-    for (final r in mine) {
-      for (final next in _earliestPerOccurrence(byReminder[r]!, kept)) {
+    for (final MapEntry(key: r, value: candidates) in byReminder.entries) {
+      for (final next in _earliestPerOccurrence(candidates, kept)) {
         out.addAll(plan.notifications(r, next));
       }
     }
@@ -414,6 +422,42 @@ List<PlannedNotification> planReminders({
     return c != 0 ? c : a.key.compareTo(b.key);
   });
   return out.length > maxCount ? out.sublist(0, maxCount) : out;
+}
+
+/// On a shared item, a stand-in for each time of day its versions have and
+/// the person's [mine] do not name, with that time (RM5). Reminders name
+/// their times (`atSlot`) and belong to one person, so when another member
+/// moves the item, nobody rewrites them; without this they would go quiet.
+/// A stand-in keeps its reminder's id, lead and repeat. None when the person
+/// has no reminder at a time of day, so off stays off.
+List<(Reminder, String)> _movedSlots(Item item, List<Reminder> mine) {
+  if (item.mode != ItemMode.shared) return const [];
+  final named = <String>{};
+  Reminder? from;
+  for (final r in mine) {
+    if (r.rule case AtSlot(:final slot)) {
+      named.add(slot);
+      from ??= r;
+    }
+  }
+  if (from == null) return const [];
+  final offset = (from.rule as AtSlot).offsetMinutes;
+  return [
+    for (final slot in {for (final v in item.versions) ...v.schedule.slots})
+      if (!named.contains(slot))
+        (
+          Reminder(
+            id: from.id,
+            itemId: from.itemId,
+            rule: AtSlot(slot, offsetMinutes: offset),
+            repeat: from.repeat,
+            onlyIfUnmet: from.onlyIfUnmet,
+            snooze: from.snooze,
+            updatedAt: from.updatedAt,
+          ),
+          slot,
+        ),
+  ];
 }
 
 /// What planning one item's reminders needs, worked out once per item.

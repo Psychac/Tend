@@ -226,6 +226,11 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 **Shared item** (`SharedItem.dc.html`): a "Shared with Sam · take turns" label, whose turn it is (the person's card is outlined in the accent), what happens to reminders, a **Who did it** history with the split ("You 2 · Sam 3"), and **Done**, which says whose turn is next. Any member can mark done and it is done for everyone. Reminders go to all members (or the person whose turn it is) and clear by push when one marks done.
 
+- **In v0.3 (27 Dec 2026), Anyone only:** the chip reads "Shared with Sam · anyone". **Who did it** shows the split over the last 3 months ("You 2 · Sam 3") and the last 5 times with who did each and how late; it takes the place of **Done before** on a chore. When only Sam did it today, the main button reads "Done by Sam" and does nothing (SY3).
+- The ⋯ menu: **Archive for both**; **Delete for both** for the person who made it (asks first, removes the history on both phones, no undo, L3); **Leave** for the other (asks first; it goes from their phone, and the times they did it stay in the history, SO2). Skipping says "Skipped … for both".
+- Either may edit. The edit screen says the change reaches the other person too, except the reminder.
+- Until someone joins, the page says so and offers **Add someone** again, which goes straight to **Who does it?**
+
 **Invite, the other person's view** (`InviteAccept.dc.html`): who is inviting, the item, what "one of you does it" or "we each do it" means, a short list (how often, who does it, reminders, needs an account), that only completions are visible, then **Join** or **Not now**. After joining: both faces, "You and Priya share it now", and **See Today**.
 
 - **In v0.3 (27 Dec 2026), a Shared invite:** facts are How often, Who does it (Anyone), Reminders (Both of you, until one is done) and Needs. After joining, the line says the item shows on Today **when it is due** (it keeps the inviter's days, so it may not be due today) and that changing your reminder does not change theirs. The waiting card on the People tab says "one of us does it".

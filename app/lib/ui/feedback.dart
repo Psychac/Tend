@@ -88,7 +88,15 @@ Future<void> skipWithUndo(BuildContext context, ItemView view) async {
   final c = TendScope.read(context);
   final entry = await c.skip(view);
   if (entry == null || !context.mounted) return;
-  showUndo(context, 'Skipped ${view.item.name}', () => c.undo(entry));
+  final shared = context
+      .getInheritedWidgetOfExactType<SocialScope>()
+      ?.notifier
+      ?.shared(view.item);
+  showUndo(
+    context,
+    'Skipped ${view.item.name}${forAll(shared)}',
+    () => c.undo(entry),
+  );
 }
 
 /// "I did it on another day": opens the calendar of past days (UX 3.2,

@@ -182,4 +182,43 @@ void main() {
       expect(creditOfEntry(v, theirs), 'u2');
     });
   });
+
+  group('SO6 who did it', () {
+    List<(String, String)> did(Item it, List<Entry> es, String today) => [
+      for (final x in whoDidIt(buildItemView(it, entries: es, today: d(today))))
+        (x.on.toIso(), x.userId),
+    ];
+
+    test('SO6 newest first, a double completion once, credited to the '
+        'earlier (SY2)', () {
+      expect(
+        did(shared(daily()), [
+          by('u1', EntryOp.complete, sec: 5),
+          by('u1', EntryOp.complete, on: tue, sec: 30),
+          by('u2', EntryOp.complete, on: tue, sec: 20),
+        ], tue),
+        [(tue, 'u2'), (mon, 'u1')],
+      );
+    });
+
+    test('SO6 a count is one time, on the day it reached the target', () {
+      expect(
+        did(shared(weekly, tracks: [count(3)]), [
+          by('u1', EntryOp.add, amount: 2, sec: 1),
+          by('u2', EntryOp.add, amount: 1, sec: 2, on: tue),
+        ], wed),
+        [(tue, 'u2')],
+      );
+    });
+
+    test('an item with no schedule: every time it was done', () {
+      expect(
+        did(shared(const Schedule(AsNeeded())), [
+          by('u2', EntryOp.complete, sec: 1),
+          by('u1', EntryOp.complete, sec: 2),
+        ], mon),
+        [(mon, 'u1'), (mon, 'u2')],
+      );
+    });
+  });
 }

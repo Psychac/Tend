@@ -93,6 +93,10 @@ class SqliteStore implements TendStore {
     return _store.othersEntries();
   }
 
+  @override
+  Future<void> purgeItem(String itemId, {required String userId}) =>
+      _store.purgeItem(itemId, userId: userId);
+
   /// Records a cheer the person sends and queues it (SO11).
   Future<void> addCheer(Cheer cheer) => _store.addCheer(cheer);
 

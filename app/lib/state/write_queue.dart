@@ -34,6 +34,16 @@ class WriteQueue {
     return reading;
   }
 
+  /// Purges an item once the writes already under way are done. Unlike a
+  /// save, a failure is the caller's to show: nothing is kept to try again.
+  Future<void> purge(String itemId, {required String userId}) {
+    final purging = _writing.then(
+      (_) => store.purgeItem(itemId, userId: userId),
+    );
+    _writing = purging.then((_) {}, onError: (_) {});
+    return purging;
+  }
+
   /// Forgets what a failed save left unsaved: what was on screen was just
   /// replaced by what is stored, so there is no failure left to show
   /// (QS28).

@@ -184,6 +184,39 @@ class TendBackup {
     );
   }
 
+  /// Everything but the item [itemId] and what belongs to it: what a purge
+  /// leaves (L3).
+  TendBackup withoutItem(String itemId) => copyWith(
+    items: [
+      for (final i in items)
+        if (i.id != itemId) i,
+    ],
+    versions: [
+      for (final v in versions)
+        if (v.itemId != itemId) v,
+    ],
+    events: [
+      for (final e in events)
+        if (e.itemId != itemId) e,
+    ],
+    entries: [
+      for (final e in entries)
+        if (e.itemId != itemId) e,
+    ],
+    pauses: [
+      for (final p in pauses)
+        if (p.itemId != itemId) p,
+    ],
+    overrides: [
+      for (final o in overrides)
+        if (o.itemId != itemId) o,
+    ],
+    reminders: [
+      for (final r in reminders)
+        if (r.itemId != itemId) r,
+    ],
+  );
+
   /// The items with their versions and events put back.
   List<Item> get assembledItems =>
       assembledItemsKeeping(const TendBackup(), const []);

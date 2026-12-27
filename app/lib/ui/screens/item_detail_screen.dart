@@ -12,6 +12,8 @@ import '../scope.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'pause_sheet.dart';
+import 'people/shared_section.dart';
+import 'people/shared_words.dart';
 import 'people/together_section.dart';
 
 /// Opens the item's page.
@@ -54,6 +56,15 @@ class ItemDetailScreen extends StatelessWidget {
     // Together (v0.2): only when the app has people.
     final social = SocialScope.maybeOf(context);
     final together = social?.together(item);
+    // Shared (v0.3): done by anyone is done for all.
+    final sharing = social?.shared(item);
+    final shared = sharing == null || sharing.waiting ? null : sharing;
+    final doneByAny = shared == null
+        ? doneEntry
+        : c.reads.doneTodayByAnyone(item);
+    final sharedDone = shared == null || doneByAny == null
+        ? null
+        : sharedDoneLine(shared, creditOfEntry(v, doneByAny), me: social!.me);
 
     return Scaffold(
       appBar: AppBar(
@@ -69,6 +80,8 @@ class ItemDetailScreen extends StatelessWidget {
             archived: archived,
             canResume: canResume,
             together: together,
+            shared: shared,
+            creator: item.createdBy == social?.me,
           ),
           const SizedBox(width: Space.x4),
         ],
@@ -85,6 +98,10 @@ class ItemDetailScreen extends StatelessWidget {
           children: [
             if (together != null) ...[
               TogetherChip(view: together),
+              const SizedBox(height: Space.x12),
+            ],
+            if (sharing != null) ...[
+              SharedChip(shared: sharing),
               const SizedBox(height: Space.x12),
             ],
             IconSquare(iconKey: item.icon, colourKey: item.colour, size: 52),
@@ -132,7 +149,11 @@ class ItemDetailScreen extends StatelessWidget {
             if (together != null) ...[
               TogetherSection(view: together, me: social!.me),
               const SizedBox(height: Space.x16),
-            ] else if (social != null && !archived) ...[
+            ] else if (shared == null && social != null && !archived) ...[
+              if (sharing != null) ...[
+                const SharedWaiting(),
+                const SizedBox(height: Space.x16),
+              ],
               AddSomeoneEntry(item: item),
               const SizedBox(height: Space.x16),
             ],
@@ -140,10 +161,21 @@ class ItemDetailScreen extends StatelessWidget {
               _Stats(view: v),
               const SizedBox(height: Space.x16),
               _Calendar(item: item, view: v),
+              if (shared != null) ...[
+                const SizedBox(height: Space.x16),
+                WhoDidItCard(view: v),
+              ],
             ] else ...[
-              _StatusCard(view: v, doneToday: doneEntry != null),
+              _StatusCard(
+                view: v,
+                doneToday: doneByAny != null,
+                doneTitle: sharedDone,
+              ),
               const SizedBox(height: Space.x16),
-              _DoneBefore(item: item, view: v),
+              if (shared != null)
+                WhoDidItCard(view: v)
+              else
+                _DoneBefore(item: item, view: v),
               const SizedBox(height: Space.x16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.x4),
@@ -159,6 +191,10 @@ class ItemDetailScreen extends StatelessWidget {
               ),
             ],
             _ComingUp(view: v),
+            if (shared != null) ...[
+              const SizedBox(height: Space.x16),
+              SharedNote(shared: shared),
+            ],
           ],
         ),
       ),
@@ -199,6 +235,7 @@ class ItemDetailScreen extends StatelessWidget {
                       child: _DoneButton(
                         view: v,
                         doneEntry: doneEntry,
+                        doneByOthers: doneEntry == null ? sharedDone : null,
                         habit: habit,
                       ),
                     ),
@@ -211,7 +248,8 @@ class ItemDetailScreen extends StatelessWidget {
 }
 
 /// The ⋯ menu: Edit, Pause or Resume, Log another day, Export, Leave (a
-/// Together item), Archive or Bring it back.
+/// Together item, or a Shared one someone else made), Archive or Bring it
+/// back, and Delete for both (a Shared item's creator, L3).
 class _Menu extends StatelessWidget {
   const _Menu({
     required this.item,
@@ -219,6 +257,8 @@ class _Menu extends StatelessWidget {
     required this.archived,
     required this.canResume,
     this.together,
+    this.shared,
+    this.creator = false,
   });
 
   final Item item;
@@ -226,6 +266,12 @@ class _Menu extends StatelessWidget {
   final bool archived;
   final bool canResume;
   final TogetherView? together;
+
+  /// Set while someone else is on the item too (12.2).
+  final SharedView? shared;
+
+  /// Whether the person made the item.
+  final bool creator;
 
   Future<void> _export(BuildContext context) async {
     final c = TendScope.read(context);
@@ -256,7 +302,7 @@ class _Menu extends StatelessWidget {
     nav.pop();
     messenger.sayUndo(
       c.settings,
-      'Archived ${item.name}',
+      'Archived ${item.name}${forAll(shared)}',
       () => c.unarchive(item),
     );
   }
@@ -298,7 +344,13 @@ class _Menu extends StatelessWidget {
           case _MenuAction.restore:
             await c.unarchive(item);
           case _MenuAction.leave:
-            await leaveTogether(context, together!);
+            if (shared != null) {
+              await leaveShared(context, shared!);
+            } else {
+              await leaveTogether(context, together!);
+            }
+          case _MenuAction.delete:
+            await deleteShared(context, shared!);
         }
       },
       itemBuilder: (_) => [
@@ -310,10 +362,17 @@ class _Menu extends StatelessWidget {
           entry(_MenuAction.earlier, 'Log another day'),
         ],
         entry(_MenuAction.export, 'Export'),
-        if (together != null) entry(_MenuAction.leave, 'Leave'),
+        if (together != null || (shared != null && !creator))
+          entry(_MenuAction.leave, 'Leave'),
         archived
             ? entry(_MenuAction.restore, 'Bring it back')
-            : entry(_MenuAction.archive, 'Archive', color: colors.danger),
+            : entry(
+                _MenuAction.archive,
+                'Archive${forAll(shared)}',
+                color: colors.danger,
+              ),
+        if (shared != null && creator)
+          entry(_MenuAction.delete, deleteLabel(shared!), color: colors.danger),
       ],
     );
   }
@@ -329,6 +388,7 @@ enum _MenuAction {
   archive,
   restore,
   leave,
+  delete,
 }
 
 class _PausedCard extends StatelessWidget {
@@ -586,9 +646,16 @@ class _Calendar extends StatelessWidget {
 /// The chore status card: waiting on a soft tint, or done on the item's
 /// colour (ItemChore.dc.html).
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.view, required this.doneToday});
+  const _StatusCard({
+    required this.view,
+    required this.doneToday,
+    this.doneTitle,
+  });
   final ItemView view;
   final bool doneToday;
+
+  /// What to say once it is done, on a shared item: "Done by Sam".
+  final String? doneTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -608,7 +675,7 @@ class _StatusCard extends StatelessWidget {
       Color bg,
       bool filled,
     ) = doneToday && !view.isDue
-        ? ('Done today', next, hue, true)
+        ? (doneTitle ?? 'Done today', next, hue, true)
         : view.isOverdue && view.overdueSince != null
         ? (
             'Waiting since ${formatDate(view.overdueSince!, today)}',
@@ -773,11 +840,16 @@ class _DoneButton extends StatelessWidget {
     required this.view,
     required this.doneEntry,
     required this.habit,
+    this.doneByOthers,
   });
 
   final ItemView view;
   final Entry? doneEntry;
   final bool habit;
+
+  /// "Done by Sam", when only someone else did it today: nothing here to
+  /// undo (SY3).
+  final String? doneByOthers;
 
   @override
   Widget build(BuildContext context) {
@@ -785,10 +857,13 @@ class _DoneButton extends StatelessWidget {
     final item = view.item;
     final hue = ItemPalette.of(item.colour);
     final colors = context.colors;
-    final isDone = doneEntry != null && !view.isDue;
+    final isMine = doneEntry != null && !view.isDue;
+    final isDone = isMine || (doneByOthers != null && !view.isDue);
     final isCount = countsEachTap(view);
-    final label = isDone
+    final label = isMine
         ? 'Done today · tap to undo'
+        : isDone
+        ? doneByOthers!
         : isCount && view.isDue
         ? 'Add one'
         : habit
@@ -799,10 +874,10 @@ class _DoneButton extends StatelessWidget {
       haptic: true,
       pressedScale: 0.97,
       minSize: Dim.button,
-      onTap: !isDone && !view.isDue
+      onTap: !isMine && !view.isDue
           ? null
           : () async {
-              if (isDone) {
+              if (isMine) {
                 await c.undo(doneEntry!);
               } else {
                 await doneWithUndo(context, view);

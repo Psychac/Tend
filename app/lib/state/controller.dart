@@ -472,6 +472,17 @@ class TendController extends ChangeNotifier implements ReadSource {
   Future<void> unarchive(Item item) =>
       _append(events: [restoreItem(_ctx, item)]);
 
+  /// Deletes [item] and all its history for good (L3); on a shared item, for
+  /// every member, and only its creator may. Ask first: there is no undo.
+  /// Throws when it could not be deleted.
+  Future<void> purge(Item item) async {
+    if (!canWrite || saveFailed) {
+      throw StateError('Storage is not ready; nothing was deleted.');
+    }
+    await _writes.purge(item.id, userId: userId);
+    await load();
+  }
+
   // ---- Entries: done, skip, undo ----------------------------------------
 
   /// Marks the item done for its current occurrence: one tap. A count item

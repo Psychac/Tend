@@ -14,13 +14,16 @@ import 'shared_item.dart';
 
 /// An occurrence with its result.
 class EvaluatedPeriod {
-  const EvaluatedPeriod(this.occurrence, this.result, {this.creditedTo});
+  const EvaluatedPeriod(this.occurrence, this.result, {this.credit});
   final Occurrence occurrence;
   final PeriodResult result;
 
-  /// On a shared item, the member credited with a completed period (SY2);
-  /// null otherwise, and always null on other items.
-  final String? creditedTo;
+  /// On a shared item, the entry that first made a completed period met
+  /// (SY2); null otherwise, and always null on other items.
+  final Entry? credit;
+
+  /// The member credited with the period: [credit]'s writer.
+  String? get creditedTo => credit?.userId;
 }
 
 /// Evaluates every occurrence of [item] overlapping `from` to `to`, each
@@ -83,7 +86,7 @@ List<EvaluatedPeriod> evaluateItem({
     return EvaluatedPeriod(
       o,
       result,
-      creditedTo: shared ? creditFor(entries, result, judge) : null,
+      credit: shared ? creditFor(entries, result, judge) : null,
     );
   }
 
@@ -107,7 +110,7 @@ List<EvaluatedPeriod> evaluateItem({
               overdue,
             ),
           ),
-          creditedTo: p.creditedTo,
+          credit: p.credit,
         ),
   ];
 }

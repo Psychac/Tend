@@ -440,7 +440,11 @@ Future<void> _pickItemToShare(BuildContext context) async {
   final social = SocialScope.read(context);
   final items = [
     for (final i in c.items)
-      if (!isArchived(i.events) && social.together(i) == null) i,
+      if (!isArchived(i.events) &&
+          social.together(i) == null &&
+          // One already shared with someone has nobody left to add (v1).
+          (social.shared(i)?.waiting ?? true))
+        i,
   ];
   if (items.isEmpty) {
     showMessage(context, 'Add something first, then invite someone to it.');

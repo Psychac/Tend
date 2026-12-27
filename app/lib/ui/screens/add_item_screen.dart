@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../social/app_social.dart';
 import '../../state/controller.dart';
 import '../../state/item_draft.dart';
 import '../../words/words.dart';
@@ -13,6 +14,7 @@ import '../kit/tokens.dart';
 import '../scope.dart';
 import 'custom_schedule_sheet.dart';
 import 'more_options_screen.dart';
+import 'people/shared_words.dart';
 import 'when_in_day_screen.dart';
 
 /// Opens the editor for [item], from Today's sheet or the item's menu.
@@ -159,6 +161,17 @@ class _AddItemScreenState extends State<AddItemScreen> {
     showMessage(context, 'Couldn’t save that. Check the schedule and goal.');
   }
 
+  /// On a Shared item, that an edit reaches the others (SY4), but not their
+  /// reminders.
+  String? _sharedNote(BuildContext context) {
+    final e = widget.existing;
+    if (e == null) return null;
+    final shared = SocialScope.maybeOf(context)?.shared(e);
+    if (shared == null || shared.waiting) return null;
+    return 'What you change here changes for ${sharedWith(shared)} too, '
+        'except the reminder: that is yours.';
+  }
+
   /// The colour and icon on show: the chosen ones, or what a new item gets.
   String _shownColour(TendController c) =>
       _draft.colour ??
@@ -242,6 +255,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
         ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
+          if (_sharedNote(context) case final note?) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: Space.x4, bottom: Space.x16),
+              child: Text(
+                note,
+                key: const ValueKey('edit-shared-note'),
+                style: t.subhead,
+              ),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.only(left: Space.x4),
             child: Text(

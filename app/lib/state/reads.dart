@@ -197,6 +197,10 @@ class TendReads {
     ], _today);
   }
 
+  /// The entry that makes [item] done today, whoever wrote it.
+  Entry? doneTodayByAnyone(Item item) =>
+      doneTodayEntry(entriesOf(item), _today);
+
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
   /// [ctx] is only used to build a draft item; nothing is written.

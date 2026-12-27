@@ -720,6 +720,7 @@ Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | deliv
 - The add screen's choice (UX spec 3.5) makes these rules: with times of day, one `atSlot` per slot, at it or 15 or 60 minutes before (`offset`); anytime, one `relativeToDue` from `defaultReminderTime`; "the day before", one `dayBefore` with no time, planned at the first time of day or `defaultReminderTime` as they are when planning (QS92). "If I don't do it" is the `repeat`. A new item with a time is reminded at it; an anytime item is not, until asked.
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
 - **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries. A snooze holds the reminder for the `snoozeMinutes` setting (default 60), and its button says so.
+- **[RM5]** **Reminders follow a shared item's times.** A reminder belongs to one person and names its time of day, and any member may change the item's times. On a shared item, a time the person's reminders do not name is reminded at too, with the lead, repeat and snooze of the reminder they have. Off stays off.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).
 
 ### 10.2 Calendar projection

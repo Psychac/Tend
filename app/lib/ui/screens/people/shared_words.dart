@@ -22,3 +22,37 @@ String sharedDoneLine(SharedView v, String credited, {required String me}) {
   final name = v.others.where((p) => p.id == credited).firstOrNull?.displayName;
   return 'Done by ${name ?? 'someone else'}';
 }
+
+/// The person [id] in a sentence about who did it: "You", "Sam", or someone
+/// whose name went with them when they left.
+String doerName(String id, {required String me, required SocialData social}) =>
+    id == me ? 'You' : social.nameOf(id) ?? 'Someone who left';
+
+/// "You 2 · Sam 3" (SO6): how often each did it among [times], the person
+/// first, then the others by how often.
+String splitLine(
+  Iterable<DoneBy> times, {
+  required String me,
+  required SocialData social,
+}) {
+  final counts = <String, int>{};
+  for (final t in times) {
+    counts[t.userId] = (counts[t.userId] ?? 0) + 1;
+  }
+  final others = [
+    for (final id in counts.keys)
+      if (id != me) id,
+  ]..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  return [
+    for (final id in [me, ...others])
+      '${doerName(id, me: me, social: social)} ${counts[id] ?? 0}',
+  ].join(' · ');
+}
+
+/// " for both" after what a change to a Shared item does for everyone on
+/// it; empty on an item of one's own.
+String forAll(SharedView? v) => v == null || v.waiting
+    ? ''
+    : v.others.length == 1
+    ? ' for both'
+    : ' for everyone';

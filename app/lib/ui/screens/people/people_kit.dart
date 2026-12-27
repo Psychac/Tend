@@ -74,6 +74,61 @@ class PersonAvatar extends StatelessWidget {
   }
 }
 
+/// The chip above an item's name that says who it is kept with: a face and
+/// [text], or people waited for when [waiting].
+class PeopleChip extends StatelessWidget {
+  const PeopleChip({
+    super.key,
+    required this.text,
+    required this.waiting,
+    this.id,
+    this.name,
+  });
+
+  final String text;
+  final bool waiting;
+
+  /// The person whose face it shows.
+  final String? id;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          Space.x4,
+          Space.x4,
+          Space.x12,
+          Space.x4,
+        ),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(Corner.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (waiting)
+              LineIcon.ui(UiIcon.people, size: 20, color: colors.inkSecondary)
+            else
+              PersonAvatar(id: id, name: name, size: 22),
+            const SizedBox(width: Space.x8),
+            Flexible(
+              child: Text(
+                text,
+                style: context.type.label.copyWith(color: colors.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// What went wrong with a social call, in plain words (UX 5, 7).
 String socialMessage(Object error) => switch (error) {
   SocialError(failure: SocialFailure.offline) =>

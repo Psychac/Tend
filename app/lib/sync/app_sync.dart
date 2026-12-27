@@ -45,6 +45,12 @@ class WriteWatchingStore implements TendStore {
   }
 
   @override
+  Future<void> purgeItem(String itemId, {required String userId}) async {
+    await inner.purgeItem(itemId, userId: userId);
+    onWrite?.call();
+  }
+
+  @override
   Future<List<ScheduledNotification>> scheduled() => inner.scheduled();
 
   @override

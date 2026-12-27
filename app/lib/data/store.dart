@@ -28,6 +28,11 @@ abstract class TendStore {
   Future<void> appendEntries(List<Entry> entries, TendBackup next) =>
       save(next);
 
+  /// Purges the item [itemId] and all its history (L3, TX23), for the
+  /// person [userId]. On a shared item only its creator may.
+  Future<void> purgeItem(String itemId, {required String userId}) async =>
+      save((await load()).withoutItem(itemId));
+
   /// What the OS was last told to schedule (TX40), which the next reminder
   /// plan is compared with. A store that cannot remember says none.
   Future<List<ScheduledNotification>> scheduled() async => const [];
@@ -48,6 +53,10 @@ class MemoryStore implements TendStore {
 
   @override
   Future<List<Entry>> othersEntries() async => others;
+
+  @override
+  Future<void> purgeItem(String itemId, {required String userId}) async =>
+      _data = _data.withoutItem(itemId);
   final _scheduled = <String, ScheduledNotification>{};
 
   @override

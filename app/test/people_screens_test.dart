@@ -361,6 +361,181 @@ void main() {
     });
   });
 
+  group('a shared item\'s page (UX 3.9)', () {
+    final today = LocalDate(2026, 12, 10);
+
+    Future<void> openPage(WidgetTester tester, Item item) async {
+      await openTab(tester, 'Everything');
+      await tester.tap(find.text(item.name).first);
+      await tester.pumpAndSettle();
+    }
+
+    /// [preset], shared with Sam, on its page.
+    Future<(Rig, Item, String)> mine(
+      WidgetTester tester, {
+      String preset = 'vitamins',
+      Future<void> Function(Rig r, Item item, String sam)? then,
+    }) async {
+      late Item item;
+      late String sam;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add(preset);
+          sam = await r.shareWithSam(item);
+          await then?.call(r, item, sam);
+        },
+      );
+      await openPage(tester, item);
+      return (rig, item, sam);
+    }
+
+    /// An item Sam made and I joined, on its page.
+    Future<(Rig, Item)> sams(WidgetTester tester) async {
+      late Item item;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          final source = await r.add('vitamins');
+          final token = r.fake.sharedInviteFrom('Sam', source);
+          await r.controller.purge(source);
+          await r.social.join(token);
+          item = r.controller.items.single;
+        },
+      );
+      await openPage(tester, item);
+      return (rig, item);
+    }
+
+    testWidgets('SO6 says who it is shared with, who did it, and the split', (
+      tester,
+    ) async {
+      await mine(
+        tester,
+        then: (r, item, sam) async {
+          r.fake.memberDid(sam, item.id, today);
+          await r.sync();
+        },
+      );
+      expect(find.text('Shared with Sam · anyone'), findsOneWidget);
+      expect(find.byKey(const ValueKey('add-someone')), findsNothing);
+      expect(find.text('You 0 · Sam 1, last 3 months'), findsOneWidget);
+      expect(find.byKey(const ValueKey('shared-note')), findsOneWidget);
+      // Sam did it: said on the button, which has nothing to undo (SY3).
+      expect(find.text('Done by Sam'), findsOneWidget);
+      expect(find.text('Nothing due today'), findsNothing);
+    });
+
+    testWidgets('done by me from the page, then undone', (tester) async {
+      final (rig, item, _) = await mine(tester);
+      await tapKey(tester, 'item-done');
+      expect(find.text('Done today · tap to undo'), findsOneWidget);
+      expect(find.text('You 1, last 3 months'), findsOneWidget);
+      await tapKey(tester, 'item-done');
+      expect(rig.controller.reads.viewFor(item).isDue, isTrue);
+    });
+
+    testWidgets('a chore\'s card says who did it, not Done before', (
+      tester,
+    ) async {
+      await mine(
+        tester,
+        preset: 'plants',
+        then: (r, item, sam) async {
+          r.fake.memberDid(sam, item.id, today);
+          await r.sync();
+        },
+      );
+      expect(find.text('Done before'), findsNothing);
+      expect(find.byKey(const ValueKey('who-did-it')), findsOneWidget);
+      expect(find.text('Done by Sam'), findsWidgets);
+    });
+
+    testWidgets('L3 the creator deletes it for both, after being asked', (
+      tester,
+    ) async {
+      final (rig, item, _) = await mine(tester);
+      await tapKey(tester, 'item-menu');
+      expect(find.byKey(const ValueKey('menu-leave')), findsNothing);
+      expect(find.text('Archive for both'), findsOneWidget);
+      await tapKey(tester, 'menu-delete');
+      expect(find.textContaining('can’t be undone'), findsOneWidget);
+      expect(rig.controller.reads.itemById(item.id), isNotNull);
+      await tapKey(tester, 'delete-confirm');
+      expect(rig.controller.reads.itemById(item.id), isNull);
+      expect(find.text('Deleted “${item.name}”.'), findsOneWidget);
+      expect(find.text('Not found'), findsNothing);
+    });
+
+    testWidgets('SO2 a member leaves instead: it goes from their phone', (
+      tester,
+    ) async {
+      final (rig, item) = await sams(tester);
+      expect(find.text('Shared with Sam · anyone'), findsOneWidget);
+      await tapKey(tester, 'item-menu');
+      expect(find.byKey(const ValueKey('menu-delete')), findsNothing);
+      await tapKey(tester, 'menu-leave');
+      await tapKey(tester, 'leave-confirm');
+      expect(rig.fake.calls, contains('leave_item'));
+      expect(rig.controller.reads.itemById(item.id), isNull);
+      expect(find.text('You left “${item.name}”.'), findsOneWidget);
+    });
+
+    testWidgets('SO2 leaving offline says so and changes nothing', (
+      tester,
+    ) async {
+      final (rig, item) = await sams(tester);
+      rig.fake.offline = true;
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-leave');
+      await tapKey(tester, 'leave-confirm');
+      expect(find.textContaining('No connection'), findsOneWidget);
+      expect(rig.controller.reads.itemById(item.id), isNotNull);
+    });
+
+    testWidgets('SY4 a member may edit it, told it changes for Sam too', (
+      tester,
+    ) async {
+      final (rig, item) = await sams(tester);
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-edit');
+      expect(find.textContaining('changes for Sam too'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('name-field')),
+        'Take vitamins',
+      );
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'save');
+      final edited = rig.controller.reads.itemById(item.id)!;
+      expect(edited.name, 'Take vitamins');
+      expect(edited.createdBy, item.createdBy);
+      expect(edited.mode, ItemMode.shared);
+    });
+
+    testWidgets('SO1 nobody joined: the invite can be made again, as Shared', (
+      tester,
+    ) async {
+      late Item item;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          await r.social.invite(item, kind: InviteKind.shared);
+        },
+      );
+      await openPage(tester, item);
+      expect(find.byKey(const ValueKey('shared-waiting')), findsOneWidget);
+      await tapKey(tester, 'add-someone');
+      expect(find.byKey(const ValueKey('mode-each')), findsNothing);
+      expect(find.byKey(const ValueKey('who-anyone')), findsOneWidget);
+      await tapKey(tester, 'add-someone-next');
+      final code = tester
+          .widget<SelectableText>(find.byKey(const ValueKey('invite-code')))
+          .data!;
+      expect(rig.fake.kindOfInvite(code), InviteKind.shared);
+    });
+  });
+
   group('cheers (SO11)', () {
     testWidgets('SO11 Cheer beside Done sends one, once a day, into Lately', (
       tester,
