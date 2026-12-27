@@ -464,6 +464,7 @@ class LatelyLine {
   const LatelyLine({
     required this.personId,
     required this.personName,
+    required this.itemId,
     required this.itemName,
     required this.on,
     required this.recordedAt,
@@ -474,6 +475,10 @@ class LatelyLine {
   /// Who did it, or who sent the cheer.
   final String personId;
   final String? personName;
+
+  /// The item it was done on, or for a cheer the person's own copy: names
+  /// can change, this does not.
+  final String itemId;
   final String itemName;
   final LocalDate on;
   final DateTime recordedAt;
@@ -518,6 +523,7 @@ List<LatelyLine> lately({
         LatelyLine(
           personId: person,
           personName: social.nameOf(person),
+          itemId: itemId,
           itemName: name,
           on: e.occurredOn,
           recordedAt: e.recordedAt,
@@ -536,17 +542,17 @@ List<LatelyLine> lately({
     for (final c in social.cheers) {
       if (c.fromUserId != me && c.toUserId != me) continue;
       // Named after the person's own copy in that pairing.
-      String? itemName;
+      String? itemId;
       for (final m in social.pairingMembers) {
-        if (m.pairingId == c.pairingId && m.userId == me) {
-          itemName = names[m.itemId];
-        }
+        if (m.pairingId == c.pairingId && m.userId == me) itemId = m.itemId;
       }
-      if (itemName == null) continue;
+      final itemName = names[itemId];
+      if (itemId == null || itemName == null) continue;
       lines.add(
         LatelyLine(
           personId: c.fromUserId,
           personName: social.nameOf(c.fromUserId),
+          itemId: itemId,
           itemName: itemName,
           on: day(c.sentAt),
           recordedAt: c.sentAt,

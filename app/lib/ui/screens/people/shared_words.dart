@@ -1,5 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../../words/words.dart';
+
 /// Words for a Shared item (UX 3.1, 3.9, TodaySocial.dc.html).
 
 /// The other people on it: "Sam", or "2 others".
@@ -47,6 +49,34 @@ String splitLine(
     for (final id in [me, ...others])
       '${doerName(id, me: me, social: social)} ${counts[id] ?? 0}',
   ].join(' · ');
+}
+
+/// How a Shared item stands, in a word or two (UX 3.9, People tab): "Done by
+/// Sam" until it is next due, "To do", "Overdue", or when it is next due.
+/// Null when there is nothing to say yet.
+String? sharedState(
+  ItemView view, {
+  required String me,
+  required SocialData social,
+  bool paused = false,
+}) {
+  String who(String id) =>
+      id == me ? 'you' : social.nameOf(id) ?? 'someone else';
+  if (paused) return 'Paused';
+  if (view.isOverdue) return 'Overdue';
+  if (view.isDue) return 'To do';
+  if (view.version.schedule.rule is AsNeeded) {
+    final last = whoDidIt(view).firstOrNull;
+    if (last == null) return null;
+    return last.on == view.today
+        ? 'Done by ${who(last.userId)}'
+        : 'Last: ${who(last.userId)}';
+  }
+  // The latest period, when somebody met it.
+  final credited = view.periods.lastOrNull?.creditedTo;
+  if (credited != null) return 'Done by ${who(credited)}';
+  final next = view.nextDue;
+  return next == null ? null : 'Next: ${formatDate(next, view.today)}';
 }
 
 /// " for both" after what a change to a Shared item does for everyone on

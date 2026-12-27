@@ -15,11 +15,12 @@ import '../item_detail_screen.dart';
 import 'add_someone_screen.dart';
 import 'invite_accept_screen.dart';
 import 'people_kit.dart';
+import 'shared_words.dart';
 
 /// The People tab (UX 3.9, PeopleTab.dc.html): invites waiting for an
-/// answer, the items done together, what others did lately, and the
-/// person's people with Invite. Shared items ("one of us does it") join in
-/// v0.3.
+/// answer, the items done together, the shared ones ("one of us does it")
+/// with how each stands, what others did lately, and the person's people
+/// with Invite.
 class PeopleTab extends StatefulWidget {
   const PeopleTab({super.key});
 
@@ -46,6 +47,7 @@ class _PeopleTabState extends State<PeopleTab> {
     final c = TendScope.of(context);
     final t = context.type;
     final together = social.togetherItems;
+    final shared = social.sharedItems;
     final lately = social.lately;
     final people = social.people;
 
@@ -71,6 +73,12 @@ class _PeopleTabState extends State<PeopleTab> {
             _TogetherCard(view: v, me: social.me),
             const SizedBox(height: Space.x12),
           ],
+        ],
+        if (shared.isNotEmpty) ...[
+          const SizedBox(height: Space.x20),
+          const GroupHeader(name: 'Shared', note: 'one of us does it'),
+          const SizedBox(height: Space.x12),
+          _SharedCard(items: shared),
         ],
         if (lately.isNotEmpty) ...[
           const SizedBox(height: Space.x20),
@@ -98,12 +106,12 @@ class _PeopleTabState extends State<PeopleTab> {
             ),
           ],
         ),
-        if (together.isEmpty && social.waiting.isEmpty) ...[
+        if (together.isEmpty && shared.isEmpty && social.waiting.isEmpty) ...[
           const SizedBox(height: Space.x24),
           Text(
-            'Do something together with a friend: each of you keeps your own '
-            'schedule, and you see each other’s progress. Start from any '
-            'item’s page with + Add someone, or tap Invite.',
+            'Do something with a friend: you each do it and see each other’s '
+            'progress, or one of you does it for both. Start from any item’s '
+            'page with + Add someone, or tap Invite.',
             style: t.subhead,
           ),
         ],
@@ -314,6 +322,90 @@ class PairBar extends StatelessWidget {
   }
 }
 
+/// The Shared items, a row each: "Vitamins · With Sam · anyone", and how it
+/// stands ("Done by Sam").
+class _SharedCard extends StatelessWidget {
+  const _SharedCard({required this.items});
+  final List<SharedView> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    final social = SocialScope.of(context);
+    final reads = TendScope.of(context).reads;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: Corner.radius(Corner.lg),
+      ),
+      child: Column(
+        children: [
+          for (final (i, v) in items.indexed)
+            () {
+              final view = reads.viewFor(v.item);
+              final state = sharedState(
+                view,
+                me: social.me,
+                social: social.data,
+                paused: reads.isPaused(v.item),
+              );
+              final people = v.waiting
+                  ? 'Waiting for them to join'
+                  : sharedTileLine(v);
+              return CardRow(
+                key: ValueKey('shared-${v.item.id}'),
+                last: i == items.length - 1,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.x16,
+                  vertical: Space.x12,
+                ),
+                semanticLabel: [v.item.name, people, ?state].join('. '),
+                onTap: () => openItem(context, v.item.id),
+                child: Row(
+                  children: [
+                    IconSquare(iconKey: v.item.icon, colourKey: v.item.colour),
+                    const SizedBox(width: Space.x12),
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(v.item.name, style: t.callout),
+                          const SizedBox(height: Space.x2),
+                          Text(people, style: t.subhead),
+                        ],
+                      ),
+                    ),
+                    if (state != null) ...[
+                      const SizedBox(width: Space.x8),
+                      Flexible(
+                        flex: 2,
+                        child: Text(
+                          state,
+                          textAlign: TextAlign.end,
+                          style: t.label.copyWith(
+                            color: view.isDue
+                                ? view.isOverdue
+                                      ? colors.waiting
+                                      : colors.ink
+                                : state.startsWith('Done')
+                                ? colors.success
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
+}
+
 class _LatelyCard extends StatelessWidget {
   const _LatelyCard({
     required this.lines,
@@ -434,7 +526,7 @@ class _DashedFace extends StatelessWidget {
   );
 }
 
-/// Invite: which item to do together? Then + Add someone for it.
+/// Invite: to which item? Then + Add someone for it.
 Future<void> _pickItemToShare(BuildContext context) async {
   final c = TendScope.read(context);
   final social = SocialScope.read(context);
@@ -456,7 +548,7 @@ Future<void> _pickItemToShare(BuildContext context) async {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetHeader(title: 'Do which one together?'),
+        const SheetHeader(title: 'Invite someone to which one?'),
         for (final (n, i) in items.indexed)
           SheetRow(
             key: ValueKey('share-${i.id}'),

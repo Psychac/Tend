@@ -33,13 +33,14 @@ class Rig {
   static Future<Rig> pump(
     WidgetTester tester, {
     bool signedIn = true,
+    DateTime Function()? clock,
     Future<void> Function(Rig r)? setup,
   }) async {
     phoneSize(tester);
     final store = MemoryStore();
-    final c = await make(store: store, clock: () => _t0);
+    final c = await make(store: store, clock: clock ?? () => _t0);
     final fake = FakeSocial(me: c.userId, signedIn: signedIn, store: store)
-      ..clock = () => _t0;
+      ..clock = clock ?? () => _t0;
     final controls = FakeAccountControls(fake);
     final social = SocialModel(
       controller: c,
@@ -358,6 +359,126 @@ void main() {
       expect(rig.social.together(gym), isNull);
       expect(find.byKey(const ValueKey('together-chip')), findsNothing);
       expect(find.byKey(const ValueKey('add-someone')), findsOneWidget);
+    });
+  });
+
+  group('the People tab: Shared (UX 3.9)', () {
+    final today = LocalDate(2026, 12, 10);
+
+    /// What the row of [item] says, as read aloud.
+    String? rowOf(WidgetTester tester, Item item) => tester
+        .widget<CardRow>(find.byKey(ValueKey('shared-${item.id}')))
+        .semanticLabel;
+
+    testWidgets('how each stands, by who did it, and Lately says it too', (
+      tester,
+    ) async {
+      late Item item;
+      late String sam;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          sam = await r.shareWithSam(item);
+        },
+      );
+      await openTab(tester, 'People');
+      expect(find.text('one of us does it'), findsOneWidget);
+      expect(find.text('Doing it together'), findsNothing);
+      expect(find.text('Lately'), findsNothing);
+      expect(rowOf(tester, item), '${item.name}. With Sam · anyone. To do');
+
+      rig.fake.memberDid(sam, item.id, today);
+      await rig.sync();
+      await tester.pumpAndSettle();
+      expect(
+        rowOf(tester, item),
+        '${item.name}. With Sam · anyone. Done by Sam',
+      );
+      expect(find.text('Sam did ${item.name}'), findsOneWidget);
+
+      await tapKey(tester, 'shared-${item.id}');
+      expect(find.byKey(const ValueKey('shared-chip')), findsOneWidget);
+    });
+
+    testWidgets('SY2 done by me', (tester) async {
+      late Item item;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          await r.shareWithSam(item);
+        },
+      );
+      final c = rig.controller;
+      await openTab(tester, 'People');
+      await c.markDone(c.reads.viewFor(item));
+      await tester.pumpAndSettle();
+      expect(rowOf(tester, item), endsWith('Done by you'));
+      // One's own is no news.
+      expect(find.text('Lately'), findsNothing);
+    });
+
+    testWidgets('waiting for someone; a just-me item is not listed', (
+      tester,
+    ) async {
+      late Item item, own;
+      await Rig.pump(
+        tester,
+        setup: (r) async {
+          own = await r.add('gym');
+          item = await r.add('vitamins');
+          await r.social.invite(item, kind: InviteKind.shared);
+          await r.sync();
+        },
+      );
+      await openTab(tester, 'People');
+      expect(rowOf(tester, item), contains('Waiting for them to join'));
+      expect(find.byKey(ValueKey('shared-${own.id}')), findsNothing);
+    });
+
+    testWidgets('a finished one-off stays for the day, then goes', (
+      tester,
+    ) async {
+      var now = _t0;
+      late Item item;
+      final rig = await Rig.pump(
+        tester,
+        clock: () => now,
+        setup: (r) async {
+          item = (await r.controller.addItem(
+            name: 'Fix the tap',
+            schedule: Schedule(OneTime(today)),
+          ))!;
+          final sam = await r.shareWithSam(item);
+          r.fake.memberDid(sam, item.id, today);
+          await r.sync();
+        },
+      );
+      await openTab(tester, 'People');
+      expect(rowOf(tester, item), endsWith('Done by Sam'));
+
+      now = _t0.add(const Duration(days: 1));
+      await rig.sync();
+      await tester.pumpAndSettle();
+      expect(rig.controller.reads.viewFor(item).done, isTrue);
+      expect(find.byKey(ValueKey('shared-${item.id}')), findsNothing);
+      expect(find.text('Sam did Fix the tap'), findsOneWidget);
+    });
+
+    testWidgets('an archived one goes from the list', (tester) async {
+      late Item item;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          await r.shareWithSam(item);
+        },
+      );
+      await openTab(tester, 'People');
+      await rig.controller.archive(item);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('shared-${item.id}')), findsNothing);
     });
   });
 

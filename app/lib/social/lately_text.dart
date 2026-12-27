@@ -12,14 +12,16 @@ String latelyText(LatelyLine l, String me) {
 
 /// What arrived from others between [before] and [after]: the Lately lines
 /// in [after] that are someone else's and were not in [before], newest
-/// first. Push shows these after its sync round (TX45).
+/// first. Push shows these after its sync round (TX45). Lines are matched by
+/// item, not by its name: either member may rename a Shared item (SY4), and
+/// that is not news about what was done.
 List<LatelyLine> arrivedFromOthers(
   List<LatelyLine> before,
   List<LatelyLine> after,
   String me,
 ) {
   String key(LatelyLine l) =>
-      '${l.personId}|${l.cheeredId}|${l.itemName}|${l.on}|'
+      '${l.personId}|${l.cheeredId}|${l.itemId}|${l.on}|'
       '${l.recordedAt.toIso8601String()}';
   final seen = {for (final l in before) key(l)};
   return [

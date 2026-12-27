@@ -207,7 +207,9 @@ Nothing here is needed to start using the app.
 
 The user-facing wording when adding someone is **"We each do it"** (Together) and **"One of us does it"** (Shared). The words Together and Shared may appear in the People tab and on the item once set up, never during creation. "Who does it?" for shared items appears only after choosing it and defaults to Anyone.
 
-**People tab** (`PeopleTab.dc.html`): invites waiting for an answer (with **Not now**, which tells the other person nothing, and **Look**), **Doing it together** items with a two-colour progress bar, **Shared** items with their state ("Done by Sam", "Your turn", "1 of 2"), a short **Lately** list ("Sam went to the gym"), and **Your people** with **Invite**. The tab shows a dot when something new arrives.
+**People tab** (`PeopleTab.dc.html`): invites waiting for an answer (with **Not now**, which tells the other person nothing, and **Look**), **Doing it together** items with a two-colour progress bar, **Shared** items ("one of us does it") with who they are shared with and their state, a short **Lately** list ("Sam went to the gym"), and **Your people** with **Invite**. The tab shows a dot when something new arrives.
+
+- **A Shared item's state (v0.3, Anyone only):** "To do", "Overdue", "Paused", or "Done by Sam" / "Done by you" until it is next due; if nobody did it last time, "Next: Wed". An item with no schedule says "Done by Sam" on the day and "Last: Sam" after. "Your turn" and "1 of 2" come with Take turns and Both of us. Archived items, and one-offs finished before today, are not listed.
 
 **+ Add someone** (`AddSomeone.dc.html`), from the item page, in four steps with a step indicator:
 

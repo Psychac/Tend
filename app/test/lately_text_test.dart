@@ -10,10 +10,12 @@ void main() {
     String? cheered,
     String? cheeredName,
     int minute = 0,
+    String item = 'Gym',
   }) => LatelyLine(
     personId: person,
     personName: name,
-    itemName: 'Gym',
+    itemId: 'i1',
+    itemName: item,
     on: LocalDate(2026, 12, 23),
     recordedAt: DateTime.utc(2026, 12, 23, 9, minute),
     cheeredId: cheered,
@@ -42,5 +44,11 @@ void main() {
     final fresh = line('u2', name: 'Sam', cheered: 'u1', minute: 2);
     expect(arrivedFromOthers([old], [fresh, mine, old], 'u1'), [fresh]);
     expect(arrivedFromOthers([old, fresh], [fresh, old], 'u1'), isEmpty);
+  });
+
+  test('SY4 a renamed shared item is not news of what was done before', () {
+    final before = line('u2', name: 'Sam', item: 'Bins');
+    final after = line('u2', name: 'Sam', item: 'Bins and recycling');
+    expect(arrivedFromOthers([before], [after], 'u1'), isEmpty);
   });
 }

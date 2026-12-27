@@ -308,6 +308,16 @@ class SocialModel extends ChangeNotifier {
     for (final i in controller.items) ?together(i),
   ];
 
+  /// Every Shared item in use, for the People tab: not the archived ones, nor
+  /// a one-off finished before today.
+  List<SharedView> get sharedItems => [
+    for (final i in controller.reads.activeItems)
+      if (shared(i) case final v?)
+        if (controller.reads.viewFor(i) case final view
+            when !view.done || view.lastDone == controller.today)
+          v,
+  ];
+
   /// What people did lately, built once per change of the social data or
   /// the items (QS57): [hasNew] asks on every notify.
   List<LatelyLine> get lately {
