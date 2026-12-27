@@ -575,7 +575,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | |
+| 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | Done 27 Dec: `deleteRetiredV01File`, at the first start after the one that moved the data. Erasing the phone now deletes the v0.1 files too; before, they stayed, and an unrenamed `tend.db` could have been moved back in. Tests in `v01_upgrade_test.dart` |
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
 | 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` and `20261227000100_own_reminders.sql` on the hosted project, deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
 

@@ -61,6 +61,9 @@ class SqliteStore implements TendStore {
       debugPrint('tend/store: the v0.1 move failed: ${e.message}');
       return;
     }
+    // Only what an earlier start moved: a phone that moves now keeps the old
+    // file until its next start.
+    if (v01Move == V01Move.alreadyMoved) await deleteRetiredV01File(_v01Path);
     if (v01Move case V01Move.moved || V01Move.alreadyMoved) {
       await retireV01File(_v01Path);
     }
@@ -118,8 +121,14 @@ class SqliteStore implements TendStore {
   Future<AccountMove> moveToAccount(String accountId) =>
       _store.moveToAccount(accountId);
 
-  /// Erases everything this phone holds, its account included (TX86).
-  Future<void> erase() => _store.erase();
+  /// Erases everything this phone holds, its account included (TX86), and
+  /// any v0.1 file: it holds the same person's things, and with the mark of
+  /// the move erased the next start could move them back in.
+  Future<void> erase() async {
+    await _deleteFiles(_v01Path);
+    await deleteRetiredV01File(_v01Path);
+    await _store.erase();
+  }
 
   /// What the phone holds about other people (tech spec 9.2).
   Future<SocialData> loadSocial() => _store.loadSocial();
@@ -145,8 +154,8 @@ Future<V01Rows?> readV01File(String path) async {
 }
 
 /// Renames the moved v0.1 file (and its write-ahead log, if any) to
-/// `tend.db.v01`, where it stays until 0.3.0 removes it (TX87). A rename
-/// that fails is tried again at the next start.
+/// `tend.db.v01`, which [deleteRetiredV01File] removes at a later start
+/// (TX87). A rename that fails is tried again at the next start.
 Future<void> retireV01File(String path) async {
   final retired = p.join(p.dirname(path), v01RetiredName);
   for (final suffix in ['', '-wal', '-shm']) {
@@ -155,6 +164,25 @@ Future<void> retireV01File(String path) async {
       if (f.existsSync()) await f.rename('$retired$suffix');
     } on FileSystemException catch (e) {
       debugPrint('tend/store: could not rename ${f.path}: ${e.message}');
+    }
+  }
+}
+
+/// Deletes the v0.1 file an earlier start moved and renamed, given the [path]
+/// it had before (TX87, from 0.3.0). Never `tend.db` itself. One that cannot
+/// be deleted is tried again at the next start.
+Future<void> deleteRetiredV01File(String path) async {
+  await _deleteFiles(p.join(p.dirname(path), v01RetiredName));
+}
+
+/// Deletes the database file at [path] and its write-ahead log, if any.
+Future<void> _deleteFiles(String path) async {
+  for (final suffix in ['', '-wal', '-shm']) {
+    final f = File('$path$suffix');
+    try {
+      if (f.existsSync()) await f.delete();
+    } on FileSystemException catch (e) {
+      debugPrint('tend/store: could not delete ${f.path}: ${e.message}');
     }
   }
 }

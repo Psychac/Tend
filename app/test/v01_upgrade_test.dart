@@ -64,7 +64,6 @@ void main() {
 
     final s = await open();
     expect(s.v01Move, V01Move.alreadyMoved);
-    expect(File(retired()).existsSync(), isTrue);
     expect(
       await s.database.getAll(
         "SELECT value FROM local_state WHERE id = 'device_id'",
@@ -72,6 +71,67 @@ void main() {
       device,
     );
     expect((await controllerOver(s)).items, hasLength(6));
+  });
+
+  test('TX87 the start after the move deletes tend.db.v01, and keeps the '
+      'things', () async {
+    File(fixture).copySync(old());
+    final first = await open();
+    expect(File(retired()).existsSync(), isTrue); // kept for one start
+    await first.close();
+    for (final suffix in ['-wal', '-shm']) {
+      File('${retired()}$suffix').writeAsStringSync('');
+    }
+
+    final s = await open();
+    final left = [for (final f in dir.listSync()) p.basename(f.path)];
+    expect(left.where((n) => n.startsWith(v01FileName)), isEmpty);
+    expect((await controllerOver(s)).items, hasLength(6));
+  });
+
+  test('TX87 a tend.db.v01 this phone did not move is left alone', () async {
+    File(fixture).copySync(retired());
+    final s = await open();
+    expect(s.v01Move, V01Move.nothing);
+    expect(File(retired()).existsSync(), isTrue);
+  });
+
+  test('TX87 a rename that failed is done at the next start, and the file '
+      'kept for that one too', () async {
+    File(fixture).copySync(old());
+    final first = await open();
+    await first.close();
+    File(retired()).renameSync(old());
+
+    final second = await open();
+    expect(second.v01Move, V01Move.alreadyMoved);
+    expect(File(old()).existsSync(), isFalse);
+    expect(File(retired()).existsSync(), isTrue);
+    await second.close();
+
+    await open();
+    expect(File(retired()).existsSync(), isFalse);
+  });
+
+  test('TX86 TX87 erasing the phone erases the v0.1 file too, and nothing '
+      'comes back', () async {
+    for (final name in [v01FileName, v01RetiredName]) {
+      File(fixture).copySync(old());
+      final s = await open();
+      await s.close();
+      // Also when the rename had failed.
+      File(retired()).renameSync(p.join(dir.path, name));
+      final again = await SqliteStore.open(folder: dir.path, clock: () => t0);
+      await again.erase();
+      expect(File(old()).existsSync(), isFalse);
+      expect(File(retired()).existsSync(), isFalse);
+      await again.close();
+
+      final after = await open();
+      expect(after.v01Move, V01Move.nothing);
+      expect((await controllerOver(after)).items, isEmpty);
+      await after.close();
+    }
   });
 
   test('TX87 a new phone has nothing to move', () async {
