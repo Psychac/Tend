@@ -155,4 +155,31 @@ void main() {
     ], to: wed);
     expect(doneCounts(out), {'u1': 1, 'u2': 2});
   });
+
+  group('SY2 who a done entry is credited to', () {
+    ItemView viewOf(Item it, List<Entry> es, String today) =>
+        buildItemView(it, entries: es, today: d(today));
+
+    test('SY2 the earlier member, whichever entry is asked about', () {
+      final mine = by('u1', EntryOp.complete, sec: 20);
+      final theirs = by('u2', EntryOp.complete, sec: 10);
+      final v = viewOf(shared(daily()), [theirs, mine], mon);
+      expect(creditOfEntry(v, mine), 'u2');
+      expect(creditOfEntry(v, theirs), 'u2');
+    });
+
+    test('SY2 another day\'s entry is not mixed in', () {
+      final theirs = by('u2', EntryOp.complete);
+      final mine = by('u1', EntryOp.complete, on: tue, sec: 5);
+      final v = viewOf(shared(daily()), [theirs, mine], tue);
+      expect(creditOfEntry(v, theirs), 'u2');
+      expect(creditOfEntry(v, mine), 'u1');
+    });
+
+    test('an item with no schedule: whoever wrote it', () {
+      final theirs = by('u2', EntryOp.complete);
+      final v = viewOf(shared(const Schedule(AsNeeded())), [theirs], mon);
+      expect(creditOfEntry(v, theirs), 'u2');
+    });
+  });
 }

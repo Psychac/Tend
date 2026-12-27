@@ -299,6 +299,10 @@ class SocialModel extends ChangeNotifier {
     views: {},
   );
 
+  /// [item] as a Shared item, or null (12.2).
+  SharedView? shared(Item item) =>
+      sharedView(me: me, item: item, social: _data);
+
   /// Every Together item, for the People tab and Today's tiles.
   List<TogetherView> get togetherItems => [
     for (final i in controller.items) ?together(i),

@@ -6,6 +6,7 @@ import '../state/controller.dart';
 import '../words/words.dart';
 import 'scope.dart';
 import 'screens/log_day_screen.dart';
+import 'screens/people/shared_words.dart';
 
 /// A short message with Undo, shown for the `undoSeconds` setting (5 seconds
 /// unless changed). Undo, never confirm.
@@ -62,10 +63,8 @@ Future<void> doneWithUndo(
 
 String _doneMessage(BuildContext context, TendController c, ItemView view) {
   // A Together item: the partner sees the new total (UX 3.1).
-  final together = context
-      .getInheritedWidgetOfExactType<SocialScope>()
-      ?.notifier
-      ?.together(view.item);
+  final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
+  final together = social?.together(view.item);
   if (together != null && !together.waiting) {
     final who = together.partnerName ?? 'They';
     return together.goal == null
@@ -76,6 +75,11 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
   final after = c.reads.viewFor(view.item);
   if (after.isDue) {
     return '${view.item.name}: ${statusLine(after, h24: c.settings.clock24)}';
+  }
+  // A Shared item: done for the others too (UX 3.1).
+  final shared = social?.shared(view.item);
+  if (shared != null && !shared.waiting) {
+    return '${doneForAll(shared)}. ${sharedWith(shared)} will see it.';
   }
   return 'Done: ${view.item.name}';
 }

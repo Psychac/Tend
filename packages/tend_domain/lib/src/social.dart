@@ -284,6 +284,42 @@ class SocialData {
   ]..sort((a, b) => compareNames(a.displayName, b.displayName));
 }
 
+// ---- Shared (12.2) ----------------------------------------------------------
+
+/// A Shared item's people as its screens show them (SO2, SO5).
+class SharedView {
+  const SharedView({required this.item, required this.others});
+
+  final Item item;
+
+  /// The other current members, by name.
+  final List<Person> others;
+
+  /// Nobody has joined yet, or everyone else left.
+  bool get waiting => others.isEmpty;
+}
+
+/// [item] as a Shared item, if it is one and [me] is in it; otherwise null.
+SharedView? sharedView({
+  required String me,
+  required Item item,
+  required SocialData social,
+}) {
+  if (item.mode != ItemMode.shared) return null;
+  final members = {
+    for (final m in social.itemMembers)
+      if (m.itemId == item.id && m.active) m.userId,
+  };
+  if (!members.contains(me)) return null;
+  return SharedView(
+    item: item,
+    others: [
+      for (final p in social.peopleOf(me))
+        if (members.contains(p.id)) p,
+    ],
+  );
+}
+
 // ---- Together (12.3) --------------------------------------------------------
 
 /// How a pair stands against its goal this month (SO8).

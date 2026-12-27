@@ -1,6 +1,7 @@
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'item_view.dart';
 import 'period.dart';
 
 // ---------------------------------------------------------------------------
@@ -69,4 +70,18 @@ Map<String, int> doneCounts(Iterable<EvaluatedPeriod> periods) {
     if (who != null) counts[who] = (counts[who] ?? 0) + 1;
   }
   return counts;
+}
+
+/// Who gets the credit for what [done], an entry on [view]'s item, made done
+/// (SY2): the member credited with the period it counts for, or its writer
+/// when it belongs to no completed period (an item with no schedule).
+String creditOfEntry(ItemView view, Entry done) {
+  for (final p in view.periods) {
+    final o = p.occurrence;
+    final counts = done.forPeriod == null
+        ? o.contains(done.occurredOn)
+        : o.key == done.forPeriod;
+    if (counts && p.creditedTo != null) return p.creditedTo!;
+  }
+  return done.userId;
 }

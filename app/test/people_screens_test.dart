@@ -73,6 +73,24 @@ class Rig {
   }
 }
 
+/// Sharing, on a [Rig].
+extension Sharing on Rig {
+  /// [item] shared with Sam, who has joined. Returns Sam's id.
+  Future<String> shareWithSam(Item item) async {
+    await social.invite(item, kind: InviteKind.shared);
+    final sam = fake.memberJoins(item.id);
+    await sync();
+    return sam;
+  }
+
+  /// A sync round, and what the app does after it.
+  Future<void> sync() async {
+    await fake.round();
+    await controller.load();
+    await social.load();
+  }
+}
+
 Future<void> tapKey(WidgetTester tester, String key) async {
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f);
@@ -442,6 +460,115 @@ void main() {
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(find.text('Done. Sam will see 2 of 24.'), findsOneWidget);
+    });
+
+    final today = LocalDate(2026, 12, 10);
+
+    /// The app with "Vitamins" (every day) shared with Sam, and its tile.
+    Future<(Rig, Item, String, Finder)> pumpShared(WidgetTester tester) async {
+      late Item item;
+      late String sam;
+      final rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          sam = await r.shareWithSam(item);
+        },
+      );
+      return (
+        rig,
+        item,
+        sam,
+        find.byWidgetPredicate((w) => w is ItemTile && w.name == item.name),
+      );
+    }
+
+    ItemTile tileOf(WidgetTester tester, Finder f) => tester.widget(f);
+
+    /// A done group folds: opens it again.
+    Future<void> unfold(WidgetTester tester) async {
+      await tester.tap(find.textContaining('done · Show'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a shared tile shows Sam; Done says it is done for both', (
+      tester,
+    ) async {
+      final (rig, item, _, tile) = await pumpShared(tester);
+      expect(tileOf(tester, tile).meta, 'With Sam · anyone');
+      expect(
+        find.descendant(of: tile, matching: find.text('SA')),
+        findsOneWidget,
+      );
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('Done for you both. Sam will see it.'), findsOneWidget);
+      await unfold(tester);
+      expect(tileOf(tester, tile).meta, 'Done for you both');
+
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('${item.name} not done'), findsOneWidget);
+      expect(rig.controller.reads.viewFor(item).isDue, isTrue);
+    });
+
+    testWidgets('SY3 done by Sam: the tile says so, and a tap undoes nothing', (
+      tester,
+    ) async {
+      final (rig, item, sam, tile) = await pumpShared(tester);
+      rig.fake.memberDid(sam, item.id, today);
+      await rig.sync();
+      await tester.pumpAndSettle();
+      await unfold(tester);
+      expect(tileOf(tester, tile).meta, 'Done by Sam');
+      expect(tileOf(tester, tile).semanticLabel, '${item.name}. Done by Sam');
+      final before = rig.controller.data.entries.length;
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('Only Sam can undo this.'), findsOneWidget);
+      expect(rig.controller.data.entries, hasLength(before));
+      expect(tileOf(tester, tile).done, isTrue);
+    });
+
+    testWidgets('SY2 both did it: Sam was first, and undoing mine leaves it '
+        'done', (tester) async {
+      final (rig, item, sam, tile) = await pumpShared(tester);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      rig.fake.memberDid(
+        sam,
+        item.id,
+        today,
+        recordedAt: _t0.subtract(const Duration(hours: 1)),
+      );
+      await rig.sync();
+      await tester.pumpAndSettle();
+      await unfold(tester);
+      expect(tileOf(tester, tile).meta, 'Done by Sam');
+
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('Still done: Sam did it too'), findsOneWidget);
+      expect(tileOf(tester, tile).done, isTrue);
+      expect(rig.controller.reads.doneToday(item), isNull);
+    });
+
+    testWidgets('shared but nobody joined yet: an ordinary tile', (
+      tester,
+    ) async {
+      late Item item;
+      await Rig.pump(
+        tester,
+        setup: (r) async {
+          item = await r.add('vitamins');
+          await r.social.invite(item, kind: InviteKind.shared);
+        },
+      );
+      final tile = find.byWidgetPredicate(
+        (w) => w is ItemTile && w.name == item.name,
+      );
+      expect(tileOf(tester, tile).badge, isNull);
+      expect(tileOf(tester, tile).meta, isNot(contains('With')));
     });
   });
 

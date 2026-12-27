@@ -47,6 +47,9 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
 
   /// Shared items joined and not pulled yet, with the person's reminders.
   final _arriving = <(Item, List<Reminder>)>[];
+
+  /// The person's own items an invite made Shared, not pulled yet.
+  final _madeShared = <String>{};
   int _n = 0;
   DateTime Function() clock = DateTime.now;
 
@@ -84,12 +87,16 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     calls.add('round');
     if (offline) return;
     notUploaded.clear();
-    if (_arriving.isEmpty) return;
+    if (store case final MemoryStore memory) memory.others = [..._entries];
+    if (_arriving.isEmpty && _madeShared.isEmpty) return;
     final data = await store!.load();
     await store!.save(
       data.copyWith(
         items: [
-          ...data.items,
+          for (final i in data.items)
+            _madeShared.contains(i.id)
+                ? Item.fromRow({...i.toRow(), 'mode': ItemMode.shared.wire})
+                : i,
           for (final (i, _) in _arriving)
             i.copyWith(versions: const [], events: const []),
         ],
@@ -104,6 +111,7 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
       ),
     );
     _arriving.clear();
+    _madeShared.clear();
   }
 
   @override
@@ -157,6 +165,9 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
       } else if (_activeIn(existing.pairingId).length >= 2) {
         throw const SocialError(SocialFailure.notAvailable);
       }
+    } else if (!_itemMembers.any((m) => m.itemId == itemId)) {
+      _itemMembers.add(_member(itemId, me, MemberRole.creator));
+      if (store != null) _madeShared.add(itemId);
     }
     final token = _id('invite');
     _invites[token] = _Invite(kind, itemId, me, null);
@@ -355,6 +366,41 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
       ..item = theirs;
     return token;
   }
+
+  /// [name] accepts the shared invite to this phone's item [itemId].
+  /// Returns their id.
+  String memberJoins(String itemId, {String name = 'Sam'}) {
+    final id = _personNamed(name);
+    _itemMembers.add(_member(itemId, id, MemberRole.member));
+    for (final inv in _invites.values) {
+      if (inv.kind == InviteKind.shared && inv.itemId == itemId) {
+        inv.usedBy ??= id;
+      }
+    }
+    return id;
+  }
+
+  /// The member [userId] did the shared [itemId] on [day]. It reaches the
+  /// phone's store with the next [round], as a pull would bring it.
+  void memberDid(
+    String userId,
+    String itemId,
+    LocalDate day, {
+    DateTime? recordedAt,
+  }) => _entries.add(
+    Entry(
+      id: _id('entry'),
+      userId: userId,
+      deviceId: '',
+      itemId: itemId,
+      op: EntryOp.complete,
+      occurredOn: day,
+      recordedAt: recordedAt ?? clock(),
+      tz: 'UTC',
+      visibility: EntryVisibility.shared,
+      idempotencyKey: _id('key'),
+    ),
+  );
 
   /// [name] invites this phone's person to share [item] (12.2), with
   /// [reminders] the ones [name] has on it. Returns the token.

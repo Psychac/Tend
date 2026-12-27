@@ -63,6 +63,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - **Paused items** leave Today; a quiet line at the bottom reads "Paused: Gym · Resume".
 - A limit habit shows an **allowance counting down** ("2 left") with a minus control and a "Done for today" action (domain spec 7.3; after v1). An unconfirmed day is shown calmly (section 7).
 - **Shared and Together tiles** (v0.2) show the other person's initials where the tick would be, and the Undo message says what happened ("done for you both", "Sam will see it") (`TodaySocial.dc.html`).
+  - **Shared, in v0.3 (27 Dec 2026):** the line is "With Sam · anyone" while it is due, or the usual status when it is late or part done ("Since Tue", "3 of 8 glasses"). Done, it is "Done for you both" or "Done by Sam", whoever gets the credit (SY2). The message after Done is "Done for you both. Sam will see it." Tapping a tile only Sam did undoes nothing and says "Only Sam can undo this."; if both did it, undoing yours says "Still done: Sam did it too". Until someone joins, and after everyone else leaves, it is an ordinary tile.
 
 ### 3.2 Today: actions and other states
 

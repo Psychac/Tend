@@ -453,4 +453,51 @@ void main() {
   test('the people one shares with, by name, without oneself', () {
     expect([for (final p in pair().peopleOf('u1')) p.displayName], ['Sam']);
   });
+
+  group('SO2 a Shared item\'s people', () {
+    SharedView? view({
+      ItemMode mode = ItemMode.shared,
+      String me = 'u1',
+      bool samLeft = false,
+    }) {
+      ItemMember member(String user, {bool left = false}) => ItemMember(
+        id: 'i1:$user',
+        itemId: 'i1',
+        userId: user,
+        role: user == 'u1' ? MemberRole.creator : MemberRole.member,
+        joinedAt: t0,
+        leftAt: left ? t0 : null,
+      );
+      return sharedView(
+        me: me,
+        item: Item.fromRow({...gym('i1', 'u1').toRow(), 'mode': mode.wire}),
+        social: SocialData(
+          people: const [
+            Person(id: 'u1', displayName: 'Asha'),
+            Person(id: 'u2', displayName: 'Sam'),
+            Person(id: 'u3', displayName: 'Chen'),
+          ],
+          itemMembers: [
+            member('u1'),
+            member('u2', left: samLeft),
+          ],
+        ),
+      );
+    }
+
+    test('SO2 the other current members, from either side', () {
+      expect(view()!.others.map((p) => p.displayName), ['Sam']);
+      expect(view(me: 'u2')!.others.map((p) => p.displayName), ['Asha']);
+      expect(view()!.waiting, isFalse);
+    });
+
+    test('SO2 a member who left is not among them', () {
+      expect(view(samLeft: true)!.waiting, isTrue);
+    });
+
+    test('SO1 null for an item that is not shared, or not mine', () {
+      expect(view(mode: ItemMode.justMe), isNull);
+      expect(view(me: 'u3'), isNull);
+    });
+  });
 }

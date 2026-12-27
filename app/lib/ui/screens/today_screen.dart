@@ -14,6 +14,7 @@ import 'amount_sheet.dart';
 import 'item_detail_screen.dart';
 import 'pause_sheet.dart';
 import 'people/people_kit.dart';
+import 'people/shared_words.dart';
 import 'people/together_section.dart';
 
 /// Today (UX spec 3.1, TodayRefined.dc.html; first run 3.2,
@@ -192,10 +193,24 @@ class _Tile extends StatelessWidget {
     if (row.isDone) {
       final c = TendScope.read(context);
       final item = view.item;
-      final undone = row.doneEntry!;
+      // On a shared item the last to do it may be someone else, whose entry
+      // only they can undo (SY3): take back the person's own, if any.
+      final undone = c.reads.doneToday(item);
+      if (undone == null) {
+        final who = _nameOf(context, row.doneEntry!.userId);
+        showMessage(context, 'Only $who can undo this.');
+        return;
+      }
       await c.undo(undone);
       if (!context.mounted) return;
-      showUndo(context, '${item.name} not done', () async {
+      final left = c.reads.todayTiles
+          .where((r) => r.isDone && r.view.item.id == item.id)
+          .firstOrNull
+          ?.doneEntry;
+      final message = left != null && left.userId != c.userId
+          ? 'Still done: ${_nameOf(context, left.userId)} did it too'
+          : '${item.name} not done';
+      showUndo(context, message, () async {
         final fresh = c.reads.itemById(item.id);
         // Redo what was undone, in its slot (QS31). A done row has no slot
         // of its own; the entry has.
@@ -208,14 +223,49 @@ class _Tile extends StatelessWidget {
     await doneWithUndo(context, view, slot: row.slot);
   }
 
+  /// The member with [id], for a message.
+  String _nameOf(BuildContext context, String id) =>
+      context
+          .getInheritedWidgetOfExactType<SocialScope>()
+          ?.notifier
+          ?.data
+          .nameOf(id) ??
+      'the person who did it';
+
   @override
   Widget build(BuildContext context) {
     final item = view.item;
     final isCount = countsEachTap(view, slot: row.slot);
-    final together = SocialScope.maybeOf(context)?.together(item);
+    final social = SocialScope.maybeOf(context);
+    final together = social?.together(item);
     final partner = together == null || together.waiting ? null : together;
+    final sharing = social?.shared(item);
+    final shared = sharing == null || sharing.waiting ? null : sharing;
+    final progress = progressOf(view, slot: row.slot);
+    // What the other people have to do with it, or null on an item of one's
+    // own. A shared item that is late or part done says that first.
+    final withOthers = partner != null
+        ? togetherTileLine(partner)
+        : shared == null
+        ? null
+        : row.isDone
+        ? sharedDoneLine(
+            shared,
+            creditOfEntry(view, row.doneEntry!),
+            me: social!.me,
+          )
+        : row.isOverdue || progress != null
+        ? null
+        : sharedTileLine(shared);
+    final mine =
+        !row.isDone || TendScope.of(context).reads.doneToday(item) != null;
+    final face =
+        partner?.partnerId ??
+        (row.isDone && !mine ? row.doneEntry!.userId : shared?.others.first.id);
     final label = row.isDone
-        ? 'Undo ${item.name}'
+        ? mine
+              ? 'Undo ${item.name}'
+              : item.name
         : isCount
         ? 'Add one to ${item.name}'
         : 'Mark done: ${item.name}';
@@ -231,26 +281,24 @@ class _Tile extends StatelessWidget {
         name: item.name,
         iconKey: item.icon,
         colourKey: item.colour,
-        meta: partner != null
-            ? togetherTileLine(partner)
-            : row.isDone
-            ? 'Done'
-            : statusLine(view, slot: row.slot, h24: context.clock24),
+        meta:
+            withOthers ??
+            (row.isDone
+                ? 'Done'
+                : statusLine(view, slot: row.slot, h24: context.clock24)),
         done: row.isDone,
         progress: row.isDone
             ? (isCount || countedTrack(view) != null ? 1 : null)
-            : progressOf(view, slot: row.slot),
-        badge: partner == null
+            : progress,
+        badge: partner == null && shared == null
             ? null
             : PersonAvatar(
-                id: partner.partnerId,
-                name: partner.partnerName,
+                id: face,
+                name: face == null ? null : social!.data.nameOf(face),
                 size: 26,
                 ring: row.isDone ? context.colors.card : null,
               ),
-        semanticLabel: partner == null
-            ? label
-            : '$label. ${togetherTileLine(partner)}',
+        semanticLabel: withOthers == null ? label : '$label. $withOthers',
         onTap: () => _tap(context),
         onLongPress: () => showActions(context, view, slot: row.slot),
       ),
