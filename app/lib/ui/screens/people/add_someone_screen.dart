@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../../../social/app_social.dart';
+import '../../../social/social_server.dart';
 import '../../../words/words.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
@@ -11,11 +12,12 @@ import 'people_kit.dart';
 import 'sign_in_screen.dart';
 
 /// + Add someone (UX 3.9, AddSomeone.dc.html), from an item's page, in four
-/// steps: how to share it, the goal, sign in (skipped when signed in), and
-/// the invite.
+/// steps: how to share it, then the goal ("We each do it") or who does it
+/// ("One of us does it"), sign in (skipped when signed in), and the invite.
 ///
-/// In v0.2 only "We each do it" with Team up can be chosen; "One of us does
-/// it" and Friendly race show as Coming later (delivery, decided 7 Dec).
+/// In v1 only Team up and Anyone can be chosen; Friendly race, Take turns and
+/// Both of us show as Coming later (delivery, decided 7 Dec; SO5). "One of us
+/// does it" can be chosen from v0.3 (v0.3 step 6).
 class AddSomeoneScreen extends StatefulWidget {
   const AddSomeoneScreen({super.key, required this.item});
   final Item item;
@@ -26,6 +28,7 @@ class AddSomeoneScreen extends StatefulWidget {
 
 class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   _Step _step = _Step.mode;
+  InviteKind _kind = InviteKind.together;
   late int _goal = suggestedPairGoal(widget.item.versions.last).perMonth;
   String? _token;
   bool _busy = false;
@@ -38,15 +41,15 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
       return;
     }
     setState(() {
-      _step = _step == _Step.signIn ? _Step.goal : _Step.mode;
+      _step = _step == _Step.signIn ? _Step.details : _Step.mode;
       _error = null;
     });
   }
 
   Future<void> _next() async {
     if (_step == _Step.mode) {
-      setState(() => _step = _Step.goal);
-    } else if (_step == _Step.goal) {
+      setState(() => _step = _Step.details);
+    } else if (_step == _Step.details) {
       if (SocialScope.read(context).signedIn) {
         await _invite();
       } else {
@@ -65,8 +68,12 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
       _error = null;
     });
     try {
-      final token = await SocialScope.read(context)
-          .invite(widget.item, goal: PairGoal(_goal));
+      final token = await SocialScope.read(context).invite(
+        widget.item,
+        kind: _kind,
+        // A goal is the pair's (SO8); a Shared item has none.
+        goal: _kind == InviteKind.together ? PairGoal(_goal) : null,
+      );
       if (mounted) {
         setState(() {
           _token = token;
@@ -82,9 +89,13 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
 
   /// The invite page (tech spec 9.4, TX66): the app, how to install it,
   /// and the code. The app also takes this link pasted (parseInviteToken).
-  String get _inviteText =>
-      'Do “${widget.item.name}” with me on Tend: '
-      '${SocialScope.read(context).inviteSite}/i/$_token';
+  String get _inviteText {
+    final what = switch (_kind) {
+      InviteKind.together => 'Do “${widget.item.name}” with me on Tend',
+      InviteKind.shared => 'Share “${widget.item.name}” with me on Tend',
+    };
+    return '$what: ${SocialScope.read(context).inviteSite}/i/$_token';
+  }
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _inviteText));
@@ -98,7 +109,10 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
     final item = widget.item;
     final title = switch (_step) {
       _Step.mode => 'How do you want to share it?',
-      _Step.goal => 'Your goal together',
+      _Step.details => switch (_kind) {
+        InviteKind.together => 'Your goal together',
+        InviteKind.shared => 'Who does it?',
+      },
       _Step.signIn => 'Sign in to share',
       _Step.invite => 'Invite them',
     };
@@ -112,22 +126,56 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
               'You both do it. Each of you marks your own, and you see each '
               'other’s progress.',
           example: 'Like: gym with a friend, reading, no sugar',
-          selected: true,
-          onTap: () {},
+          selected: _kind == InviteKind.together,
+          onTap: () => setState(() => _kind = InviteKind.together),
         ),
         const SizedBox(height: Space.x12),
-        const _ModeCard(
-          key: ValueKey('mode-one'),
+        _ModeCard(
+          key: const ValueKey('mode-one'),
           label: 'One of us does it',
           sub:
               'One item for both of you. Whoever does it marks it, and it is '
               'done for both.',
           example: 'Like: bins, rent, watering the plants',
-          selected: false,
-          comingLater: true,
+          selected: _kind == InviteKind.shared,
+          onTap: () => setState(() => _kind = InviteKind.shared),
         ),
       ],
-      if (_step == _Step.goal) ...[
+      if (_step == _Step.details && _kind == InviteKind.shared) ...[
+        TendCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RadioCard(
+                key: const ValueKey('who-anyone'),
+                label: 'Anyone (usual)',
+                subtitle:
+                    'Whoever gets to it. Reminders go to both of you, and '
+                    'clear for both when one marks it done.',
+                selected: true,
+                onTap: () {},
+              ),
+              const SizedBox(height: Space.x8),
+              const _ComingLater(
+                child: _GreyOption(
+                  key: ValueKey('who-turns'),
+                  label: 'Take turns',
+                  sub: 'Reminders go to the one whose turn it is.',
+                ),
+              ),
+              const SizedBox(height: Space.x8),
+              const _ComingLater(
+                child: _GreyOption(
+                  key: ValueKey('who-both'),
+                  label: 'Both of us',
+                  sub: 'Each does their part. Reminders go to whoever hasn’t.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      if (_step == _Step.details && _kind == InviteKind.together) ...[
         TendCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,7 +247,12 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           child: Column(
             children: [
               Text(
-                'Invite someone to do ${item.name} with you',
+                switch (_kind) {
+                  InviteKind.together =>
+                    'Invite someone to do ${item.name} with you',
+                  InviteKind.shared =>
+                    'Invite someone to share ${item.name} with you',
+                },
                 textAlign: TextAlign.center,
                 style: t.headline,
               ),
@@ -306,9 +359,9 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
   }
 }
 
-/// The four steps: how to share, the goal, signing in (skipped when
-/// already signed in), and the invite.
-enum _Step { mode, goal, signIn, invite }
+/// The four steps: how to share, the details (the goal, or who does it),
+/// signing in (skipped when already signed in), and the invite.
+enum _Step { mode, details, signIn, invite }
 
 /// Four dots, the current one long (AddSomeone.dc.html).
 class _StepDots extends StatelessWidget {
@@ -350,7 +403,6 @@ class _ModeCard extends StatelessWidget {
     required this.example,
     required this.selected,
     this.onTap,
-    this.comingLater = false,
   });
 
   final String label;
@@ -358,7 +410,6 @@ class _ModeCard extends StatelessWidget {
   final String example;
   final bool selected;
   final VoidCallback? onTap;
-  final bool comingLater;
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +431,7 @@ class _ModeCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(label, style: t.title3)),
-              if (comingLater) const _LaterLabel() else _Dot(on: selected),
+              _Dot(on: selected),
             ],
           ),
           const SizedBox(height: Space.x8),
@@ -400,7 +451,6 @@ class _ModeCard extends StatelessWidget {
         ],
       ),
     );
-    if (comingLater) return _ComingLater(child: card);
     return Semantics(
       selected: selected,
       button: true,
@@ -467,7 +517,7 @@ class _LaterLabel extends StatelessWidget {
 }
 
 class _GreyOption extends StatelessWidget {
-  const _GreyOption({required this.label, required this.sub});
+  const _GreyOption({super.key, required this.label, required this.sub});
   final String label;
   final String sub;
 

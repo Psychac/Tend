@@ -127,6 +127,9 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     return token;
   }
 
+  /// The kind of invite [token] is, for tests; null for no such invite.
+  InviteKind? kindOfInvite(String token) => _invites[token]?.kind;
+
   @override
   Future<InvitePreview> invitePreview(String token) async {
     calls.add('invite_preview');

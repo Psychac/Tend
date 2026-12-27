@@ -27,7 +27,6 @@ ST1   Open gap in fix list 1
 # v0.2 and v0.3: accounts, sync and sharing
 SO3   v0.2 and v0.3: accounts, sync and sharing
 SO4   v0.2 and v0.3: accounts, sync and sharing
-SO5   v0.2 and v0.3: accounts, sync and sharing
 SO9   v0.2 and v0.3: accounts, sync and sharing
 SY4   v0.2 and v0.3: accounts, sync and sharing
 SY5   v0.2 and v0.3: accounts, sync and sharing

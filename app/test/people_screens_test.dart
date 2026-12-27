@@ -4,6 +4,7 @@ import 'package:tend/main.dart';
 import 'package:tend/social/account_controls.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
+import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
@@ -158,6 +159,64 @@ void main() {
       await tapKey(tester, 'add-someone-next');
       expect(find.byKey(const ValueKey('invite-code')), findsOneWidget);
       expect(find.byKey(const ValueKey('copy-invite')), findsOneWidget);
+    });
+
+    testWidgets('SO5 One of us does it asks Who does it?, with only Anyone '
+        'to choose, and makes a shared invite', (tester) async {
+      late Item bins;
+      late Rig rig;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async => bins = await r.add('walk'),
+      );
+      await openTab(tester, 'People');
+      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-${bins.id}');
+      await tapKey(tester, 'mode-one');
+      await tapKey(tester, 'add-someone-next');
+
+      expect(find.text('Who does it?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-stepper')), findsNothing);
+      expect(find.byKey(const ValueKey('who-anyone')), findsOneWidget);
+      expect(find.text('Coming later'), findsNWidgets(2));
+      // Take turns is shown but does nothing when tapped.
+      await tester.tap(
+        find.byKey(const ValueKey('who-turns')),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Who does it?'), findsOneWidget);
+
+      await tapKey(tester, 'add-someone-next');
+      final code = tester
+          .widget<SelectableText>(find.byKey(const ValueKey('invite-code')))
+          .data!;
+      expect(rig.fake.kindOfInvite(code), InviteKind.shared);
+      expect(
+        find.text('Invite someone to share ${bins.name} with you'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('We each do it still makes a Together invite', (tester) async {
+      late Item gym;
+      late Rig rig;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async => gym = await r.add('gym'),
+      );
+      await openTab(tester, 'People');
+      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-${gym.id}');
+      await tapKey(tester, 'mode-one');
+      await tapKey(tester, 'mode-each'); // changed their mind
+      await tapKey(tester, 'add-someone-next');
+      expect(find.byKey(const ValueKey('goal-stepper')), findsOneWidget);
+      await tapKey(tester, 'add-someone-next');
+      final code = tester
+          .widget<SelectableText>(find.byKey(const ValueKey('invite-code')))
+          .data!;
+      expect(rig.fake.kindOfInvite(code), InviteKind.together);
     });
 
     testWidgets('an invite code opens the invite, and Join pairs', (

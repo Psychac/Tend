@@ -564,7 +564,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
-| 6 | Add someone: "One of us does it", then Who does it? with only Anyone selectable; invite page wording | Here | Widget tests; Take turns and Both of us greyed | |
+| 6 | Add someone: "One of us does it", then Who does it? with only Anyone selectable; invite page wording | Here | Widget tests; Take turns and Both of us greyed | Done 27 Dec: `AddSomeoneScreen` takes an `InviteKind`; step 2 is the goal or Who does it?; a shared invite carries no goal. Invite page wording covers both ways (needs `firebase deploy`, step 14). UX 3.9 "In v0.3". Tests in `people_screens_test.dart` |
 | 7 | Accepting a shared invite: shows the item, joins, the item arrives by sync; the creator's reminder time is copied | Here | App test over the fake server | |
 | 8 | Today tile: the other person's initials, "Done by Sam", Undo says "Sam will see it"; another member's entry cannot be undone (SY3) | Here | Widget tests | |
 | 9 | Shared item page: "Shared with Sam · anyone", who did it, history with names; Leave (member) or Delete for both (creator); either member edits (SY4) | Here | Widget tests | |
@@ -577,7 +577,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | - | ---- | ----- | --------- | ------ |
 | 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | |
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
-| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` on the hosted project, release 0.3.0 after the v0.2 gate | Phones | Release published | |
+| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` on the hosted project, deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
 
 ### Found and fixed while building
 
