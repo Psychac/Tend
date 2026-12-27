@@ -173,7 +173,9 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 - **Never miss twice:** a streak survives one missed window and ends on the second. Skips are neutral. A strict streak is opt-in.
 - Minimum version (two-minute rule): v2. Only for at-least targets. It counts fully for the streak and at half weight for strength (configurable).
 - Small wins: first week, 10th time, best streak beaten.
+- Targets can differ by weekday, for habits with a plan: run 5 km on Monday, 6 on Tuesday, 10 on Saturday. The same target every day stays the default. Planned for v1.x (domain spec G3 to G3b).
 - Difficulty suggestions: raise an easy target, or shrink an often-missed one.
+- Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. Planned for v2 (domain spec DV4a).
 - Logging feels rewarding.
 
 **Candidate features:**
@@ -214,6 +216,8 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 | Habits                        | Basic habits and self-tracking, from a consolidated vision                                                       | Decided; vision not written |
 | Never miss twice              | Streak survives one miss                                                                                         | Decided                     |
 | Minimum version               | Not in v1; ships in v2. At-least targets only; full streak credit, half strength weight (domain spec MV1 to MV8) | Decided                     |
+| Weekday targets               | A target can differ by weekday; same every day is the default. v1.x (domain spec G3 to G3b)                      | Decided 27 Dec 2026         |
+| Growing targets               | Offered after a good stretch, never automatic; raises weekday targets in proportion. v2 (domain spec DV4a)       | Decided 27 Dec 2026         |
 | Asset inventory               | Parked; upkeep tasks stay                                                                                        | Decided                     |
 | Finances                      | Separate app                                                                                                     | Decided                     |
 | UX rule                       | Minimal cognitive load; Hick's law                                                                               | Decided                     |

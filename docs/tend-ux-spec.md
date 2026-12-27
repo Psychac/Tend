@@ -127,6 +127,7 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 - **Colour and icon** (domain spec AP1): seven colour dots and a row of icons, with a live preview.
 - **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
+- **Varies by day** (v1.x; domain spec G3 to G3b; no design file yet): under the target, a switch between **Same every day** (default) and **Varies by day**. It shows only for Count, Amount and Time spent on daily and picked-weekday schedules. "Varies by day" replaces the one stepper with a stepper per scheduled day, all starting at the current target, so only the days that differ need a change. Today shows that day's number ("0 of 10 km"); the row and the item's summary read "5 to 10 km, varies by day".
 - **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
 - **Give me extra days:** none, 1 or 3 (grace).
 - **While paused** ("Waits for me", the default, or "Keeps its deadline"; domain spec L2b), shown only when the item waits until done.
@@ -134,6 +135,8 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 - Minimum version (after v1) and any other setting from domain spec section 4.6 go here too, folded.
 
 Every detail screen ends with one button that returns to the sentence.
+
+**Growing a target** (v2; domain spec DV4a; no design file yet). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" with the new target ("5 km → 6 km", or one line per day when it varies). **Go up** accepts, **Adjust** opens the target steppers filled in, **Not now** dismisses. It is never a notification and never blocks logging.
 
 **Typed schedules (Should):** parse only simple patterns ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily", "last day of the month", "15th of each month", "first Monday", "every year on 4 March"). Echo the result back as the sentence. If parsing fails, keep the quick picks. Never block saving.
 

@@ -54,6 +54,7 @@ The domain spec models most of these so the model never has to change; the **UI 
 - Take turns, Everyone, and other rotation options
 - Compete mode
 - Strength score display, minimum version (two-minute rule), milestones, difficulty suggestions
+- Targets that differ by weekday (v1.x)
 - Ratings (mood, energy), "at most" amounts and limit habits, habits to avoid, insights
 - Consequences (strict streaks, stakes, partner told)
 - Usage-based, event or condition schedules in the UI
@@ -74,9 +75,11 @@ The order is indicative; trial results decide it.
 
 | Phase | Likely contents                                                                                                                                                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1.x  | Take turns and Everyone for Shared; compete rounds for Together; widget if not yet shipped                                                                                                                                                                                                        |
-| v2    | Strength score, minimum version, milestones, difficulty suggestions, ratings (mood, energy), limit and avoid habits, usage-based schedules in the UI, fuller schedule text parsing, details (checklist, notes, meter, cost), weekly review, consequences, PC web build with calendar and keyboard |
+| v1.x  | Take turns and Everyone for Shared; compete rounds for Together; widget if not yet shipped; weekday targets (domain spec G3 to G3b)                                                                                                                                                               |
+| v2    | Strength score, minimum version, milestones, difficulty suggestions (including growing targets, DV4a), ratings (mood, energy), limit and avoid habits, usage-based schedules in the UI, fuller schedule text parsing, details (checklist, notes, meter, cost), weekly review, consequences, PC web build with calendar and keyboard |
 | Later | iOS and app stores; self-hosting; encryption; Health Connect / Apple Health; location reminders; habit stacking; insights; gamification if evaluated                                                                                                                                              |
+
+**Weekday targets, what is left to build.** The domain package already stores `dayOverrides` and judges each day by them. Still needed: the switch and steppers in the add and edit screens, keeping the overrides when an item is edited (the form reads only the single target today), validation of overrides (G3a), and the wording.
 
 ## 5. Risks
 

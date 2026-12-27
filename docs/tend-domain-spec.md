@@ -234,6 +234,7 @@ Every default in this specification is a setting. Settings that change how a per
 | `clock24`                                                   | user                | false (12-hour clock)                             | UX spec    |
 | `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user                | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
 | `suggestRaiseAfter`, `suggestShrinkAfter`                   | user                | 21 periods, 3 of the last 5                       | DV4        |
+| `suggestRaiseBy`                                            | user                | 10%                                               | DV4a       |
 | `features`: `dependencies`, `calendarBlocks`, `priority`    | user                | off (hidden)                                      | SP1        |
 | `maxConcurrentTimers`, `maxTimerSession`                    | user                | 1, 12 hours                                       | TM5, TM6   |
 | `gamification` on/off                                       | user                | off                                               | section 14 |
@@ -339,6 +340,8 @@ Target {
 - **[G1]** `atLeast` is the normal "do this much" target. `atMost` is a limit (avoid habits, 8.1).
 - **[G2]** `distinctDays` counts days with progress, so "gym on 3 different days" is not satisfied by three entries on one day.
 - **[G3]** `dayOverrides` makes the target vary by weekday (45 minutes on Saturday, 20 on weekdays). The target is **resolved when the occurrence is generated** (S7), so the occurrence carries its own value.
+- **[G3a]** A weekday with no override uses `value`. An override follows the same checks as `value`: never negative, and with `perSlot` a multiple of the number of slots (S9). A rest day is a day left out of the schedule, never a target of 0. Example: a run every day with `value` 5 km and overrides Tuesday 6 and Saturday 10.
+- **[G3b]** Weekday targets are offered on daily and picked-weekday schedules, for counts, amounts and time. A period longer than a day, such as "3 times a week", has one target. Changing them is an ordinary edit (V1 to V3): closed periods keep the target they had.
 - **[G4]** A target never has a different period from the schedule. It always belongs to the period the schedule produces (6.3).
 
 ### 5.5 Minimum version
@@ -767,6 +770,7 @@ Everything here is computed, never stored (X1).
 ### 11.3 Small wins, suggestions, grid and review
 
 - **[DV4]** **Small wins** are milestones derived from entries: first week, 10th completion, best streak beaten. **Suggestions** are shown, never applied: raise an easy target (completed in full for `suggestRaiseAfter` periods in a row, default 21), or shrink an often-missed one (missed or partial in `suggestShrinkAfter`, default 3 of the last 5). Both thresholds are settings.
+- **[DV4a]** **Growing a target** is the "raise" suggestion of DV4, so a habit can start small and build up. It is for at-least counts, amounts and time. The offer raises the target by `suggestRaiseBy` (default 10%), rounded to the track's step, by at least one step. With weekday targets (G3) every day is raised by the same proportion and rounded the same way; no day goes down. The person accepts, adjusts or ignores it. Accepting is an ordinary edit from the next period (V1 to V3). After an accept or an ignore, the count towards `suggestRaiseAfter` starts again. A target never rises by itself or on a fixed calendar, so a bad week or an illness never makes the habit harder.
 - **[DV5]** **Year grid:** one cell per day showing the period state of that day, for habits.
 - **[DV6]** **Weekly review:** the last 7 days summarised: completed, partial and missed counts, best streak, small wins, suggestions.
 
@@ -980,6 +984,7 @@ Decisions made while building this model, in the order they were settled. All ar
 | 20  | Missed recurring tasks collapse to one row, with overdue severity       | TK6, S4a |
 | 21  | Day starts at 00:00 and weeks at Monday                                 | 4.5      |
 | 22  | Strength half-life is 14 day periods or 5 week periods, configurable    | H2       |
+| 37  | Targets grow by an offer the person accepts, never by themselves        | DV4a     |
 
 ### 18.3 Alignment with the product plan
 
