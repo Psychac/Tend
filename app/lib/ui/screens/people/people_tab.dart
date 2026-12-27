@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../../social/app_social.dart';
 import '../../../social/lately_text.dart';
 import '../../../social/social_model.dart';
+import '../../../social/social_server.dart';
 import '../../../words/words.dart';
 import '../../feedback.dart';
 import '../../kit/kit.dart';
@@ -143,7 +144,8 @@ class _WaitingCard extends StatelessWidget {
                     Text('$who wants to share', style: t.headline),
                     const SizedBox(height: Space.x2),
                     Text(
-                      '“${p.itemName ?? ''}” · we each do it',
+                      '“${p.itemName ?? ''}” · '
+                      '${p.kind == InviteKind.shared ? 'one of us does it' : 'we each do it'}',
                       style: t.subhead,
                     ),
                   ],

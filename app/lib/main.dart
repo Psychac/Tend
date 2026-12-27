@@ -100,7 +100,7 @@ SocialModel _socialModel(
   TendConfig config,
 ) {
   if (sqlite == null) {
-    final fake = FakeSocial(me: controller.userId);
+    final fake = FakeSocial(me: controller.userId, store: controller.store);
     return SocialModel(
       controller: controller,
       source: fake,

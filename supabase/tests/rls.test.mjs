@@ -3,7 +3,7 @@
 // caller) and every other API call. See fixtures.mjs for who is who.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { refused, uuid } from './db.mjs';
+import { as, refused, uuid } from './db.mjs';
 import {
   call, entry, i1, item, push, read, s1, t1, t3, u1, u2, u3, u4, version, world,
 } from './fixtures.mjs';
@@ -75,23 +75,68 @@ for (const table of ['item_events', 'occurrence_overrides']) {
   });
 }
 
-for (const table of ['reminders', 'item_tags']) {
-  test(`${table}: the creator and members read and write; partners do not`, async () => {
-    const { db } = await world();
-    const row = (itemId) => table === 'reminders'
-      ? { table, id: uuid(`r-${itemId}`), op: 'put',
-          data: { item_id: itemId, rule: '{"kind":"atSlot","slot":"morning"}', only_if_unmet: 1,
-                  updated_at: '2026-12-02T08:00:00.000Z' } }
-      : { table, id: `${itemId}:${uuid('tag')}`, op: 'put',
-          data: { item_id: itemId, tag_id: uuid('tag') } };
-    await push(db, u2, [row(s1)]);
-    assert.equal((await ids(db, u1, table)).length, 1);
-    assert.equal((await ids(db, u2, table)).length, 1);
-    await refused(push(db, u3, [row(t1)]), '42501');
-    await refused(push(db, u4, [row(i1)]), '42501');
-    assert.deepEqual(await ids(db, u3, table), []);
+test('item_tags: the creator and members read and write; partners do not', async () => {
+  const { db } = await world();
+  const row = (itemId) => ({
+    table: 'item_tags', id: `${itemId}:${uuid('tag')}`, op: 'put',
+    data: { item_id: itemId, tag_id: uuid('tag') },
   });
-}
+  await push(db, u2, [row(s1)]);
+  assert.equal((await ids(db, u1, 'item_tags')).length, 1);
+  assert.equal((await ids(db, u2, 'item_tags')).length, 1);
+  await refused(push(db, u3, [row(t1)]), '42501');
+  await refused(push(db, u4, [row(i1)]), '42501');
+  assert.deepEqual(await ids(db, u3, 'item_tags'), []);
+});
+
+const reminder = (name, itemId, more = {}) => ({
+  table: 'reminders', id: uuid(name), op: 'put',
+  data: { item_id: itemId, rule: '{"kind":"atSlot","slot":"morning"}', only_if_unmet: 1,
+          updated_at: '2026-12-02T08:00:00.000Z', ...more },
+});
+
+test('TX90 reminders: each member reads and writes only their own', async () => {
+  const { db } = await world();
+  await push(db, u1, [reminder('r-u1', s1)]);
+  await push(db, u2, [reminder('r-u2', s1)]);
+  assert.deepEqual(await ids(db, u1, 'reminders'), [uuid('r-u1')]);
+  assert.deepEqual(await ids(db, u2, 'reminders'), [uuid('r-u2')]);
+
+  // Another member's: hidden from a patch and a delete, refused to a put.
+  await push(db, u2, [
+    { table: 'reminders', id: uuid('r-u1'), op: 'patch', data: { only_if_unmet: 0 } },
+    { table: 'reminders', id: uuid('r-u1'), op: 'delete' },
+  ]);
+  await refused(push(db, u2, [reminder('r-u1', s1)]), '42501');
+  const kept = await read(db, u1, 'select only_if_unmet from reminders');
+  assert.deepEqual(kept, [{ only_if_unmet: 1 }]);
+
+  await refused(push(db, u2, [reminder('r-as-u1', s1, { created_by: u1 })]), '42501');
+  await refused(push(db, u3, [reminder('r-t1', t1)]), '42501');
+  await refused(push(db, u4, [reminder('r-i1', i1)]), '42501');
+});
+
+test('TX90 joining a Shared item copies the inviter\'s reminders, once', async () => {
+  const { db } = await world();
+  const join = async (uid) => {
+    const token = await call(db, u1, `select create_invite($1, 'shared')`, [s1]);
+    await call(db, uid, 'select accept_invite($1)', [token]);
+  };
+  await push(db, u1, [reminder('r-u1', s1, { repeat: '{"everyMinutes":30}' })]);
+  await push(db, u2, [reminder('r-u2', s1)]);
+  await join(u4);
+  const mine = await read(db, u4, 'select id::text, rule, repeat from reminders');
+  assert.equal(mine.length, 1, 'the inviter\'s, not the other member\'s too');
+  assert.notEqual(mine[0].id, uuid('r-u1'));
+  assert.deepEqual(mine[0].rule, { kind: 'atSlot', slot: 'morning' });
+  assert.deepEqual(mine[0].repeat, { everyMinutes: 30 });
+  assert.deepEqual(await ids(db, u1, 'reminders'), [uuid('r-u1')]);
+
+  // Leaving and joining again keeps the ones they had.
+  await as(db, u4, (tx) => tx.query('select leave_item($1)', [s1]));
+  await join(u4);
+  assert.deepEqual(await ids(db, u4, 'reminders'), [mine[0].id]);
+});
 
 // ---- Entries ------------------------------------------------------------------
 

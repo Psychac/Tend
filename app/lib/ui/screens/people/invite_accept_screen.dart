@@ -13,8 +13,8 @@ import 'people_kit.dart';
 import 'sign_in_screen.dart';
 
 /// An invite, the other person's view (UX 3.9, InviteAccept.dc.html): who
-/// invites, the item and what doing it together means, then Join or Not
-/// now. After joining: both faces and See Today.
+/// invites, the item and what doing it together, or sharing it, means, then
+/// Join or Not now. After joining: both faces and See Today.
 class InviteAcceptScreen extends StatefulWidget {
   const InviteAcceptScreen({
     super.key,
@@ -69,6 +69,7 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
     final p = widget.preview;
     final who = p.inviterName ?? 'Someone';
     final item = p.itemName ?? 'something';
+    final shared = p.kind == InviteKind.shared;
 
     final asking = <Widget>[
       const SizedBox(height: Space.x16),
@@ -79,15 +80,20 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
       Semantics(
         header: true,
         child: Text(
-          '$who wants to do\n“$item” with you',
+          shared
+              ? '$who wants to share\n“$item”'
+              : '$who wants to do\n“$item” with you',
           textAlign: TextAlign.center,
           style: t.title1.copyWith(height: 1.2),
         ),
       ),
       const SizedBox(height: Space.x12),
       Text(
-        'You each do it. Each of you marks your own, and you see each other’s '
-        'progress.',
+        shared
+            ? 'One of you does it. Whoever does it marks it, and it is done '
+                  'for both.'
+            : 'You each do it. Each of you marks your own, and you see each '
+                  'other’s progress.',
         textAlign: TextAlign.center,
         style: t.body.copyWith(color: colors.inkSecondary),
       ),
@@ -117,13 +123,20 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
               ),
             if (p.goal case final goal?)
               _Fact('Goal together', '${goal.perMonth} a month'),
-            const _Fact('Your own copy', 'Your schedule, your reminders'),
+            if (shared) ...const [
+              _Fact('Who does it', 'Anyone'),
+              _Fact('Reminders', 'Both of you, until one is done'),
+            ] else
+              const _Fact('Your own copy', 'Your schedule, your reminders'),
             const _Fact('Needs', 'An account, to sync'),
             Padding(
               padding: const EdgeInsets.all(Space.x16),
               child: Text(
-                '$who will see your count and the total, never your notes. '
-                'Nothing else of yours is shared.',
+                shared
+                    ? '$who will see when you mark it done, never your notes. '
+                          'Nothing else of yours is shared.'
+                    : '$who will see your count and the total, never your '
+                          'notes. Nothing else of yours is shared.',
                 style: t.subhead,
               ),
             ),
@@ -178,14 +191,20 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
         header: true,
         liveRegion: true,
         child: Text(
-          'You and $who do it together now',
+          shared
+              ? 'You and $who share it now'
+              : 'You and $who do it together now',
           textAlign: TextAlign.center,
           style: t.title1,
         ),
       ),
       const SizedBox(height: Space.x12),
       Text(
-        '“$item” is on your Today, with $who’s face on the tile.',
+        // A shared item keeps the inviter's days, so it may not be due today.
+        shared
+            ? '“$item” shows on your Today when it is due. You can change your '
+                  'reminder without changing $who’s.'
+            : '“$item” is on your Today, with $who’s face on the tile.',
         textAlign: TextAlign.center,
         style: t.body.copyWith(color: colors.inkSecondary),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase/supabase.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/platform/config.dart';
 import 'package:tend/social/fake_social.dart';
 import 'package:tend/social/social_model.dart';
@@ -18,8 +19,9 @@ class Rig {
   Rig._(this.controller, this.fake, this.prefs, this.social);
 
   static Future<Rig> start({bool signedIn = true}) async {
-    final c = await make(clock: () => _t0);
-    final fake = FakeSocial(me: c.userId, signedIn: signedIn)
+    final store = MemoryStore();
+    final c = await make(store: store, clock: () => _t0);
+    final fake = FakeSocial(me: c.userId, signedIn: signedIn, store: store)
       ..clock = () => _t0;
     final prefs = MemorySocialPrefs();
     final social = SocialModel(
@@ -214,6 +216,56 @@ void main() {
         r.social.together(r.controller.reads.itemById(copyId!)!),
         isNotNull,
       );
+    });
+
+    test('SO5 joining a shared item brings the inviter\'s item, not a copy, '
+        'with reminders of my own (TX90)', () async {
+      final r = await Rig.start();
+      final item = await r.gym();
+      final theirs = Reminder(
+        id: 'priyas',
+        itemId: item.id,
+        rule: const AtSlot('07:00', offsetMinutes: -15),
+        updatedAt: _t0,
+      );
+      final token = r.fake.sharedInviteFrom('Priya', item, reminders: [theirs]);
+      await r.social.open(token);
+      final before = {for (final i in r.controller.items) i.id};
+
+      expect(await r.social.join(token), isNull);
+      final joined = r.controller.items.singleWhere(
+        (i) => !before.contains(i.id),
+      );
+      expect((joined.name, joined.mode), (item.name, ItemMode.shared));
+      expect(joined.createdBy, isNot(r.controller.userId));
+      expect(joined.versions, isNotEmpty);
+      final mine = r.controller.data.reminders.singleWhere(
+        (x) => x.itemId == joined.id,
+      );
+      expect(mine.id, isNot('priyas'));
+      expect(mine.rule.toJson(), theirs.rule.toJson());
+      expect(r.social.waiting, isEmpty);
+      expect(await r.prefs.invites(), isEmpty);
+    });
+
+    test('a shared invite that could not be accepted offline still waits, '
+        'and joins later', () async {
+      final r = await Rig.start();
+      final token = r.fake.sharedInviteFrom('Priya', await r.gym());
+      await r.social.open(token);
+      final before = r.controller.items.length;
+
+      r.fake.offline = true;
+      await expectLater(
+        r.social.join(token),
+        throwsA(_failure(SocialFailure.offline)),
+      );
+      expect(r.social.waiting.single.token, token);
+      expect(r.controller.items, hasLength(before));
+
+      r.fake.offline = false;
+      await r.social.join(token);
+      expect(r.controller.items, hasLength(before + 1));
     });
 
     test('a used invite cannot be joined', () async {

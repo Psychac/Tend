@@ -396,8 +396,10 @@ class SocialModel extends ChangeNotifier {
 
   /// Joins through [token] (tech spec 9.10). For Together it makes the
   /// person's own copy, uploads it, then joins with it; the copy is kept
-  /// for the invite, so trying again never makes a second one. Returns the
-  /// copy's id (Together), or null (Shared).
+  /// for the invite, so trying again never makes a second one. For Shared
+  /// nothing is made here: the server adds the person to the item with
+  /// their own copy of the inviter's reminders (TX90), and the round after
+  /// brings both. Returns the copy's id (Together), or null (Shared).
   Future<String?> join(String token) async {
     _requireAccount();
     final p = _waiting[token] ?? await server.invitePreview(token);

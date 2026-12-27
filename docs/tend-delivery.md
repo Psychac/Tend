@@ -168,9 +168,9 @@ Done when (section 2): the friend joins in under 5 minutes unaided, the Together
 
 Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 24 Dec 2026. Planned 26 Dec 2026: the 14-step plan (cited in code as "v0.3 step N") is in [tend-build-log.md](tend-build-log.md) section 4.
 
-**Where it stands (27 Dec 2026):** steps 1 to 6 are built and pass `tool/check.sh` (on the office PC; nothing has run on a phone or the hosted project yet). Next is step 7, accepting a shared invite. Until step 7 is built, do not send a real shared invite: it can be made but not properly accepted. The hand-off for the home PC is in the build log, section 4, "Hand-off to the home PC (27 Dec 2026)".
+**Where it stands (27 Dec 2026):** steps 1 to 7 are built and pass `tool/check.sh` (nothing has run on a phone or the hosted project yet). Next is step 8, the Today tile. Do not send a real shared invite until the two migrations below have run and 0.3.0 is on both phones.
 
-**Things only the owner can do, before 0.3.0 goes on the phones (step 14):** run `supabase/migrations/20261226000100_shared_push.sql` in the hosted project's SQL editor (harmless to run early); deploy the invite page (`npx firebase-tools deploy --only hosting`), whose wording now covers both ways of sharing.
+**Things only the owner can do, before 0.3.0 goes on the phones (step 14):** run `supabase/migrations/20261226000100_shared_push.sql`, then `20261227000100_own_reminders.sql`, in the hosted project's SQL editor (both harmless to run early); deploy the invite page (`npx firebase-tools deploy --only hosting`), whose wording now covers both ways of sharing.
 
 **Scope:** "One of us does it", Anyone only (domain spec SO5). Take turns and Both of us stay greyed as Coming later. 0.3.0 removes the old `tend.db.v01` file (TX87).
 

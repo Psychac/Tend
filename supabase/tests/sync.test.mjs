@@ -63,7 +63,7 @@ test('TX77 a refresh leaves unchanged access rows alone', async () => {
   assert.equal((await rows(db, 'select id from person_links')).length, 2);
 });
 
-test('TX76 a deleted reminder is a removal for everyone who could read it', async () => {
+test('TX76 a deleted reminder is a removal for its owner only (TX90)', async () => {
   const db = await start();
   await share(db);
   const r1 = uuid('r1');
@@ -73,12 +73,12 @@ test('TX76 a deleted reminder is a removal for everyone who could read it', asyn
       [r1, i1],
     );
   });
-  await as(db, u2, (tx) => tx.query('delete from reminders where id = $1', [r1]));
+  await as(db, u1, (tx) => tx.query('delete from reminders where id = $1', [r1]));
   const [r] = await removals(db);
   assert.equal(r.table_name, 'reminders');
   assert.equal(r.row_id, r1);
   assert.equal(r.item_id, i1);
-  assert.deepEqual([...r.audience].sort(), [u1, u2].sort());
+  assert.deepEqual(r.audience, [u1]);
 });
 
 test('TX80 leaving removes the leaver\'s access and both person links', async () => {

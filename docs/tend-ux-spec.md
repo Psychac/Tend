@@ -227,6 +227,8 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 **Invite, the other person's view** (`InviteAccept.dc.html`): who is inviting, the item, what "one of you does it" or "we each do it" means, a short list (how often, who does it, reminders, needs an account), that only completions are visible, then **Join** or **Not now**. After joining: both faces, "You and Priya share it now", and **See Today**.
 
+- **In v0.3 (27 Dec 2026), a Shared invite:** facts are How often, Who does it (Anyone), Reminders (Both of you, until one is done) and Needs. After joining, the line says the item shows on Today **when it is due** (it keeps the inviter's days, so it may not be due today) and that changing your reminder does not change theirs. The waiting card on the People tab says "one of us does it".
+
 ## 4. Reminders (UX)
 
 - A reminder's notification shows the item's name and schedule, a **Done** action and a snooze action ("In 1 hour", or the length set in Settings), plus a tap target that opens the item. The **When in the day** screen previews it.

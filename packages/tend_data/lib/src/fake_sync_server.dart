@@ -231,7 +231,10 @@ class FakeSyncServer {
               (row['item_id'] == null || _canWrite(uid, row['item_id'])),
         'settings' => row['user_id'] == uid,
         'categories' || 'tags' => row['created_by'] == uid,
-        _ => _canWrite(uid, row['item_id']), // item_tags, reminders
+        // Each person's reminders are their own (TX90).
+        'reminders' =>
+          row['created_by'] == uid && _canWrite(uid, row['item_id']),
+        _ => _canWrite(uid, row['item_id']), // item_tags
       };
 
   void _pushLww(String uid, PushChange c, int i, int xid) {
@@ -259,7 +262,13 @@ class FakeSyncServer {
         if (was == null || !_owns(uid, c.table, was.data)) return;
         _update(c.table, was.data, {...was.data, ...c.data!}, xid, i);
       case OutboxOp.put:
-        final row = {...c.data!, 'id': c.rowId};
+        final row = {
+          ...c.data!,
+          'id': c.rowId,
+          // The server's own column, the caller by default (TX90).
+          if (c.table == 'reminders')
+            'created_by': was == null ? uid : was.data['created_by'],
+        };
         if (was != null) {
           if (!_owns(uid, c.table, was.data)) {
             _refuse('42501', 'row-level security (ON CONFLICT DO UPDATE)', i);
@@ -469,11 +478,37 @@ class FakeSyncServer {
         'joined_at': _now,
         'left_at': null,
       }, xid);
+      _copyReminders(invited, xid, from: invite.data['created_by'], to: uid);
       _refreshItemAccess(invited, xid);
       _put('invites', {...invite.data, 'used_by': uid}, xid);
       return null;
     }
   });
+
+  /// The inviter's reminders, as the joiner's own from here on (TX90).
+  /// Someone joining again keeps the ones they had.
+  void _copyReminders(
+    String itemId,
+    int xid, {
+    required Object? from,
+    required String to,
+  }) {
+    final all = [
+      for (final r in _all('reminders'))
+        if (r.data['item_id'] == itemId) r.data,
+    ];
+    if (all.any((r) => r['created_by'] == to)) return;
+    for (final r in all) {
+      if (r['created_by'] != from) continue;
+      final id = 'reminder-${_tokens++}';
+      _put('reminders', {
+        ...r,
+        'id': id,
+        'created_by': to,
+        'updated_at': _now,
+      }, xid);
+    }
+  }
 
   /// `leave_item`: a member leaves a Shared item (SO2); the creator purges
   /// instead (L3).
@@ -634,7 +669,9 @@ class FakeSyncServer {
         _ => {
           for (final a in _all('item_access'))
             if (a.data['item_id'] == row['item_id'] &&
-                (a.data['access'] == 'own' || a.data['access'] == 'member'))
+                (a.data['access'] == 'own' || a.data['access'] == 'member') &&
+                (table != 'reminders' ||
+                    a.data['user_id'] == row['created_by']))
               a.data['user_id'] as String,
         },
       };
@@ -725,7 +762,10 @@ class FakeSyncServer {
       for (final r in _all(table)) {
         final a = access[r.data['item_id']];
         if (a == null) continue;
-        if (own(r.data['item_id'])) {
+        if (table == 'reminders') {
+          if (r.data['created_by'] != uid) continue; // TX90
+          yield _Out(table, {...r.data}..remove('created_by'), r.xid, a.xid);
+        } else if (own(r.data['item_id'])) {
           yield _Out(table, r.data, r.xid, a.xid);
         } else if (table == 'item_versions') {
           yield _Out(

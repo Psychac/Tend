@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/social/account_controls.dart';
 import 'package:tend/social/fake_social.dart';
@@ -35,8 +36,9 @@ class Rig {
     Future<void> Function(Rig r)? setup,
   }) async {
     phoneSize(tester);
-    final c = await make(clock: () => _t0);
-    final fake = FakeSocial(me: c.userId, signedIn: signedIn)
+    final store = MemoryStore();
+    final c = await make(store: store, clock: () => _t0);
+    final fake = FakeSocial(me: c.userId, signedIn: signedIn, store: store)
       ..clock = () => _t0;
     final controls = FakeAccountControls(fake);
     final social = SocialModel(
@@ -244,6 +246,40 @@ void main() {
       await tapKey(tester, 'see-today');
       expect(rig.social.togetherItems, hasLength(1));
       expect(find.textContaining('with Sam'), findsWidgets);
+    });
+
+    testWidgets('a shared invite says one of us does it, and Join brings the '
+        'item', (tester) async {
+      late Rig rig;
+      late String token;
+      rig = await Rig.pump(
+        tester,
+        setup: (r) async {
+          token = r.fake.sharedInviteFrom('Sam', await r.add('walk'));
+          await r.social.open(token);
+        },
+      );
+      final before = rig.controller.items.length;
+      await openTab(tester, 'People');
+      expect(find.textContaining('one of us does it'), findsOneWidget);
+      expect(find.textContaining('we each do it'), findsNothing);
+      await tester.tap(find.text('Look'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Sam wants to share'), findsOneWidget);
+      expect(find.text('Anyone'), findsOneWidget);
+      expect(find.text('Both of you, until one is done'), findsOneWidget);
+      expect(find.textContaining('You each do it'), findsNothing);
+      expect(find.text('Your own copy'), findsNothing);
+      expect(find.textContaining('your count'), findsNothing);
+
+      await tapKey(tester, 'join');
+      expect(find.text('You and Sam share it now'), findsOneWidget);
+      await tapKey(tester, 'see-today');
+      expect(rig.controller.items, hasLength(before + 1));
+      expect(rig.controller.items.last.mode, ItemMode.shared);
+      expect(rig.social.togetherItems, isEmpty);
+      expect(rig.social.waiting, isEmpty);
     });
 
     testWidgets('a closed invite says so in plain words', (tester) async {

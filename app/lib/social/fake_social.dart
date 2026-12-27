@@ -1,5 +1,6 @@
 import 'package:tend_domain/tend_domain.dart';
 
+import '../data/store.dart';
 import 'social_model.dart';
 import 'social_server.dart';
 
@@ -8,7 +9,16 @@ import 'social_server.dart';
 /// kept in memory, and the received rows they make, as a pull would bring
 /// them. The other person is played by [partnerJoins] and [partnerDid].
 class FakeSocial implements SocialServer, SocialSource, SocialSync {
-  FakeSocial({this.me = 'local', this.myName = 'You', this.signedIn = true});
+  FakeSocial({
+    this.me = 'local',
+    this.myName = 'You',
+    this.signedIn = true,
+    this.store,
+  });
+
+  /// The phone's own data, where a round brings a Shared item the person
+  /// joined, as a pull would. Null when a test joins none.
+  final TendStore? store;
 
   /// The person on this phone.
   final String me;
@@ -33,6 +43,10 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   final _entries = <Entry>[];
   final _cheers = <Cheer>[];
   final _invites = <String, _Invite>{};
+  final _itemMembers = <ItemMember>[];
+
+  /// Shared items joined and not pulled yet, with the person's reminders.
+  final _arriving = <(Item, List<Reminder>)>[];
   int _n = 0;
   DateTime Function() clock = DateTime.now;
 
@@ -48,6 +62,7 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     ],
     pairings: [..._pairings.values],
     pairingMembers: [..._members],
+    itemMembers: [..._itemMembers],
     partnerItems: [..._partnerItems.values],
     sharedEntries: [..._entries],
     cheers: [..._cheers],
@@ -67,7 +82,28 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   @override
   Future<void> round() async {
     calls.add('round');
-    if (!offline) notUploaded.clear();
+    if (offline) return;
+    notUploaded.clear();
+    if (_arriving.isEmpty) return;
+    final data = await store!.load();
+    await store!.save(
+      data.copyWith(
+        items: [
+          ...data.items,
+          for (final (i, _) in _arriving)
+            i.copyWith(versions: const [], events: const []),
+        ],
+        versions: [
+          ...data.versions,
+          for (final (i, _) in _arriving) ...i.versions,
+        ],
+        reminders: [
+          ...data.reminders,
+          for (final (_, reminders) in _arriving) ...reminders,
+        ],
+      ),
+    );
+    _arriving.clear();
   }
 
   @override
@@ -181,6 +217,24 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
           joinedAt: clock(),
         ),
       );
+    } else {
+      _itemMembers.add(_member(i.itemId, me, MemberRole.member));
+      _arriving.add((
+        i.item!,
+        [
+          // The inviter's, copied as the person's own (TX90).
+          for (final r in i.reminders)
+            Reminder(
+              id: _id('reminder'),
+              itemId: i.itemId,
+              rule: r.rule,
+              repeat: r.repeat,
+              onlyIfUnmet: r.onlyIfUnmet,
+              snooze: r.snooze,
+              updatedAt: clock(),
+            ),
+        ],
+      ));
     }
     i.usedBy = me;
   }
@@ -302,6 +356,32 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     return token;
   }
 
+  /// [name] invites this phone's person to share [item] (12.2), with
+  /// [reminders] the ones [name] has on it. Returns the token.
+  String sharedInviteFrom(
+    String name,
+    Item item, {
+    List<Reminder> reminders = const [],
+  }) {
+    final id = _personNamed(name);
+    final theirs = _copyOf(item, by: id, mode: ItemMode.shared);
+    _itemMembers.add(_member(theirs.id, id, MemberRole.creator));
+    final token = _id('invite');
+    _invites[token] = _Invite(InviteKind.shared, theirs.id, id, null)
+      ..item = theirs
+      ..reminders = reminders;
+    return token;
+  }
+
+  ItemMember _member(String itemId, String userId, MemberRole role) =>
+      ItemMember(
+        id: '$itemId:$userId',
+        itemId: itemId,
+        userId: userId,
+        role: role,
+        joinedAt: clock(),
+      );
+
   String _personNamed(String name) {
     for (final p in _people.values) {
       if (p.displayName == name) return p.id;
@@ -311,13 +391,17 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     return id;
   }
 
-  Item _copyOf(Item item, {required String by}) {
+  Item _copyOf(
+    Item item, {
+    required String by,
+    ItemMode mode = ItemMode.together,
+  }) {
     final id = _id('item');
     return Item(
       id: id,
       name: item.name,
       timezone: item.timezone,
-      mode: ItemMode.together,
+      mode: mode,
       createdBy: by,
       createdAt: clock(),
       presetId: item.presetId,
@@ -347,4 +431,7 @@ class _Invite {
   final PairGoal? goal;
   String? usedBy;
   Item? item;
+
+  /// The inviter's reminders on [item], for a Shared invite.
+  List<Reminder> reminders = const [];
 }

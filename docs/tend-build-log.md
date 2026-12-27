@@ -565,7 +565,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | # | Step | Where | Done when | Status |
 | - | ---- | ----- | --------- | ------ |
 | 6 | Add someone: "One of us does it", then Who does it? with only Anyone selectable; invite page wording | Here | Widget tests; Take turns and Both of us greyed | Done 27 Dec: `AddSomeoneScreen` takes an `InviteKind`; step 2 is the goal or Who does it?; a shared invite carries no goal. Invite page wording covers both ways (needs `firebase deploy`, step 14). UX 3.9 "In v0.3". Tests in `people_screens_test.dart` |
-| 7 | Accepting a shared invite: shows the item, joins, the item arrives by sync; the creator's reminder time is copied | Here | App test over the fake server | |
+| 7 | Accepting a shared invite: shows the item, joins, the item arrives by sync; the creator's reminder time is copied | Here | App test over the fake server | Done 27 Dec: `accept_invite` copies the inviter's reminders as the joiner's own, and reminders got an owner on the server (TX90, migration `20261227000100_own_reminders.sql`, not yet run on the hosted project; step 14). Accept screen and waiting card worded for Shared. Tests: `rls.test.mjs`, sync vector `reminders-on-a-shared-item-are-each-persons-own`, `social_model_test.dart`, `people_screens_test.dart` |
 | 8 | Today tile: the other person's initials, "Done by Sam", Undo says "Sam will see it"; another member's entry cannot be undone (SY3) | Here | Widget tests | |
 | 9 | Shared item page: "Shared with Sam · anyone", who did it, history with names; Leave (member) or Delete for both (creator); either member edits (SY4) | Here | Widget tests | |
 | 10 | People tab Shared section and Lately lines for shared items | Here | Widget tests | |
@@ -577,7 +577,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | - | ---- | ----- | --------- | ------ |
 | 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | |
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
-| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` on the hosted project, deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
+| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` and `20261227000100_own_reminders.sql` on the hosted project, deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
 
 ### Hand-off to the home PC (27 Dec 2026)
 
@@ -603,6 +603,9 @@ Steps 1 to 6 were built on the office PC on 26 and 27 Dec, in commits `f6edd27` 
 ### Found and fixed while building
 
 - **SH1, 26 Dec (step 3).** SY6 broke a `recordedAt` tie by device, but another member's entry arrives without its device (TX27), so a same-millisecond double completion was credited to a different person on each phone. Ties are now broken by entry id (SY6, TX6; domain spec 3.12). Two vectors changed on purpose (`same-day-set-on-two-devices`, `shared-double-completion-offline`). Tests: `E1 SY6 entries fold in (recordedAt, id) order`, the sync harness's same-millisecond tie.
+
+- **Shared reminders were one set for everyone, 27 Dec (step 7).** The hand-off above says a creator's reminder rows are never shared. They were: `pull` sent an item's `reminders` to every member, and any member could edit or delete them, so one person changing their reminder would have changed the other's. No item is shared on the hosted project yet, so nobody was affected. Fixed on the server (TX90), and the copy for a joiner is made there too, in the same transaction as joining, not on the phone as the hand-off planned.
+- **To check in step 9:** a reminder at a time of day names that time (`AtSlot`), and `updateItem` remakes only the editor's own. If one member moves a shared item's time, the other's reminder may still name the old one.
 
 ### Test suite cleanup (24 Dec 2026)
 

@@ -814,6 +814,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 
 - **[SO3]** **Turn** is derived, never stored: the next member in rotation after the last effective completer of the previous occurrence. A `skip` keeps the turn with that member. Someone else completing it on your turn counts, and the turn moves on from **you**.
 - **[SO4]** For `everyone`, the occurrence has one expectation per member. If the period closes with some done, it is `partial`, not `failed`. The **group streak** counts full periods only, and a partial period pauses it (`partialPolicy` is forced to `neutral`).
+- **Reminders on a shared item are per person** (decided 26 Dec 2026): a member who joins starts with a copy of the inviter's, and from then on each person's are their own to change or turn off.
 - **[SO5]** The first shared release builds only `anyone`; the others are specified so the model does not change.
 - **[SO6]** Fairness over time is a derived view: completions per member over a window.
 
