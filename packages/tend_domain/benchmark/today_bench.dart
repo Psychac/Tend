@@ -95,7 +95,7 @@ void main(List<String> args) {
       reminders: w.reminders,
       now: w.now,
       zones: const UtcZones(),
-    ).length;
+    ).notifications.length;
   });
 
   print('after a write  ${incremental.report}  (TX9 reuse; budget 50 ms)');
@@ -162,7 +162,7 @@ String fingerprint(Workload w) {
     reminders: w.reminders,
     now: w.now,
     zones: const UtcZones(),
-  )) {
+  ).notifications) {
     b.writeln('${p.key} ${p.scheduledFor}');
   }
   final text = b.toString();

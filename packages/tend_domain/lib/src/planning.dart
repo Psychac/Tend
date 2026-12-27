@@ -3,11 +3,13 @@ import 'crc32.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'item_view.dart';
 import 'lifecycle.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
 import 'period.dart';
+import 'profile.dart';
 import 'reminder.dart';
 import 'schedule.dart';
 import 'settings.dart';
@@ -154,14 +156,38 @@ class PlanDiff {
   final int unchanged;
 }
 
+/// The plan (TX39 to TX43): what to schedule, and which reminders that have
+/// already gone off should be left on the phone.
+class ReminderPlan {
+  const ReminderPlan({
+    this.notifications = const [],
+    this.standing = const {},
+    required this.now,
+  });
+
+  /// What should be scheduled, earliest first, all after [now].
+  final List<PlannedNotification> notifications;
+
+  /// Keys of reminders whose time has come for something still open (RM6).
+  final Set<String> standing;
+  final DateTime now;
+
+  /// Whether [s] has appeared and what it is for is still open, so it stays
+  /// until that is done, skipped, paused or over (RM6).
+  bool keeps(ScheduledNotification s) =>
+      !s.scheduledFor.isAfter(now) && standing.contains(s.key);
+}
+
 /// Compares the plan with what the OS has, so only what changed is touched.
 /// A notification is unchanged when its time matches and, given
-/// [contentOf] (the app's wording of it), so does what it says (QS34).
+/// [contentOf] (the app's wording of it), so does what it says (QS34). One
+/// that has appeared and still stands is left alone (RM6).
 PlanDiff diffPlan(
-  List<PlannedNotification> planned,
+  ReminderPlan plan,
   List<ScheduledNotification> scheduled, {
   String Function(PlannedNotification)? contentOf,
 }) {
+  final planned = plan.notifications;
   final have = {for (final s in scheduled) s.key: s};
   final want = {for (final p in planned) p.key};
   final toSchedule = <PlannedNotification>[];
@@ -180,7 +206,7 @@ PlanDiff diffPlan(
     toSchedule: toSchedule,
     toCancel: [
       for (final s in scheduled)
-        if (!want.contains(s.key)) s,
+        if (!want.contains(s.key) && !plan.keeps(s)) s,
     ],
     unchanged: unchanged,
   );
@@ -338,6 +364,9 @@ List<Reminder> remindersFor(
 ///   completed or skipped (RM2, TX43). A pause or archive silences it
 ///   whatever the setting.
 /// - A `snooze` entry holds the reminder until its time (RM3).
+/// - Once a reminder has gone off, its repeats still to come stay planned and
+///   it is among the plan's [ReminderPlan.standing] while what it is for is
+///   open (RM6).
 /// - An ignored or dismissed notification has no effect on results (RM4):
 ///   nothing here reads delivery state.
 /// - `onTrigger` and `whenUntilDue` reminders belong to v2 and plan nothing.
@@ -347,7 +376,7 @@ List<Reminder> remindersFor(
 ///   Only an open, unmet period is carried forward like that; a completed or
 ///   skipped one (kept by `onlyIfUnmet: false`) is reminded only at its own
 ///   time, and a `dayBefore` reminder whose day has passed is dropped.
-List<PlannedNotification> planReminders({
+ReminderPlan planReminders({
   required Iterable<Item> items,
   required Iterable<Entry> entries,
   required Iterable<Reminder> reminders,
@@ -362,7 +391,7 @@ List<PlannedNotification> planReminders({
 }) {
   final s = settings ?? UserSettings();
   // Off in Settings: nothing is scheduled, and the next plan cancels what was.
-  if (!s.reminders) return const [];
+  if (!s.reminders) return ReminderPlan(now: now);
   final byItem = entriesByItem(entries);
   final remindersByItem = <String, List<Reminder>>{};
   for (final r in reminders) {
@@ -370,6 +399,7 @@ List<PlannedNotification> planReminders({
   }
   final limit = now.add(horizon);
   final out = <PlannedNotification>[];
+  final standing = <String>{};
 
   for (final item in items) {
     final mine = remindersByItem[item.id];
@@ -408,6 +438,11 @@ List<PlannedNotification> planReminders({
           if (c.occurrence.slots.contains(slot)) c,
       ];
     }
+    for (final MapEntry(key: r, value: candidates) in byReminder.entries) {
+      for (final c in candidates) {
+        if (c.stands) standing.addAll(plan.keysOf(r, c));
+      }
+    }
     final kept = _nearestOccurrences(byReminder.values, maxPerItem);
     if (kept.isEmpty) continue;
     for (final MapEntry(key: r, value: candidates) in byReminder.entries) {
@@ -421,7 +456,11 @@ List<PlannedNotification> planReminders({
     final c = a.scheduledFor.compareTo(b.scheduledFor);
     return c != 0 ? c : a.key.compareTo(b.key);
   });
-  return out.length > maxCount ? out.sublist(0, maxCount) : out;
+  return ReminderPlan(
+    notifications: out.length > maxCount ? out.sublist(0, maxCount) : out,
+    standing: standing,
+    now: now,
+  );
 }
 
 /// On a shared item, a stand-in for each time of day its versions have and
@@ -510,6 +549,7 @@ class _ItemPlan {
         continue;
       }
       final v = versionsById[o.versionId]!;
+      if (r.onlyIfUnmet && _slotDone(r.rule, p, v)) continue;
       final when = _timeFor(
         r.rule,
         o,
@@ -517,40 +557,80 @@ class _ItemPlan {
         settings,
         item.timezone,
         zones,
-        now,
         localToday,
-        limit,
         catchUp: res.state == PeriodState.open,
       );
       if (when == null) continue;
-      var at = when.instant;
-      final snoozed = _snoozedUntil(snoozes, o);
-      if (snoozed != null && snoozed.isAfter(at)) at = snoozed;
-      if (!at.isAfter(now) || at.isAfter(limit)) continue;
-      candidates.add(_Candidate(o, when.slot, at, when.clock));
+      final starts = _held(when.instants, _snoozedUntil(snoozes, o));
+      final times = _timesFrom(starts, r);
+      final stands =
+          res.state == PeriodState.open && !when.instants.first.isAfter(now);
+      if (times.isEmpty && !stands) continue;
+      candidates.add(
+        _Candidate(o, when.slot, times, when.clock, stands: stands),
+      );
     }
     return candidates;
   }
 
-  /// The notifications of [r] for [next]: the first, then each repeat that
-  /// still falls within the horizon.
-  List<PlannedNotification> notifications(Reminder r, _Candidate next) {
-    final out = <PlannedNotification>[];
-    final repeats = r.repeat;
-    final count = repeats == null ? 1 : 1 + repeats.times;
-    for (var k = 0; k < count; k++) {
-      final at = k == 0
-          ? next.at
-          : next.at.add(Duration(minutes: repeats!.everyMinutes * k));
-      if (at.isAfter(limit)) break;
-      final key = notificationKey(
-        item.id,
-        next.occurrence.key,
-        slot: next.slot,
-        reminderId: r.id,
-        repeat: k,
-      );
-      out.add(
+  /// Whether [rule] is for a time of day of [p] that is already done, while
+  /// others of the same day are still open.
+  bool _slotDone(ReminderRule rule, EvaluatedPeriod p, ItemVersion v) {
+    if (rule is! AtSlot || p.occurrence.slots.length < 2) return false;
+    if (p.result.state != PeriodState.open) return false;
+    final open = openSlotsOf(item, profileOf(item, v), p, log);
+    return open.isNotEmpty && !open.contains(rule.slot);
+  }
+
+  /// [starts] with a snooze [until] (RM3): what would have come by then
+  /// comes then instead.
+  List<DateTime> _held(List<DateTime> starts, DateTime? until) {
+    if (until == null || starts.first.isAfter(until)) return starts;
+    return [
+      until,
+      for (final s in starts)
+        if (s.isAfter(until)) s,
+    ];
+  }
+
+  /// When [r] and each of its repeats next comes, counting from [starts].
+  /// Repeats run on from a start already past (RM6), unless the reminder was
+  /// only set after it.
+  Map<int, DateTime> _timesFrom(List<DateTime> starts, Reminder r) {
+    final out = <int, DateTime>{};
+    final repeat = r.repeat;
+    for (var k = 0; k <= (repeat?.times ?? 0); k++) {
+      for (final start in starts) {
+        if (!start.isAfter(now) && start.isBefore(r.updatedAt)) continue;
+        final at = k == 0
+            ? start
+            : start.add(Duration(minutes: repeat!.everyMinutes * k));
+        if (!at.isAfter(now)) continue;
+        if (!at.isAfter(limit)) out[k] = at;
+        break;
+      }
+    }
+    return out;
+  }
+
+  String _key(Reminder r, _Candidate c, int repeat) => notificationKey(
+    item.id,
+    c.occurrence.key,
+    slot: c.slot,
+    reminderId: r.id,
+    repeat: repeat,
+  );
+
+  /// The keys of [r] for [c] and all its repeats.
+  Iterable<String> keysOf(Reminder r, _Candidate c) => [
+    for (var k = 0; k <= (r.repeat?.times ?? 0); k++) _key(r, c, k),
+  ];
+
+  /// The notifications of [r] for [next]: the first and each repeat that is
+  /// still to come within the horizon.
+  List<PlannedNotification> notifications(Reminder r, _Candidate next) => [
+    for (final MapEntry(key: k, value: at) in next.times.entries)
+      if (_key(r, next, k) case final key)
         PlannedNotification(
           key: key,
           id: notificationIdFor(key),
@@ -563,10 +643,7 @@ class _ItemPlan {
           schedule: versionsById[next.occurrence.versionId]!.schedule,
           clock: next.clock,
         ),
-      );
-    }
-    return out;
-  }
+  ];
 }
 
 /// TX41: the item's occurrences, nearest first (by the earliest reminder
@@ -579,9 +656,11 @@ Set<LocalDate> _nearestOccurrences(
   final firstAt = <LocalDate, DateTime>{};
   for (final cs in byReminder) {
     for (final c in cs) {
+      final at = c.at;
+      if (at == null) continue;
       final seen = firstAt[c.occurrence.key];
-      if (seen == null || c.at.isBefore(seen)) {
-        firstAt[c.occurrence.key] = c.at;
+      if (seen == null || at.isBefore(seen)) {
+        firstAt[c.occurrence.key] = at;
       }
     }
   }
@@ -598,9 +677,10 @@ Iterable<_Candidate> _earliestPerOccurrence(
 ) {
   final byOccurrence = <LocalDate, _Candidate>{};
   for (final c in candidates) {
-    if (!kept.contains(c.occurrence.key)) continue;
+    final at = c.at;
+    if (at == null || !kept.contains(c.occurrence.key)) continue;
     final had = byOccurrence[c.occurrence.key];
-    if (had == null || c.at.isBefore(had.at)) {
+    if (had == null || at.isBefore(had.at!)) {
       byOccurrence[c.occurrence.key] = c;
     }
   }
@@ -608,16 +688,35 @@ Iterable<_Candidate> _earliestPerOccurrence(
 }
 
 class _Candidate {
-  _Candidate(this.occurrence, this.slot, this.at, this.clock);
+  _Candidate(
+    this.occurrence,
+    this.slot,
+    this.times,
+    this.clock, {
+    required this.stands,
+  });
   final Occurrence occurrence;
   final String? slot;
-  final DateTime at;
+
+  /// When each still comes, by which repeat it is (0 is the first itself).
+  final Map<int, DateTime> times;
   final String? clock;
+
+  /// Its time has come and the occurrence is still open (RM6).
+  final bool stands;
+
+  /// The next of [times]; null when none is still to come.
+  late final DateTime? at = times.isEmpty
+      ? null
+      : times.values.reduce((a, b) => a.isBefore(b) ? a : b);
 }
 
 class _When {
-  _When(this.instant, this.slot, this.clock);
-  final DateTime instant;
+  _When(this.instants, this.slot, this.clock);
+
+  /// When it goes off, earliest first: once, or for something overdue also
+  /// yesterday, today and tomorrow, as it comes round each day.
+  final List<DateTime> instants;
   final String? slot;
 
   /// The item's own time ("HH:mm") this is for, shown on the
@@ -633,9 +732,7 @@ _When? _timeFor(
   UserSettings s,
   String zone,
   ZoneResolver zones,
-  DateTime now,
-  LocalDate localToday,
-  DateTime limit, {
+  LocalDate localToday, {
   required bool catchUp,
 }) {
   // The day a multi-day period is reminded on: its due day.
@@ -651,13 +748,18 @@ _When? _timeFor(
   // the past, and is kept on the catch-up day (QS35, TX41).
   _When build(LocalDate d, String time, {String? slot, int offset = 0}) {
     DateTime fire(LocalDate on) => at(on, time).add(Duration(minutes: offset));
-    var instant = fire(d);
-    // Overdue and still unmet: the next time this reminder comes round.
-    if (catchUp && !instant.isAfter(now) && d.isBefore(localToday)) {
-      instant = fire(localToday);
-      if (!instant.isAfter(now)) instant = fire(localToday.addDays(1));
-    }
-    return _When(instant, slot, time);
+    return _When(
+      [
+        fire(d),
+        // Overdue and still unmet: it comes round again each day. The days
+        // before still matter for repeats and snoozes that run on.
+        if (catchUp && d.isBefore(localToday))
+          for (var n = -1; n <= 1; n++)
+            if (localToday.addDays(n).isAfter(d)) fire(localToday.addDays(n)),
+      ],
+      slot,
+      time,
+    );
   }
 
   switch (rule) {
@@ -676,7 +778,7 @@ _When? _timeFor(
     case DayBefore():
       // A warning for the day before; once that day has passed it has
       // nothing left to warn about, so it is never carried forward.
-      return _When(at(day.addDays(-1), rule.time ?? baseTime), null, null);
+      return _When([at(day.addDays(-1), rule.time ?? baseTime)], null, null);
     case OnTrigger():
     case WhenUntilDue():
       return null;

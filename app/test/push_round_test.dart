@@ -17,6 +17,7 @@ import 'reminders_test.dart' show FakePort, times, week;
 
 /// Tuesday 17 Nov 2026, 07:00 UTC: today's 08:00 reminder is still ahead.
 final _t0 = DateTime.utc(2026, 11, 17, 7);
+var _now = _t0;
 
 const _me = 'u1';
 const _sam = 'u2';
@@ -35,13 +36,13 @@ class Phone {
 
   static Future<Phone> open(FakeSyncServer server, String user) async {
     final dir = await Directory.systemTemp.createTemp('tend_push_');
-    final store = await SqliteStore.open(folder: dir.path, clock: () => _t0);
+    final store = await SqliteStore.open(folder: dir.path, clock: () => _now);
     await store.moveToAccount(user);
     final engine = SyncEngine(
       store.database,
       server.as(user),
       owner: 'phone-$user',
-      clock: () => _t0,
+      clock: () => _now,
     );
     addTearDown(() async {
       await engine.dispose();
@@ -56,7 +57,7 @@ class Phone {
     final c = TendController(
       store: store,
       timezone: 'UTC',
-      clock: () => _t0,
+      clock: () => _now,
       userId: user,
     );
     await c.load();
@@ -84,7 +85,8 @@ void main() {
   late Phone sams;
 
   setUp(() async {
-    server = FakeSyncServer(clock: () => _t0)
+    _now = _t0;
+    server = FakeSyncServer(clock: () => _now)
       ..setProfile(_me, 'Asha')
       ..setProfile(_sam, 'Sam');
     mine = await Phone.open(server, _me);
@@ -126,6 +128,22 @@ void main() {
     // Tomorrow's and the rest stay.
     expect(times(mine.port), week(from: 18));
     expect(mine.shown, isEmpty);
+  });
+
+  test('RM6 with my reminders already on the phone, Sam\'s done takes away '
+      'that one only', () async {
+    final bins = await shareBins();
+    final c = await mine.start();
+    await morning(c, 'Meds');
+    await replan(c, mine.port);
+    _now = _t0.add(const Duration(minutes: 80)); // 08:20, both have appeared
+    await samDoes(bins);
+    await mine.push();
+    final today = [
+      for (final n in mine.port.scheduled.values)
+        if (n.scheduledFor.day == 17) n.title,
+    ];
+    expect(today, ['Meds']);
   });
 
   test('Sam undoing it brings my reminder back', () async {

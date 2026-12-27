@@ -192,6 +192,31 @@ void main() {
       },
     );
 
+    test(
+      'RM6 SH3 a reminder that has appeared stays until it is done',
+      () async {
+        var now = _t0;
+        final (c, _) = await setUp(() => now);
+        final item = await addMorningItem(c);
+        final port = FakePort();
+        await replan(c, port);
+        final eight = DateTime.utc(2026, 11, 17, 8);
+
+        now = DateTime.utc(2026, 11, 17, 8, 20);
+        await c.addItem(
+          name: 'Something else',
+          schedule: item.versions.single.schedule,
+        );
+        final diff = await replan(c, port);
+        expect(diff.toCancel, isEmpty);
+        expect(times(port).first, eight);
+
+        await c.markDone(c.reads.viewFor(item));
+        await replan(c, port);
+        expect(times(port).first, DateTime.utc(2026, 11, 18, 8));
+      },
+    );
+
     test('an archived item has its reminder cancelled', () async {
       final (c, store) = await setUp();
       final item = await addMorningItem(c);

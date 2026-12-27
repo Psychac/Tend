@@ -721,6 +721,7 @@ Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | deliv
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
 - **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries. A snooze holds the reminder for the `snoozeMinutes` setting (default 60), and its button says so.
 - **[RM5]** **Reminders follow a shared item's times.** A reminder belongs to one person and names its time of day, and any member may change the item's times. On a shared item, a time the person's reminders do not name is reminded at too, with the lead, repeat and snooze of the reminder they have. Off stays off.
+- **[RM6]** **A reminder that has appeared stays until what it is for is done.** It leaves the phone when its occurrence is done, skipped, paused, archived or over, or its time of day is done; changing something else never removes it. Its repeats keep coming until then. A reminder set after its time has passed starts at the next one, not with a repeat.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).
 
 ### 10.2 Calendar projection

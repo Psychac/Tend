@@ -336,7 +336,7 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 - [TX40] An adapter **reconciles** the plan with the OS: it diffs against `scheduled_notifications` and schedules, updates or cancels only what changed. The OS is never the source of truth.
 - [TX41] **Rolling horizon.** Schedule every occurrence of each item within 7 days, and at most 48 notifications in total (nearest first), staying under Android's per-app alarm limits. A periodic WorkManager task and every app open top the horizon up. Planning days ahead, not only the next occurrence, is what keeps reminders coming on phones that will not start the app in the background (decided 5 Dec 2026, after HyperOS blocked the top-up task while Autostart was off).
 - [TX42] Re-plan after any change to definitions, entries, pauses, overrides or settings, after a device reboot, and after a time-zone or time change.
-- [TX43] Suppression: with `onlyIfUnmet`, a planned notification for a completed or skipped occurrence is cancelled at the next plan (RM2). An ignored or dismissed notification never writes an entry (RM4).
+- [TX43] Suppression: with `onlyIfUnmet`, a planned notification for a completed or skipped occurrence is cancelled at the next plan (RM2). One that has already appeared is taken off the phone the same way, and otherwise stays, with its repeats still planned (RM6). An ignored or dismissed notification never writes an entry (RM4).
 
 **Android specifics (verify in the stack spike)**
 

@@ -47,7 +47,7 @@ List<PlannedNotification> plan(
   maxCount: maxCount,
   maxPerItem: maxPerItem,
   zones: zones,
-);
+).notifications;
 
 String iso(PlannedNotification p) => formatInstant(p.scheduledFor);
 
@@ -419,7 +419,7 @@ void main() {
           [r],
           entries: [en(EntryOp.complete, itemId: it.id)],
         );
-        final diff = diffPlan(after, [
+        final diff = diffPlan(ReminderPlan(notifications: after, now: now), [
           for (final p in before) ScheduledNotification.of(p),
         ]);
         expect(diff.toCancel.map((s) => s.key), [before.single.key]);
@@ -943,7 +943,9 @@ void main() {
 
     test('TX40 an identical plan changes nothing', () {
       final a = planned('a', DateTime.utc(2026, 11, 16, 9));
-      final diff = diffPlan([a], [sched(a)]);
+      final diff = diffPlan(ReminderPlan(notifications: [a], now: now), [
+        sched(a),
+      ]);
       expect(diff.toSchedule, isEmpty);
       expect(diff.toCancel, isEmpty);
       expect(diff.unchanged, 1);
@@ -951,21 +953,28 @@ void main() {
 
     test('TX40 a new notification is scheduled', () {
       final a = planned('a', DateTime.utc(2026, 11, 16, 9));
-      final diff = diffPlan([a], const []);
+      final diff = diffPlan(
+        ReminderPlan(notifications: [a], now: now),
+        const [],
+      );
       expect(diff.toSchedule, [a]);
       expect(diff.toCancel, isEmpty);
     });
 
     test('TX40 one that is no longer wanted is cancelled', () {
       final a = planned('a', DateTime.utc(2026, 11, 16, 9));
-      final diff = diffPlan(const [], [sched(a)]);
+      final diff = diffPlan(ReminderPlan(notifications: const [], now: now), [
+        sched(a),
+      ]);
       expect(diff.toCancel.map((s) => s.key), ['a']);
     });
 
     test('TX40 a changed time is rescheduled, not cancelled', () {
       final a = planned('a', DateTime.utc(2026, 11, 16, 9));
       final moved = planned('a', DateTime.utc(2026, 11, 16, 10));
-      final diff = diffPlan([moved], [sched(a)]);
+      final diff = diffPlan(ReminderPlan(notifications: [moved], now: now), [
+        sched(a),
+      ]);
       expect(diff.toSchedule, [moved]);
       expect(diff.toCancel, isEmpty);
     });

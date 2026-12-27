@@ -114,7 +114,7 @@ Future<PlanDiff> reconcileReminders({
 }) async {
   // A controller passes what it already holds (QS96); otherwise worked out.
   final s = settings ?? SettingRow.toSettings(userId, data.settings);
-  final planned = planReminders(
+  final plan = planReminders(
     items: items ?? data.assembledItems,
     // Other members' entries on shared items too (SC1), so another member's
     // done suppresses this phone's reminder (RM2).
@@ -135,7 +135,7 @@ Future<PlanDiff> reconcileReminders({
       snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));
   String content(PlannedNotification p) =>
       '${p.title}\n${body(p)}\n${snooze(p)}';
-  final diff = diffPlan(planned, await store.scheduled(), contentOf: content);
+  final diff = diffPlan(plan, await store.scheduled(), contentOf: content);
 
   var allowed = true;
   if (diff.toSchedule.isNotEmpty) allowed = await port.ensurePermission();
