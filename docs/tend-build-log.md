@@ -579,6 +579,27 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
 | 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` on the hosted project, deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
 
+### Hand-off to the home PC (27 Dec 2026)
+
+Steps 1 to 6 were built on the office PC on 26 and 27 Dec, in commits `f6edd27` to `13f25d7` on `feat/tend-v0.3` (pushed). Last full `tool/check.sh` there: domain 828, data 488, app 369, server 93, invite page 3, rule IDs 130 named and 81 exempt, all passing. None of it has run on a phone or against the hosted project.
+
+**What the code does now**
+
+- Domain: a shared item is judged on every member's entries (SC1); each completed period carries `creditedTo` (SY2, `shared_item.dart`); `doneCounts` gives "You 2 · Sam 3" (SO6); a void of someone else's entry is ignored in the fold (SY3); ties in fold order go by entry id (SY6, SH1).
+- Data and app: `TendStore.othersEntries()` reads other people's shared entries apart from `load()`, so they are never saved, exported or uploaded as the person's own. `TendController.judgedEntries` (own plus others' on shared items) feeds every read and `replan`, so another member's done marks the item done and suppresses this phone's reminder. Undo offers only the person's own entry.
+- Server: migration `20261226000100_shared_push.sql` makes a shared entry on a Shared item wake its other members, never the writer.
+- Screens: Add someone offers "One of us does it", then Who does it? with only Anyone selectable; the invite has no goal and says "share".
+
+**Decisions made on the way** (also in delivery section 9 and the fix list): SH1 fixed by entry id (owner, 26 Dec); SH2, history from before sharing seen only by its creator, accepted for v0.3 (owner, 26 Dec).
+
+**To do at home, in order**
+
+1. Pull `feat/tend-v0.3`, put Flutter on the PATH, and run `bash tool/check.sh` once.
+2. Optional and independent of v0.3: the open v0.2 phone checks (delivery section 8), above all step 22, the two-phone sync spike, which v0.3 step 13 needs.
+3. Step 7: accepting a shared invite. Where to start: `SocialModel.join` in `app/lib/social/social_model.dart` (it already passes no copy for Shared), `invite_accept_screen.dart` (its wording assumes Together in places), `FakeSocial.acceptInvite` for Shared, and the 26 Dec decision that the joiner gets the creator's reminder time copied (reminders are per person: a `reminders` row on the joiner's phone, made from the item's version, since the creator's reminder rows are never shared).
+4. Then steps 8 to 11 (screens and the reminder clearing on a push with the app closed), each with widget or app tests over the fake server, then try them on two phones with two accounts.
+5. Before step 13: run the shared-push migration on the hosted project.
+
 ### Found and fixed while building
 
 - **SH1, 26 Dec (step 3).** SY6 broke a `recordedAt` tie by device, but another member's entry arrives without its device (TX27), so a same-millisecond double completion was credited to a different person on each phone. Ties are now broken by entry id (SY6, TX6; domain spec 3.12). Two vectors changed on purpose (`same-day-set-on-two-devices`, `shared-double-completion-offline`). Tests: `E1 SY6 entries fold in (recordedAt, id) order`, the sync harness's same-millisecond tie.
