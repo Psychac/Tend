@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:tend_data/tend_data.dart' show SyncResult;
 import 'package:tend_domain/tend_domain.dart';
 
 import '../platform/background.dart';
 import '../platform/config.dart';
 import '../platform/notifications.dart';
 import '../social/lately_text.dart';
+import '../state/controller.dart';
+import '../state/reminders.dart';
 import 'app_sync.dart';
 
 // Push (tech spec TX45, TX45a). The server sends a data message that only
 // says "sync"; the phone runs a round and, for what arrived from others,
-// shows one line ("Sam did Gym", "Sam cheered you on Gym").
+// shows one line ("Sam did Gym", "Sam cheered you on Gym"). On a Shared item
+// it only clears the reminder, and says nothing.
 //
 // Needs `android/app/google-services.json` at build time; without it
 // Firebase does not start, and the app syncs without push (9.6: start,
@@ -99,8 +103,7 @@ class AppPush {
 }
 
 /// A push with the app closed or in the background (Android starts an
-/// isolate for it): a round, then a line for what arrived from others, then
-/// reminders and the widget, as the hourly task does.
+/// isolate for it): [pushRound] over the phone's database and the server.
 @pragma('vm:entry-point')
 Future<void> pushInBackground(RemoteMessage message) async {
   if (message.data['type'] != 'sync') return;
@@ -109,31 +112,64 @@ Future<void> pushInBackground(RemoteMessage message) async {
     if (!config.hasServer) return;
     final me = await store.account();
     if (me == null) return;
-    Future<List<LatelyLine>> read() async => lately(
-      social: await store.loadSocial(),
-      myItems: controller.items,
-      me: me,
-      dayOf: controller.dayOf,
-      limit: 20,
-    );
-    final before = await read();
-
-    final result = await syncOnce(config, store, label: 'push', trace: trace);
-    if (result.pulled == 0) return;
-    await controller.load();
-
-    final arrived = arrivedFromOthers(before, await read(), me);
     final port = LocalNotificationsPort(canAsk: false);
-    if (arrived.isNotEmpty && await port.ensurePermission()) {
-      await port.initialize();
-      final newest = arrived.first;
-      await port.showTogether(
-        notificationIdFor('together:${newest.personId}'),
-        latelyText(newest, me),
-      );
-      trace('shown ${arrived.length}');
-    }
-    // A partner's entry may change what is due (TX45).
-    await replanAndRepublish(controller, port: port);
+    await pushRound(
+      controller,
+      me: me,
+      loadSocial: store.loadSocial,
+      sync: () => syncOnce(config, store, label: 'push', trace: trace),
+      port: port,
+      show: (id, text) async {
+        await port.initialize();
+        await port.showTogether(id, text);
+      },
+      trace: trace,
+    );
   });
+}
+
+/// What a push does with the app closed: a [sync] round, then reminders and
+/// the widget as the hourly task does, so what another member of a Shared
+/// item did clears this person's reminder for it (RM2, TX45), then a line
+/// for what a Together partner did or a cheer, through [show].
+///
+/// A Shared item says nothing when somebody does it: it only takes the
+/// reminder away (decided 26 Dec 2026). Reminders go first, so a line that
+/// cannot be shown never leaves one behind.
+Future<void> pushRound(
+  TendController controller, {
+  required String me,
+  required Future<SocialData> Function() loadSocial,
+  required Future<SyncResult> Function() sync,
+  required ReminderPort port,
+  required Future<void> Function(int id, String text) show,
+  required void Function(String step) trace,
+}) async {
+  Future<List<LatelyLine>> read() async => lately(
+    social: await loadSocial(),
+    myItems: [
+      for (final i in controller.items)
+        if (i.mode != ItemMode.shared) i,
+    ],
+    me: me,
+    dayOf: controller.dayOf,
+    limit: 20,
+  );
+  final before = await read();
+
+  final result = await sync();
+  if (result.pulled == 0) return;
+  await controller.load();
+
+  final diff = await replanAndRepublish(controller, port: port);
+  trace('cancelled ${diff.toCancel.length} reminders');
+
+  final arrived = arrivedFromOthers(before, await read(), me);
+  if (arrived.isEmpty || !await port.ensurePermission()) return;
+  final newest = arrived.first;
+  await show(
+    notificationIdFor('together:${newest.personId}'),
+    latelyText(newest, me),
+  );
+  trace('shown ${arrived.length}');
 }
