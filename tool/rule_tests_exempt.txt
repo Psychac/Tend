@@ -71,6 +71,13 @@ DV4   v2: small wins, year grid and weekly review
 DV5   v2: small wins, year grid and weekly review
 DV6   v2: small wins, year grid and weekly review
 
+# v1.x: weekday targets in the app
+G3a   v1.x: weekday targets in the app
+G3b   v1.x: weekday targets in the app
+
+# v2: growing targets
+DV4a  v2: growing targets
+
 # Off by default (SP1): dependencies and calendar blocks
 TK4   Off by default (SP1): dependencies and calendar blocks
 TK7   Off by default (SP1): dependencies and calendar blocks
