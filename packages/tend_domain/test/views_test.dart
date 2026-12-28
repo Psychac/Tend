@@ -68,6 +68,33 @@ void main() {
     });
   });
 
+  test('S9 G3a one uneven weekday makes the item judged on its total', () {
+    SlotEvaluation judged(Map<int, num> byDay) => slotEvaluationFor(
+      const ['morning', 'evening'],
+      Every(1, EveryUnit.day, d('2026-11-01')),
+      Target(Comparator.atLeast, 4, dayOverrides: byDay),
+    );
+    expect(judged({6: 6}), SlotEvaluation.perSlot);
+    expect(judged({6: 5}), SlotEvaluation.total);
+  });
+
+  test('G3b weekday targets are for daily and picked-weekday schedules', () {
+    final from = d('2026-11-01');
+    expect(weekdaysOf(Every(1, EveryUnit.day, from)), hasLength(7));
+    expect(weekdaysOf(const Weekdays({1, 6})), {1, 6});
+    for (final rule in <ScheduleRule>[
+      Every(2, EveryUnit.day, from),
+      Every(1, EveryUnit.week, from),
+      const PeriodQuota(QuotaPeriod.week),
+      const MonthDays({1}),
+      const AfterCompletion(1, EveryUnit.day),
+      const OneTime(),
+      const AsNeeded(),
+    ]) {
+      expect(allowsWeekdayTargets(rule), isFalse, reason: '$rule');
+    }
+  });
+
   test('QS79 the draft rules live in the domain', () {
     final daily = Every(1, EveryUnit.day, d('2026-11-01'));
     const two = ['morning', 'evening'];

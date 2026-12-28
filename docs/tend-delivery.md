@@ -198,7 +198,7 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
 
-**Now: weekday targets, being built.** The plan is in [tend-build-log.md](tend-build-log.md) section 5 (cited in code as "v1.x step N"). It needs no server change and no migration.
+**Now: weekday targets, being built.** Steps 1 to 3 (rules, reference vector, the edit draft) are done; the screen is next. The plan is in [tend-build-log.md](tend-build-log.md) section 5 (cited in code as "v1.x step N"). It needs no server change and no migration.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 

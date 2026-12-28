@@ -77,6 +77,9 @@ class Target with JsonEquality {
   /// A different value on some weekdays, ISO numbering (G3).
   final Map<int, num> dayOverrides;
 
+  /// Every value a day can have: the usual one and each weekday's own (G3a).
+  Iterable<num> get values => [value, ...dayOverrides.values];
+
   factory Target.fromJson(Map<String, Object?> json) {
     final overrides = json['dayOverrides'] as Map<String, Object?>? ?? const {};
     return Target(
@@ -100,7 +103,9 @@ class Target with JsonEquality {
     'aggregation': aggregation.name,
     if (dayOverrides.isNotEmpty)
       'dayOverrides': {
-        for (final e in dayOverrides.entries) '${e.key}': e.value,
+        // In day order, so the same targets always read the same.
+        for (final day in dayOverrides.keys.toList()..sort())
+          '$day': dayOverrides[day],
       },
   };
 }

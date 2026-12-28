@@ -66,7 +66,14 @@ class ItemDraft extends ChangeNotifier {
   PresetDefinition? _presetDef;
   When? _chosenWhen;
   HowCounted howCounted = HowCounted.check;
+
+  /// The usual target: every day's, but for the days in [_dayTargets].
   num target = startCount;
+
+  /// The weekdays (ISO) given a target of their own (G3). It can hold days
+  /// that no longer count, off or back at the usual number; [ownTargets] is
+  /// what is shown and saved.
+  Map<int, num> _dayTargets = {};
   String unit = startUnit;
   List<String> slots = const [];
 
@@ -89,6 +96,9 @@ class ItemDraft extends ChangeNotifier {
   /// "If you miss one" (U3, U6): what the person picked, or what the item had
   /// when it was opened. Null means the default for the schedule (D1).
   OnMiss? _miss;
+
+  /// The daily rule a day was taken off, put back when no day is off.
+  Every? _everyDay;
 
   /// The schedule the loaded choice belongs to. If the person picks another
   /// schedule without touching the choice, the new schedule's default
@@ -223,6 +233,7 @@ class ItemDraft extends ChangeNotifier {
     final value = track?.target?.value;
     _baseQuotaTrack = rule is PeriodQuota ? track : null;
     howCounted = HowCounted.check;
+    _dayTargets = {};
     if (rule is PeriodQuota && value != null) {
       _chosenWhen = When(rule, times: value.round());
       return;
@@ -242,6 +253,7 @@ class ItemDraft extends ChangeNotifier {
     }
     howCounted = counted;
     target = value;
+    _dayTargets = {...track.target!.dayOverrides};
     unit = track.measurement.unit ?? startUnit;
   }
 
@@ -252,6 +264,7 @@ class ItemDraft extends ChangeNotifier {
     if (next == howCounted) return;
     howCounted = next;
     target = next == HowCounted.time ? startMinutes : startCount;
+    _dayTargets = {};
     unit = next == HowCounted.amount ? startAmountUnit : startUnit;
   }
 
@@ -273,15 +286,79 @@ class ItemDraft extends ChangeNotifier {
     }
     switch (howCounted) {
       case HowCounted.count:
-        return [countTrack(target, unit: unitText)];
+        return [countTrack(target, unit: unitText, byDay: ownTargets)];
       case HowCounted.amount:
-        return [amountTrack(target, unitText)];
+        return [amountTrack(target, unitText, byDay: ownTargets)];
       case HowCounted.time:
-        return [minutesTrack(target, step: minuteStep)];
+        return [minutesTrack(target, step: minuteStep, byDay: ownTargets)];
       case HowCounted.check:
         final n = shownSlots.length;
         return [if (n > 1) perSlotTrack(n) else Track.check()];
     }
+  }
+
+  // ---- Targets that differ by weekday (G3) --------------------------------
+
+  /// Whether the target can differ by weekday: something is counted, on a
+  /// daily or picked-weekday schedule (G3b).
+  bool get canVaryByDay =>
+      howCounted != HowCounted.check && allowsWeekdayTargets(when.rule);
+
+  /// The weekdays it is due on; empty when they are not picked by weekday.
+  Set<int> get daysOn => weekdaysOf(when.rule);
+
+  /// The weekdays whose target differs from the usual one, in day order.
+  Map<int, num> get ownTargets => {
+    if (canVaryByDay)
+      for (final day in daysOn.toList()..sort())
+        if (_dayTargets[day] case final own? when own != target) day: own,
+  };
+
+  /// What [day] asks for.
+  num targetOn(int day) => ownTargets[day] ?? target;
+
+  /// Gives [day] a target of its own; the usual number makes it an ordinary
+  /// day again, which then follows the usual one.
+  void setTargetOn(int day, num value) {
+    if (value == target) {
+      _dayTargets.remove(day);
+    } else {
+      _dayTargets[day] = value;
+    }
+  }
+
+  /// Puts [day] back to the usual target.
+  void sameAsOtherDays(int day) => _dayTargets.remove(day);
+
+  /// Whether [day] can be taken off: not the last day left.
+  bool canTakeOff(int day) => daysOn.contains(day) && daysOn.length > 1;
+
+  /// Leaves [day] out of the schedule. It comes back at the usual target.
+  void takeDayOff(int day) {
+    if (!canTakeOff(day)) return;
+    _dayTargets.remove(day);
+    _setDays({...daysOn}..remove(day));
+  }
+
+  /// Puts a day that was off back in the schedule, at the usual target.
+  void putDayBack(int day) {
+    if (daysOn.isEmpty || daysOn.contains(day)) return;
+    _dayTargets.remove(day);
+    _setDays({...daysOn, day});
+  }
+
+  /// Changes the days of a daily or picked-weekday schedule. It is the same
+  /// rhythm, so what the person chose under "If you miss one" stays.
+  void _setDays(Set<int> days) {
+    final before = when;
+    if (before.rule case final Every daily) _everyDay = daily;
+    final next = When(
+      days.length == 7
+          ? _everyDay ?? Every(1, EveryUnit.day, today)
+          : Weekdays(days),
+    );
+    if (_missFor == before.sentence) _missFor = next.sentence;
+    _chosenWhen = next;
   }
 
   // ---- Misses, grace and pauses ------------------------------------------

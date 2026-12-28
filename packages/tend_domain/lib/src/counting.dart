@@ -32,30 +32,37 @@ Track quotaTrack(int times) => Track(
 );
 
 /// The track for "count the times": a count of [target] [unit], one tap
-/// adds one.
-Track countTrack(num target, {String? unit}) => Track(
-  id: 'main',
-  measurement: Measurement(MeasureType.count, unit: unit, step: 1),
-  target: Target(Comparator.atLeast, target),
-  inputMethod: InputMethod.increment,
-);
+/// adds one. [byDay] holds the weekdays with a target of their own (G3), here
+/// and below.
+Track countTrack(num target, {String? unit, Map<int, num> byDay = const {}}) =>
+    Track(
+      id: 'main',
+      measurement: Measurement(MeasureType.count, unit: unit, step: 1),
+      target: Target(Comparator.atLeast, target, dayOverrides: byDay),
+      inputMethod: InputMethod.increment,
+    );
 
 /// The track for "time spent": [target] minutes, one tap adds [step].
-Track minutesTrack(num target, {num step = 5}) => Track(
+Track minutesTrack(
+  num target, {
+  num step = 5,
+  Map<int, num> byDay = const {},
+}) => Track(
   id: 'main',
   measurement: Measurement(MeasureType.duration, unit: 'min', step: step),
-  target: Target(Comparator.atLeast, target),
+  target: Target(Comparator.atLeast, target, dayOverrides: byDay),
   inputMethod: InputMethod.increment,
 );
 
 /// The track for "count a number each time": an amount with a unit and a
 /// target, one tap adds one.
-Track amountTrack(num target, String unit) => Track(
-  id: 'main',
-  measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
-  target: Target(Comparator.atLeast, target),
-  inputMethod: InputMethod.increment,
-);
+Track amountTrack(num target, String unit, {Map<int, num> byDay = const {}}) =>
+    Track(
+      id: 'main',
+      measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
+      target: Target(Comparator.atLeast, target, dayOverrides: byDay),
+      inputMethod: InputMethod.increment,
+    );
 
 /// The track for an item due several times a day that is only checked: it is
 /// done once per slot, so it counts to the number of slots (spec section 16,

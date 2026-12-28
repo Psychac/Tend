@@ -43,6 +43,18 @@ List<String> normalizeSlots(Iterable<String> slots, [UserSettings? settings]) {
   return unique;
 }
 
+/// Whether a target can differ by weekday on [rule] (G3b): only on a daily or
+/// picked-weekday schedule, where every period is one day of the week.
+bool allowsWeekdayTargets(ScheduleRule rule) => weekdaysOf(rule).isNotEmpty;
+
+/// The weekdays (ISO, 1 to 7) a daily or picked-weekday schedule is due on;
+/// empty for every other kind.
+Set<int> weekdaysOf(ScheduleRule rule) => switch (rule) {
+  Every(unit: EveryUnit.day, n: 1) => const {1, 2, 3, 4, 5, 6, 7},
+  Weekdays(:final days) => days,
+  _ => const {},
+};
+
 /// Whether a schedule can be due more than once on the same day: only those
 /// with one-day periods (6.4).
 bool allowsManySlots(ScheduleRule rule) => switch (rule) {

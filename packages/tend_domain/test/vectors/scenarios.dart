@@ -224,6 +224,7 @@ List<Scenario> scenarios() => [
   _expenseReport(),
   _mood(),
   _dailyToWeekly(),
+  _weekdayTargets(),
   _twoDeviceSet(),
   _skipAndFailThenMet(),
   _sharedDoubleCompletion(),
@@ -550,6 +551,52 @@ Scenario _dailyToWeekly() {
           id: 'v2',
           from: '2026-11-09',
           tracks: [counted(1)],
+          createdAt: made.add(const Duration(days: 1)),
+        ),
+      ]),
+    ],
+    entries: log.entries,
+  );
+}
+
+Scenario _weekdayTargets() {
+  final log = Log();
+  log.add(5, '2026-11-16'); // Monday, the usual 5
+  log.add(5, '2026-11-17'); // Tuesday asks for 6: short
+  log.add(10, '2026-11-21'); // Saturday asks for 10
+  log.add(6, '2026-11-24'); // the next Tuesday, met
+  log.add(10, '2026-11-28'); // the next Saturday asks for 12: short
+  Track run(Map<int, num> byDay) => Track(
+    id: 'main',
+    measurement: const Measurement(MeasureType.quantity, unit: 'km', step: 1),
+    target: Target(Comparator.atLeast, 5, dayOverrides: byDay),
+    inputMethod: InputMethod.increment,
+  );
+  return Scenario(
+    id: 'run-more-on-some-days',
+    title:
+        'Run 5 km a day, 6 on Tuesday and 10 on Saturday; from 23 Nov Saturday '
+        'is 12. Each day is judged on its own target, and Saturday 21 Nov '
+        'keeps the 10 it had',
+    rules: ['G3', 'G3a', 'G3b', 'V2', 'V3'],
+    today: '2026-11-29',
+    from: '2026-11-16',
+    items: [
+      item('Run', [
+        ver(
+          daily(),
+          from: '2026-11-16',
+          tracks: [
+            run({2: 6, 6: 10}),
+          ],
+        ),
+        ver(
+          daily(),
+          id: 'v2',
+          from: '2026-11-23',
+          tracks: [
+            run({2: 6, 6: 12}),
+          ],
           createdAt: made.add(const Duration(days: 1)),
         ),
       ]),

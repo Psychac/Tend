@@ -107,6 +107,116 @@ void main() {
     });
   });
 
+  group('targets that differ by weekday (G3)', () {
+    const tue = DateTime.tuesday;
+    const sat = DateTime.saturday;
+    const sun = DateTime.sunday;
+    final everyDay = Every(1, EveryUnit.day, today);
+
+    ItemDraft run() => fresh()
+      ..countBy(HowCounted.amount)
+      ..unit = 'km'
+      ..target = 5;
+    Map<int, num> saved(ItemDraft d) => d.tracks.single.target!.dayOverrides;
+
+    ItemDraft editing(
+      Map<int, num> byDay, {
+      ScheduleRule? rule,
+      Policy policy = const Policy(),
+    }) => ItemDraft.of(
+      item(
+        schedule: Schedule(rule ?? everyDay),
+        tracks: [amountTrack(5, 'km', byDay: byDay)],
+        policy: policy,
+      ),
+      today: today,
+      reminder: null,
+    );
+
+    test('G3 an edit of something else keeps the weekday targets', () {
+      final track = amountTrack(5, 'km', byDay: {tue: 6, sat: 10});
+      final d = editing({sat: 10, tue: 6})..name = 'Run';
+      expect(d.tracks.single, track);
+      expect(d.targetOn(sat), 10);
+      expect(d.targetOn(DateTime.monday), 5);
+    });
+
+    test('the usual number moves every day but those with their own', () {
+      final d = run()..setTargetOn(sat, 10);
+      d.target = 10; // passing Saturday's number does not take it along
+      expect(saved(d), isEmpty);
+      d.target = 12;
+      expect(d.targetOn(tue), 12);
+      expect(saved(d), {sat: 10});
+    });
+
+    test('a day set to the usual number is an ordinary day again', () {
+      final d = run()
+        ..setTargetOn(sat, 6)
+        ..setTargetOn(sat, 5)
+        ..target = 7;
+      expect(d.targetOn(sat), 7);
+      d
+        ..setTargetOn(sat, 10)
+        ..sameAsOtherDays(sat);
+      expect(saved(d), isEmpty);
+    });
+
+    test('G3a a day off leaves the schedule and comes back as usual', () {
+      final d = run()
+        ..setTargetOn(sun, 8)
+        ..takeDayOff(sun);
+      expect(d.schedule.rule, const Weekdays({1, 2, 3, 4, 5, 6}));
+      expect(saved(d), isEmpty);
+      d.putDayBack(sun);
+      expect(d.schedule.rule, everyDay);
+      expect(d.targetOn(sun), 5);
+    });
+
+    test('a day off and back leaves the item\'s own daily rule', () {
+      final own = Every(1, EveryUnit.day, LocalDate(2026, 3, 2));
+      final d = editing({}, rule: own)
+        ..takeDayOff(sun)
+        ..putDayBack(sun);
+      expect(d.schedule.rule, own);
+    });
+
+    test('the last day cannot be taken off', () {
+      final d = run()..when = const When(Weekdays({tue}));
+      expect(d.canTakeOff(tue), isFalse);
+      d.takeDayOff(tue);
+      expect(d.daysOn, {tue});
+    });
+
+    test('U3 a day off keeps what was chosen for a miss', () {
+      final d = editing({}, policy: const Policy(onMiss: OnMiss.overdue))
+        ..takeDayOff(sun);
+      expect(d.miss, OnMiss.overdue);
+    });
+
+    test('G3b other schedules and ticked items have one target', () {
+      final d = run()..setTargetOn(sat, 10);
+      d.when = When(Every(1, EveryUnit.month, today));
+      expect(d.canVaryByDay, isFalse);
+      expect(saved(d), isEmpty);
+      d.when = const When(Weekdays({tue, sat}));
+      expect(saved(d), {sat: 10});
+      d.countBy(HowCounted.check);
+      expect(d.canVaryByDay, isFalse);
+      expect(saved(d), isEmpty);
+    });
+
+    test('S9 an uneven day has the item judged on its total', () {
+      final d = run()
+        ..target = 4
+        ..toggleSlot('morning')
+        ..toggleSlot('evening');
+      expect(d.policy.slotEvaluation, SlotEvaluation.perSlot);
+      d.setTargetOn(sat, 5);
+      expect(d.policy.slotEvaluation, SlotEvaluation.total);
+    });
+  });
+
   group('if you miss one (U3, U6, D1)', () {
     test('a daily item counts as missed and keeps a streak by default', () {
       final d = fresh();

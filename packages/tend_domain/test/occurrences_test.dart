@@ -1056,6 +1056,52 @@ void main() {
       );
     });
 
+    group('weekday targets', () {
+      Set<String> check(
+        Map<int, num> byDay, {
+        Comparator c = Comparator.atLeast,
+        List<String> slots = const [],
+      }) => rules(
+        ver(
+          daily('2026-11-01', slots),
+          tracks: [
+            Track(
+              id: 'a',
+              measurement: const Measurement(MeasureType.count),
+              target: Target(c, 4, dayOverrides: byDay),
+            ),
+          ],
+          policy: Policy(
+            behaviour: c == Comparator.atMost
+                ? Behaviour.avoidLimit
+                : Behaviour.build,
+            slotEvaluation: slots.isEmpty
+                ? SlotEvaluation.total
+                : SlotEvaluation.perSlot,
+          ),
+        ),
+      );
+
+      test('G3a an override is on a real weekday and above 0', () {
+        expect(check({1: 1, 7: 10}), isEmpty);
+        expect(check({0: 5}), {'G3a'});
+        expect(check({8: 5}), {'G3a'});
+        expect(check({6: -1}), {'G3a'});
+        expect(check({6: 0}), {'G3a'});
+      });
+
+      test('G3a a limit can be 0 on a day, never negative', () {
+        expect(check({6: 0}, c: Comparator.atMost), isEmpty);
+        expect(check({6: -1}, c: Comparator.atMost), {'G3a'});
+      });
+
+      test('S9 G3a per slot, every weekday must split evenly', () {
+        const two = ['morning', 'evening'];
+        expect(check({6: 6}, slots: two), isEmpty);
+        expect(check({6: 5}, slots: two), {'S9'});
+      });
+    });
+
     test('S8 total slot evaluation has no divisibility rule', () {
       const t = Track(
         id: 'a',

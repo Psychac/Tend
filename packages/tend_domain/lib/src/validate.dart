@@ -240,6 +240,19 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     if (target != null && target.value < 0) {
       add('5.4', 'A target cannot be negative');
     }
+    if (target != null) {
+      for (final MapEntry(key: day, :value) in target.dayOverrides.entries) {
+        if (day < 1 || day > 7) add('G3a', 'There is no weekday $day');
+        if (value < 0) {
+          add('G3a', 'A weekday target cannot be negative');
+        } else if (value == 0 && target.comparator == Comparator.atLeast) {
+          add(
+            'G3a',
+            'A day off is left out of the schedule, not a target of 0',
+          );
+        }
+      }
+    }
     final m = t.minimumTarget;
     if (m != null) {
       if (target == null || target.comparator != Comparator.atLeast) {
@@ -252,7 +265,7 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     if (version.policy.slotEvaluation == SlotEvaluation.perSlot &&
         s.slots.isNotEmpty &&
         target != null &&
-        target.value % s.slots.length != 0) {
+        target.values.any((v) => v % s.slots.length != 0)) {
       add('S9', 'The target must divide evenly between the time slots');
     }
   }

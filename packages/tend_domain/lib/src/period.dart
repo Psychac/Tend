@@ -121,12 +121,15 @@ bool splitsBySlot(List<String> slots, ScheduleRule rule, Target? target) =>
     allowsManySlots(rule);
 
 /// How a new version on [rule] with [slots] judges [target]: slot by slot
-/// when it splits by slot and evenly (S9), else as a total (QS79).
+/// when it splits by slot and evenly on every weekday (S9, G3a), else as a
+/// total (QS79).
 SlotEvaluation slotEvaluationFor(
   List<String> slots,
   ScheduleRule rule,
   Target? target,
-) => splitsBySlot(slots, rule, target) && target!.value % slots.length == 0
+) =>
+    splitsBySlot(slots, rule, target) &&
+        target!.values.every((v) => v % slots.length == 0)
     ? SlotEvaluation.perSlot
     : SlotEvaluation.total;
 
