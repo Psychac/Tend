@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 28 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is **built** on `feat/tend-v0.3` (steps 1 to 12); its phone checks, release and trial are left (section 9).
+As of 28 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is **built** on `feat/tend-v0.3` (steps 1 to 12); its phone checks, release and trial are left (section 9). v1.x is planned on `feat/tend-v1.x`, starting with weekday targets (section 9a).
 
 ---
 
@@ -75,11 +75,11 @@ The order is indicative; trial results decide it.
 
 | Phase | Likely contents                                                                                                                                                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1.x  | Take turns and Everyone for Shared; compete rounds for Together; widget if not yet shipped; weekday targets (domain spec G3 to G3b)                                                                                                                                                               |
-| v2    | Strength score, minimum version, milestones, difficulty suggestions (including growing targets, DV4a), ratings (mood, energy), limit and avoid habits, usage-based schedules in the UI, fuller schedule text parsing, details (checklist, notes, meter, cost), weekly review, consequences, PC web build with calendar and keyboard |
+| v1.x  | In this order (decided 28 Dec 2026): 1. weekday targets (domain spec G3 to G3b); 2. small wins (DV4); 3. notes on a completion; 4. limit and avoid habits; 5. growing targets, and shrinking often-missed ones (DV4, DV4a); 6. Take turns for Shared, once the v0.3 trial is done. Variations (a pattern such as deep clean, then quick clean; domain spec section 20) are designed next to Take turns, since both ask whose or which turn it is. Everyone for Shared and compete rounds for Together wait for the same trial, and for a real use |
+| v2    | Strength score, minimum version, year grid (DV5), weekly review, ratings (mood, energy), usage-based schedules in the UI, fuller schedule text parsing, details (checklist, meter, cost), consequences, PC web build with calendar and keyboard |
 | Later | iOS and app stores; self-hosting; encryption; Health Connect / Apple Health; location reminders; habit stacking; insights; gamification if evaluated                                                                                                                                              |
 
-**Weekday targets, what is left to build.** The domain package already stores `dayOverrides` and judges each day by them. Still needed: the switch and steppers in the add and edit screens, keeping the overrides when an item is edited (the form reads only the single target today), validation of overrides (G3a), and the wording.
+Not in a phase yet: focus timers, routines and goals. They are in the domain spec; they wait until someone misses them.
 
 ## 5. Risks
 
@@ -191,6 +191,16 @@ Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 2
 **Waits on:** the v0.2 two-phone spike (v0.2 step 22) before v0.3 step 13, and the v0.2 gate (section 8) before 0.3.0 goes on the phones, about 7 Jan 2027 at the earliest. The v0.2 retention job (v0.2 step 13) was built on `feat/tend-v0.2` and merged forward on 28 Dec. Open decision 6 (a real shared chore or bill) is still open; building goes ahead on its default.
 
 - Gate (section 2): an offline double completion reconciles to one, all sync conflict tests pass (tech spec 9.2, TX62), reminders clear by push, and 2 weeks of use.
+
+## 9a. Status: v1.x
+
+Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.2 trial runs. This is an exception to section 1 (a branch is cut once the stage before it is built **and installed**): v0.3 is built but not installed. Fixes the phone checks turn up go on `feat/tend-v0.2` or `feat/tend-v0.3` first and are merged forward. If the stop rule (section 2) is hit, this work pauses.
+
+**Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
+
+**Now: weekday targets, being built.** The plan is in [tend-build-log.md](tend-build-log.md) section 5 (cited in code as "v1.x step N"). It needs no server change and no migration.
+
+**On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 
 ## 10. Making a release
 

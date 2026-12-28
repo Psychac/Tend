@@ -639,3 +639,87 @@ Found on the way:
 - **Two could not fail for the reason in their name.** "after the move, changes are queued as the account's" could not check the user on a row (outbox rows have no user column). The RLS test "items: nobody deletes one but through purge_item" was refused by the TX25 trigger before RLS was reached. Both removed; the behaviour is covered elsewhere.
 - **Case tables saved less than expected.** `tool/check_rule_tests.dart` reads rule IDs only from a name written in the `test()` or `group()` call, so an ID inside a table row is invisible to it, and a formatted row takes about five lines. Most rule tests keep their own `test('E3 …')` line; shared helpers were the bigger win.
 - **The override builder is `overrideOf`.** A top-level function named `override` in the fixtures hides the `@override` annotation in every file that imports them.
+
+## 5. v1.x
+
+Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026. Scope, order and status are in [tend-delivery.md](tend-delivery.md) section 9a. Code comments cite the steps below as "v1.x step N".
+
+### Weekday targets: plan (28 Dec 2026)
+
+**Goal:** an item can ask for more on some days than others: run 5 km every day, 6 on Tuesday, 10 on Saturday (domain spec G3 to G3b, UX spec 3.5).
+
+**What is there already**
+
+- `Target.dayOverrides` is stored, exported and imported, and each occurrence carries its own day's target (`_resolveTargets` in `occurrences.dart`). Evaluation, the status line, the Today bar, the amount sheet and the Everything row all read that one.
+- On the server a version's tracks are one JSON column, so overrides sync and reach a Shared member or a Together invite as they are.
+
+**What is missing or wrong**
+
+- `ItemDraft` reads and writes only the base target, so **editing an item that has weekday targets drops them** without a word. No screen can set them yet, so only imported data could be affected.
+- `slotEvaluationFor` and the S9 check in `validateVersion` look at the base target only. With two times a day, a base of 4 and a Saturday of 5, Saturday would be judged slot by slot at 2.5 each.
+- `validateVersion` accepts any override: negative, zero, or for a weekday that does not exist.
+- No words for a range, and no reference vector with weekday targets.
+
+**How it looks: the week view** (agreed 28 Dec 2026; More options, under "How do you count it?"). The aim is the least effort for the person, with nothing hidden.
+
+```
+ Every day                   −   5 km   +
+ Different on some days?
+```
+
+Tapping that line opens the week:
+
+```
+ Mon   Tue   Wed   Thu   Fri  [Sat]  Sun
+  5     5     5     5     5    10    off
+
+ Saturday                    −  10 km   +
+ Same as other days  ·  Take Saturday off
+```
+
+Each day shows its number, and the one stepper changes whatever is selected.
+
+| The person | What happens |
+| --- | --- |
+| Changes the number with no day selected | Every day changes, except the days with their own number |
+| Taps a day | The stepper changes only that day |
+| Taps the selected day again | Nothing is selected; the stepper is back on the other days |
+| **Same as other days** | The day goes back to the usual number |
+| **Take Saturday off** | The day shows "off" and leaves the schedule. The last day left cannot be taken off |
+| Taps an "off" day | It is back on, at the usual number |
+
+- "Every day" reads "Other days" once a day has its own number.
+- The line shows for Count, Amount and Time on a daily or picked-weekday schedule (G3b). The week starts on the person's first day of the week, and is open from the start on an item that already varies.
+- Days off are changed here and in the schedule picker. Both change the one schedule, so they cannot disagree.
+- On a small phone with large text the week wraps onto two rows.
+- The item's summary reads "5 km, 10 on Sat" with one or two such days, and "5 to 10 km, varies by day" with more. Today shows only that day's number, as now.
+
+Two earlier designs were dropped: a switch with a stepper for every day (up to seven steppers to change one day), and day chips that each added a stepper (chips elsewhere mean "do it on this day", and the week could not be seen whole).
+
+**Choices made where the spec was silent**
+
+| # | Question | Choice |
+| - | -------- | ------ |
+| a | The usual number changes | Days with their own number keep it; the rest follow |
+| b | A day's number is set equal to the usual one | It is an ordinary day, with no override |
+| c | A day is taken off and put back | It has the usual number |
+| d | The schedule changes to one with no weekday targets ("3 times a week") | The week goes and that schedule's own number is used |
+| e | Several times a day, and a day's target does not split evenly | The item is judged on each day's total, as a single uneven target is today. Nothing is refused on screen |
+| f | Smallest target on a day | One step, as today. A day off is a day left out of the schedule. Only a limit ("at most") can be 0 on a day (G3a) |
+| g | A day is taken off after "If you miss one" was chosen | The choice stays; it is the same rhythm with a day less |
+
+**Steps**, in order; all of them on any PC until step 7.
+
+| # | Step | Done when | Status |
+| - | ---- | --------- | ------ |
+| 1 | Domain rules. `allowsWeekdayTargets(rule)`: daily and picked weekdays only (G3b). `validateVersion` refuses an override that is negative, 0 on an at-least target, or not on weekday 1 to 7 (G3a), and checks S9 against every day's target. `slotEvaluationFor` does the same. G3a says so in the domain spec | Domain tests name G3a, G3b and S9; both rules leave `rule_tests_exempt.txt` | |
+| 2 | A reference vector: a daily run with a base and two overrides over two weeks, one day met at the base but short of its own target, and an edit of the overrides that leaves closed days as they were (V2, V3) | Written by `make.dart` and passing; the other files unchanged | |
+| 3 | `ItemDraft`: holds the usual target and the days that differ, loads both from an item, and saves them by choices a to d. Taking a day off and putting it back (c, g). An edit that touches nothing about the target saves the same track | Draft tests, among them: load, change the name, save, and the overrides are still there | |
+| 4 | Words: "5 km, 10 on Sat" and "5 to 10 km, varies by day" for the item page, the Everything row and the How much row on the add screen, and in full for a screen reader. A single target reads as it does now | `words_test.dart` | |
+| 5 | More options: the line, the week, the one stepper and its two actions, from the kit's `CountStepper` | Widget tests: shown only where G3b says; the days follow the schedule and the first day of the week; every row of the table above; fits a small phone at the largest text size | |
+| 6 | Through the app: add an item that varies, and Today, the amount sheet, the widget and Everything each show that day's number; tomorrow shows tomorrow's; an edit leaves closed days alone. A Shared item and a Together copy keep their overrides | App tests, plus `tool/check.sh` | |
+| 7 | Try it on the phones, once 0.3.0 has passed its trial. The friend sets "10 km on Saturday", then takes Sunday off, with no help | Both done unaided; recorded below | |
+
+**Risk to know about:** a phone still on 0.2.0 or 0.3.0 shows and judges weekday targets correctly, but its edit form drops them (the first point under "missing" above). On a Shared item, one member editing from an older version would take them off for both. So both phones get the new version before a Shared item uses them, or step 3's loading fix goes into 0.3.x first.
+
+**Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).

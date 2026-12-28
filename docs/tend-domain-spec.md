@@ -340,7 +340,7 @@ Target {
 - **[G1]** `atLeast` is the normal "do this much" target. `atMost` is a limit (avoid habits, 8.1).
 - **[G2]** `distinctDays` counts days with progress, so "gym on 3 different days" is not satisfied by three entries on one day.
 - **[G3]** `dayOverrides` makes the target vary by weekday (45 minutes on Saturday, 20 on weekdays). The target is **resolved when the occurrence is generated** (S7), so the occurrence carries its own value.
-- **[G3a]** A weekday with no override uses `value`. An override follows the same checks as `value`: never negative, and with `perSlot` a multiple of the number of slots (S9). A rest day is a day left out of the schedule, never a target of 0. Example: a run every day with `value` 5 km and overrides Tuesday 6 and Saturday 10.
+- **[G3a]** A weekday with no override uses `value`. An override is on weekday 1 to 7 and follows the same checks as `value`: never negative, and with `perSlot` a multiple of the number of slots (S9). An `atLeast` override is never 0: a rest day is a day left out of the schedule. An `atMost` one can be ("none on weekdays, 2 on Saturday"). Example: a run every day with `value` 5 km and overrides Tuesday 6 and Saturday 10.
 - **[G3b]** Weekday targets are offered on daily and picked-weekday schedules, for counts, amounts and time. A period longer than a day, such as "3 times a week", has one target. Changing them is an ordinary edit (V1 to V3): closed periods keep the target they had.
 - **[G4]** A target never has a different period from the schedule. It always belongs to the period the schedule produces (6.3).
 
@@ -1037,6 +1037,15 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4, U2)                                     |
 | Goal hierarchies                                  | Reserved (PG6)                                                                                        |
 | Strict per-slot rules beyond 6.4                  | Reserved                                                                                              |
+| Variations                                        | Not designed (raised by the owner, 28 Dec 2026); see below                                            |
+
+**Variations.** An item whose occurrences differ in a repeating pattern that is not tied to weekdays: deep clean the first weekend and quick clean the next; workout A, B, A, B; a longer run every fourth week. Two things can differ: how much (a target, as G3 does by weekday) and **what** is done (a name such as "Deep clean", shown on Today and in the reminder). To settle in its design:
+
+- What the pattern counts: the occurrences due (1st, 2nd, 1st, 2nd), or a place in the calendar (the first weekend of each month).
+- Whether a missed or skipped turn is used up or waits for the next time. Take turns (12.2) asks the same question about people, so the two should share an answer.
+- How it combines with `dayOverrides`. G3 stays as it is: weekday targets are the common case and need no pattern.
+
+Until then: one item for each part, for example "Deep clean" on the first Saturday of the month.
 
 ---
 
