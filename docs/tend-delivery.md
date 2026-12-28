@@ -397,7 +397,7 @@ Notes: `tool/v01_fixture/make.sh` remakes the v0.1 test file from the `v0.1.0` t
 | 10 | Sync in the draft schema, edited in place (no database has run the files, so no new migration file until the dev project exists): `sync_xid` columns and stamping triggers, `sync_removals` and its triggers, `refresh_item_access` and `refresh_person_links` changing only what differs (TX75 to TX77); remove the `powersync` publication and `sync-rules.yaml` | Here | Applies on a Postgres; the triggers behave | Built 18 Dec: `20261207000400_sync.sql` (stamping on insert and update whatever the writer sends; removals with their audience; one `item_purged` per purge, as the contract scenario expects; `sync_retention` so `pull` knows which cursors need a reset), diff-only refreshes in the rules file, PowerSync leftovers gone. Checked on PGlite: stamps, unchanged access rows left alone on a refresh, removals on delete, leave and purge, pruning |
 | 11 | `push` (9.3) and `pull` (9.4) in the same draft files: scopes, privacy columns, grants and revokes, pages, TX14 text, `reset` | Here | Reviewed; contract scenarios written for them | Built 18 Dec: `20261207000500_push_pull.sql`. `push` runs each change as the caller (RLS and triggers judge it), all or none, naming a refused change in the hint; `pull` gathers the person's scope per the 9.4 table with each row's grant, pages by `(xid, table, id)`, removals first, resets old cursors. All 12 contract scenarios pass against it, and 9 more tests cover paging, the cursor, reset, TX14 text and limits. Found on the way: an upsert of a new item failed RLS (the read policy now names the creator); a delete's `"data": null`; JSON text comes back reordered (compared by meaning now, in both runners). Not testable on PGlite: a transaction open at the horizon (one connection), left to the fake's tests and step 22 |
 | 12 | Server tests (TX88) and the contract scenarios against the real functions (TX89) | Here: Postgres in PGlite (`supabase/tests`, run by `check.sh`) | All pass as two different users | Done 20 Dec: 75 tests. RLS and grants table by table for an owner, a Shared member, a Together partner and a stranger (`rls.test.mjs`); every trigger of section 5 and the invite, leave and purge functions (`rules.test.mjs`); change tracking; `push` and `pull`; the 12 contract scenarios. Weakened policies and triggers were each caught by a test. The rule-ID check now reads these tests too (SO1, SO2, SO10 are tested on the server). Left for the dev project (step 22): a transaction open at the horizon, which PGlite's single connection cannot make |
-| 13 | Removal retention job (90 days) | Home PC | Runs on the dev project | Not started; may follow 0.2.0 |
+| 13 | Removal retention job (90 days) | Home PC | Runs on the dev project | Built 28 Dec: `20261228000100_removal_retention.sql` schedules `prune_sync_removals()` daily through `pg_cron`; tests in `retention.test.mjs`. Left: run it on the hosted project and see one run succeed (`supabase/README.md`, Removal retention) |
 
 *D. App*
 
@@ -429,7 +429,7 @@ Still open for v0.2, none of them blocking v0.3 work:
 
 - Step 22, the two-phone sync spike.
 - Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
-- Step 13, the 90-day removal retention job.
+- Step 13, the 90-day removal retention job: built 28 Dec 2026; run its migration on the hosted project and check one run (`supabase/README.md`, Removal retention).
 
 ### Stage gate for v0.2
 
