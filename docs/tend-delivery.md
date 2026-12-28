@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 26 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is planned and being built on `feat/tend-v0.3` (section 9).
+As of 28 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is **built** on `feat/tend-v0.3` (steps 1 to 12); its phone checks, release and trial are left (section 9).
 
 ---
 
