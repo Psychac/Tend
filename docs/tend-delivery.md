@@ -152,7 +152,7 @@ What it runs on: sync is Tend's own (outbox, `push` and `pull` in Supabase, no P
 
 - Step 22, the two-phone sync spike (tech spec 13), including a done on one phone showing on the other with the app closed. Record each item in the build log.
 - Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
-- Step 13, the 90-day removal retention job: built 28 Dec 2026; run its migration on the hosted project and check one run (`supabase/README.md`, Removal retention).
+- Step 13, the 90-day removal retention job: done 28 Dec 2026, its migration run on the hosted project. Only left: see that the first nightly run succeeded, from 29 Dec (`supabase/README.md`, Removal retention).
 - On a phone with two accounts: People tab, invite by code, Together, a cheer and a partner's entry arriving as a notification, the hourly task's round, network back.
 - A transaction open at the horizon, which PGlite cannot test (step 22).
 
