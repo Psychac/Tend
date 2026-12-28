@@ -152,7 +152,7 @@ What it runs on: sync is Tend's own (outbox, `push` and `pull` in Supabase, no P
 
 - Step 22, the two-phone sync spike (tech spec 13), including a done on one phone showing on the other with the app closed. Record each item in the build log.
 - Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
-- Step 13, the 90-day removal retention job.
+- Step 13, the 90-day removal retention job: built 28 Dec 2026; run its migration on the hosted project and check one run (`supabase/README.md`, Removal retention).
 - On a phone with two accounts: People tab, invite by code, Together, a cheer and a partner's entry arriving as a notification, the hourly task's round, network back.
 - A transaction open at the horizon, which PGlite cannot test (step 22).
 
@@ -188,7 +188,7 @@ Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 2
 - Leaving takes the item off the leaver's lists; their past entries stay in the item's history for the others.
 - Either member may edit the definition; the later change wins per field (SY4).
 
-**Waits on:** the v0.2 two-phone spike (v0.2 step 22) before v0.3 step 13, and the v0.2 gate (section 8) before 0.3.0 goes on the phones, about 7 Jan 2027 at the earliest. The v0.2 retention job (v0.2 step 13) stays on `feat/tend-v0.2` and is merged forward. Open decision 6 (a real shared chore or bill) is still open; building goes ahead on its default.
+**Waits on:** the v0.2 two-phone spike (v0.2 step 22) before v0.3 step 13, and the v0.2 gate (section 8) before 0.3.0 goes on the phones, about 7 Jan 2027 at the earliest. The v0.2 retention job (v0.2 step 13) was built on `feat/tend-v0.2` and merged forward on 28 Dec. Open decision 6 (a real shared chore or bill) is still open; building goes ahead on its default.
 
 - Gate (section 2): an offline double completion reconciles to one, all sync conflict tests pass (tech spec 9.2, TX62), reminders clear by push, and 2 weeks of use.
 

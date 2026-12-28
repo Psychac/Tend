@@ -18,9 +18,10 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261223000100_cheers_and_push.sql` | The `cheers` table and its rules (SO11, TX29a), cheers in `push` and `pull`, and the push trigger: `push_settings` and `queue_push`, through `pg_net` (TX45a) |
 | `migrations/20261226000100_shared_push.sql` | v0.3: a shared entry on a Shared item wakes its other members (TX45). **Not yet run on the hosted project**: run it in the SQL editor before 0.3.0 goes on the phones (v0.3 step 14). Harmless earlier, since no item is shared yet |
 | `migrations/20261227000100_own_reminders.sql` | v0.3: each person's reminders on a Shared item are their own, and joining copies the inviter's (TX90). **Not yet run on the hosted project**: run it after the one above, before anyone joins a shared item (v0.3 step 14). Safe with 0.2.0 phones |
+| `migrations/20261228000100_removal_retention.sql` | The daily job, through `pg_cron`, that forgets removals older than 90 days (tech spec 9.4, v0.2 step 13). **Not yet run on the hosted project**: see "Removal retention" below. Independent of the app version |
 | `functions/push/index.ts` | The Edge Function that sends an FCM "sync now" message to one phone (TX45, TX45a) |
 
-The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only. Push uses `pg_net` where it exists and is skipped where it does not, so sync works without it.
+The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only. Push uses `pg_net` where it exists and is skipped where it does not, so sync works without it. The retention job does the same with `pg_cron`.
 
 ## Tests
 
@@ -32,7 +33,7 @@ npm ci      # once
 npm test
 ```
 
-`tool/check.sh` runs them too. The files: `rls.test.mjs` (who reads and writes what, table by table), `rules.test.mjs` (the triggers and the functions the app calls), `sync.test.mjs` (change tracking), `push_pull.test.mjs`, `cheers_push.test.mjs` (cheers, and when a push is asked for, with `pg_net` stubbed), `push_function.test.mjs` (the Edge Function against a fake Google), and `vectors.test.mjs` (the contract scenarios in `sync-vectors/`). `fixtures.mjs` builds a small world: an owner, a Shared member, a Together partner and a stranger.
+`tool/check.sh` runs them too. The files: `rls.test.mjs` (who reads and writes what, table by table), `rules.test.mjs` (the triggers and the functions the app calls), `sync.test.mjs` (change tracking), `push_pull.test.mjs`, `cheers_push.test.mjs` (cheers, and when a push is asked for, with `pg_net` stubbed), `push_function.test.mjs` (the Edge Function against a fake Google), `retention.test.mjs` (the daily pruning job, with `pg_cron` stubbed), and `vectors.test.mjs` (the contract scenarios in `sync-vectors/`). `fixtures.mjs` builds a small world: an owner, a Shared member, a Together partner and a stranger.
 
 Each test gets a fresh database; `as(db, uid, fn)` runs `fn` in one transaction as that user, through the `authenticated` role, so RLS and the grants apply. `db.mjs` stands in for what Supabase adds (its roles and `auth.uid()`).
 
@@ -65,6 +66,24 @@ A cheer, or a partner's shared entry on a Together item, makes the database ask 
 5. **Check:** after a cheer or a partner's entry, Edge Functions, `push`, Logs shows a 200; the database's side is in `net._http_response`.
 
 The app registers its FCM token in `profiles.push_token` at every start while signed in; a person without one gets no push and still syncs at start, on resume and every 2 minutes in the foreground.
+
+## Removal retention (step 13)
+
+A removed row leaves a line in `sync_removals` so every phone hears of it. A daily job forgets lines older than 90 days; a phone away for longer pulls everything afresh (tech spec 9.4). Once per project:
+
+1. **Run the migration** `20261228000100_removal_retention.sql` in the SQL editor. It turns on `pg_cron` and schedules the job for 21:30 UTC (03:00 in India).
+2. **Check it is there.** This should return one row, with `active` true:
+   ```sql
+   select jobname, schedule, active from cron.job where jobname = 'tend-prune-sync-removals';
+   ```
+3. **Check it ran**, the next day. `status` should be `succeeded`:
+   ```sql
+   select d.status, d.return_message, d.start_time
+   from cron.job_run_details d join cron.job j using (jobid)
+   where j.jobname = 'tend-prune-sync-removals' order by d.start_time desc limit 5;
+   ```
+
+A paused free project runs no jobs; the next run after it wakes catches up.
 
 ## Rules for the app's upload code
 
