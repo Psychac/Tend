@@ -616,19 +616,22 @@ WriteResult<ItemVersion> editVersion(
   List<LocalDate> completions = const [],
 }) {
   final today = ctx.todayFor(item.timezone);
-  final current = currentVersion(item, today);
+  final current = editedVersion(item, today);
   final version = ItemVersion(
     id: ctx.newId(),
     itemId: item.id,
     effectiveFrom:
         effectiveFrom ??
-        defaultEffectiveFrom(
-          current,
-          today,
-          weeks: ctx.settings.weekGrid,
-          completions: completions,
-          next: schedule,
-        ),
+        // V3b: while an edit waits to start, another starts with it.
+        (current.effectiveFrom.isAfter(today)
+            ? current.effectiveFrom
+            : defaultEffectiveFrom(
+                current,
+                today,
+                weeks: ctx.settings.weekGrid,
+                completions: completions,
+                next: schedule,
+              )),
     // V4: a unit or type change is a new track, never a silent conversion.
     tracks: tracks == null
         ? current.tracks

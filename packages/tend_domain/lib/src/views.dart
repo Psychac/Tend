@@ -31,6 +31,18 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
         .first;
 
+/// The version an edit made now changes (V3b): one saved to start later, so
+/// what it says is kept, else the current one.
+ItemVersion editedVersion(Item item, LocalDate today) => item.versions.fold(
+  currentVersion(item, today),
+  // With the same start, the later made one wins, as it does once started.
+  (best, v) =>
+      v.effectiveFrom.isAfter(today) &&
+          !v.effectiveFrom.isBefore(best.effectiveFrom)
+      ? versionInEffect([best, v], v.effectiveFrom)!
+      : best,
+);
+
 /// Where a chore stands today (CH2).
 enum ChoreStatus { ok, dueSoon, due, overdue }
 

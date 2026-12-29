@@ -145,6 +145,7 @@ ItemVersion {
 - **[V2]** **A period is judged under the version in effect on the period's first day.** A new version applies to periods that start on or after its `effectiveFrom`. A period already open finishes under the version it started with.
 - **[V3]** The default `effectiveFrom` is the start of the next period ("from next week" for a weekly habit, "from today" for a daily one). The person may choose the start of the **current** open period, which re-evaluates that period only. Closed periods are never re-judged by an edit.
 - **[V3a]** When the new schedule has longer, calendar-fixed periods (a week or month quota, or `Every` with an anchor) and its period around the default start began earlier, the new version starts at the end of that period instead, and the old schedule runs until then. Example: daily edited to "3 times a week" on Wednesday 25 Nov keeps the daily expectation through Sunday 29 Nov; the weekly quota starts Monday 30 Nov. No day is left without an expectation.
+- **[V3b]** While an edit waits to start, the edit screen shows it and a further edit changes it and starts with it, so changing one's mind before it starts works, and nothing it said is lost.
 - **[V4]** Entries store the unit they were recorded in. A unit change mid-history is a new track; amounts are never silently converted.
 
 Presentational data (name, notes, colour, icon, category, tags, reminders) is not versioned. Changing it never changes a past result.

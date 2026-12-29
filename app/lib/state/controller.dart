@@ -586,7 +586,8 @@ class TendController extends ChangeNotifier {
     ReminderChoice? reminder,
   }) async {
     final item = itemById(given.id) ?? given;
-    final current = currentVersion(item, today);
+    // V3b: one waiting to start is the one the edit screen showed.
+    final current = editedVersion(item, today);
     // U6: compare the policy as it would be saved, behaviour written in.
     final wouldSave = policy == null
         ? null

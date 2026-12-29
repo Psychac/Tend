@@ -80,7 +80,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final e = widget.existing;
     if (e != null) {
       final c = TendScope.read(context);
-      final v = currentVersion(e, c.today);
+      final v = editedVersion(e, c.today);
       _name.text = e.name;
       _colour = e.colour;
       _icon = e.icon;
