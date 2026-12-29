@@ -812,7 +812,7 @@ Domain spec DV4a, DV4b (the raise half) and V3b, UX spec 3.4. Rules in `growing.
 - **"Not now" is a setting, not an entry or a version.** It is about the person, not the item, and settings already reach their other phones.
 - **Medicine is never offered more.** "21 in a row. Go up a little?" on two pills a day would be bad advice. It goes by the unit, so pills counted as "times" are not caught; "Don't ask again for this one" is there for the rest.
 - **A raise starts tomorrow**, where another edit of a daily item starts today: raising today's target would undo a day just done.
-- **An edit waiting to start was ignored by the next edit** (V3b). Going from 3 to 4 times a week and back in the same week stayed at 4. It is there from v0.1 on and is fixed on v1.x only.
+- **An edit waiting to start was ignored by the next edit** (V3b). Going from 3 to 4 times a week and back in the same week stayed at 4. It was there from v0.1 on, and is fixed on every branch.
 - **"In a row" forgives no miss**, unlike the streak (K4): after a miss the target is not yet easy.
 - For "3 times a week", 21 in a row is 21 weeks. That may be too long; to be seen in use.
 - At the largest text size, "100%" ran out of its box on the item page, and so did the words on the done button. Both fit now.

@@ -734,6 +734,7 @@ WriteResult<ItemVersion> editVersion(
     itemId: item.id,
     effectiveFrom:
         effectiveFrom ??
+        // V3b: while an edit waits to start, another starts with it.
         (current.effectiveFrom.isAfter(today)
             ? current.effectiveFrom
             : defaultEffectiveFrom(

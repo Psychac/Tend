@@ -158,8 +158,8 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
         .first;
 
-/// The version an edit made now changes: one saved to start later, so what it
-/// says is kept, else the current one.
+/// The version an edit made now changes (V3b): one saved to start later, so
+/// what it says is kept, else the current one.
 ItemVersion editedVersion(Item item, LocalDate today) {
   var out = currentVersion(item, today);
   for (final v in item.versions) {
