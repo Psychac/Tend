@@ -295,6 +295,7 @@ Entry {
 - **[E9]** **Resolution precedence** within a period: a met target always wins over `skip` and `fail`. Otherwise the latest effective `skip` or `fail` wins. A resolution entry applies to the period containing its `occurredOn`, or to `forPeriod` if set.
 - **[E10]** **Reproducibility.** Every derived value can be computed "as of" an instant by ignoring entries with a later `recordedAt`, so past results can be explained and tested.
 - **[E11]** **The only mutations of entries** are purge (L3) and the one-time rewrite of `userId` when a local-only user creates an account, which replaces the local id by the account id on that user's rows and changes nothing else. Normal operation never updates or deletes an entry.
+- **[E12]** **Notes.** A person can write one note for each day they did an item: the `note` of their entry that day (the last that counts as done, or the one that already has a note), at most 1,000 characters. It is private (PV1), and goes with the entry when that is undone. Writing, changing or removing one is a `void` plus a copy that `supersedes` the entry (E6) with only the note changed. The copy **keeps the original's `recordedAt`**, unlike any other correction, because nothing about what was done has changed: credit (SY2), fold order (SY6) and other people's "Lately" stay as they were. Its `idempotencyKey` is made from the entry it replaces, so notes written offline on two phones leave one entry (E8). Read as of a moment before the note (E10), only the original counts.
 
 ### 5.3 Tracks and measurement
 

@@ -771,3 +771,17 @@ Domain spec DV4. The rules are in `packages/tend_domain/lib/src/wins.dart`, the 
 - **No pop-up, sound or setting.** It is a few words on a message that was already there. Done from a reminder or the widget shows no message, so You lists the week's wins too.
 - DV4 also held the suggestions. They are not built, so they now have their own ID, DV4b, and come with growing targets (fifth in the order).
 - Not seen on a phone yet.
+
+### Notes on a completion: built (29 Dec 2026)
+
+Domain spec E12. Rules in `packages/tend_domain/lib/src/notes.dart`, the sheet and the card in `app/lib/ui/screens/note_sheet.dart`. What was found or decided:
+
+- **A note belongs to a day, not to a tap.** Eight glasses of water have one note.
+- **An ordinary correction would have shown.** It is recorded now, so a note on last week's walk would have put it at the top of the friend's "Lately", and on a chore both did it would have given them the credit. The noted copy keeps the original's time.
+- **Closing the sheet saves**, with Undo, instead of asking.
+- **Undo of a noted Done offers the way back**, note included. Taking back an undo now also restores the amount and the line of the list; before, it logged one step.
+- The message after Done has no "add note" button: it is one tap away with a long press, and that message already has Undo and small wins.
+- A widget or reminder Done has no note; it can be added later.
+- Not seen on a phone yet.
+
+**Fixed on the way, on v0.1 and merged forward:** the item page's icon square was stretched across the page.

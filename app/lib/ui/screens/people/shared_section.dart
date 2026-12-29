@@ -37,8 +37,11 @@ const splitDays = 90;
 /// "Who did it": the split over the last three months, and the last few
 /// times with who did each (SY2) and how late it was.
 class WhoDidItCard extends StatelessWidget {
-  const WhoDidItCard({super.key, required this.view});
+  const WhoDidItCard({super.key, required this.view, this.onTapMine});
   final ItemView view;
+
+  /// Opens a day the person did it themselves; null when nothing opens.
+  final ValueChanged<LocalDate>? onTapMine;
 
   /// How many times it lists.
   static const rows = 5;
@@ -85,6 +88,9 @@ class WhoDidItCard extends StatelessWidget {
           for (final (i, d) in shown.indexed)
             CardRow(
               last: i == shown.length - 1,
+              onTap: onTapMine == null || d.userId != me
+                  ? null
+                  : () => onTapMine!(d.on),
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
                 vertical: Space.x12,

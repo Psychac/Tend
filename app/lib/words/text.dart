@@ -11,6 +11,13 @@ String formatAmount(num n) =>
 String capitalise(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
+/// The start of [text] on one line, for a row that names it.
+String oneLine(String text, [int most = 40]) {
+  final flat = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (flat.runes.length <= most) return flat;
+  return '${String.fromCharCodes(flat.runes.take(most - 1)).trimRight()}…';
+}
+
 /// "morning" from "Morning", for words in the middle of a sentence.
 String lowerFirst(String s) =>
     s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

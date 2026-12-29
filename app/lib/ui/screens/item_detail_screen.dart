@@ -12,6 +12,7 @@ import '../scope.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'line_picker.dart';
+import 'note_sheet.dart';
 import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
@@ -53,6 +54,10 @@ class ItemDetailScreen extends StatelessWidget {
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
     final next = nextLineOf(v);
+    // A day in the history opens its note.
+    final noteOn = isArchived(item.events)
+        ? null
+        : (LocalDate day) => editNote(context, item, day);
     final doneEntry = c.reads.doneToday(item);
     // Together (v0.2): only when the app has people.
     final social = SocialScope.maybeOf(context);
@@ -181,10 +186,11 @@ class ItemDetailScreen extends StatelessWidget {
               _Stats(view: v),
               const SizedBox(height: Space.x16),
               _Calendar(item: item, view: v),
+              NotesCard(view: v, canWrite: !archived),
               _SmallWins(view: v),
               if (shared != null) ...[
                 const SizedBox(height: Space.x16),
-                WhoDidItCard(view: v),
+                WhoDidItCard(view: v, onTapMine: noteOn),
               ] else if (next != null) ...[
                 const SizedBox(height: Space.x16),
                 _DoneBefore(item: item, view: v),
@@ -197,9 +203,10 @@ class ItemDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: Space.x16),
               if (shared != null)
-                WhoDidItCard(view: v)
+                WhoDidItCard(view: v, onTapMine: noteOn)
               else
                 _DoneBefore(item: item, view: v),
+              NotesCard(view: v, canWrite: !archived),
               const SizedBox(height: Space.x16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.x4),
@@ -619,6 +626,8 @@ class _Calendar extends StatelessWidget {
     final start = grid.rowStartOf(today).addDays(-28);
     final end = start.addDays(34);
     final done = c.reads.doneDays(item, days: 36);
+    final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
+    final archived = isArchived(item.events);
     final hue = ItemPalette.of(item.colour);
     final title = start.month == end.month
         ? monthName(start.month)
@@ -633,7 +642,7 @@ class _Calendar extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Expanded(child: Text(title, style: t.headline)),
-              Text('Tap a day to fix it', style: t.label),
+              Text('Tap a day to fix or note it', style: t.label),
             ],
           ),
           const SizedBox(height: Space.x12),
@@ -675,17 +684,47 @@ class _Calendar extends StatelessWidget {
                             : null,
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        '${day.day}',
-                        style: t.caption.copyWith(letterSpacing: 0, color: fg),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Text(
+                            '${day.day}',
+                            style: t.caption.copyWith(
+                              letterSpacing: 0,
+                              color: fg,
+                            ),
+                          ),
+                          if (noted.contains(day))
+                            Align(
+                              alignment: const Alignment(0, 0.75),
+                              child: Container(
+                                width: Space.x4,
+                                height: Space.x4,
+                                decoration: BoxDecoration(
+                                  color: fg,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     );
-                    final fix = missed ? () => _fix(context, day) : null;
+                    final canNote =
+                        isDone &&
+                        !archived &&
+                        noteEntryOn(view, day, c.userId) != null;
+                    final fix = missed
+                        ? () => _fix(context, day)
+                        : canNote
+                        ? () => editNote(context, item, day)
+                        : null;
                     // excludeSemantics drops the detector's own action, so
                     // the tap is given here too, for screen readers (QS70).
                     return Semantics(
-                      label: '${day.day} ${monthName(day.month)}, $kind',
-                      button: missed,
+                      label:
+                          '${day.day} ${monthName(day.month)}, $kind'
+                          '${noted.contains(day) ? ', has a note' : ''}',
+                      button: fix != null,
                       onTap: fix,
                       excludeSemantics: true,
                       child: GestureDetector(
@@ -849,6 +888,9 @@ class _DoneBefore extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             CardRow(
               last: i == shown.length - 1,
+              onTap: isArchived(item.events)
+                  ? null
+                  : () => editNote(context, item, shown[i]),
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
                 vertical: Space.x12,
@@ -961,7 +1003,16 @@ class _DoneButton extends StatelessWidget {
           ? null
           : () async {
               if (isMine) {
-                await c.undo(doneEntry!);
+                final undone = doneEntry!;
+                await c.undo(undone);
+                // The note went with it, so the way back is offered.
+                if (undone.note != null && context.mounted) {
+                  showUndo(
+                    context,
+                    '${item.name} not done',
+                    () => c.redo(undone),
+                  );
+                }
               } else {
                 await doneWithUndo(context, view);
               }

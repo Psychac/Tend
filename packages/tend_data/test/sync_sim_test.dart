@@ -23,6 +23,12 @@ ItemVersion simVersion(String itemId, String uid) => ItemVersion(
   createdBy: uid,
 );
 
+class _Utc implements ZoneResolver {
+  const _Utc();
+  @override
+  Duration offsetAt(String zone, DateTime instant) => Duration.zero;
+}
+
 /// What a person does on a phone, through the store as the screens do.
 extension Acts on SimPhone {
   Future<void> edit(TendBackup Function(TendBackup b) change) async {
@@ -87,6 +93,41 @@ extension Acts on SimPhone {
     );
     await store.appendEntries([e]);
     return e;
+  }
+
+  /// Writes [text] on [target], as the note sheet does (E12).
+  Future<void> note(Entry target, String text) async {
+    final data = await store.load();
+    final item = data.items.firstWhere((i) => i.id == target.itemId);
+    final es = [
+      for (final e in data.entries)
+        if (e.itemId == item.id) e,
+    ];
+    final ctx = WriteContext(
+      userId: await me(),
+      deviceId: await deviceId(),
+      deviceZone: 'UTC',
+      clock: FixedClock(world.now),
+      zones: const _Utc(),
+      newId: nid,
+    );
+    final written = writeNote(
+      ctx,
+      buildItemView(
+        item.copyWith(
+          versions: [
+            for (final v in data.versions)
+              if (v.itemId == item.id) v,
+          ],
+        ),
+        entries: es,
+        today: ctx.todayFor('UTC'),
+      ),
+      itemEntries: es,
+      entryId: target.id,
+      note: text,
+    );
+    await store.appendEntries(written.require);
   }
 
   Future<Entry> undo(Entry target) async {
@@ -504,6 +545,40 @@ void main() {
           "SELECT id FROM entries WHERE idempotency_key = 'done:i1:2026-11-01:u1'",
         );
         expect(rows, hasLength(1));
+      });
+
+      test('a note written offline on two phones of one person keeps one '
+          'entry (E12, E8)', () async {
+        final s = await People.start(faults, seed);
+        final e = await s.a1.done('i1', day: '2026-11-01');
+        await s.syncAndSettle();
+        s.offline([s.a1, s.a2]);
+        await s.a1.note(e, 'one');
+        await s.a2.note(e, 'two');
+        s.offline([s.a1, s.a2], false);
+        await s.syncAndSettle();
+
+        for (final p in [s.a1, s.a2]) {
+          final kept = EntryLog([
+            for (final x in (await p.store.load()).entries)
+              if (x.itemId == 'i1' && x.occurredOn == d('2026-11-01')) x,
+          ]).effective;
+          expect(kept, hasLength(1));
+          expect(kept.single.note, isIn(['one', 'two']));
+          expect(kept.single.recordedAt, e.recordedAt);
+        }
+        // The phone whose note gave way can still change it.
+        final now = EntryLog([
+          for (final x in (await s.a2.store.load()).entries)
+            if (x.itemId == 'i1') x,
+        ]).effective.last;
+        await s.a2.note(now, 'three');
+        await s.syncAndSettle();
+        final last = EntryLog([
+          for (final x in (await s.a1.store.load()).entries)
+            if (x.itemId == 'i1') x,
+        ]).effective;
+        expect(last.single.note, 'three');
       });
 
       test('a push applied but not acknowledged is replayed '

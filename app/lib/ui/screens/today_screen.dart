@@ -13,6 +13,7 @@ import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'item_detail_screen.dart';
 import 'line_picker.dart';
+import 'note_sheet.dart';
 import 'pause_sheet.dart';
 import 'people/people_kit.dart';
 import 'people/shared_words.dart';
@@ -212,12 +213,9 @@ class _Tile extends StatelessWidget {
           ? 'Still done: ${_nameOf(context, left.userId)} did it too'
           : '${item.name} not done';
       showUndo(context, message, () async {
-        final fresh = c.reads.itemById(item.id);
-        // Redo what was undone, in its slot (QS31). A done row has no slot
-        // of its own; the entry has.
-        if (fresh != null) {
-          await c.markDone(c.reads.viewFor(fresh), slot: undone.slot);
-        }
+        // In the slot it had (QS31). A done row has no slot of its own; the
+        // entry has.
+        await c.redo(undone);
       });
       return;
     }
@@ -553,7 +551,11 @@ Future<void> showActions(
   String? slot,
 }) async {
   final item = view.item;
+  // The tile goes when its group folds after a Done; the page stays.
+  final page = Navigator.of(context).context;
   final isCount = countsEachTap(view, slot: slot);
+  final c = TendScope.read(context);
+  final noted = noteEntryOn(view, view.today, c.userId);
   final action = await showTendSheet<_SheetAction>(
     context,
     builder: (ctx) => Column(
@@ -581,6 +583,21 @@ Future<void> showActions(
             label: 'I did a different one',
             subtitle: 'Pick which',
             onTap: () => Navigator.pop(ctx, _SheetAction.different),
+          ),
+        // A counted item is done bit by bit, so it is noted once some is.
+        if (noted != null || (view.isDue && !isCount))
+          SheetRow(
+            key: const ValueKey('action-note'),
+            icon: UiIcon.edit,
+            label: noted == null
+                ? 'Done, with a note'
+                : noted.note == null
+                ? 'Add a note'
+                : 'Change the note',
+            subtitle: noted?.note == null
+                ? 'How it went, or what to remember'
+                : oneLine(noted!.note!),
+            onTap: () => Navigator.pop(ctx, _SheetAction.note),
           ),
         SheetRow(
           key: const ValueKey('action-skip'),
@@ -625,6 +642,9 @@ Future<void> showActions(
   switch (action) {
     case _SheetAction.different:
       await didDifferentOne(context, view, slot: slot);
+    case _SheetAction.note:
+      if (noted == null) await doneWithUndo(page, view, slot: slot);
+      if (page.mounted) await editNote(page, item, c.today);
     case _SheetAction.skip:
       await skipWithUndo(context, view);
     case _SheetAction.earlier:
@@ -639,7 +659,7 @@ Future<void> showActions(
 }
 
 /// What the actions sheet offers.
-enum _SheetAction { different, skip, earlier, pause, edit, open }
+enum _SheetAction { different, note, skip, earlier, pause, edit, open }
 
 /// The amount entry on top of the actions sheet: a big number with − and +,
 /// shortcuts, a bar, and Save. Saving adds the amount and shows Undo.

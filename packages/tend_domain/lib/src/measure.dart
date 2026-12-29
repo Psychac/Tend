@@ -14,9 +14,18 @@ import 'track.dart';
 ///   and tested (E10).
 class EntryLog {
   factory EntryLog(Iterable<Entry> entries, {DateTime? asOf}) {
+    bool late(Entry e) => asOf != null && e.recordedAt.isAfter(asOf);
+    // A noted copy keeps its original's time (E12), so before the note was
+    // written it is known by the original's void, which comes later.
+    final notYet = {
+      for (final e in asOf == null ? const <Entry>[] : entries)
+        if (e.op == EntryOp.void_ && late(e)) e.voids,
+    };
     final sorted = [
       for (final e in entries)
-        if (asOf == null || !e.recordedAt.isAfter(asOf)) e,
+        if (!late(e) &&
+            (e.supersedes == null || !notYet.contains(e.supersedes)))
+          e,
     ]..sort(Entry.compareForFold);
     final seen = <String>{};
     final all = [

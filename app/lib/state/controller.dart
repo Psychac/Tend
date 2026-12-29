@@ -523,6 +523,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     num? amount,
     LocalDate? occurrence,
     String? lineId,
+    String? note,
   }) async {
     view = _fresh(view);
     Occurrence? named;
@@ -550,6 +551,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       slot: slot,
       amount: amount,
       lineId: lineId,
+      note: note,
     );
     if (!r.ok) return null;
     await _append(entries: [r.require]);
@@ -660,6 +662,38 @@ class TendController extends ChangeNotifier implements ReadSource {
       entryId: entry.id,
     );
     if (r.ok) await _append(entries: [r.require]);
+  }
+
+  /// Does again what [undone] was before [undo] took it back today: its time
+  /// of day, amount, line and note.
+  Future<Entry?> redo(Entry undone) async {
+    final item = reads.itemById(undone.itemId);
+    if (item == null) return null;
+    return markDone(
+      reads.viewFor(item),
+      slot: undone.slot,
+      amount: undone.amount,
+      lineId: undone.lineId,
+      note: undone.note,
+    );
+  }
+
+  /// Writes the person's note on [day], a day they did [item]; a blank one
+  /// removes it (E12). Returns whether it was saved.
+  Future<bool> setNote(Item item, LocalDate day, String note) async {
+    final view = reads.viewFor(reads.itemById(item.id) ?? item);
+    final entry = noteEntryOn(view, day, userId);
+    if (entry == null) return false;
+    final r = writeNote(
+      _ctx,
+      view,
+      itemEntries: reads.entriesOf(view.item),
+      entryId: entry.id,
+      note: note,
+    );
+    if (!r.ok) return false;
+    await _append(entries: r.require);
+    return true;
   }
 
   // ---- Settings ---------------------------------------------------------

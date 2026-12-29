@@ -20,6 +20,7 @@ export 'src/list_walk.dart' show lineNameOf;
 export 'src/local_date.dart';
 export 'src/measure.dart';
 export 'src/names.dart';
+export 'src/notes.dart';
 export 'src/occurrences.dart';
 export 'src/organization.dart';
 export 'src/period.dart';

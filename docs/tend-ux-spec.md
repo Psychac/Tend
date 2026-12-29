@@ -70,6 +70,8 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 
 **Actions sheet** (`TodayActions.dc.html`), from a long-press. A bottom sheet with the item's icon, name and schedule. For count, amount and duration items the amount entry sits on top: a big number with − and +, shortcuts ("+2", "+5", "Fill to 8"), a progress bar, and Save. A number over the E4 bound shows a calm line asking to check it. Below are, in order: **Skip today**, **I did it on another day**, **Pause**, **Edit**, **Open**. On items with a minimum (after v1) the sheet also offers **Just the minimum**. An item that alternates also offers **I did a different one** (v1.x, VR7), first in the list.
 
+**A note** (domain spec E12). The actions sheet offers "Done, with a note" while the item is due, and "Add a note" or "Change the note" once it is done today; a counted item has it once something is logged. It opens a small sheet: the item, the day, a text field and Save. Closing the sheet any other way also keeps what was typed, and the message "Note saved" has Undo, so a stray tap loses nothing. An item kept with someone says "Only you see your notes." The message after an ordinary Done does not offer a note: most Dones need none.
+
 **I did it on another day** (`LogDay.dc.html`). A month calendar of the last 60 days. Done days are filled with the item's colour, missed days are grey and tappable, today and future days are not available. A line explains the result before saving ("It counts for Tue 1 Dec, the day it was due. Today stays as it is."). Counted items ask how many. After saving, an Undo message.
 
 **Pause** (`PauseSheet.dc.html`). A bottom sheet: one line on what pausing does ("leaves Today, no reminders, nothing counts as missed, your streak waits"), then **Until a day** (with quick dates and "Pick a date…") or **Until I resume**. The button says what will happen ("Pause until Mon 14 Dec"). There is no confirmation screen: it returns to Today with an Undo message and the quiet paused line. Resume ends either kind early (domain spec L4).
@@ -92,8 +94,9 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - Back, and a ⋯ menu with **Edit**, **Pause** (or Resume), **Log another day**, **Export** and **Archive**.
 - The icon, the name, and the schedule with its reminder ("Every evening · reminder at 9:30 pm").
 - Three numbers: current streak (on the item's colour), best streak, and this month's rate.
-- A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day. A year grid (after v1).
+- A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day; tapping a done day opens its note. A year grid (after v1).
 - **Small wins** (domain spec DV4), under the calendar once there is one: "First full week", "Done 10 times", "Best streak beaten", each with its day, newest first.
+- **Notes** (domain spec E12), under the calendar or the history once there is something to show: "Add a note for today" when today is done, then the latest three notes with their days, and "Show all". Tapping one changes it. Tapping a done day on the calendar, or a row of **Done before** or your own row of **Who did it**, opens that day's note. A day with a note has a small dot.
 - **Coming up:** the next five dates.
 - One big button at the bottom: **Done for today**, which turns to "Done today · tap to undo".
 

@@ -554,7 +554,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Walk'), findsOneWidget);
     expect(find.text('best streak'), findsOneWidget);
-    expect(find.text('Tap a day to fix it'), findsOneWidget); // the calendar
+    expect(
+      find.text('Tap a day to fix or note it'),
+      findsOneWidget,
+    ); // the calendar
     expect(find.text('day streak'), findsOneWidget);
     expect(find.text('Coming up'), findsOneWidget);
   });
