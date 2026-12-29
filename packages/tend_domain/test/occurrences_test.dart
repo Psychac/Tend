@@ -1102,6 +1102,69 @@ void main() {
       });
     });
 
+    group('names by weekday', () {
+      Schedule named(ScheduleRule rule, Map<int, String> names) =>
+          Schedule(rule, variations: Variations.byWeekday(names));
+      final everyDay = Every(1, EveryUnit.day, d('2026-11-01'));
+
+      test('VR1 VR2 each occurrence carries its own weekday\'s name', () {
+        final os = occ(
+          [
+            ver(named(const Weekdays({1, 4, 6}), {1: 'Legs', 4: 'Arms'})),
+          ],
+          '2026-11-16', // Monday
+          '2026-11-22',
+        );
+        expect([for (final o in os) o.name], ['Legs', 'Arms', null]);
+      });
+
+      test('VR2 a moved occurrence keeps its name', () {
+        final o = Occurrence(
+          itemId: 'i1',
+          versionId: 'v1',
+          periodStart: d('2026-11-16'),
+          name: 'Legs',
+        );
+        expect(o.name, 'Legs');
+        final moved = occurrences(
+          itemId: 'i1',
+          versions: [
+            ver(named(const Weekdays({1}), {1: 'Legs'})),
+          ],
+          from: d('2026-11-16'),
+          to: d('2026-11-18'),
+          overrides: [
+            OccurrenceOverride(
+              id: 'o1',
+              itemId: 'i1',
+              originalPeriodStart: d('2026-11-16'),
+              action: OverrideAction.move,
+              newDate: d('2026-11-17'),
+              createdAt: DateTime.utc(2026, 11, 16),
+              createdBy: 'u1',
+            ),
+          ],
+        );
+        expect(moved.single.name, 'Legs');
+      });
+
+      test('VR3 names need a weekday schedule, a real day and some text', () {
+        expect(rules(ver(named(everyDay, {6: 'Long run'}))), isEmpty);
+        expect(rules(ver(named(everyDay, {8: 'x'}))), {'VR3'});
+        expect(rules(ver(named(everyDay, {6: ' '}))), {'VR3'});
+        expect(
+          rules(ver(named(const PeriodQuota(QuotaPeriod.week), {6: 'x'}))),
+          {'VR3'},
+        );
+      });
+
+      test('VR1 names survive being stored', () {
+        final s = named(everyDay, {6: 'Long run', 1: 'Easy'});
+        expect(Schedule.fromJson(s.toJson()), s);
+        expect(Schedule(everyDay).toJson(), isNot(contains('variations')));
+      });
+    });
+
     test('S8 total slot evaluation has no divisibility rule', () {
       const t = Track(
         id: 'a',

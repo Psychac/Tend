@@ -26,6 +26,70 @@ Schedule daily({List<String> slots = const []}) =>
     Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: slots);
 
 void main() {
+  group('days that differ', () {
+    const sat = DateTime.saturday;
+    final everyDay = Every(1, EveryUnit.day, d('2026-11-01'));
+    String? amount(Map<int, num> byDay, {ScheduleRule? rule}) =>
+        varyingAmount(rule ?? everyDay, amountTrack(5, 'km', byDay: byDay));
+    String sentence(Map<int, String> names, {Track? track}) => versionSentence(
+      ver(
+        Schedule(everyDay, variations: Variations.byWeekday(names)),
+        tracks: [track ?? Track.check()],
+      ),
+    );
+
+    test('G3 one or two days are named, more are a range', () {
+      expect(amount({}), isNull);
+      expect(amount({sat: 10}), '5 km, 10 on Sat');
+      expect(amount({2: 6, sat: 10}), '5 km, 6 on Tue, 10 on Sat');
+      expect(amount({1: 7, 2: 6, sat: 10}), '5 to 10 km, varies by day');
+    });
+
+    test('G3 the usual amount is not said when no day has it', () {
+      const two = Weekdays({2, sat});
+      expect(amount({2: 6, sat: 10}, rule: two), '6 to 10 km, varies by day');
+      expect(amount({2: 10, sat: 10}, rule: two), '10 km');
+      expect(amount({1: 9}, rule: two), isNull); // Monday is off
+    });
+
+    test('G3 minutes and a plain count', () {
+      expect(
+        varyingAmount(everyDay, minutesTrack(20, byDay: {sat: 45})),
+        '20 min, 45 on Sat',
+      );
+      expect(
+        varyingAmount(everyDay, countTrack(3, byDay: {sat: 4})),
+        '3 times, 4 on Sat',
+      );
+    });
+
+    test('VR1 the schedule sentence says which days are named', () {
+      expect(sentence({}), 'Every day');
+      expect(sentence({sat: 'Long run'}), 'Every day · Long run on Sat');
+      expect(sentence({1: 'A', 2: 'B', 3: 'C'}), 'Every day · varies by day');
+      expect(
+        sentence({
+          sat: 'Long run',
+        }, track: amountTrack(5, 'km', byDay: {sat: 10})),
+        'Every day · 5 km, 10 on Sat · Long run on Sat',
+      );
+    });
+
+    test('VR2 a reminder says the day\'s name and amount', () {
+      const km = Measurement(MeasureType.quantity, unit: 'km');
+      expect(
+        reminderLine(
+          daily(),
+          clock: '08:00',
+          name: 'Long run',
+          amount: (10, km),
+        ),
+        'Long run · 10 km · 8:00 am',
+      );
+      expect(reminderLine(daily(), name: 'Long run'), 'Tomorrow: Long run');
+    });
+  });
+
   test('QS106 one way to say days before and a due date', () {
     expect(daysBeforeWord(0), 'On the day');
     expect(daysBeforeWord(1), 'A day before'); // never "1 days before"

@@ -59,6 +59,12 @@ class ItemView implements WriteTarget {
   @override
   final EvaluatedPeriod? current;
 
+  /// The occurrence shown now: the one to act on, else today's once it is
+  /// done. Null when nothing is due today.
+  Occurrence? get shownOccurrence =>
+      current?.occurrence ??
+      periods.where((p) => p.occurrence.contains(today)).lastOrNull?.occurrence;
+
   /// For an item due several times a day, the slots not yet met, in day
   /// order. Empty for other items.
   final List<String> openSlots;

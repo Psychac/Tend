@@ -15,6 +15,7 @@ import 'schedule.dart';
 import 'settings.dart';
 import 'slots.dart';
 import 'time.dart';
+import 'track.dart';
 
 // The reminder planner (10.1, tech spec TX39 to TX43). Pure: it says which
 // notifications should exist; an adapter reconciles that with the OS. The OS
@@ -33,6 +34,8 @@ class PlannedNotification {
     required this.title,
     required this.schedule,
     this.clock,
+    this.name,
+    this.amount,
   });
 
   /// Stable: the same reminder for the same occurrence and slot always has the
@@ -58,6 +61,12 @@ class PlannedNotification {
 
   /// The item's time ("08:00"), or null for a warning the day before.
   final String? clock;
+
+  /// What this occurrence is called, when it has a name of its own (VR2).
+  final String? name;
+
+  /// How much it asks for and in what, when that differs by weekday (G3).
+  final (num, Measurement)? amount;
 
   @override
   String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
@@ -642,8 +651,19 @@ class _ItemPlan {
           title: item.name,
           schedule: versionsById[next.occurrence.versionId]!.schedule,
           clock: next.clock,
+          name: next.occurrence.name,
+          amount: _varyingAmount(next.occurrence),
         ),
   ];
+
+  /// [o]'s amount when the item's differs by weekday, else null.
+  (num, Measurement)? _varyingAmount(Occurrence o) {
+    final track = mainTrack(versionsById[o.versionId]!);
+    if (track == null || (track.target?.dayOverrides.isEmpty ?? true)) {
+      return null;
+    }
+    return (o.targetFor(track)!.value, track.measurement);
+  }
 }
 
 /// TX41: the item's occurrences, nearest first (by the earliest reminder

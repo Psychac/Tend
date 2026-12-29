@@ -467,6 +467,18 @@ OccurrenceOverride { itemId, originalPeriodStart, action: move(newDate) | exclud
 
 Append-only. `move` shifts one occurrence ("do Wednesday's session on Thursday"); `exclude` removes it from expectation without skipping. An override changes the plan, never an entry. For one-off removals the UI writes a `cancel` entry instead (5.2), which syncs and undoes like any other entry.
 
+### 6.6 Variations
+
+```
+Schedule { ..., variations?: { by: weekday, lines[]: { id, name } } }   // id: "1" (Monday) to "7"
+```
+
+An item can differ from one day to the next. How much it asks for is on the target (`dayOverrides`, G3); what it is called is here. Lists that alternate and times that differ are designed but not built ([tend-variations.md](tend-variations.md)).
+
+- **[VR1]** A weekday can have a **name** of its own ("Long run" on Saturday, "Legs" on Monday). A day without one goes by the item's name alone. It is still one item: a name never changes a result, a streak or the history.
+- **[VR2]** The occurrence **carries** its name, as it carries its target (S7). Today, reminders, the widget and the item page read it from there, so they always agree. A moved occurrence keeps its name.
+- **[VR3]** Names are refused on a schedule that is not daily or picked weekdays (G3b), for a weekday outside 1 to 7, and when empty. Changing them is an ordinary edit (V1 to V3).
+
 ---
 
 ## 7. Evaluation
@@ -1074,6 +1086,7 @@ Rule IDs are stable; section numbers are not. Use this table to find a rule.
 | FP     | Which period an entry counts for             | 5.8          |
 | S      | Schedules, periods, slots                    | 6            |
 | UC     | Usage schedules and meters                   | 6.2          |
+| VR     | Variations                                   | 6.6          |
 | P      | Evaluation: grace, early completion, overdue | 7.3          |
 | K      | Streaks                                      | 7.4          |
 | H      | Habit strength                               | 7.5          |

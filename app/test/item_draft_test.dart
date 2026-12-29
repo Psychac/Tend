@@ -202,8 +202,52 @@ void main() {
       d.when = const When(Weekdays({tue, sat}));
       expect(saved(d), {sat: 10});
       d.countBy(HowCounted.check);
-      expect(d.canVaryByDay, isFalse);
+      expect(d.hasAmounts, isFalse);
       expect(saved(d), isEmpty);
+    });
+
+    test('VR1 a day can have a name, counted or only ticked', () {
+      final d = fresh()..when = const When(Weekdays({tue, sat}));
+      d
+        ..setNameOn(sat, ' Long run ')
+        ..setNameOn(tue, '  ');
+      expect(
+        d.schedule.variations,
+        const Variations.byWeekday({sat: 'Long run'}),
+      );
+      expect(d.differs(sat), isTrue);
+      expect(d.differs(tue), isFalse);
+      d.sameAsOtherDays(sat);
+      expect(d.schedule.variations, isNull);
+    });
+
+    test('VR1 an edit of something else keeps the names', () {
+      final schedule = Schedule(
+        everyDay,
+        variations: const Variations.byWeekday({sat: 'Long run'}),
+      );
+      final d = ItemDraft.of(
+        item(schedule: schedule, tracks: [Track.check()]),
+        today: today,
+        reminder: null,
+      )..name = 'Run';
+      expect(d.variesByDay, isTrue);
+      expect(d.schedule, schedule);
+      d.takeDayOff(sat);
+      d.putDayBack(sat);
+      expect(d.schedule.variations, isNull);
+    });
+
+    test('same every time saves none, and going back brings them again', () {
+      final d = run()
+        ..setTargetOn(sat, 10)
+        ..setNameOn(sat, 'Long run')
+        ..variesByDay = false;
+      expect(saved(d), isEmpty);
+      expect(d.schedule.variations, isNull);
+      d.variesByDay = true;
+      expect(saved(d), {sat: 10});
+      expect(d.ownNames, {sat: 'Long run'});
     });
 
     test('S9 an uneven day has the item judged on its total', () {

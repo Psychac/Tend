@@ -77,13 +77,77 @@ String quotaSentence(QuotaPeriod period, num times) {
   return '${formatAmount(times)} times a $per';
 }
 
-/// The sentence for a version, reading the target for "3 times a week".
+/// "5 km", "20 min": an amount with what it is counted in. A time with no
+/// unit is in seconds (5.3).
+String amountWord(num value, Measurement m) =>
+    m.type == MeasureType.duration && m.unit == null
+    ? '${formatAmount((value / 60).round())} min'
+    : '${formatAmount(value)} ${m.unit ?? 'times'}';
+
+const _variesByDay = 'varies by day';
+
+/// The amount of an item whose days differ (G3): "5 km, 10 on Sat", or
+/// "5 to 10 km, varies by day" when more than two do or no day has the usual
+/// one. Null when every day asks for the same.
+String? varyingAmount(ScheduleRule rule, Track? track) {
+  final target = track?.target;
+  if (target == null) return null;
+  final days = weekdaysOf(rule).toList()..sort();
+  num on(int day) => target.dayOverrides[day] ?? target.value;
+  final own = [
+    for (final day in days)
+      if (on(day) != target.value) day,
+  ];
+  if (own.isEmpty) return null;
+  if (own.length <= 2 && own.length < days.length) {
+    return [
+      amountWord(target.value, track!.measurement),
+      for (final day in own) '${formatAmount(on(day))} on ${weekdayShort(day)}',
+    ].join(', ');
+  }
+  final all = days.map(on).toList()..sort();
+  final most = amountWord(all.last, track!.measurement);
+  return all.first == all.last
+      ? most
+      : '${formatAmount(all.first)} to $most, $_variesByDay';
+}
+
+/// What differs by weekday, in one line: "5 km, 10 on Sat · Long run on
+/// Sat". Null when nothing does.
+String? variesLine(Schedule schedule, Track? track) {
+  final amount = varyingAmount(schedule.rule, track);
+  final days = weekdaysOf(schedule.rule);
+  final names = {
+    for (final MapEntry(:key, :value)
+        in (schedule.variations?.names ?? const <int, String>{}).entries)
+      if (days.contains(key)) key: value,
+  };
+  final named = names.isEmpty
+      ? null
+      : names.length > 2
+      ? _variesByDay
+      : [
+          for (final day in names.keys.toList()..sort())
+            '${names[day]} on ${weekdayShort(day)}',
+        ].join(', ');
+  if (amount == null) return named;
+  if (named == null || amount.endsWith(_variesByDay) && named == _variesByDay) {
+    return amount;
+  }
+  return '$amount · $named';
+}
+
+/// The sentence for a version, reading the target for "3 times a week", and
+/// saying what differs by weekday.
 String versionSentence(ItemVersion v) {
   final rule = v.schedule.rule;
   final target = mainTrack(v)?.target;
   return rule is PeriodQuota && target != null
       ? quotaSentence(rule.period, target.value)
-      : scheduleSentence(v.schedule);
+      : [
+          scheduleSentence(v.schedule),
+          ?variesLine(v.schedule, mainTrack(v)),
+        ].join(' · ');
 }
 
 /// Plain words for a pick under "When": "Every week on Tuesday",
@@ -100,8 +164,25 @@ extension WhenWords on When {
 
 /// The line a reminder shows under the item's name (UX spec 4): the
 /// schedule and the item's time, "Every day · 8:00 am". A warning the day
-/// before has no [clock]: "Tomorrow, every day".
-String reminderLine(Schedule schedule, {String? clock, bool h24 = false}) {
+/// before has no [clock]: "Tomorrow, every day". An occurrence that has its
+/// own [name] or [amount] says those instead of the schedule: "Long run ·
+/// 10 km · 8:00 am".
+String reminderLine(
+  Schedule schedule, {
+  String? clock,
+  bool h24 = false,
+  String? name,
+  (num, Measurement)? amount,
+}) {
+  final own = [
+    ?name,
+    if (amount case (final value, final m)) amountWord(value, m),
+  ].join(' · ');
+  if (own.isNotEmpty) {
+    return clock == null
+        ? 'Tomorrow: $own'
+        : '$own · ${slotLabel(clock, h24: h24)}';
+  }
   final sentence = scheduleSentence(schedule);
   if (clock == null) {
     return 'Tomorrow, ${sentence[0].toLowerCase()}${sentence.substring(1)}';

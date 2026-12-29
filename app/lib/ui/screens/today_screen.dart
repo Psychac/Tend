@@ -284,7 +284,7 @@ class _Tile extends StatelessWidget {
         meta:
             withOthers ??
             (row.isDone
-                ? 'Done'
+                ? doneLine(view)
                 : statusLine(view, slot: row.slot, h24: context.clock24)),
         done: row.isDone,
         progress: row.isDone
@@ -561,6 +561,7 @@ Future<void> showActions(
         SheetHeader(
           title: item.name,
           subtitle: [
+            ?view.shownOccurrence?.name,
             scheduleSentence(view.version.schedule),
             if (slot != null) slotLabel(slot, h24: context.clock24),
           ].join(' · '),

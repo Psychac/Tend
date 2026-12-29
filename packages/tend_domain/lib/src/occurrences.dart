@@ -16,6 +16,7 @@ class Occurrence {
     this.originalPeriodStart,
     this.targets = const {},
     this.slots = const [],
+    this.name,
   });
 
   final String itemId;
@@ -47,6 +48,9 @@ class Occurrence {
   /// Time-of-day slots from the schedule (6.4).
   final List<String> slots;
 
+  /// What this one is called, when it has a name of its own (VR2).
+  final String? name;
+
   /// The date other code should use to refer to this occurrence: where it
   /// started before any move.
   LocalDate get key => originalPeriodStart ?? periodStart;
@@ -77,6 +81,7 @@ class Occurrence {
     originalPeriodStart: originalPeriodStart ?? this.originalPeriodStart,
     targets: targets,
     slots: slots,
+    name: name,
   );
 
   @override
@@ -334,6 +339,7 @@ List<Occurrence> _generate(
     dueOn: due,
     targets: sameTargets ?? _resolveTargets(v.tracks, daily ? due : null),
     slots: s.slots,
+    name: daily && due != null ? s.variations?.names[due.isoWeekday] : null,
   );
 
   Occurrence day(LocalDate d) => build(d, d, d);

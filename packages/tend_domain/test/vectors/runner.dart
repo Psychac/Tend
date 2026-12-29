@@ -98,6 +98,7 @@ Map<String, Object?> _period(
     'start': o.periodStart.toIso(),
     'end': o.periodEnd?.toIso(),
     'due': o.dueOn?.toIso(),
+    'name': o.name,
     'state': r.state.name,
     'progress': _number(r.progress),
     'target': r.target == null ? null : _number(r.target!),

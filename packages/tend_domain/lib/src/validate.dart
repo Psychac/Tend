@@ -218,6 +218,16 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     add('6.1', 'The end date is before the start date');
   }
 
+  if (s.variations case final varies?) {
+    if (!allowsWeekdayTargets(s.rule)) {
+      add('VR3', 'Only a daily or day-picked schedule can differ by weekday');
+    }
+    for (final MapEntry(key: day, value: name) in varies.names.entries) {
+      if (day < 1 || day > 7) add('VR3', 'There is no weekday $day');
+      if (name.trim().isEmpty) add('VR3', 'A name cannot be empty');
+    }
+  }
+
   for (final slot in s.slots) {
     if (!isValidSlot(slot)) {
       add('6.4', 'Not a time of day: $slot');

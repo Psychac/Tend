@@ -38,7 +38,7 @@ class ItemDraft extends ChangeNotifier {
     grace = v.policy.graceDays;
     _loadedVersion = v;
     warnBefore = v.warnBefore;
-    _loadDefinition(v.schedule.rule, v.tracks);
+    _loadDefinition(v.schedule, v.tracks);
     _miss = v.policy.onMiss;
     _missFor = _chosenWhen!.sentence;
   }
@@ -74,6 +74,13 @@ class ItemDraft extends ChangeNotifier {
   /// that no longer count, off or back at the usual number; [ownTargets] is
   /// what is shown and saved.
   Map<int, num> _dayTargets = {};
+
+  /// The weekdays given a name of their own (VR1), as [_dayTargets] is.
+  Map<int, String> _dayNames = {};
+
+  /// Whether days may differ. Turning it off keeps what was set, in case it
+  /// is turned on again before saving.
+  bool _byDay = false;
   String unit = startUnit;
   List<String> slots = const [];
 
@@ -191,7 +198,14 @@ class ItemDraft extends ChangeNotifier {
   }
 
   /// The schedule to save: the picked rule and times of day.
-  Schedule get schedule => Schedule(when.rule, slots: shownSlots);
+  Schedule get schedule {
+    final names = ownNames;
+    return Schedule(
+      when.rule,
+      slots: shownSlots,
+      variations: names.isEmpty ? null : Variations.byWeekday(names),
+    );
+  }
 
   /// The reminder to save, as the Reminder row shows it.
   ReminderChoice get shownReminder {
@@ -222,18 +236,21 @@ class ItemDraft extends ChangeNotifier {
     icon = p.icon;
     slots = def.schedule.slots;
     reminder = null;
-    _loadDefinition(def.schedule.rule, def.tracks);
+    _loadDefinition(def.schedule, def.tracks);
     _miss = def.policy.onMiss;
     _missFor = _miss == null ? null : _chosenWhen!.sentence;
   }
 
   /// Fills the draft from an existing definition (an edit, or a preset).
-  void _loadDefinition(ScheduleRule rule, List<Track> tracks) {
+  void _loadDefinition(Schedule schedule, List<Track> tracks) {
+    final rule = schedule.rule;
     final track = tracks.isEmpty ? null : tracks.first;
     final value = track?.target?.value;
     _baseQuotaTrack = rule is PeriodQuota ? track : null;
     howCounted = HowCounted.check;
     _dayTargets = {};
+    _dayNames = {...?schedule.variations?.names};
+    _byDay = _dayNames.isNotEmpty;
     if (rule is PeriodQuota && value != null) {
       _chosenWhen = When(rule, times: value.round());
       return;
@@ -254,6 +271,7 @@ class ItemDraft extends ChangeNotifier {
     howCounted = counted;
     target = value;
     _dayTargets = {...track.target!.dayOverrides};
+    if (_dayTargets.isNotEmpty) _byDay = true;
     unit = track.measurement.unit ?? startUnit;
   }
 
@@ -297,19 +315,43 @@ class ItemDraft extends ChangeNotifier {
     }
   }
 
-  // ---- Targets that differ by weekday (G3) --------------------------------
+  // ---- Days that differ (G3, VR1) ----------------------------------------
 
-  /// Whether the target can differ by weekday: something is counted, on a
-  /// daily or picked-weekday schedule (G3b).
-  bool get canVaryByDay =>
-      howCounted != HowCounted.check && allowsWeekdayTargets(when.rule);
+  /// Whether days can differ: only on a daily or picked-weekday schedule
+  /// (G3b).
+  bool get canVaryByDay => allowsWeekdayTargets(when.rule);
+
+  /// Whether each day has an amount: something is counted.
+  bool get hasAmounts => howCounted != HowCounted.check;
+
+  /// Whether days may differ, as chosen; false where they cannot.
+  bool get variesByDay => canVaryByDay && _byDay;
+  set variesByDay(bool on) => _byDay = on;
+
+  /// Whether [day] differs from the others in anything.
+  bool differs(int day) =>
+      ownTargets.containsKey(day) || ownNames.containsKey(day);
+
+  /// The names of the weekdays that have one, in day order.
+  Map<int, String> get ownNames => {
+    if (variesByDay)
+      for (final day in daysOn.toList()..sort())
+        if (_dayNames[day]?.trim() case final name? when name.isNotEmpty)
+          day: name,
+  };
+
+  /// Names [day]; empty takes its name away.
+  void setNameOn(int day, String name) {
+    _byDay = true;
+    _dayNames[day] = name;
+  }
 
   /// The weekdays it is due on; empty when they are not picked by weekday.
   Set<int> get daysOn => weekdaysOf(when.rule);
 
   /// The weekdays whose target differs from the usual one, in day order.
   Map<int, num> get ownTargets => {
-    if (canVaryByDay)
+    if (variesByDay && hasAmounts)
       for (final day in daysOn.toList()..sort())
         if (_dayTargets[day] case final own? when own != target) day: own,
   };
@@ -320,6 +362,7 @@ class ItemDraft extends ChangeNotifier {
   /// Gives [day] a target of its own; the usual number makes it an ordinary
   /// day again, which then follows the usual one.
   void setTargetOn(int day, num value) {
+    _byDay = true;
     if (value == target) {
       _dayTargets.remove(day);
     } else {
@@ -327,23 +370,26 @@ class ItemDraft extends ChangeNotifier {
     }
   }
 
-  /// Puts [day] back to the usual target.
-  void sameAsOtherDays(int day) => _dayTargets.remove(day);
+  /// Puts [day] back to the usual, with no name of its own.
+  void sameAsOtherDays(int day) {
+    _dayTargets.remove(day);
+    _dayNames.remove(day);
+  }
 
   /// Whether [day] can be taken off: not the last day left.
   bool canTakeOff(int day) => daysOn.contains(day) && daysOn.length > 1;
 
-  /// Leaves [day] out of the schedule. It comes back at the usual target.
+  /// Leaves [day] out of the schedule. It comes back as an ordinary day.
   void takeDayOff(int day) {
     if (!canTakeOff(day)) return;
-    _dayTargets.remove(day);
+    sameAsOtherDays(day);
     _setDays({...daysOn}..remove(day));
   }
 
-  /// Puts a day that was off back in the schedule, at the usual target.
+  /// Puts a day that was off back in the schedule, as an ordinary day.
   void putDayBack(int day) {
     if (daysOn.isEmpty || daysOn.contains(day)) return;
-    _dayTargets.remove(day);
+    sameAsOtherDays(day);
     _setDays({...daysOn, day});
   }
 

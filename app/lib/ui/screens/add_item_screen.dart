@@ -188,12 +188,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
   );
 
   /// The summary rows under "More options".
-  String _howMuch() => switch (_draft.howCounted) {
-    HowCounted.check => 'Just done or not',
-    HowCounted.time => '${formatAmount(_draft.target)} min',
-    HowCounted.count ||
-    HowCounted.amount => '${formatAmount(_draft.target)} ${_draft.unitText}',
-  };
+  String _howMuch() =>
+      varyingAmount(_draft.when.rule, _draft.tracks.first) ??
+      switch (_draft.howCounted) {
+        HowCounted.check => 'Just done or not',
+        HowCounted.time => '${formatAmount(_draft.target)} min',
+        HowCounted.count || HowCounted.amount =>
+          '${formatAmount(_draft.target)} ${_draft.unitText}',
+      };
 
   Future<void> _openMore() async {
     FocusScope.of(context).unfocus();

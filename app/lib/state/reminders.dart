@@ -128,8 +128,13 @@ Future<PlanDiff> reconcileReminders({
   );
   // What each says, worded once: compared with what was recorded, so a
   // rename or a change of clock or snooze length reschedules it (QS34).
-  String body(PlannedNotification p) =>
-      reminderLine(p.schedule, clock: p.clock, h24: s.clock24);
+  String body(PlannedNotification p) => reminderLine(
+    p.schedule,
+    clock: p.clock,
+    h24: s.clock24,
+    name: p.name,
+    amount: p.amount,
+  );
   final reminders = {for (final r in data.reminders) r.id: r};
   String snooze(PlannedNotification p) =>
       snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));

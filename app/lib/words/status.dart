@@ -63,11 +63,16 @@ String _amount(StatusAmount s) {
 }
 
 /// The one plain status line under an item's name. A row for one slot of a
-/// several-times-a-day item starts with that slot ("Evening · Streak 4").
-String statusLine(ItemView v, {String? slot, bool h24 = false}) {
-  final line = statusText(statusOf(v), v.today);
-  return slot == null ? line : '${slotLabel(slot, h24: h24)} · $line';
-}
+/// several-times-a-day item starts with that slot ("Evening · Streak 4"),
+/// and a day with a name of its own says it ("Long run · 0 of 10 km today").
+String statusLine(ItemView v, {String? slot, bool h24 = false}) => [
+  if (slot != null) slotLabel(slot, h24: h24),
+  ?v.shownOccurrence?.name,
+  statusText(statusOf(v), v.today),
+].join(' · ');
+
+/// The line of something done today: "Done", or "Long run · Done".
+String doneLine(ItemView v) => [?v.shownOccurrence?.name, 'Done'].join(' · ');
 
 /// What is counted: "glasses", or "times" when no unit was set.
 String unitWord(ItemView view) => unitOf(view) ?? 'times';

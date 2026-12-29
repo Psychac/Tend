@@ -38,7 +38,7 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'name': r.view.item.name,
           if (r.slot != null) 'slot': r.slot,
           'meta': r.isDone
-              ? 'Done'
+              ? doneLine(r.view)
               : statusLine(r.view, slot: r.slot, h24: c.settings.clock24),
           'done': r.isDone,
           'icon': drawnIcon(r.view.item.icon),

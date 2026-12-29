@@ -224,6 +224,7 @@ List<Scenario> scenarios() => [
   _expenseReport(),
   _mood(),
   _dailyToWeekly(),
+  _weekdayNames(),
   _weekdayTargets(),
   _twoDeviceSet(),
   _skipAndFailThenMet(),
@@ -551,6 +552,38 @@ Scenario _dailyToWeekly() {
           id: 'v2',
           from: '2026-11-09',
           tracks: [counted(1)],
+          createdAt: made.add(const Duration(days: 1)),
+        ),
+      ]),
+    ],
+    entries: log.entries,
+  );
+}
+
+Scenario _weekdayNames() {
+  final log = Log();
+  log.done('2026-11-16');
+  log.done('2026-11-19');
+  Schedule gym(Map<int, String> names) => Schedule(
+    const Weekdays({1, 4, 6}),
+    variations: Variations.byWeekday(names),
+  );
+  return Scenario(
+    id: 'gym-legs-and-arms',
+    title:
+        'Gym on Monday (Legs), Thursday (Arms) and Saturday; from 23 Nov '
+        'Monday is Back. Days before the edit keep their name, and one streak '
+        'runs through',
+    rules: ['VR1', 'VR2', 'V2'],
+    today: '2026-11-23',
+    from: '2026-11-16',
+    items: [
+      item('Gym', [
+        ver(gym({1: 'Legs', 4: 'Arms'}), from: '2026-11-16'),
+        ver(
+          gym({1: 'Back', 4: 'Arms'}),
+          id: 'v2',
+          from: '2026-11-22',
           createdAt: made.add(const Duration(days: 1)),
         ),
       ]),

@@ -289,6 +289,7 @@ class Schedule with JsonEquality {
     this.endOn,
     this.excludedDates = const [],
     this.slots = const [],
+    this.variations,
   });
 
   final ScheduleRule rule;
@@ -298,6 +299,10 @@ class Schedule with JsonEquality {
 
   /// Day parts or "HH:mm" times, in day order (6.4). Empty means anytime.
   final List<String> slots;
+
+  /// What differs from one time to the next (6.6); null when nothing does.
+  /// An amount that differs is on the track's target (G3).
+  final Variations? variations;
 
   factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
     ScheduleRule.fromJson(field<Map<String, Object?>>(json, 'rule')),
@@ -311,6 +316,10 @@ class Schedule with JsonEquality {
       for (final s in (json['slots'] as List<Object?>? ?? const []))
         s as String,
     ],
+    variations: switch (json['variations']) {
+      final Map<String, Object?> v => Variations.fromJson(v),
+      _ => null,
+    },
   );
 
   static LocalDate? _date(Object? v) =>
@@ -324,5 +333,35 @@ class Schedule with JsonEquality {
     if (excludedDates.isNotEmpty)
       'excludedDates': [for (final d in excludedDates) d.toIso()],
     if (slots.isNotEmpty) 'slots': slots,
+    if (variations != null) 'variations': variations!.toJson(),
+  };
+}
+
+/// How an item differs by weekday (6.6): the days with a name of their own,
+/// such as "Long run" on Saturday. A day that is not here goes by the item's
+/// name alone (VR1).
+class Variations with JsonEquality {
+  const Variations.byWeekday(this.names);
+
+  /// Names by ISO weekday, 1 (Monday) to 7.
+  final Map<int, String> names;
+
+  factory Variations.fromJson(Map<String, Object?> json) {
+    final by = field<String>(json, 'by');
+    if (by != 'weekday') throw FormatException('Unknown variation: $by');
+    return Variations.byWeekday({
+      for (final line in field<List<Object?>>(json, 'lines'))
+        if (line case {'id': final String id, 'name': final String name})
+          int.parse(id): name,
+    });
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+    'by': 'weekday',
+    'lines': [
+      for (final day in names.keys.toList()..sort())
+        {'id': '$day', 'name': names[day]},
+    ],
   };
 }
