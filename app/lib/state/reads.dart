@@ -291,16 +291,22 @@ class TendReads {
   bool isPaused(Item item) =>
       pausesCovering(_pauses, item.id, _today).isNotEmpty;
 
-  /// What [day] is for [item] on a calendar, given the days [done] (QS74).
-  DayState dayState(Item item, LocalDate day, Set<LocalDate> done) =>
-      dayStateOf(
-        day,
-        itemId: item.id,
-        today: _today,
-        firstStart: item.firstStart,
-        done: done,
-        pauses: _pauses,
-      );
+  /// What [day] is for [item] on a calendar, given the days [done] and those
+  /// only [partly] done (QS74).
+  DayState dayState(
+    Item item,
+    LocalDate day,
+    Set<LocalDate> done, {
+    Map<LocalDate, num> partly = const {},
+  }) => dayStateOf(
+    day,
+    itemId: item.id,
+    today: _today,
+    firstStart: item.firstStart,
+    done: done,
+    partly: partly.keys,
+    pauses: _pauses,
+  );
 
   /// The day a dated pause covering today gives [item] back: the day after
   /// its last paused day (`Pause.covers` is inclusive). Null when it is not

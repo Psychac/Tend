@@ -652,6 +652,59 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('a partly done day looks it, and a tap adds the rest', (
+      tester,
+    ) async {
+      var now = t0;
+      final c = await pumpApp(tester, clock: () => now);
+      final item = (await c.addItem(
+        name: 'Water',
+        schedule: Schedule(Every(1, EveryUnit.day, d('2026-11-17'))),
+        tracks: [
+          const Track(
+            id: 'main',
+            measurement: Measurement(MeasureType.count, unit: 'glasses'),
+            target: Target(Comparator.atLeast, 8),
+          ),
+        ],
+      ))!;
+      await c.markDoneOn(c.reads.viewFor(item), d('2026-11-17'), amount: 6);
+      now = DateTime.utc(2026, 11, 18, 9);
+      c.refresh();
+      await tester.pumpAndSettle();
+      await openDetail(tester, item);
+      Finder said(String s) => find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == s,
+      );
+      final day = find.byKey(const ValueKey('grid-2026-11-17'));
+      expect(said('17 November, partly done'), findsOneWidget);
+      expect(find.text('Partly done'), findsOneWidget);
+
+      // The other calendar agrees.
+      await tester.tap(find.byKey(const ValueKey('item-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu-earlier')));
+      await tester.pumpAndSettle();
+      expect(said('17 November, partly done'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('log-day-2026-11-17')));
+      await tester.pumpAndSettle();
+      expect(find.text('Log more for yesterday'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(day);
+      await tester.pumpAndSettle();
+      await tester.tap(day);
+      await tester.pumpAndSettle();
+      expect(find.text('How many more glasses?'), findsOneWidget);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(c.reads.entriesOf(item).last.amount, 2);
+      expect(c.reads.entriesOf(item).last.occurredOn, d('2026-11-17'));
+      expect(said('17 November, done'), findsOneWidget);
+      expect(find.text('Partly done'), findsNothing);
+    });
+
     testWidgets('Today menu: edit opens the edit screen, earlier is offered', (
       tester,
     ) async {

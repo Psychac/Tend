@@ -582,18 +582,19 @@ class _SmallWins extends StatelessWidget {
 }
 
 /// Five weeks ending this week, starting on the week-start day (N4). Done
-/// days in the item's colour, missed grey, paused dashed, today outlined.
-/// Tapping a past day that is not done marks it done for that day.
+/// days in the item's colour, partly done ones in a light shade of it, missed
+/// grey, paused dashed, today outlined. Tapping a past day that is missed or
+/// partly done logs it, or the rest of it, for that day.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.item, required this.view});
   final Item item;
   final ItemView view;
 
-  Future<void> _fix(BuildContext context, LocalDate day) async {
+  Future<void> _fix(BuildContext context, LocalDate day, {num? left}) async {
     final c = TendScope.read(context);
     num? amount;
     if (countedTrack(view) != null) {
-      amount = await askAmount(context, view);
+      amount = await askAmount(context, view, left: left);
       if (amount == null || amount <= 0 || !context.mounted) return;
     }
     final entry = await c.markDoneOn(view, day, amount: amount);
@@ -616,6 +617,7 @@ class _Calendar extends StatelessWidget {
     final today = c.today;
     final grid = c.settings.weekGrid;
     final done = c.reads.doneDays(item, days: 36);
+    final partly = partlyDoneDays(view);
     final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
     final archived = isArchived(item.events);
     final hue = ItemPalette.of(item.colour);
@@ -626,22 +628,29 @@ class _Calendar extends StatelessWidget {
       hint: 'Tap a day to fix or note it',
       keys: [
         DayKey(fill: hue, label: 'Done'),
+        if (partly.isNotEmpty)
+          DayKey(fill: ItemPalette.partOf(item.colour), label: 'Partly done'),
         DayKey(fill: colors.hairline, label: 'Missed'),
         DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
       ],
       cell: (day) {
-        final state = c.reads.dayState(item, day, done);
+        final state = c.reads.dayState(item, day, done, partly: partly);
         final isToday = day == today;
         final isDone = state == DayState.done;
+        final isPartly = state == DayState.partly;
         final isPaused = state == DayState.paused;
         final missed = state == DayState.missed;
         final canNote =
-            isDone && !archived && noteEntryOn(view, day, c.userId) != null;
+            (isDone || isPartly) &&
+            !archived &&
+            noteEntryOn(view, day, c.userId) != null;
         return DayCell(
           day: day,
-          said: state.name,
+          said: isPartly ? 'partly done' : state.name,
           fill: isDone
               ? hue
+              : isPartly
+              ? ItemPalette.partOf(item.colour)
               : missed
               ? colors.hairline
               : isToday || isPaused
@@ -649,6 +658,8 @@ class _Calendar extends StatelessWidget {
               : Colors.transparent,
           ink: isDone
               ? colors.card
+              : isPartly
+              ? colors.ink
               : isToday
               ? hue
               : state == DayState.coming
@@ -657,8 +668,9 @@ class _Calendar extends StatelessWidget {
           outline: isToday && !isDone ? hue : null,
           dashed: isPaused,
           noted: noted.contains(day),
-          onTap: missed
-              ? () => _fix(context, day)
+          // Today's rest is what the button below is for.
+          onTap: missed || (isPartly && !isToday)
+              ? () => _fix(context, day, left: partly[day])
               : canNote
               ? () => editNote(context, item, day)
               : null,

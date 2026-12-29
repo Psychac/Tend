@@ -32,6 +32,13 @@ abstract final class ItemPalette {
     const Color(0xFFFFFFFF),
   );
 
+  /// A day partly done on a calendar: between [tintOf] and [of], light
+  /// enough for ink on it.
+  static Color partOf(String key) => Color.alphaBlend(
+    of(key).withValues(alpha: 0.30),
+    const Color(0xFFFFFFFF),
+  );
+
   /// The keys in picker order.
   static List<String> get keys => itemColours;
 }

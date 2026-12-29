@@ -8,6 +8,9 @@ enum DayState {
   /// Something counted for it.
   done,
 
+  /// Something was done, but not all the day asks for: 6 of 8 glasses.
+  partly,
+
   /// Today, not done yet.
   today,
 
@@ -22,7 +25,8 @@ enum DayState {
 }
 
 /// The [DayState] of [day] for the item [itemId], whose first day is
-/// [firstStart], given the days [done] and the [pauses].
+/// [firstStart], given the days [done], those only [partly] done
+/// (`partlyDoneDays`) and the [pauses].
 DayState dayStateOf(
   LocalDate day, {
   required String itemId,
@@ -30,7 +34,9 @@ DayState dayStateOf(
   required LocalDate firstStart,
   required Set<LocalDate> done,
   required Iterable<Pause> pauses,
+  Iterable<LocalDate> partly = const {},
 }) {
+  if (partly.contains(day)) return DayState.partly;
   if (done.contains(day)) return DayState.done;
   if (day == today) return DayState.today;
   if (pausesCovering(pauses, itemId, day).isNotEmpty) return DayState.paused;

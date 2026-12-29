@@ -160,12 +160,14 @@ void main() {
       itemId: 'i1',
       today: d('2026-11-18'),
       firstStart: d('2026-11-10'),
-      done: {d('2026-11-12')},
+      done: {d('2026-11-12'), d('2026-11-13')},
+      partly: {d('2026-11-13')},
       pauses: [pause('2026-11-14', to: '2026-11-15', itemId: 'i1')],
     );
     expect(at('2026-11-09'), DayState.coming); // before it started
     expect(at('2026-11-11'), DayState.missed);
     expect(at('2026-11-12'), DayState.done);
+    expect(at('2026-11-13'), DayState.partly);
     expect(at('2026-11-14'), DayState.paused);
     expect(at('2026-11-18'), DayState.today);
     expect(at('2026-11-20'), DayState.coming);
