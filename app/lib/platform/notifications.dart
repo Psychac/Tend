@@ -17,6 +17,25 @@ const snoozeActionId = 'snooze';
 // freezes a channel's settings once it exists.
 const _channelId = 'reminders_v2';
 
+/// The buttons of a reminder whose snooze is worded [snooze]; none without
+/// one (RM7). Both write without opening the app (TX44, RM3).
+List<AndroidNotificationAction> reminderActions(String? snooze) => [
+  if (snooze != null) ...[
+    const AndroidNotificationAction(
+      doneActionId,
+      'Done',
+      showsUserInterface: false,
+      cancelNotification: true,
+    ),
+    AndroidNotificationAction(
+      snoozeActionId,
+      snooze,
+      showsUserInterface: false,
+      cancelNotification: true,
+    ),
+  ],
+];
+
 /// Reminders on Android, through `flutter_local_notifications` (tech spec
 /// section 8). It only does what the plan says; it decides nothing.
 class LocalNotificationsPort implements ReminderPort {
@@ -101,7 +120,7 @@ class LocalNotificationsPort implements ReminderPort {
   Future<void> schedule(
     PlannedNotification n, {
     required String body,
-    required String snooze,
+    required String? snooze,
   }) async {
     final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
@@ -120,21 +139,7 @@ class LocalNotificationsPort implements ReminderPort {
           icon: '@drawable/ic_stat_tend',
           color: brandAccent,
           ticker: 'Reminder',
-          actions: [
-            // Both write without opening the app (TX44, RM3).
-            const AndroidNotificationAction(
-              doneActionId,
-              'Done',
-              showsUserInterface: false,
-              cancelNotification: true,
-            ),
-            AndroidNotificationAction(
-              snoozeActionId,
-              snooze,
-              showsUserInterface: false,
-              cancelNotification: true,
-            ),
-          ],
+          actions: reminderActions(snooze),
         ),
       ),
       androidScheduleMode: exact

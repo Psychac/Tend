@@ -10,6 +10,10 @@ String winName(SmallWinKind kind) => switch (kind) {
   SmallWinKind.firstFullWeek => 'First full week',
   SmallWinKind.tenth => 'Done 10 times',
   SmallWinKind.bestStreak => 'Best streak beaten',
+  SmallWinKind.week => 'A week',
+  SmallWinKind.month => 'A month',
+  SmallWinKind.hundredDays => '100 days',
+  SmallWinKind.longest => 'The longest so far',
 };
 
 /// What the message after Done adds. [unit] is what the item's streak counts
@@ -20,6 +24,11 @@ String winSentence(SmallWin win, EveryUnit? unit) => switch (win.kind) {
   SmallWinKind.bestStreak =>
     'Best streak yet: ${win.count} '
         '${unit == null ? 'in a row' : everyUnitWord(unit, win.count)}',
+  // Days without come by themselves, never from an entry.
+  SmallWinKind.week ||
+  SmallWinKind.month ||
+  SmallWinKind.hundredDays ||
+  SmallWinKind.longest => winName(win.kind),
 };
 
 /// [message] followed by [sentence], with one full stop between them.

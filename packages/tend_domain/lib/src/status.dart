@@ -188,9 +188,9 @@ ItemStatus statusOf(ItemView v) {
       final now = periodNow(v);
       if (now == null) return StatusNextLast(next: v.nextDue);
       return StatusLimit(
-        now.occurrence.targetFor(track!)!.value - now.result.progress,
+        leftOf(v.version, now),
         period: rule is PeriodQuota ? rule.period : null,
-        unit: track.measurement.unit,
+        unit: track!.measurement.unit,
       );
     case HabitKind.build:
       break;

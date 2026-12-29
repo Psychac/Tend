@@ -2,6 +2,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
+import 'planning_test.dart' show iso, plan, reminder;
 import 'support/fixtures.dart';
 
 const avoid = Policy(behaviour: Behaviour.avoidLimit);
@@ -300,5 +301,289 @@ void main() {
     ];
     final kinds = smallWinsOf(view(atMost(2), es, mon)).map((w) => w.kind);
     expect(kinds, [SmallWinKind.firstFullWeek]);
+  });
+
+  group('DV4 small wins', () {
+    List<String> wins(num n, List<Entry> es, String today, {Schedule? on}) => [
+      for (final w in smallWinsOf(view(atMost(n, on: on), es, today)))
+        '${w.kind.name} ${w.on} ${w.count}',
+    ];
+
+    test('a limit’s week is won once its last day is over', () {
+      final es = [for (var i = 1; i <= 7; i++) add(1, on: '2026-11-0$i')];
+      expect(wins(2, es, '2026-11-07'), isEmpty);
+      expect(wins(2, es, '2026-11-08'), ['firstFullWeek 2026-11-08 7']);
+      expect(wins(2, es, '2026-11-20'), ['firstFullWeek 2026-11-08 7']);
+      // The seventh day said to be none, on the day itself.
+      final none = [...es.take(6), done('2026-11-07')];
+      expect(wins(2, none, '2026-11-07'), ['firstFullWeek 2026-11-07 7']);
+    });
+
+    test('something to stop: a week, a month and 100 days', () {
+      expect(wins(0, [], '2026-11-07'), isEmpty);
+      expect(wins(0, [], '2026-11-08'), ['week 2026-11-08 7']);
+      expect(wins(0, [], '2027-02-09'), [
+        'week 2026-11-08 7',
+        'month 2026-12-01 30',
+        'hundredDays 2027-02-09 100',
+      ]);
+    });
+
+    test('a slip keeps them, and they can be reached again', () {
+      final slip = add(1, on: '2026-11-11'); // after 10 days
+      expect(wins(0, [slip], '2026-11-21'), [
+        'week 2026-11-08 7',
+        'week 2026-11-18 7',
+      ]);
+      expect(wins(0, [slip], '2026-11-22').last, 'longest 2026-11-22 11');
+      // Two days is no record to beat.
+      expect(wins(0, [add(1, on: '2026-11-03')], '2026-11-07'), isEmpty);
+    });
+
+    test('AV7 the week on You counts neither', () {
+      final glance = WeekGlance.of(
+        [
+          view(atMost(2), [add(1, on: mon)], tue),
+          view(atMost(0), [], tue),
+        ],
+        today: d(tue),
+        grid: UserSettings().weekGrid,
+      );
+      expect(glance.due.values, everyElement(0));
+      expect((glance.doneTotal, glance.bestStreak), (0, 0));
+    });
+  });
+
+  group('AV8 how each day went', () {
+    String days(ItemView v, String from, String to) =>
+        [for (final x in watchedDays(v, d(from), d(to)).values) x.name]
+            .join(' ');
+
+    test('a limit: kept, over, not known, and today still open', () {
+      final es = [
+        add(2, on: '2026-11-02'),
+        add(3, on: '2026-11-03'),
+        done('2026-11-05'),
+        add(1, on: '2026-11-07'),
+      ];
+      expect(
+        days(view(atMost(2), es, '2026-11-07'), '2026-10-31', '2026-11-08'),
+        // Before it began; the 1st, 4th and 6th with nothing logged (the 6th
+        // is still asked about); today; tomorrow.
+        'plain unknown kept over unknown kept unknown plain plain',
+      );
+    });
+
+    test('over is over at once, and a pause is a pause', () {
+      final v = buildItemView(
+        atMost(2),
+        entries: [add(3, on: '2026-11-07')],
+        today: d('2026-11-07'),
+        pauses: [pause('2026-11-05', to: '2026-11-06')],
+      );
+      expect(days(v, '2026-11-05', '2026-11-07'), 'paused paused over');
+    });
+
+    test('a day with no limit says nothing', () {
+      const weekdays = Schedule(Weekdays({1, 2, 3, 4, 5}));
+      final v = view(atMost(2, on: weekdays), [], '2026-11-20');
+      expect(
+        days(v, '2026-11-13', '2026-11-16'),
+        'unknown plain plain unknown',
+      );
+    });
+
+    test('every day of a week says how the week went', () {
+      const week = Schedule(PeriodQuota(QuotaPeriod.week));
+      final v = view(atMost(1, on: week), [
+        add(1, on: '2026-11-04'),
+        add(2, on: '2026-11-10'),
+      ], '2026-11-18');
+      expect(
+        days(v, '2026-11-02', '2026-11-08'),
+        List.filled(7, 'kept').join(' '),
+      );
+      expect(
+        days(v, '2026-11-09', '2026-11-15'),
+        List.filled(7, 'over').join(' '),
+      );
+      expect(days(v, '2026-11-16', '2026-11-18'), 'plain plain plain');
+    });
+
+    test('something to stop marks only the slips', () {
+      final v = view(atMost(0), [
+        add(1, on: '2026-11-05'),
+        done('2026-11-06'),
+      ], '2026-11-07');
+      expect(days(v, '2026-11-04', '2026-11-07'), 'plain slipped plain plain');
+    });
+
+    test('how much was used on a day', () {
+      final undone = add(1, on: mon);
+      final v = view(atMost(5), [
+        add(1, on: mon),
+        add(2, on: mon),
+        undone,
+        en(EntryOp.void_, on: mon, voids: undone.id),
+        add(4, on: tue),
+      ], tue);
+      expect((usedOn(v, d(mon)), usedOn(v, d(wed))), (3, 0));
+    });
+
+    test('the average leaves out today and what nobody knows', () {
+      final es = [
+        add(3, on: '2026-11-12'),
+        add(1, on: '2026-11-13'),
+        done('2026-11-14'), // none
+        add(9, on: mon), // today
+      ];
+      expect(averageUse(view(atMost(2), es, mon)), closeTo(4 / 3, 0.001));
+      expect(averageUse(view(atMost(2), [], mon)), isNull);
+      // Only the last 28 days.
+      expect(
+        averageUse(view(atMost(2), es, '2026-12-11')),
+        closeTo(10 / 3, 0.001),
+      );
+    });
+
+    test('a week’s limit averages weeks', () {
+      const week = Schedule(PeriodQuota(QuotaPeriod.week));
+      final v = view(atMost(3, on: week), [
+        add(1, on: '2026-11-02'),
+        add(1, on: '2026-11-05'),
+        add(4, on: '2026-11-10'),
+      ], '2026-11-18');
+      expect(averageUse(v), 3);
+    });
+  });
+
+  group('RM7 reminders', () {
+    const nine = AtTime('21:00');
+    DateTime at(int hour, [int day = 16]) => DateTime.utc(2026, 11, day, hour);
+
+    List<PlannedNotification> planned(
+      Item it, {
+      List<Entry> es = const [],
+      ReminderRule rule = nine,
+      DateTime? now,
+      List<Pause> pauses = const [],
+      UserSettings? settings,
+    }) => plan(
+      [it],
+      [reminder(it, rule)],
+      entries: es,
+      pauses: pauses,
+      settings: settings,
+      at: now ?? at(12),
+      maxPerItem: null,
+    );
+    num left(PlannedNotification p) => (p.status! as StatusLimit).left;
+
+    test('a limit says each day what is left', () {
+      final out = planned(atMost(2), es: [add(1, on: mon)]);
+      expect(out, hasLength(7));
+      expect(iso(out.first), '2026-11-16T21:00:00.000Z');
+      expect(out.map(left), [1, 2, 2, 2, 2, 2, 2]);
+    });
+
+    test('a week’s limit has one each day, not only when it is due', () {
+      const week = Schedule(PeriodQuota(QuotaPeriod.week));
+      final out = planned(
+        atMost(3, on: week),
+        es: [add(2, on: mon)],
+      );
+      expect(out.map(left), [1, 1, 1, 1, 1, 1, 1]);
+      expect(out.map((p) => p.id).toSet(), hasLength(7));
+      // Into the next week, which starts afresh.
+      final later = planned(
+        atMost(3, on: week),
+        es: [add(2, on: mon)],
+        now: at(12, 20),
+      );
+      expect(later.map(left), [1, 1, 1, 3, 3, 3, 3]);
+    });
+
+    test('something to stop says each day its days', () {
+      final out = planned(atMost(0), es: [add(1, on: '2026-11-04')]);
+      expect(
+        [for (final p in out) (p.status! as StatusSinceSlip).days],
+        [12, 13, 14, 15, 16, 17, 18],
+      );
+    });
+
+    test('nothing over the limit, on the day of a slip, or once none is '
+        'said', () {
+      for (final (it, e) in [
+        (atMost(2), add(3, on: mon)),
+        (atMost(0), add(1, on: mon)),
+        (atMost(2), done(mon)),
+      ]) {
+        final first = planned(it, es: [e]).first;
+        expect(iso(first), '2026-11-17T21:00:00.000Z');
+      }
+      // At the limit it is worth knowing.
+      expect(left(planned(atMost(2), es: [add(2, on: mon)]).first), 0);
+    });
+
+    test('nothing while paused, or on a day with no limit', () {
+      final out = planned(
+        atMost(2, on: const Schedule(Weekdays({1, 2, 3, 4, 5}))),
+        pauses: [pause('2026-11-17', to: '2026-11-18')],
+      );
+      expect(out.map((p) => p.scheduledFor.day), [16, 19, 20]);
+      const week = Schedule(PeriodQuota(QuotaPeriod.week));
+      final weekly = planned(
+        atMost(2, on: week),
+        pauses: [pause('2026-11-17', to: '2026-11-18')],
+      );
+      expect(weekly.map((p) => p.scheduledFor.day), isNot(contains(17)));
+    });
+
+    test('at the default time without one of its own', () {
+      final out = planned(
+        atMost(0),
+        rule: const RelativeToDue(0),
+        settings: UserSettings(defaultReminderTime: '19:30'),
+      );
+      expect(iso(out.first), '2026-11-16T19:30:00.000Z');
+    });
+
+    test('one that has appeared stays until it is no longer true', () {
+      final it = atMost(3);
+      ReminderPlan at22(List<Entry> es, {DateTime? now}) => planReminders(
+        items: [it],
+        reminders: [reminder(it, nine)],
+        entries: es,
+        now: now ?? at(22),
+        zones: const FakeZones(),
+      );
+      final had = [
+        for (final p in planned(it).take(1)) ScheduledNotification.of(p),
+      ];
+      Iterable<ScheduledNotification> cancelled(ReminderPlan p) =>
+          diffPlan(p, had).toCancel;
+      expect(cancelled(at22([])), isEmpty);
+      Entry late(num n) => en(
+        EntryOp.add,
+        amount: n,
+        on: mon,
+        recordedAt: DateTime.utc(2026, 11, 16, 21, 30),
+      );
+      expect(cancelled(at22([late(1)])), hasLength(1));
+      expect(cancelled(at22([], now: at(8, 17))), hasLength(1));
+    });
+
+    test('the choice is kept as a time, or as the default', () {
+      final it = atMost(2);
+      List<Reminder> made(ReminderChoice c) =>
+          remindersFor(it, it.versions.single, c, newId: () => 'r', now: t0);
+      for (final c in const [
+        ReminderChoice(),
+        ReminderChoice(time: '21:00'),
+        ReminderChoice.off,
+      ]) {
+        expect(ReminderChoice.of(made(c)), c);
+      }
+    });
   });
 }

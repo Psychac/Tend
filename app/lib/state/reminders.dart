@@ -17,11 +17,12 @@ abstract class ReminderPort {
 
   /// Schedules [n], replacing any notification with the same id, with
   /// [body] as the line under the name and its snooze button worded
-  /// [snooze] ("In 1 hour").
+  /// [snooze] ("In 1 hour"). With no [snooze] it has no buttons, Done
+  /// neither: it only says how something stands (RM7).
   Future<void> schedule(
     PlannedNotification n, {
     required String body,
-    required String snooze,
+    required String? snooze,
   });
 
   /// Cancels the notification with [id], if it is still scheduled.
@@ -136,18 +137,22 @@ Future<PlanDiff> reconcileReminders({
   );
   // What each says, worded once: compared with what was recorded, so a
   // rename or a change of clock or snooze length reschedules it (QS34).
-  String body(PlannedNotification p) => reminderLine(
-    p.schedule,
-    clock: p.clock,
-    h24: s.clock24,
-    name: p.name,
-    amount: p.amount,
-  );
+  String body(PlannedNotification p) => switch (p.status) {
+    final status? => watchedLine(status),
+    null => reminderLine(
+      p.schedule,
+      clock: p.clock,
+      h24: s.clock24,
+      name: p.name,
+      amount: p.amount,
+    ),
+  };
   final reminders = {for (final r in data.reminders) r.id: r};
-  String snooze(PlannedNotification p) =>
-      snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));
+  String? snooze(PlannedNotification p) => p.status != null
+      ? null
+      : snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));
   String content(PlannedNotification p) =>
-      '${p.title}\n${body(p)}\n${snooze(p)}'
+      '${p.title}\n${body(p)}\n${snooze(p) ?? ''}'
       // Two lines can share a name; Done must still record the right one.
       '${p.lineId == null ? '' : '\n${p.lineId}'}';
   final diff = diffPlan(plan, await store.scheduled(), contentOf: content);

@@ -94,10 +94,13 @@ class TendReads {
 
   /// The person's last use or slip today on [view]'s item, which "Take back
   /// the last one" undoes; null if there is none.
-  Entry? lastUseToday(ItemView view) {
+  Entry? lastUseToday(ItemView view) => lastUseOn(view, _today);
+
+  /// The same for [day].
+  Entry? lastUseOn(ItemView view, LocalDate day) {
     final me = _source.writeContext.userId;
     return view.log.effective
-        .where((e) => isUse(e) && e.userId == me && e.occurredOn == _today)
+        .where((e) => isUse(e) && e.userId == me && e.occurredOn == day)
         .lastOrNull;
   }
 

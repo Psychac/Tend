@@ -1,6 +1,7 @@
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item_view.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'period.dart';
@@ -19,6 +20,7 @@ class WeekGlance {
 
   /// The glance at [today] over [views], the week as [grid] places it (T2).
   /// A period counts on its due day; skipped and upcoming ones do not count.
+  /// Limits and things to stop are never due, so they are left out (AV7).
   factory WeekGlance.of(
     Iterable<ItemView> views, {
     required LocalDate today,
@@ -31,6 +33,7 @@ class WeekGlance {
     var onTime = 0;
     var best = 0;
     for (final view in views) {
+      if (isAvoided(view.item)) continue;
       if (view.streak.best > best) best = view.streak.best;
       for (final p in view.periods) {
         final day = p.occurrence.dueOn;

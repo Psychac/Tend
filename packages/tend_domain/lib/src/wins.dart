@@ -1,3 +1,4 @@
+import 'evaluate.dart';
 import 'item_view.dart';
 import 'limits.dart';
 import 'local_date.dart';
@@ -18,6 +19,18 @@ enum SmallWinKind {
 
   /// A streak grew longer than the best one before it.
   bestStreak,
+
+  /// Something to stop: 7 days without.
+  week,
+
+  /// 30 days without.
+  month,
+
+  /// 100 days without.
+  hundredDays,
+
+  /// More days without than ever before.
+  longest,
 }
 
 /// One small win of an item.
@@ -28,7 +41,8 @@ class SmallWin {
   /// The day it was reached.
   final LocalDate on;
 
-  /// How many: times done, or the length of the streak when it was reached.
+  /// How many: times done, the length of the streak when it was reached, or
+  /// the days without.
   final int count;
 
   @override
@@ -42,6 +56,7 @@ const bestStreakFloor = 3;
 /// streak (K6): a chore done ten times is not an achievement.
 List<SmallWin> smallWinsOf(ItemView view) {
   if (!view.info.trackStreak) return const [];
+  if (kindOf(view.version) == HabitKind.stop) return _stopWinsOf(view);
   final policy = view.version.policy;
   final streak = StreakCounter(policy.partialPolicy, policy.missTolerance);
   final unbroken = StreakCounter(policy.partialPolicy, 0);
@@ -62,10 +77,11 @@ List<SmallWin> smallWinsOf(ItemView view) {
     void won(SmallWinKind kind, int count) => wins.add(
       SmallWin(
         kind,
-        on:
-            lastLoggedOn(p, view.log) ??
-            p.occurrence.dueOn ??
-            p.occurrence.periodStart,
+        on: builds
+            ? lastLoggedOn(p, view.log) ??
+                  p.occurrence.dueOn ??
+                  p.occurrence.periodStart
+            : _judgedOn(p, view.today),
         count: count,
       ),
     );
@@ -83,6 +99,45 @@ List<SmallWin> smallWinsOf(ItemView view) {
     }
   }
   return wins;
+}
+
+/// The day a limit's period [p] was known to be kept: the day after it, or
+/// [today] when "none" was said before its end.
+LocalDate _judgedOn(EvaluatedPeriod p, LocalDate today) {
+  final next = (p.occurrence.periodEnd ?? today).addDays(1);
+  return next.isAfter(today) ? today : next;
+}
+
+/// The days without that are a small win, each time they are reached: after
+/// a slip a week is worth as much as the first one was.
+const _stopMarks = {
+  7: SmallWinKind.week,
+  30: SmallWinKind.month,
+  100: SmallWinKind.hundredDays,
+};
+
+/// The small wins of something to stop, oldest first (DV4).
+List<SmallWin> _stopWinsOf(ItemView view) {
+  final wins = <SmallWin>[];
+  var from = view.item.firstStart;
+  var longest = 0;
+  for (final to in [
+    ...useDays(view).where((d) => !d.isAfter(view.today)),
+    view.today,
+  ]) {
+    final days = from.daysUntil(to);
+    void won(SmallWinKind kind, int n) =>
+        wins.add(SmallWin(kind, on: from.addDays(n), count: n));
+    for (final MapEntry(key: n, value: kind) in _stopMarks.entries) {
+      if (days >= n) won(kind, n);
+    }
+    if (longest >= bestStreakFloor && days > longest) {
+      won(SmallWinKind.longest, longest + 1);
+    }
+    if (days > longest) longest = days;
+    from = to;
+  }
+  return wins..sort((a, b) => a.on.compareTo(b.on));
 }
 
 /// The win that [after] has and [before] did not: what the entry between

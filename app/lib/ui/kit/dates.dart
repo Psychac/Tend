@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../words/words.dart';
 import 'kit.dart';
+import 'primitives.dart';
 import 'tokens.dart';
 
 /// The date pieces shared by the schedule sheet, item detail and Log a day:
@@ -232,6 +233,202 @@ class DayKey extends StatelessWidget {
         const SizedBox(width: Space.x4),
         Text(label, style: context.type.label.weight(FontWeight.w600)),
       ],
+    );
+  }
+}
+
+/// One day on [FiveWeeks]: its number on [fill], with a dot when it has a
+/// note.
+class DayCell extends StatelessWidget {
+  const DayCell({
+    super.key,
+    required this.day,
+    required this.said,
+    required this.fill,
+    required this.ink,
+    this.outline,
+    this.dashed = false,
+    this.noted = false,
+    this.onTap,
+  });
+  final LocalDate day;
+
+  /// How it went, as it is read out; empty when there is nothing to say.
+  final String said;
+  final Color fill;
+  final Color ink;
+
+  /// The ring round today.
+  final Color? outline;
+  final bool dashed;
+  final bool noted;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = Container(
+      key: ValueKey('grid-${day.toIso()}'),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(Corner.xs),
+        border: outline == null ? null : Border.all(color: outline!, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            '${day.day}',
+            style: context.type.caption.copyWith(letterSpacing: 0, color: ink),
+          ),
+          if (noted)
+            Align(
+              alignment: const Alignment(0, 0.75),
+              child: Container(
+                width: Space.x4,
+                height: Space.x4,
+                decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+              ),
+            ),
+        ],
+      ),
+    );
+    // excludeSemantics drops the detector's own action, so the tap is given
+    // here too, for screen readers (QS70).
+    return Semantics(
+      label: [
+        '${day.day} ${monthName(day.month)}',
+        if (said.isNotEmpty) said,
+        if (noted) 'has a note',
+      ].join(', '),
+      button: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: dashed
+            ? CustomPaint(
+                foregroundPainter: DashedBox(context.colors.muted),
+                child: cell,
+              )
+            : cell,
+      ),
+    );
+  }
+}
+
+/// An item page's history: five weeks ending this week, starting on the
+/// week-start day (N4), each day drawn by [cell], with what the colours mean
+/// under it.
+class FiveWeeks extends StatelessWidget {
+  const FiveWeeks({
+    super.key,
+    required this.today,
+    required this.grid,
+    required this.cell,
+    required this.keys,
+    this.hint,
+  });
+  final LocalDate today;
+  final WeekGrid grid;
+  final DayCell Function(LocalDate day) cell;
+  final List<DayKey> keys;
+  final String? hint;
+
+  /// The first day shown.
+  static LocalDate startOf(LocalDate today, WeekGrid grid) =>
+      grid.rowStartOf(today).addDays(-28);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final start = startOf(today, grid);
+    final end = start.addDays(34);
+    final title = start.month == end.month
+        ? monthName(start.month)
+        : '${monthName(start.month)} – ${monthName(end.month)}';
+    return TendCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The hint goes under the month when large text leaves no room.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: Space.x8,
+            children: [
+              Text(title, style: t.headline),
+              if (hint case final hint?) Text(hint, style: t.label),
+            ],
+          ),
+          const SizedBox(height: Space.x12),
+          DayGrid(
+            weekStart: grid.weekStartOn(today),
+            cells: [for (var i = 0; i < 35; i++) cell(start.addDays(i))],
+          ),
+          const SizedBox(height: Space.x12),
+          Wrap(spacing: Space.x12, runSpacing: Space.x4, children: keys),
+        ],
+      ),
+    );
+  }
+}
+
+/// An item page's numbers side by side, the first on the item's [hue].
+class StatCards extends StatelessWidget {
+  const StatCards({super.key, required this.stats, required this.hue});
+
+  /// Each number and what it is.
+  final List<(String, String)> stats;
+  final Color hue;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final t = context.type;
+    // Equal heights when one label takes two lines.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (value, label)) in stats.indexed) ...[
+            if (i > 0) const SizedBox(width: Space.x8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(Space.x12),
+                decoration: BoxDecoration(
+                  color: i == 0 ? hue : colors.card,
+                  borderRadius: Corner.radius(Corner.md),
+                ),
+                child: Semantics(
+                  label: '$value $label',
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      RollingText(
+                        value,
+                        style: t.numeralSmall.copyWith(
+                          color: i == 0 ? colors.card : colors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: Space.x2),
+                      Text(
+                        label,
+                        style: t.label.copyWith(
+                          color: i == 0
+                              ? colors.card.withValues(alpha: 0.9)
+                              : colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

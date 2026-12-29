@@ -1,6 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
+import 'clock.dart';
 import 'schedules.dart';
 import 'status.dart';
 import 'text.dart';
@@ -83,6 +84,56 @@ String usedLine(ItemView before, ItemView after) {
   return days < 1 ? 'Logged.' : 'Logged. That was ${daysWord(days)}.';
 }
 
+/// What the reminder of a limit or something to stop says under its name:
+/// "1 left today", "12 days so far".
+String watchedLine(ItemStatus status) => switch (status) {
+  StatusSinceSlip(:final days) => '${daysWord(days ?? 0)} so far',
+  StatusLimit() => limitLeftWord(status),
+  _ => '',
+};
+
+/// What the add screen's Reminder row says for one: "None", "Every day at
+/// 9:00 pm".
+String watchReminderWord(
+  ReminderChoice r, {
+  required String defaultTime,
+  bool h24 = false,
+}) => r.on
+    ? 'Every day at ${slotLabel(r.time ?? defaultTime, h24: h24)}'
+    : 'None';
+
+/// How a day went, for its cell on the calendar as it is read out.
+String watchedDayWord(WatchedDay day) => switch (day) {
+  WatchedDay.kept => 'kept',
+  WatchedDay.over => 'over',
+  WatchedDay.unknown => 'not known',
+  WatchedDay.slipped => 'slipped',
+  WatchedDay.paused => 'paused',
+  WatchedDay.plain => '',
+};
+
+/// The line under a day's date on its sheet: how the day went, and how much:
+/// "Kept · 2 cups", "Over · 3", "Nothing logged".
+String watchedDayLine(ItemView v, LocalDate day, WatchedDay how) {
+  if (kindOf(v.version) == HabitKind.stop) {
+    return how == WatchedDay.slipped ? 'You slipped' : 'No slip';
+  }
+  final used = usedOn(v, day);
+  final some = used == 0
+      ? how == WatchedDay.kept && limitPeriodOf(v) == null
+            ? 'none'
+            : 'nothing logged'
+      : _allowed(used, mainTrack(v.version)!.measurement);
+  final state = switch (limitPeriodOf(v)) {
+    null when how == WatchedDay.kept || how == WatchedDay.over =>
+      watchedDayWord(how),
+    final p? when how == WatchedDay.kept || how == WatchedDay.over =>
+      '${quotaPeriodWord(p)} ${watchedDayWord(how)}',
+    _ => null,
+  };
+  return capitalise([?state, some].join(' · '));
+}
+
 String _lastPeriod(QuotaPeriod? p) =>
     p == null ? 'yesterday' : 'last ${quotaPeriodWord(p)}';
 
@@ -91,9 +142,16 @@ String _lastPeriod(QuotaPeriod? p) =>
 String limitQuestion(ItemView v) =>
     '${v.item.name}: none ${_lastPeriod(limitPeriodOf(v))}?';
 
-/// The message after answering it "None".
-String saidNoneLine(ItemView v, {required bool past}) =>
-    '${v.item.name}: none ${past ? _lastPeriod(limitPeriodOf(v)) : 'today'}';
+/// The message after answering it "None"; [on] a day picked on the calendar,
+/// "Coffee: none for 8 Nov".
+String saidNoneLine(ItemView v, {required bool past, LocalDate? on}) {
+  final when = on != null
+      ? 'for ${formatDate(on, v.today)}'
+      : past
+      ? _lastPeriod(limitPeriodOf(v))
+      : 'today';
+  return '${v.item.name}: none $when';
+}
 
 /// A limit's week or month; null for a day.
 QuotaPeriod? limitPeriodOf(ItemView v) => switch (v.version.schedule.rule) {

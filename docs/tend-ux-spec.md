@@ -247,13 +247,13 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 ### 3.10 Limits and things to stop (v1.x; no design file)
 
-Domain spec 7.3 and AV1 to AV7. Something to do is finished; these are not, so nothing here fills, folds or counts as left. The words stay calm: no red, no praise and no blame.
+Domain spec 7.3, AV1 to AV8 and RM7. Something to do is finished; these are not, so nothing here fills, folds or counts as left. The words stay calm: no red, no praise and no blame.
 
 **Setting one up.** The add screen's card starts with **Do it**, **Limit it**, **Stop it**. Do it is the default. Typing picks one too (AV6): "max 2 coffees a day" gives "Coffees **at most 2** **a day**".
 
 - **Limit it:** "Coffee **at most 2 cups** **a day**". The first part opens a stepper, Count, Amount or Minutes, and what is counted; the second is a day, a week or a month. **Does it change?** offers By weekday, where a day can allow none, or have no limit.
 - **Stop it:** "Smoking **counting from today**". The highlighted part opens a calendar of the last ten years. There is nothing else to set.
-- One line says what to expect, in place of Coming up. How much, If you miss one, extra days and the reminder are not offered.
+- One line says what to expect, in place of Coming up. How much, If you miss one and extra days are not offered.
 - An edit shows what it is, and says it cannot be changed (AV4).
 
 **Today: "Keeping an eye on".**
@@ -262,6 +262,17 @@ Domain spec 7.3 and AV1 to AV7. Something to do is finished; these are not, so n
 - **The tile of something to stop** says "12 days", or "Counting from today". A tap opens the sheet and logs nothing. **I slipped** is its first row; the message is "Logged. That was 12 days.", with Undo.
 - **The sheet** of a limit has the amount entry without a bar or "Fill to", then **None today** while nothing is logged. Both kinds have **Take back the last one** (today's, for a tap noticed too late), **Add a note** once something is logged, **It was on another day**, Pause, Edit and Open. There is no Skip today.
 - **The question.** The day after a limit's day, week or month with nothing logged, a card over the tiles asks "Coffee: none yesterday?", with **None** and **I had some**. It is not on the tile, where a tap means one more today. I had some asks how many; for a week or a month it opens the calendar first. Left alone, the card is gone the next day.
+
+**The item page.**
+
+- **A limit** has three numbers, day streak, best streak and average a day (or a week, a month), then the calendar with days Kept, Over (dark grey) and Not known (light grey).
+- **Something to stop** has days so far, the longest, and "27 of the last 28 days", since a slip after a good month leaves the first at 0. Its calendar marks only the slips.
+- **A tap on a day** opens it and logs nothing by itself: how it went, then Add some or I slipped that day, None that day, Take back the last one, and the note.
+- Notes and small wins are as on a habit. There is no Coming up and no Add someone. The big button says **Add one**, or **I slipped**, which is quiet.
+
+**The reminder** is in More options, off until turned on: a switch and a time. It comes once a day, "Coffee, 1 left today" or "Smoking, 12 days so far", with no buttons. The screen shows how it will look and says that the name shows on the lock screen.
+
+**You** leaves both out of This week's bars and numbers, and says their small wins: "Smoking: a week".
 
 **Everything** says the limit under the name ("At most 2 a day") and how it stands on the right. The widget leaves both out.
 

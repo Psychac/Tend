@@ -31,14 +31,14 @@ class FakePort implements ReminderPort {
   Future<void> schedule(
     PlannedNotification n, {
     required String body,
-    required String snooze,
+    required String? snooze,
   }) async {
     scheduled[n.id] = n;
     bodies[n.id] = body;
     snoozeLabels[n.id] = snooze;
   }
 
-  final snoozeLabels = <int, String>{};
+  final snoozeLabels = <int, String?>{};
   final bodies = <int, String>{};
 
   @override

@@ -1,6 +1,6 @@
 # Design: limits and things to stop, with someone
 
-**Status: agreed by the owner, 29 Dec 2026.** Part two of [tend-limits.md](tend-limits.md), which builds them for one person first. Nothing here is built. When it is, its rules move to the domain spec and its screens to the UX spec, and this file is deleted.
+**Status: agreed by the owner, 29 Dec 2026.** Part two of limits and things to stop, which are built for one person (domain spec AV1 to AV8, UX spec 3.10). Nothing here is built. When it is, its rules move to the domain spec and its screens to the UX spec, and this file is deleted.
 
 Sections 1 to 5 are what people see. Section 6 is what was decided. Sections 7 to 9 are for building it.
 

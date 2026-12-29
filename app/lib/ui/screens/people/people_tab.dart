@@ -533,6 +533,8 @@ Future<void> _pickItemToShare(BuildContext context) async {
   final items = [
     for (final i in c.items)
       if (!isArchived(i.events) &&
+          // A limit or something to stop is just the person's own for now.
+          !isAvoided(i) &&
           social.together(i) == null &&
           // One already shared with someone has nobody left to add (v1).
           (social.shared(i)?.waiting ?? true))

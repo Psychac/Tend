@@ -195,7 +195,14 @@ class ItemDraft extends ChangeNotifier {
 
   /// The reminder the person chose on When in the day; null until they do,
   /// so a new item gets the usual one for its times.
-  ReminderChoice? reminder;
+  ReminderChoice? get reminder => isAvoided ? _watchReminder : _reminder;
+  set reminder(ReminderChoice? choice) =>
+      isAvoided ? _watchReminder = choice : _reminder = choice;
+
+  /// Apart, since a limit's reminder is only a time (RM7): going to a limit
+  /// and back keeps both.
+  ReminderChoice? _reminder;
+  ReminderChoice? _watchReminder;
 
   /// The item's reminder when editing, and whether it had times then.
   ReminderChoice? _loadedReminder;

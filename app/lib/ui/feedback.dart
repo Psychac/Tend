@@ -103,17 +103,22 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
 }
 
 /// "None" for the period of [view]'s limit that has the key [occurrence]
-/// (AV5): today's, or one that is over when [past].
+/// (AV5): today's, or one that is over when [past], or the day [on].
 Future<void> sayNoneWithUndo(
   BuildContext context,
   ItemView view,
   LocalDate occurrence, {
   bool past = false,
+  LocalDate? on,
 }) async {
   final c = TendScope.read(context);
   final entry = await c.sayNone(view, occurrence);
   if (entry == null || !context.mounted) return;
-  showUndo(context, saidNoneLine(view, past: past), () => c.undo(entry));
+  showUndo(
+    context,
+    saidNoneLine(view, past: past, on: on),
+    () => c.undo(entry),
+  );
 }
 
 Future<void> skipWithUndo(BuildContext context, ItemView view) async {

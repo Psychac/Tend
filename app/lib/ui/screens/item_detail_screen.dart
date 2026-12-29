@@ -17,6 +17,7 @@ import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
 import 'people/together_section.dart';
+import 'watched_page.dart';
 
 /// Opens the item's page.
 Future<void> openItem(BuildContext context, String itemId) =>
@@ -53,6 +54,7 @@ class ItemDetailScreen extends StatelessWidget {
     final cover = c.reads.coveringPause(item);
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
+    final avoided = isAvoided(item);
     final next = nextLineOf(v);
     // A day in the history opens its note.
     final noteOn = isArchived(item.events)
@@ -165,7 +167,7 @@ class ItemDetailScreen extends StatelessWidget {
             ] else if (shared == null &&
                 social != null &&
                 !archived &&
-                !isAvoided(item)) ...[
+                !avoided) ...[
               if (sharing != null) ...[
                 const SharedWaiting(),
                 const SizedBox(height: Space.x16),
@@ -186,9 +188,12 @@ class ItemDetailScreen extends StatelessWidget {
               const SizedBox(height: Space.x16),
             ],
             if (habit) ...[
-              _Stats(view: v),
+              if (avoided) WatchedStats(view: v) else _Stats(view: v),
               const SizedBox(height: Space.x16),
-              _Calendar(item: item, view: v),
+              if (avoided)
+                WatchedCalendar(view: v, archived: archived)
+              else
+                _Calendar(item: item, view: v),
               NotesCard(view: v, canWrite: !archived),
               _SmallWins(view: v),
               if (shared != null) ...[
@@ -224,7 +229,8 @@ class ItemDetailScreen extends StatelessWidget {
                 ),
               ),
             ],
-            _ComingUp(view: v),
+            // A limit or something to stop is never due.
+            if (!avoided) _ComingUp(view: v),
             if (shared != null) ...[
               const SizedBox(height: Space.x16),
               SharedNote(shared: shared),
@@ -485,55 +491,19 @@ class _Stats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.type;
-    final hue = ItemPalette.of(view.item.colour);
     final month = monthPercent(view);
-    Widget stat(String value, String label, {bool filled = false}) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(Space.x12),
-        decoration: BoxDecoration(
-          color: filled ? hue : colors.card,
-          borderRadius: Corner.radius(Corner.md),
+    return StatCards(
+      hue: ItemPalette.of(view.item.colour),
+      stats: [
+        (
+          '${view.streak.current}',
+          switch (streakUnitOf(view.version.schedule.rule)) {
+            final unit? => '${everyUnitWord(unit, 1)} streak',
+            null => 'in a row',
+          },
         ),
-        child: Semantics(
-          label: '$value $label',
-          excludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RollingText(
-                value,
-                style: t.numeralSmall.copyWith(
-                  color: filled ? colors.card : colors.ink,
-                ),
-              ),
-              const SizedBox(height: Space.x2),
-              Text(
-                label,
-                style: t.label.copyWith(
-                  color: filled
-                      ? colors.card.withValues(alpha: 0.9)
-                      : colors.inkSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return Row(
-      children: [
-        stat('${view.streak.current}', switch (streakUnitOf(
-          view.version.schedule.rule,
-        )) {
-          final unit? => '${everyUnitWord(unit, 1)} streak',
-          null => 'in a row',
-        }, filled: true),
-        const SizedBox(width: Space.x8),
-        stat('${view.streak.best}', 'best streak'),
-        const SizedBox(width: Space.x8),
-        stat(month == null ? '–' : '$month%', 'this month'),
+        ('${view.streak.best}', 'best streak'),
+        (month == null ? '–' : '$month%', 'this month'),
       ],
     );
   }
@@ -622,140 +592,57 @@ class _Calendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final colors = context.colors;
-    final t = context.type;
     final today = c.today;
     final grid = c.settings.weekGrid;
-    final weekStart = grid.weekStartOn(today);
-    final start = grid.rowStartOf(today).addDays(-28);
-    final end = start.addDays(34);
     final done = c.reads.doneDays(item, days: 36);
     final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
     final archived = isArchived(item.events);
     final hue = ItemPalette.of(item.colour);
-    final title = start.month == end.month
-        ? monthName(start.month)
-        : '${monthName(start.month)} – ${monthName(end.month)}';
 
-    return TendCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(child: Text(title, style: t.headline)),
-              Text('Tap a day to fix or note it', style: t.label),
-            ],
-          ),
-          const SizedBox(height: Space.x12),
-          DayGrid(
-            weekStart: weekStart,
-            cells: [
-              for (var i = 0; i < 35; i++)
-                Builder(
-                  builder: (context) {
-                    final day = start.addDays(i);
-                    final state = c.reads.dayState(item, day, done);
-                    final isToday = day == today;
-                    final isDone = state == DayState.done;
-                    final isPaused = state == DayState.paused;
-                    final missed = state == DayState.missed;
-                    final coming = state == DayState.coming;
-                    final kind = state.name;
-                    final bg = isDone
-                        ? hue
-                        : missed
-                        ? colors.hairline
-                        : isToday || isPaused
-                        ? colors.card
-                        : Colors.transparent;
-                    final fg = isDone
-                        ? colors.card
-                        : isToday
-                        ? hue
-                        : coming
-                        ? colors.muted
-                        : colors.inkSecondary;
-                    final cell = Container(
-                      key: ValueKey('grid-${day.toIso()}'),
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(Corner.xs),
-                        border: isToday && !isDone
-                            ? Border.all(color: hue, width: 2)
-                            : null,
-                      ),
-                      alignment: Alignment.center,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Text(
-                            '${day.day}',
-                            style: t.caption.copyWith(
-                              letterSpacing: 0,
-                              color: fg,
-                            ),
-                          ),
-                          if (noted.contains(day))
-                            Align(
-                              alignment: const Alignment(0, 0.75),
-                              child: Container(
-                                width: Space.x4,
-                                height: Space.x4,
-                                decoration: BoxDecoration(
-                                  color: fg,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                    final canNote =
-                        isDone &&
-                        !archived &&
-                        noteEntryOn(view, day, c.userId) != null;
-                    final fix = missed
-                        ? () => _fix(context, day)
-                        : canNote
-                        ? () => editNote(context, item, day)
-                        : null;
-                    // excludeSemantics drops the detector's own action, so
-                    // the tap is given here too, for screen readers (QS70).
-                    return Semantics(
-                      label:
-                          '${day.day} ${monthName(day.month)}, $kind'
-                          '${noted.contains(day) ? ', has a note' : ''}',
-                      button: fix != null,
-                      onTap: fix,
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: fix,
-                        child: isPaused
-                            ? CustomPaint(
-                                foregroundPainter: DashedBox(colors.muted),
-                                child: cell,
-                              )
-                            : cell,
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.x12),
-          Wrap(
-            spacing: Space.x12,
-            runSpacing: Space.x4,
-            children: [
-              DayKey(fill: hue, label: 'Done'),
-              DayKey(fill: colors.hairline, label: 'Missed'),
-              DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
-            ],
-          ),
-        ],
-      ),
+    return FiveWeeks(
+      today: today,
+      grid: grid,
+      hint: 'Tap a day to fix or note it',
+      keys: [
+        DayKey(fill: hue, label: 'Done'),
+        DayKey(fill: colors.hairline, label: 'Missed'),
+        DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
+      ],
+      cell: (day) {
+        final state = c.reads.dayState(item, day, done);
+        final isToday = day == today;
+        final isDone = state == DayState.done;
+        final isPaused = state == DayState.paused;
+        final missed = state == DayState.missed;
+        final canNote =
+            isDone && !archived && noteEntryOn(view, day, c.userId) != null;
+        return DayCell(
+          day: day,
+          said: state.name,
+          fill: isDone
+              ? hue
+              : missed
+              ? colors.hairline
+              : isToday || isPaused
+              ? colors.card
+              : Colors.transparent,
+          ink: isDone
+              ? colors.card
+              : isToday
+              ? hue
+              : state == DayState.coming
+              ? colors.muted
+              : colors.inkSecondary,
+          outline: isToday && !isDone ? hue : null,
+          dashed: isPaused,
+          noted: noted.contains(day),
+          onTap: missed
+              ? () => _fix(context, day)
+              : canNote
+              ? () => editNote(context, item, day)
+              : null,
+        );
+      },
     );
   }
 }

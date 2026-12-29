@@ -58,6 +58,100 @@ class WhenInDayScreen extends StatefulWidget {
   State<WhenInDayScreen> createState() => _WhenInDayScreenState();
 }
 
+/// "It will look like this": a reminder as the phone will show it, with its
+/// Done and [snooze] buttons, or none when it only says how something stands
+/// (RM7).
+class ReminderPreview extends StatelessWidget {
+  const ReminderPreview({
+    super.key,
+    required this.name,
+    required this.line,
+    this.snooze,
+  });
+
+  /// The item's name; a placeholder shows if it is not typed yet.
+  final String name;
+  final String line;
+  final String? snooze;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    final button = t.callout.copyWith(color: colors.accentText);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.group),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('It will look like this', style: t.subhead),
+          const SizedBox(height: Space.x8),
+          Container(
+            key: const ValueKey('reminder-preview'),
+            padding: const EdgeInsets.all(Space.x16),
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: Corner.radius(Corner.lg),
+              border: Border.all(color: colors.hairline),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.only(
+                        top: Space.x4,
+                        right: Space.x12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name.trim().isEmpty
+                                ? 'Your new thing'
+                                : name.trim(),
+                            style: t.headline,
+                          ),
+                          Text(line, style: t.subhead),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (snooze case final snooze?) ...[
+                  const SizedBox(height: Space.x12),
+                  Row(
+                    children: [
+                      const SizedBox(width: Space.x24),
+                      Text('Done', style: button),
+                      const SizedBox(width: Space.x24),
+                      Text(
+                        snooze,
+                        key: const ValueKey('preview-snooze'),
+                        style: button,
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 const _leadLabels = {
   ReminderLead.atTheTime: 'At the time',
   ReminderLead.quarterBefore: '15 min before',
@@ -400,78 +494,12 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
       ),
     );
 
-    final preview = Padding(
-      padding: const EdgeInsets.only(top: Space.group),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('It will look like this', style: t.subhead),
-          const SizedBox(height: Space.x8),
-          Container(
-            key: const ValueKey('reminder-preview'),
-            padding: const EdgeInsets.all(Space.x16),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: Corner.radius(Corner.lg),
-              border: Border.all(color: colors.hairline),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      margin: const EdgeInsets.only(
-                        top: Space.x4,
-                        right: Space.x12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.name.trim().isEmpty
-                                ? 'Your new thing'
-                                : widget.name.trim(),
-                            style: t.headline,
-                          ),
-                          Text(previewLine, style: t.subhead),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Space.x12),
-                Row(
-                  children: [
-                    const SizedBox(width: Space.x24),
-                    Text(
-                      'Done',
-                      style: t.callout.copyWith(color: colors.accentText),
-                    ),
-                    const SizedBox(width: Space.x24),
-                    // The snooze button as the notification will word it:
-                    // reminders made here take the snooze setting (QS93).
-                    Text(
-                      snoozeLabel(snoozeMinutesFor(null, _settings)),
-                      key: const ValueKey('preview-snooze'),
-                      style: t.callout.copyWith(color: colors.accentText),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final preview = ReminderPreview(
+      name: widget.name,
+      line: previewLine,
+      // As the notification will word it: reminders made here take the
+      // snooze setting (QS93).
+      snooze: snoozeLabel(snoozeMinutesFor(null, _settings)),
     );
 
     return Scaffold(

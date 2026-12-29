@@ -23,7 +23,7 @@ String statusText(ItemStatus status, LocalDate today) {
       lastDone == null ? 'Not logged yet' : 'Last: ${daysAgo(lastDone, today)}',
     StatusSinceSlip(:final days) =>
       (days ?? 0) < 1 ? 'Counting from today' : daysWord(days!),
-    StatusLimit() => _limit(status),
+    StatusLimit() => limitLeftWord(status),
     StatusQuota(:final done, :final target, :final period) =>
       '${formatAmount(done)} of ${formatAmount(target)} this '
           '${quotaPeriodWord(period)}',
@@ -44,7 +44,7 @@ String statusText(ItemStatus status, LocalDate today) {
 }
 
 /// "1 left today", "None left this week", "10 min over today".
-String _limit(StatusLimit s) {
+String limitLeftWord(StatusLimit s) {
   final when = s.period == null
       ? 'today'
       : 'this ${quotaPeriodWord(s.period!)}';

@@ -3,8 +3,10 @@ import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
+import 'measure.dart';
 import 'period.dart';
 import 'policy.dart';
+import 'schedule.dart';
 import 'track.dart';
 
 // Limits and things to stop (7.3, AV1 to AV5): items where doing nothing is
@@ -47,10 +49,28 @@ bool isUse(Entry e) =>
     (e.op == EntryOp.add || e.op == EntryOp.set) && (e.amount ?? 0) > 0;
 
 /// The days [view]'s person used some or slipped, oldest first.
-List<LocalDate> useDays(ItemView view) => {
-  for (final e in view.log.effective)
+List<LocalDate> useDays(ItemView view) => useDaysIn(view.log);
+
+/// [useDays], from an item's [log].
+List<LocalDate> useDaysIn(EntryLog log) => {
+  for (final e in log.effective)
     if (isUse(e)) e.occurredOn,
 }.toList()..sort((a, b) => a.compareTo(b));
+
+/// How much of a limit was used on [day], or how many slips there were.
+num usedOn(ItemView view, LocalDate day) {
+  num used = 0;
+  for (final e in view.log.effective) {
+    if (e.occurredOn != day) continue;
+    if (e.op == EntryOp.add) used += e.amount ?? 0;
+    if (e.op == EntryOp.set) used = e.amount ?? 0;
+  }
+  return used;
+}
+
+/// What is left of a limit in [p], a period of [v]; below zero is over.
+num leftOf(ItemVersion v, EvaluatedPeriod p) =>
+    p.occurrence.targetFor(mainTrack(v)!)!.value - p.result.progress;
 
 /// The period today is in, whatever its state: the one a use or a slip goes
 /// to. Not `view.current`, which is the latest period still open: once today
@@ -69,6 +89,92 @@ EvaluatedPeriod? limitQuestionOf(ItemView view) {
     return p.result.state == PeriodState.open ? p : null;
   }
   return null;
+}
+
+/// How a day of a limit or something to stop went (AV8).
+enum WatchedDay {
+  /// Within the limit: its day, or the week or month it is in.
+  kept,
+
+  /// Over the limit.
+  over,
+
+  /// Nothing was logged, so nobody knows.
+  unknown,
+
+  /// Something to stop: a slip.
+  slipped,
+
+  paused,
+
+  /// Nothing to say: not over yet, no limit that day, no slip, or outside
+  /// the item's life.
+  plain,
+}
+
+/// How each day from [from] to [to] went for [view]'s limit or something to
+/// stop (AV8). For a week's or a month's limit every day of it says how the
+/// whole went, since no single day was within it or over.
+Map<LocalDate, WatchedDay> watchedDays(
+  ItemView view,
+  LocalDate from,
+  LocalDate to,
+) {
+  final out = {
+    for (var d = from; !d.isAfter(to); d = d.addDays(1)) d: WatchedDay.plain,
+  };
+  if (kindOf(view.version) == HabitKind.stop) {
+    for (final d in useDays(view)) {
+      if (out.containsKey(d)) out[d] = WatchedDay.slipped;
+    }
+    return out;
+  }
+  for (final p in view.periods) {
+    final start = p.occurrence.periodStart;
+    final end = p.occurrence.periodEnd ?? view.today;
+    if (end.isBefore(from) || start.isAfter(to)) continue;
+    final day = switch (p.result.state) {
+      PeriodState.completed => WatchedDay.kept,
+      PeriodState.failed || PeriodState.partial => WatchedDay.over,
+      PeriodState.unconfirmed => WatchedDay.unknown,
+      PeriodState.skipped => WatchedDay.paused,
+      // Over with nothing logged, and still asked about (AV5).
+      PeriodState.open when end.isBefore(view.today) => WatchedDay.unknown,
+      _ => WatchedDay.plain,
+    };
+    for (var d = start; !d.isAfter(end); d = d.addDays(1)) {
+      if (d.isAfter(view.today) || d.isBefore(view.item.firstStart)) continue;
+      if (out.containsKey(d)) out[d] = day;
+    }
+  }
+  return out;
+}
+
+/// How much is used in a day, week or month of [view]'s limit, on average
+/// (AV8): over the ones that ended in the last 28 days, 12 weeks or 12
+/// months. One with nothing logged counts only if it was said to be none.
+/// Null before there is one.
+double? averageUse(ItemView view) {
+  final since = switch (view.version.schedule.rule) {
+    PeriodQuota(period: QuotaPeriod.week) => view.today.addDays(-84),
+    PeriodQuota() => view.today.addDays(-365),
+    _ => view.today.addDays(-28),
+  };
+  var used = 0.0;
+  var known = 0;
+  for (final p in view.periods) {
+    final end = p.occurrence.periodEnd;
+    if (end == null || !end.isBefore(view.today) || end.isBefore(since)) {
+      continue;
+    }
+    if (p.result.state != PeriodState.completed &&
+        p.result.state != PeriodState.failed) {
+      continue;
+    }
+    used += p.result.progress;
+    known++;
+  }
+  return known == 0 ? null : used / known;
 }
 
 /// How something to stop is going (AV1).

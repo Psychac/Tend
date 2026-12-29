@@ -16,6 +16,7 @@ import 'custom_schedule_sheet.dart';
 import 'more_options_screen.dart';
 import 'people/shared_words.dart';
 import 'varies_screen.dart';
+import 'watch_reminder_screen.dart';
 import 'when_in_day_screen.dart';
 
 /// Opens the editor for [item], from Today's sheet or the item's menu.
@@ -159,6 +160,34 @@ class _AddItemScreenState extends State<AddItemScreen> {
     });
   }
 
+  /// A limit's reminder, or something to stop's (RM7): only its time.
+  Future<void> _openWatchReminder() async {
+    FocusScope.of(context).unfocus();
+    final today = TendScope.read(context).today;
+    final choice = await Navigator.of(context).push<ReminderChoice>(
+      MaterialPageRoute(
+        builder: (_) => WatchReminderScreen(
+          name: _draft.name,
+          reminder: _draft.shownReminder,
+          example: _draft.kind == HabitKind.stop
+              ? StatusSinceSlip(switch ((widget.existing?.firstStart ??
+                        _draft.startedOn)
+                    ?.daysUntil(today)) {
+                  final n? when n > 0 => n,
+                  _ => 1,
+                })
+              : StatusLimit(
+                  _draft.target == 0 ? 1 : _draft.target,
+                  period: _draft.limitPer,
+                  unit: _draft.tracks.first.measurement.unit,
+                ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    _draft.edit((d) => d.reminder = choice);
+  }
+
   Future<void> _save(TendController c) async {
     final d = _draft;
     final name = d.name.trim();
@@ -221,13 +250,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   String _timeWord() => timeWord(_draft.shownSlots, h24: context.clock24);
 
-  String _reminderWord() => reminderWord(
-    _draft.shownReminder,
-    _draft.shownSlots,
-    defaultTime: TendScope.of(context).settings.defaultReminderTime,
-    h24: context.clock24,
-    varies: _draft.schedule.variesTimes,
-  );
+  String _reminderWord() {
+    final defaultTime = TendScope.of(context).settings.defaultReminderTime;
+    return _draft.isAvoided
+        ? watchReminderWord(
+            _draft.shownReminder,
+            defaultTime: defaultTime,
+            h24: context.clock24,
+          )
+        : reminderWord(
+            _draft.shownReminder,
+            _draft.shownSlots,
+            defaultTime: defaultTime,
+            h24: context.clock24,
+            varies: _draft.schedule.variesTimes,
+          );
+  }
 
   /// The summary rows under "More options".
   String _howMuch() =>
@@ -436,8 +474,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                                   HabitKind.build =>
                                     'Reminder, amount, if you miss one…',
                                   HabitKind.limit =>
-                                    'Colour, icon, if it changes…',
-                                  HabitKind.stop => 'Colour and icon',
+                                    'Reminder, colour, if it changes…',
+                                  HabitKind.stop => 'Reminder, colour, icon',
                                 },
                           style: t.chip
                               .weight(FontWeight.w600)
@@ -467,15 +505,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       ),
                       onTap: _openMore,
                     ),
-                    // Limits and things to stop have no reminders yet
-                    // (docs/tend-limits.md, step 5).
-                    if (!_draft.isAvoided)
-                      _SummaryRow(
-                        key: const ValueKey('more-row-reminder'),
-                        label: 'Reminder',
-                        value: _reminderWord(),
-                        onTap: _openWhenInDay,
-                      ),
+                    _SummaryRow(
+                      key: const ValueKey('more-row-reminder'),
+                      label: 'Reminder',
+                      value: _reminderWord(),
+                      onTap: _draft.isAvoided
+                          ? _openWatchReminder
+                          : _openWhenInDay,
+                      last: kind == HabitKind.stop,
+                    ),
                     if (!when.isQuota && !_draft.isAvoided)
                       _SummaryRow(
                         key: const ValueKey('more-row-amount'),

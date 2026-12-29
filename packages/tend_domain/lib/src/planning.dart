@@ -5,6 +5,7 @@ import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'lifecycle.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
@@ -14,6 +15,7 @@ import 'reminder.dart';
 import 'schedule.dart';
 import 'settings.dart';
 import 'slots.dart';
+import 'status.dart';
 import 'time.dart';
 import 'track.dart';
 import 'upcoming.dart';
@@ -38,6 +40,7 @@ class PlannedNotification {
     this.name,
     this.lineId,
     this.amount,
+    this.status,
   });
 
   /// Stable: the same reminder for the same occurrence and slot always has the
@@ -73,6 +76,11 @@ class PlannedNotification {
 
   /// How much it asks for and in what, when that differs by weekday (G3).
   final (num, Measurement)? amount;
+
+  /// How a limit or something to stop stands when it fires, which is all its
+  /// reminder says (RM7); null for something to do. With one there is
+  /// nothing to be done, so no Done and no snooze.
+  final ItemStatus? status;
 
   @override
   String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
@@ -268,6 +276,7 @@ class ReminderChoice {
     this.on = true,
     this.lead = ReminderLead.atTheTime,
     this.repeat,
+    this.time,
   });
 
   /// Off: no reminders; the item still shows on Today.
@@ -278,6 +287,10 @@ class ReminderChoice {
 
   /// Again after a while if it is still not done; null for just once.
   final ReminderRepeat? repeat;
+
+  /// Once a day at this time ("21:00"), for a limit or something to stop
+  /// (RM7), which has no times of its own; null for the default time.
+  final String? time;
 
   /// The usual choice for a new item: on at its time when it has one, off
   /// when it is anytime (nothing to remind at but the default time).
@@ -304,17 +317,26 @@ class ReminderChoice {
             (l) => !l.onDayBefore && l.offsetMinutes == offset,
             orElse: () => ReminderLead.atTheTime,
           );
-    return ReminderChoice(lead: lead, repeat: first.repeat);
+    return ReminderChoice(
+      lead: lead,
+      repeat: first.repeat,
+      time: switch (first.rule) {
+        AtTime(:final time) => time,
+        _ => null,
+      },
+    );
   }
 
   ReminderChoice copyWith({
     bool? on,
     ReminderLead? lead,
     ReminderRepeat? Function()? repeat,
+    String? time,
   }) => ReminderChoice(
     on: on ?? this.on,
     lead: lead ?? this.lead,
     repeat: repeat == null ? this.repeat : repeat(),
+    time: time ?? this.time,
   );
 
   @override
@@ -322,10 +344,11 @@ class ReminderChoice {
       other is ReminderChoice &&
       other.on == on &&
       other.lead == lead &&
-      other.repeat == repeat;
+      other.repeat == repeat &&
+      other.time == time;
 
   @override
-  int get hashCode => Object.hash(on, lead, repeat);
+  int get hashCode => Object.hash(on, lead, repeat, time);
 }
 
 /// How long a Snooze on [reminder]'s notification hides it (RM3): the
@@ -335,13 +358,17 @@ int snoozeMinutesFor(Reminder? reminder, UserSettings settings) =>
 
 /// Whether [rule] is one [remindersFor] makes, so an edit replaces it.
 bool isChosenReminder(ReminderRule rule) =>
-    rule is AtSlot || rule is RelativeToDue || rule is DayBefore;
+    rule is AtSlot ||
+    rule is RelativeToDue ||
+    rule is DayBefore ||
+    rule is AtTime;
 
 /// The reminders for an item from the person's [choice] (6.4, 10.1). With
 /// times of day, one per slot, at the slot or [ReminderLead]'s minutes
 /// before it. Anytime, one at the default time in Settings (it follows the
 /// setting if that changes). The day before is at the item's first time, or
-/// at the default reminder time, both looked up when planning.
+/// at the default reminder time, both looked up when planning. A
+/// [ReminderChoice.time] is that time and nothing else.
 List<Reminder> remindersFor(
   Item item,
   ItemVersion version,
@@ -358,6 +385,7 @@ List<Reminder> remindersFor(
     repeat: choice.repeat,
     updatedAt: now,
   );
+  if (choice.time case final time?) return [make(AtTime(time))];
   // No time: planning follows the item's first time or the default (QS92).
   if (choice.lead.onDayBefore) return [make(const DayBefore())];
   final offset = choice.lead.offsetMinutes;
@@ -391,6 +419,8 @@ List<Reminder> remindersFor(
 ///   Only an open, unmet period is carried forward like that; a completed or
 ///   skipped one (kept by `onlyIfUnmet: false`) is reminded only at its own
 ///   time, and a `dayBefore` reminder whose day has passed is dropped.
+/// - A limit or something to stop is never due: it has a reminder a day that
+///   says how it stands (RM7, [_WatchedPlan]).
 ReminderPlan planReminders({
   required Iterable<Item> items,
   required Iterable<Entry> entries,
@@ -435,6 +465,27 @@ ReminderPlan planReminders({
       overrides: overrides.toList(),
       log: log,
     );
+    if (isAvoided(item)) {
+      final watched = _WatchedPlan(
+        item,
+        log: log,
+        periods: periods,
+        paused: [
+          for (final p in pauses)
+            if (p.appliesTo(item.id)) p,
+        ],
+        settings: s,
+        zones: zones,
+        now: now,
+        limit: limit,
+      );
+      for (final r in mine) {
+        final (next, stands) = watched.plan(r);
+        out.addAll(maxPerItem == null ? next : next.take(maxPerItem));
+        standing.addAll(stands);
+      }
+      continue;
+    }
     final plan = _ItemPlan(
       item,
       log: log,
@@ -550,6 +601,115 @@ List<(Reminder, bool Function(Occurrence))> _standIns(
     if (atSlot != null)
       (at(RelativeToDue(offset)), (o) => o.slots.isEmpty && varies(o)),
   ];
+}
+
+/// The reminders of a limit or something to stop (RM7): one a day, saying how
+/// it will stand then if nothing more is logged. Logging something plans
+/// again, so what is on the phone stays true.
+class _WatchedPlan {
+  _WatchedPlan(
+    this.item, {
+    required this.log,
+    required this.periods,
+    required this.paused,
+    required this.settings,
+    required this.zones,
+    required this.now,
+    required this.limit,
+  }) : uses = useDaysIn(log);
+
+  final Item item;
+  final EntryLog log;
+  final List<EvaluatedPeriod> periods;
+
+  /// The pauses that apply to the item.
+  final List<Pause> paused;
+  final UserSettings settings;
+  final ZoneResolver zones;
+  final DateTime now;
+  final DateTime limit;
+  final List<LocalDate> uses;
+
+  LocalDate _dayOf(DateTime at) =>
+      occurredOnFor(at, item.timezone, zones, settings);
+
+  /// What [r] still has to say within the horizon, and the keys of the one
+  /// that has appeared and is still true (RM6).
+  (List<PlannedNotification>, List<String>) plan(Reminder r) {
+    final time = switch (r.rule) {
+      AtTime(:final time) => time,
+      RelativeToDue() => settings.defaultReminderTime,
+      _ => null,
+    };
+    final next = <PlannedNotification>[];
+    final stands = <String>[];
+    if (time == null) return (next, stands);
+    final today = _dayOf(now);
+    // From yesterday: its evening is still today when a day starts late.
+    var date = localDateInZone(now, item.timezone, zones).addDays(-1);
+    for (; ; date = date.addDays(1)) {
+      final at = localToInstant(date, time, item.timezone, zones);
+      if (at.isAfter(limit)) return (next, stands);
+      final day = _dayOf(at);
+      final gone = !at.isAfter(now);
+      if (gone && (day != today || at.isBefore(r.updatedAt))) continue;
+      final said = _standing(day);
+      if (said == null) continue;
+      final (version, status) = said;
+      final key = notificationKey(item.id, day, reminderId: r.id);
+      if (gone) {
+        // One more since it appeared, and it is no longer true.
+        final changed = log.effective.any(
+          (e) => isUse(e) && e.recordedAt.isAfter(at),
+        );
+        if (!changed) stands.add(key);
+        continue;
+      }
+      next.add(
+        PlannedNotification(
+          key: key,
+          id: notificationIdFor(key),
+          itemId: item.id,
+          reminderId: r.id,
+          occurrenceKey: day,
+          scheduledFor: at,
+          title: item.name,
+          schedule: version.schedule,
+          clock: time,
+          status: status,
+        ),
+      );
+    }
+  }
+
+  /// How it stands on [day]. Null when there is nothing to say: no limit
+  /// that day, a pause, "none" said already, over the limit, or the day of a
+  /// slip. Those last two would only rub it in.
+  (ItemVersion, ItemStatus)? _standing(LocalDate day) {
+    if (paused.any((p) => p.covers(day))) return null;
+    final p = periods.where((p) => p.occurrence.contains(day)).lastOrNull;
+    if (p == null || p.result.isSilenced) return null;
+    final v = item.versions.firstWhere((v) => v.id == p.occurrence.versionId);
+    if (kindOf(v) == HabitKind.stop) {
+      final last = uses.where((d) => !d.isAfter(day)).lastOrNull;
+      final days = (last ?? item.firstStart).daysUntil(day);
+      return days < 1 ? null : (v, StatusSinceSlip(days));
+    }
+    if (p.result.state == PeriodState.completed) return null;
+    final left = leftOf(v, p);
+    if (left < 0) return null;
+    return (
+      v,
+      StatusLimit(
+        left,
+        period: switch (v.schedule.rule) {
+          PeriodQuota(:final period) => period,
+          _ => null,
+        },
+        unit: mainTrack(v)!.measurement.unit,
+      ),
+    );
+  }
 }
 
 /// What planning one item's reminders needs, worked out once per item.
