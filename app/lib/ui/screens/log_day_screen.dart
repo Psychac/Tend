@@ -41,7 +41,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final c = TendScope.read(context);
     num? amount;
     if (countedTrack(view) != null) {
-      amount = await askAmount(context, view);
+      amount = await askAmount(context, view, left: partlyDoneDays(view)[date]);
       if (amount == null || amount <= 0 || !mounted) return;
     }
     setState(() => _saving = true);
@@ -74,6 +74,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     // Any day since the item started can be logged (QS53).
     final start = item.firstStart;
     final done = c.reads.doneDays(item, days: null);
+    final partly = partlyDoneDays(view);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
     final firstMonth = LocalDate(start.year, start.month, 1);
@@ -156,6 +157,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                         item: item,
                         today: today,
                         done: done,
+                        partly: partly,
                         hue: hue,
                       ),
                   ],
@@ -166,6 +168,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   runSpacing: Space.x4,
                   children: [
                     DayKey(fill: hue, label: 'Already done'),
+                    if (partly.isNotEmpty)
+                      DayKey(
+                        fill: ItemPalette.partOf(item.colour),
+                        label: 'Partly done',
+                      ),
                     DayKey(fill: colors.hairline, label: 'Missed'),
                     Text(
                       'Back to ${plainDate(start)}',
@@ -180,7 +187,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
           TendCard(
             child: Text(
               picked == null
-                  ? 'Grey days were missed. Tap one to mark it done. Today '
+                  ? '${partly.isEmpty ? 'Grey days were missed. Tap one to mark it done.' : 'Grey days were missed, light ones partly done. Tap one to log it.'} Today '
                         'and future days are not here; tap the tile on Today '
                         'for those.'
                   : 'It counts for $pickedName, the day it was due. Today '
@@ -201,7 +208,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
           child: TendButton(
             key: const ValueKey('log-save'),
             tone: TendButtonTone.ink,
-            label: picked == null ? 'Pick a day' : 'Mark $pickedName done',
+            label: picked == null
+                ? 'Pick a day'
+                : partly.containsKey(picked)
+                ? 'Log more for $pickedName'
+                : 'Mark $pickedName done',
             onPressed: picked == null || _saving ? null : () => _save(view),
           ),
         ),
@@ -215,26 +226,32 @@ class _LogDayScreenState extends State<LogDayScreen> {
     required Item item,
     required LocalDate today,
     required Set<LocalDate> done,
+    required Map<LocalDate, num> partly,
     required Color hue,
   }) {
     final colors = context.colors;
     final t = context.type;
-    final state = TendScope.read(context).reads.dayState(item, date, done);
+    final state = TendScope.read(context).reads
+        .dayState(item, date, done, partly: partly);
     final isToday = date == today;
     final isDone = state == DayState.done;
-    // Only a missed day can be logged; a paused one had nothing due (QS74).
-    final off = state != DayState.missed;
+    // Only a missed day, or the rest of a partly done one, can be logged; a
+    // paused one had nothing due (QS74).
+    final isPartly = state == DayState.partly;
+    final off = state != DayState.missed && !(isPartly && !isToday);
     final picked = date == _picked;
     final bg = picked
         ? colors.ink
         : isDone
         ? hue
+        : isPartly
+        ? ItemPalette.partOf(item.colour)
         : off
         ? Colors.transparent
         : colors.hairline;
     final fg = picked || isDone
         ? colors.card
-        : off
+        : off && !isPartly
         ? colors.muted
         : colors.ink;
     final name = '${date.day} ${monthName(date.month)}';
@@ -246,6 +263,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     return Semantics(
       label: switch (state) {
         DayState.done => '$name, already done',
+        DayState.partly => '$name, partly done',
         DayState.paused => '$name, paused',
         DayState.missed => '$name, missed',
         DayState.today || DayState.coming => '$name, not available',

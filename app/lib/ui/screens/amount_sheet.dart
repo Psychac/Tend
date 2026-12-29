@@ -6,8 +6,10 @@ import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
 
-/// Asks how many, for a counted item. Returns null if dismissed.
-Future<num?> askAmount(BuildContext context, ItemView view) =>
+/// Asks how many, for a counted item. Returns null if dismissed. With [left],
+/// what a partly done day still needs, it asks how many more and has that
+/// filled in.
+Future<num?> askAmount(BuildContext context, ItemView view, {num? left}) =>
     showModalBottomSheet<num>(
       context: context,
       isScrollControlled: true,
@@ -15,6 +17,7 @@ Future<num?> askAmount(BuildContext context, ItemView view) =>
         unit: unitWord(view),
         wholeOnly: countedTrack(view)?.measurement.type == MeasureType.count,
         max: amountLimit(context, view),
+        left: left,
       ),
     );
 
@@ -33,8 +36,12 @@ class AmountSheet extends StatefulWidget {
     required this.unit,
     this.wholeOnly = false,
     this.max,
+    this.left,
   });
   final String unit;
+
+  /// How many more would finish the day, filled in to start with.
+  final num? left;
 
   /// The most one entry may add, or null for no limit.
   final num? max;
@@ -47,8 +54,20 @@ class AmountSheet extends StatefulWidget {
 }
 
 class _AmountSheetState extends State<AmountSheet> {
-  final _controller = TextEditingController();
+  late final _controller = _filledIn(widget.left);
   String? _problem;
+
+  /// Selected, so typing replaces it.
+  static TextEditingController _filledIn(num? n) {
+    if (n == null) return TextEditingController();
+    final text = formatAmount(n);
+    return TextEditingController.fromValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      ),
+    );
+  }
 
   void _submit() {
     final text = _controller.text;
@@ -84,7 +103,10 @@ class _AmountSheetState extends State<AmountSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('How many ${widget.unit}?', style: context.type.title2),
+            Text(
+              'How many ${widget.left == null ? '' : 'more '}${widget.unit}?',
+              style: context.type.title2,
+            ),
             const SizedBox(height: Space.x16),
             TextField(
               controller: _controller,

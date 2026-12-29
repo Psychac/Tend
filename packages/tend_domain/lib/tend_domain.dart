@@ -21,6 +21,7 @@ export 'src/measure.dart';
 export 'src/names.dart';
 export 'src/occurrences.dart';
 export 'src/organization.dart';
+export 'src/partly_done.dart';
 export 'src/period.dart';
 export 'src/planning.dart';
 export 'src/policy.dart';

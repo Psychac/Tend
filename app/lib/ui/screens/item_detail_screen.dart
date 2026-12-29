@@ -514,18 +514,19 @@ class _Stats extends StatelessWidget {
 }
 
 /// Five weeks ending this week, starting on the week-start day (N4). Done
-/// days in the item's colour, missed grey, paused dashed, today outlined.
-/// Tapping a past day that is not done marks it done for that day.
+/// days in the item's colour, partly done ones in a light shade of it, missed
+/// grey, paused dashed, today outlined. Tapping a past day that is missed or
+/// partly done logs it, or the rest of it, for that day.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.item, required this.view});
   final Item item;
   final ItemView view;
 
-  Future<void> _fix(BuildContext context, LocalDate day) async {
+  Future<void> _fix(BuildContext context, LocalDate day, {num? left}) async {
     final c = TendScope.read(context);
     num? amount;
     if (countedTrack(view) != null) {
-      amount = await askAmount(context, view);
+      amount = await askAmount(context, view, left: left);
       if (amount == null || amount <= 0 || !context.mounted) return;
     }
     final entry = await c.markDoneOn(view, day, amount: amount);
@@ -552,6 +553,7 @@ class _Calendar extends StatelessWidget {
     final start = grid.rowStartOf(today).addDays(-28);
     final end = start.addDays(34);
     final done = c.reads.doneDays(item, days: 36);
+    final partly = partlyDoneDays(view);
     final hue = ItemPalette.of(item.colour);
     final title = start.month == end.month
         ? monthName(start.month)
@@ -577,15 +579,23 @@ class _Calendar extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final day = start.addDays(i);
-                    final state = c.reads.dayState(item, day, done);
+                    final state = c.reads.dayState(
+                      item,
+                      day,
+                      done,
+                      partly: partly,
+                    );
                     final isToday = day == today;
                     final isDone = state == DayState.done;
+                    final isPartly = state == DayState.partly;
                     final isPaused = state == DayState.paused;
                     final missed = state == DayState.missed;
                     final coming = state == DayState.coming;
-                    final kind = state.name;
+                    final kind = isPartly ? 'partly done' : state.name;
                     final bg = isDone
                         ? hue
+                        : isPartly
+                        ? ItemPalette.partOf(item.colour)
                         : missed
                         ? colors.hairline
                         : isToday || isPaused
@@ -593,6 +603,8 @@ class _Calendar extends StatelessWidget {
                         : Colors.transparent;
                     final fg = isDone
                         ? colors.card
+                        : isPartly
+                        ? colors.ink
                         : isToday
                         ? hue
                         : coming
@@ -613,12 +625,14 @@ class _Calendar extends StatelessWidget {
                         style: t.caption.copyWith(letterSpacing: 0, color: fg),
                       ),
                     );
-                    final fix = missed ? () => _fix(context, day) : null;
+                    final fix = missed || (isPartly && !isToday)
+                        ? () => _fix(context, day, left: partly[day])
+                        : null;
                     // excludeSemantics drops the detector's own action, so
                     // the tap is given here too, for screen readers (QS70).
                     return Semantics(
                       label: '${day.day} ${monthName(day.month)}, $kind',
-                      button: missed,
+                      button: fix != null,
                       onTap: fix,
                       excludeSemantics: true,
                       child: GestureDetector(
@@ -641,6 +655,11 @@ class _Calendar extends StatelessWidget {
             runSpacing: Space.x4,
             children: [
               DayKey(fill: hue, label: 'Done'),
+              if (partly.isNotEmpty)
+                DayKey(
+                  fill: ItemPalette.partOf(item.colour),
+                  label: 'Partly done',
+                ),
               DayKey(fill: colors.hairline, label: 'Missed'),
               DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
             ],
