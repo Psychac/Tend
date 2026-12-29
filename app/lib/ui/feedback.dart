@@ -65,14 +65,17 @@ Future<void> skipWithUndo(BuildContext context, ItemView view) async {
   showUndo(context, 'Skipped ${view.item.name}', () => c.undo(entry));
 }
 
-/// Asks how many, for a counted item. Returns null if dismissed.
-Future<num?> askAmount(BuildContext context, ItemView view) =>
+/// Asks how many, for a counted item. Returns null if dismissed. With [left],
+/// what a partly done day still needs, it asks how many more and has that
+/// filled in.
+Future<num?> askAmount(BuildContext context, ItemView view, {num? left}) =>
     showModalBottomSheet<num>(
       context: context,
       isScrollControlled: true,
       builder: (_) => AmountSheet(
         unit: unitOf(view),
         wholeOnly: countedTrack(view)?.measurement.type == MeasureType.count,
+        left: left,
       ),
     );
 
@@ -91,8 +94,16 @@ String? amountProblem(String text, {required bool wholeOnly}) {
 }
 
 class AmountSheet extends StatefulWidget {
-  const AmountSheet({super.key, required this.unit, this.wholeOnly = false});
+  const AmountSheet({
+    super.key,
+    required this.unit,
+    this.wholeOnly = false,
+    this.left,
+  });
   final String unit;
+
+  /// How many more would finish the day, filled in to start with.
+  final num? left;
 
   /// Counts take whole numbers ("times"); amounts like litres may be decimal.
   final bool wholeOnly;
@@ -102,8 +113,20 @@ class AmountSheet extends StatefulWidget {
 }
 
 class _AmountSheetState extends State<AmountSheet> {
-  final _controller = TextEditingController();
+  late final _controller = _filledIn(widget.left);
   String? _problem;
+
+  /// Selected, so typing replaces it.
+  static TextEditingController _filledIn(num? n) {
+    if (n == null) return TextEditingController();
+    final text = n == n.roundToDouble() ? '${n.round()}' : '$n';
+    return TextEditingController.fromValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      ),
+    );
+  }
 
   void _submit() {
     final text = _controller.text;
@@ -135,7 +158,10 @@ class _AmountSheetState extends State<AmountSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('How many ${widget.unit}?', style: context.type.title2),
+            Text(
+              'How many ${widget.left == null ? '' : 'more '}${widget.unit}?',
+              style: context.type.title2,
+            ),
             const SizedBox(height: Space.x16),
             TextField(
               controller: _controller,

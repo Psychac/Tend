@@ -10,7 +10,8 @@ import 'widgets.dart';
 
 /// "I did it on another day" (UX spec 3.2, LogDay.dc.html): a month calendar
 /// of the last 60 days. Done days are filled with the item's colour, missed
-/// days are grey and tappable; today and later are not here. A line says
+/// days are grey and partly done ones a light shade of the colour, both
+/// tappable; today and later are not here. A line says
 /// what logging will do before it happens.
 class LogDayScreen extends StatefulWidget {
   const LogDayScreen({super.key, required this.itemId});
@@ -63,7 +64,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final c = TendScope.read(context);
     num? amount;
     if (countedTrack(view) != null) {
-      amount = await askAmount(context, view);
+      amount = await askAmount(context, view, left: partlyDoneDays(view)[date]);
       if (amount == null || amount <= 0 || !mounted) return;
     }
     setState(() => _saving = true);
@@ -100,6 +101,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         .map((v) => v.effectiveFrom)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     final done = c.doneDays(item, days: LogDayScreen.daysBack + 1);
+    final partly = partlyDoneDays(view);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
     final firstMonth = LocalDate(oldest.year, oldest.month, 1);
@@ -195,7 +197,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
                         oldest: oldest,
                         start: start,
                         done: done,
+                        partly: partly.containsKey(
+                          LocalDate(_month.year, _month.month, d),
+                        ),
                         hue: hue,
+                        part: ItemPalette.partOf(item.colour),
                       ),
                   ],
                 ),
@@ -205,6 +211,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   runSpacing: Space.x4,
                   children: [
                     _Legend(color: hue, label: 'Already done'),
+                    if (partly.isNotEmpty)
+                      _Legend(
+                        color: ItemPalette.partOf(item.colour),
+                        label: 'Partly done',
+                      ),
                     _Legend(color: colors.hairline, label: 'Missed'),
                     Text(
                       'Up to ${LogDayScreen.daysBack} days back',
@@ -219,7 +230,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
           TendCard(
             child: Text(
               picked == null
-                  ? 'Grey days were missed. Tap one to mark it done. Today '
+                  ? '${partly.isEmpty ? 'Grey days were missed. Tap one to mark it done.' : 'Grey days were missed, light ones partly done. Tap one to log it.'} Today '
                         'and future days are not here; tap the tile on Today '
                         'for those.'
                   : 'It counts for $pickedName, the day it was due. Today '
@@ -240,7 +251,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
           child: TendButton(
             key: const ValueKey('log-save'),
             tone: TendButtonTone.ink,
-            label: picked == null ? 'Pick a day' : 'Mark $pickedName done',
+            label: picked == null
+                ? 'Pick a day'
+                : partly.containsKey(picked)
+                ? 'Log more for $pickedName'
+                : 'Mark $pickedName done',
             onPressed: picked == null || _saving ? null : () => _save(view),
           ),
         ),
@@ -255,12 +270,14 @@ class _LogDayScreenState extends State<LogDayScreen> {
     required LocalDate oldest,
     required LocalDate start,
     required Set<LocalDate> done,
+    required bool partly,
     required Color hue,
+    required Color part,
   }) {
     final colors = context.colors;
     final t = context.type;
     final isToday = date == today;
-    final isDone = done.contains(date);
+    final isDone = !partly && done.contains(date);
     final off =
         !date.isBefore(today) ||
         date.isBefore(oldest) ||
@@ -273,6 +290,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
         ? hue
         : off
         ? Colors.transparent
+        : partly
+        ? part
         : colors.hairline;
     final fg = picked || isDone
         ? colors.card
@@ -285,6 +304,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
           ? '$name, already done'
           : off
           ? '$name, not available'
+          : partly
+          ? '$name, partly done'
           : '$name, missed',
       selected: picked,
       button: !off,

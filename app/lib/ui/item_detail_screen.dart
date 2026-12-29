@@ -481,18 +481,19 @@ const _monthNames = [
 ];
 
 /// Five weeks ending this week, starting on the week-start day (N4). Done
-/// days in the item's colour, missed grey, paused dashed, today outlined.
-/// Tapping a past day that is not done marks it done for that day.
+/// days in the item's colour, partly done ones in a light shade of it, missed
+/// grey, paused dashed, today outlined. Tapping a past day that is missed or
+/// partly done logs it, or the rest of it, for that day.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.item, required this.view});
   final Item item;
   final ItemView view;
 
-  Future<void> _fix(BuildContext context, LocalDate day) async {
+  Future<void> _fix(BuildContext context, LocalDate day, {num? left}) async {
     final c = TendScope.read(context);
     num? amount;
     if (countedTrack(view) != null) {
-      amount = await askAmount(context, view);
+      amount = await askAmount(context, view, left: left);
       if (amount == null || amount <= 0 || !context.mounted) return;
     }
     final entry = await c.markDoneOn(view, day, amount: amount);
@@ -520,6 +521,7 @@ class _Calendar extends StatelessWidget {
     final start = weekStartOf(today, weekStart).addDays(-28);
     final end = start.addDays(34);
     final done = c.doneDays(item, days: 36);
+    final partly = partlyDoneDays(view);
     final paused = c.pausedDays(item, days: 36);
     final itemStart = item.versions
         .map((v) => v.effectiveFrom)
@@ -563,13 +565,24 @@ class _Calendar extends StatelessWidget {
                     final day = start.addDays(i);
                     final future = day.isAfter(today);
                     final isToday = day == today;
-                    final isDone = done.contains(day);
-                    final isPaused = !isDone && paused.contains(day);
+                    final left = partly[day];
+                    final isPartly = left != null;
+                    final isDone = !isPartly && done.contains(day);
+                    final isPaused =
+                        !isPartly && !isDone && paused.contains(day);
                     final before = day.isBefore(itemStart);
                     final missed =
-                        !future && !isToday && !isDone && !isPaused && !before;
+                        !future &&
+                        !isToday &&
+                        !isDone &&
+                        !isPartly &&
+                        !isPaused &&
+                        !before;
+                    final canFix = missed || (isPartly && !isToday);
                     final kind = isDone
                         ? 'done'
+                        : isPartly
+                        ? 'partly done'
                         : isToday
                         ? 'today'
                         : isPaused
@@ -579,6 +592,8 @@ class _Calendar extends StatelessWidget {
                         : 'missed';
                     final bg = isDone
                         ? hue
+                        : isPartly
+                        ? ItemPalette.partOf(item.colour)
                         : missed
                         ? colors.hairline
                         : isToday || isPaused
@@ -586,6 +601,8 @@ class _Calendar extends StatelessWidget {
                         : Colors.transparent;
                     final fg = isDone
                         ? colors.card
+                        : isPartly
+                        ? colors.ink
                         : isToday
                         ? hue
                         : future || before
@@ -608,10 +625,12 @@ class _Calendar extends StatelessWidget {
                     );
                     return Semantics(
                       label: '${day.day} ${_monthNames[day.month - 1]}, $kind',
-                      button: missed,
+                      button: canFix,
                       excludeSemantics: true,
                       child: GestureDetector(
-                        onTap: missed ? () => _fix(context, day) : null,
+                        onTap: canFix
+                            ? () => _fix(context, day, left: left)
+                            : null,
                         child: isPaused
                             ? CustomPaint(
                                 foregroundPainter: _DashedBox(colors.muted),
@@ -630,6 +649,11 @@ class _Calendar extends StatelessWidget {
             runSpacing: Space.x4,
             children: [
               _Key(fill: hue, label: 'Done'),
+              if (partly.isNotEmpty)
+                _Key(
+                  fill: ItemPalette.partOf(item.colour),
+                  label: 'Partly done',
+                ),
               _Key(fill: colors.hairline, label: 'Missed'),
               _Key(fill: colors.card, dashed: colors.muted, label: 'Paused'),
             ],
