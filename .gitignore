@@ -3,3 +3,4 @@
 !.env.example
 *.log
 coverage
+node_modules/

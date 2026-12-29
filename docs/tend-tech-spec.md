@@ -448,7 +448,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 ## 14. Build, environments and release
 
 - [TX63] **Environments:** `dev` and `prod` Supabase projects, selected by a `--dart-define-from-file` env file. All server addresses and keys live in one `TendConfig` value read at startup (self-hosting groundwork).
-- [TX64] The Flutter and Dart SDK versions are pinned in the repo and in CI; a pre-push hook (`.githooks/pre-push`, installed with `sh tool/install_hooks.sh`) runs every check from section 12 through `tool/check.sh`.
+- [TX64] The Flutter and Dart SDK versions are pinned in the repo and in CI; a pre-push hook (`.githooks/pre-push`, installed with `sh tool/install_hooks.sh`) makes sure every branch being pushed has passed every check from section 12 (`tool/check.sh`). The checks run side by side, except the speed test, which measures time. Code that has passed is noted in the clone by its git tree, so pushing it again does not run them again; any change does. Several branches go in one push. One that has not passed and is not checked out is refused, since only the code in the working folder can be tested.
 - [TX65] Release: `flutter build apk --release`, signed with a keystore kept outside the repo; the version name follows the stage (`0.1.0`, `0.2.0`, ...) with an incrementing build number. Each release is a tagged commit.
 - [TX66] Distribution is a signed APK plus a static page (download, one-page install guide, invite code). App stores, iOS and PC come later; store builds need the exact-alarm and backup policies revisited.
 
