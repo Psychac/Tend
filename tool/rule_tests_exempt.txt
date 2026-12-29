@@ -67,12 +67,8 @@ CQ2   v2: strength and consequences
 CQ3   v2: strength and consequences
 
 # v2: small wins, year grid and weekly review
-DV4b  v1.x: suggestions
 DV5   v2: small wins, year grid and weekly review
 DV6   v2: small wins, year grid and weekly review
-
-# v1.x: growing targets
-DV4a  v1.x: growing targets
 
 # Off by default (SP1): dependencies and calendar blocks
 TK4   Off by default (SP1): dependencies and calendar blocks

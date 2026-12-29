@@ -278,6 +278,20 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           card(
+            'Offer to go up',
+            'After this many in a row, the page of something with an amount '
+                'can offer a little more. Nothing changes unless you say so.',
+            chips<num>(
+              keyPrefix: 'raise',
+              values: const [0, 14, 21, 30],
+              selected: s.suggestRaiseAfter,
+              sort: true,
+              label: (n) => n == 0 ? 'Never' : '$n in a row',
+              onSelect: (n) =>
+                  c.saveSettings(s.copyWith(suggestRaiseAfter: n.toInt())),
+            ),
+          ),
+          card(
             'Undo stays for',
             'How long you have to take back a tap.',
             chips<num>(

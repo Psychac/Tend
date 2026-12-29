@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart'
     as domain
-    show markDone, sayNone, setNextUp;
+    show markDone, raiseTarget, sayNone, setNextUp;
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
@@ -406,7 +406,8 @@ class TendController extends ChangeNotifier implements ReadSource {
     Map<String, Object?>? extra,
   }) async {
     final item = reads.itemById(given.id) ?? given;
-    final current = currentVersion(item, today);
+    // One waiting to start is the one the edit screen showed.
+    final current = editedVersion(item, today);
     final changed = definitionChanged(
       current,
       item.structure,
@@ -426,11 +427,13 @@ class TendController extends ChangeNotifier implements ReadSource {
         tracks: tracks,
         policy: policy,
         extra: extra,
-        effectiveFrom: listEditFrom(
-          reads.viewFor(item),
-          schedule: schedule,
-          tracks: tracks,
-        ),
+        effectiveFrom: current.effectiveFrom.isAfter(today)
+            ? null
+            : listEditFrom(
+                reads.viewFor(item),
+                schedule: schedule,
+                tracks: tracks,
+              ),
       );
       if (!r.ok) return false;
       version = r.require;
@@ -475,6 +478,44 @@ class TendController extends ChangeNotifier implements ReadSource {
       ),
     );
     return true;
+  }
+
+  /// Accepts a raise of [item]'s target (DV4a): it asks for [to] from
+  /// [startsOn]. Returns what takes it back, or null if it was refused.
+  Future<Future<void> Function()?> raiseTarget(
+    Item item, {
+    required Track to,
+    required LocalDate startsOn,
+  }) async {
+    Future<ItemVersion?> save(Track track) async {
+      final fresh = reads.itemById(item.id);
+      if (fresh == null) return null;
+      final r = domain.raiseTarget(_ctx, fresh, to: track, startsOn: startsOn);
+      if (!r.ok) return null;
+      await _append(versions: [r.require]);
+      return r.require;
+    }
+
+    final was = mainTrack(currentVersion(item, today));
+    if (was == null || await save(to) == null) return null;
+    return () => save(was);
+  }
+
+  /// "Not now" to a raise of [item]'s target (DV4a): the count towards the
+  /// next one starts again after today. [never] stops asking for good.
+  /// Returns what takes it back.
+  Future<Future<void> Function()> notNowRaise(
+    Item item, {
+    bool never = false,
+  }) async {
+    Future<void> say(LocalDate on) => saveSettings(
+      settings.copyWith(raiseNotNow: {...settings.raiseNotNow, item.id: on}),
+    );
+    final was = settings.raiseNotNow[item.id];
+    await say(never ? UserSettings.neverRaise : today);
+    // From before it began: the same as nothing said, and it reaches the
+    // person's other phones, which taking the row out would not.
+    return () => say(was ?? item.firstStart.addDays(-1));
   }
 
   /// Makes [lineId] next up in [item]'s list (VR8). Returns false if it was

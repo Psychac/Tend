@@ -17,6 +17,7 @@ import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
 import 'people/together_section.dart';
+import 'raise_card.dart';
 import 'watched_page.dart';
 
 /// Opens the item's page.
@@ -137,6 +138,16 @@ class ItemDetailScreen extends StatelessWidget {
               ].join(' · '),
               style: t.body.copyWith(color: colors.inkSecondary),
             ),
+            // An edit or a raise that has not started yet (V3).
+            if (!archived)
+              if (waitingLine(v) case final line?) ...[
+                const SizedBox(height: Space.x4),
+                Text(
+                  line,
+                  key: const ValueKey('waiting-line'),
+                  style: t.body.copyWith(color: colors.inkSecondary),
+                ),
+              ],
             if (cover != null) ...[
               const SizedBox(height: Space.x16),
               _PausedCard(
@@ -190,6 +201,16 @@ class ItemDetailScreen extends StatelessWidget {
             if (habit) ...[
               if (avoided) WatchedStats(view: v) else _Stats(view: v),
               const SizedBox(height: Space.x16),
+              if (raiseOfferOf(v, c.settings) case final offer?) ...[
+                RaiseCard(
+                  view: v,
+                  offer: offer,
+                  note: shared == null
+                      ? null
+                      : 'It changes for ${sharedWith(shared)} too.',
+                ),
+                const SizedBox(height: Space.x16),
+              ],
               if (avoided)
                 WatchedCalendar(view: v, archived: archived)
               else
@@ -941,10 +962,18 @@ class _DoneButton extends StatelessWidget {
               color: isDone || view.isDue ? colors.card : colors.inkSecondary,
             ),
             const SizedBox(width: Space.x8),
-            Text(
-              isDone || view.isDue ? label : 'Nothing due today',
-              style: context.type.button.copyWith(
-                color: isDone || view.isDue ? colors.card : colors.inkSecondary,
+            // The button has one height, so large text shrinks to one line.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  isDone || view.isDue ? label : 'Nothing due today',
+                  style: context.type.button.copyWith(
+                    color: isDone || view.isDue
+                        ? colors.card
+                        : colors.inkSecondary,
+                  ),
+                ),
               ),
             ),
           ],

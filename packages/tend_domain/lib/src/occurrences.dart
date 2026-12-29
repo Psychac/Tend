@@ -158,6 +158,18 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)))
         .first;
 
+/// The version an edit made now changes: one saved to start later, so what it
+/// says is kept, else the current one.
+ItemVersion editedVersion(Item item, LocalDate today) {
+  var out = currentVersion(item, today);
+  for (final v in item.versions) {
+    if (!v.effectiveFrom.isAfter(today)) continue;
+    final c = v.effectiveFrom.compareTo(out.effectiveFrom);
+    if (c > 0 || (c == 0 && _newer(v, out))) out = v;
+  }
+  return out;
+}
+
 /// The date shown for an occurrence: the day it is due, moved or not, else
 /// the day its period starts. The same day its reminder plans for (QS73).
 LocalDate displayDate(Occurrence o) => o.dueOn ?? o.periodStart;

@@ -123,6 +123,9 @@ void main() {
         dueSoonDays: 3,
         snoozeMinutes: 30,
         undoSeconds: 10,
+        suggestRaiseAfter: 0,
+        suggestRaiseBy: 20,
+        raiseNotNow: {'i1': d('2026-11-16'), 'i2': UserSettings.neverRaise},
       );
       final back = UserSettings.fromKeyValues(
         jsonDecode(jsonEncode(s.toKeyValues())) as Map<String, Object?>,
@@ -187,11 +190,15 @@ void main() {
     );
 
     test('ST every stored key is named in UserSettings.keys', () {
-      final all = UserSettings(homeTimezone: 'UTC')
-          .withWeekStart(DateTime.sunday, d('2026-11-25'))
-          .toKeyValues()
-          .keys
-          .toSet();
+      final all =
+          UserSettings(
+                homeTimezone: 'UTC',
+                raiseNotNow: {'i1': d('2026-11-25')},
+              )
+              .withWeekStart(DateTime.sunday, d('2026-11-25'))
+              .toKeyValues()
+              .keys
+              .toSet();
       expect(all, UserSettings.keys.toSet());
     });
   });

@@ -121,12 +121,7 @@ WriteResult<ItemVersion> setNextUp(
   ItemView view,
   String lineId,
 ) {
-  var from = view.version;
-  for (final v in view.item.versions) {
-    if (v.effectiveFrom.isAfter(view.today) && isNewerVersion(v, from)) {
-      from = v;
-    }
-  }
+  final from = editedVersion(view.item, view.today);
   final s = from.schedule;
   final list = s.variations;
   if (list == null || !list.isList) {

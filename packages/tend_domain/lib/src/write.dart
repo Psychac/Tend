@@ -715,7 +715,8 @@ WriteResult<NewItem> createFromPreset(
 
 /// Edits an item's definition by appending a version (V1). It applies from
 /// the start of the next period unless [effectiveFrom] is given (V3). Old
-/// versions never change, and closed periods are never re-judged.
+/// versions never change, and closed periods are never re-judged. While an
+/// edit is waiting to start, another one changes that and starts with it.
 WriteResult<ItemVersion> editVersion(
   WriteContext ctx,
   Item item, {
@@ -727,19 +728,21 @@ WriteResult<ItemVersion> editVersion(
   List<LocalDate> completions = const [],
 }) {
   final today = ctx.todayFor(item.timezone);
-  final current = currentVersion(item, today);
+  final current = editedVersion(item, today);
   final version = ItemVersion(
     id: ctx.newId(),
     itemId: item.id,
     effectiveFrom:
         effectiveFrom ??
-        defaultEffectiveFrom(
-          current,
-          today,
-          weeks: ctx.settings.weekGrid,
-          completions: completions,
-          next: schedule,
-        ),
+        (current.effectiveFrom.isAfter(today)
+            ? current.effectiveFrom
+            : defaultEffectiveFrom(
+                current,
+                today,
+                weeks: ctx.settings.weekGrid,
+                completions: completions,
+                next: schedule,
+              )),
     // V4: a unit or type change is a new track, never a silent conversion.
     tracks: tracks == null
         ? current.tracks

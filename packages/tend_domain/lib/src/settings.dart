@@ -31,6 +31,19 @@ String? _clock(Object? v) =>
     v is String && isTimeSlot(v) ? null : 'must be a time, "HH:mm"';
 String? _positive(Object? v) =>
     v is num && !v.isNaN && v > 0 ? null : 'must be above 0';
+String? _days(Object? v) {
+  const why = 'must be a date for each item';
+  if (v is! Map) return why;
+  try {
+    for (final d in v.values) {
+      LocalDate.parse(d as String);
+    }
+    return null;
+  } catch (_) {
+    return why;
+  }
+}
+
 String? _bool(Object? v) => v is bool ? null : 'must be true or false';
 
 /// User-level settings (domain spec 4.5 and 4.6). They affect the future only
@@ -58,6 +71,9 @@ class UserSettings {
     int snoozeMinutes = defaultSnoozeMinutes,
     int undoSeconds = defaultUndoSeconds,
     bool clock24 = false,
+    int suggestRaiseAfter = defaultSuggestRaiseAfter,
+    int suggestRaiseBy = defaultSuggestRaiseBy,
+    Map<String, LocalDate> raiseNotNow = const {},
   }) : this._checked({
          'homeTimezone': homeTimezone,
          'dayStartHour': dayStartHour,
@@ -79,6 +95,9 @@ class UserSettings {
          'snoozeMinutes': snoozeMinutes,
          'undoSeconds': undoSeconds,
          'clock24': clock24,
+         'suggestRaiseAfter': suggestRaiseAfter,
+         'suggestRaiseBy': suggestRaiseBy,
+         'raiseNotNow': _isoDays(raiseNotNow),
        });
 
   /// Settings from stored [values], every key in [fields] present. Throws
@@ -114,6 +133,8 @@ class UserSettings {
   static const defaultDueSoonDays = 7;
   static const defaultSnoozeMinutes = 60;
   static const defaultUndoSeconds = 5;
+  static const defaultSuggestRaiseAfter = 21;
+  static const defaultSuggestRaiseBy = 10;
 
   /// Every setting, in the order of spec 4.6.
   static final fields = <SettingField>[
@@ -193,6 +214,17 @@ class UserSettings {
       check: (v) => _atLeast(v, 1),
     ),
     const SettingField('clock24', false, check: _bool),
+    SettingField(
+      'suggestRaiseAfter',
+      defaultSuggestRaiseAfter,
+      check: (v) => _atLeast(v, 0),
+    ),
+    SettingField(
+      'suggestRaiseBy',
+      defaultSuggestRaiseBy,
+      check: (v) => _atLeast(v, 1),
+    ),
+    const SettingField('raiseNotNow', <String, Object?>{}, check: _days),
   ];
 
   /// Keys as stored in the `settings` table (the names in spec 4.6).
@@ -265,6 +297,28 @@ class UserSettings {
   /// 12-hour one ("8:30 pm"). Default false.
   bool get clock24 => _get('clock24');
 
+  /// How many in a row before a little more is offered (DV4b); 0 for never.
+  /// Default 21.
+  int get suggestRaiseAfter => _get('suggestRaiseAfter');
+
+  /// How much more is offered, in percent (DV4a). Default 10.
+  int get suggestRaiseBy => _get('suggestRaiseBy');
+
+  /// The day "Not now" was said to a raise, by item: the count starts again
+  /// after it (DV4a). The person's own, so on a shared item one does not
+  /// answer for the other. [neverRaise] for "Don't ask again".
+  late final Map<String, LocalDate> raiseNotNow = Map.unmodifiable({
+    for (final e in _get<Map<Object?, Object?>>('raiseNotNow').entries)
+      e.key! as String: LocalDate.parse(e.value! as String),
+  });
+
+  /// A day in [raiseNotNow] that never comes.
+  static final neverRaise = LocalDate(9999, 12, 31);
+
+  static Map<String, Object?> _isoDays(Map<String, LocalDate> days) => {
+    for (final e in days.entries) e.key: e.value.toIso(),
+  };
+
   /// Where weeks fall over time: past weeks keep the start they had (T2).
   /// Built once per settings value.
   /// [weekStart] is the newest choice; the grid starts from the one before
@@ -308,14 +362,15 @@ class UserSettings {
       });
 
   /// Every setting as a key and a JSON-able value. A null [homeTimezone] and
-  /// an empty [weekStartChanges] are left out: each is the absence of a
-  /// choice.
+  /// an empty [weekStartChanges] or [raiseNotNow] are left out: each is the
+  /// absence of a choice.
   Map<String, Object?> toKeyValues() => {
     for (final f in fields)
       if (!_unset(_values[f.key])) f.key: _values[f.key],
   };
 
-  static bool _unset(Object? v) => v == null || (v is List && v.isEmpty);
+  static bool _unset(Object? v) =>
+      v == null || (v is List && v.isEmpty) || (v is Map && v.isEmpty);
 
   /// These settings with some changed. The week start changes only through
   /// [withWeekStart]. [homeTimezone] takes a function, so
@@ -339,6 +394,9 @@ class UserSettings {
     int? snoozeMinutes,
     int? undoSeconds,
     bool? clock24,
+    int? suggestRaiseAfter,
+    int? suggestRaiseBy,
+    Map<String, LocalDate>? raiseNotNow,
   }) => UserSettings._checked({
     ..._values,
     if (homeTimezone != null) 'homeTimezone': homeTimezone(),
@@ -360,6 +418,9 @@ class UserSettings {
     'snoozeMinutes': ?snoozeMinutes,
     'undoSeconds': ?undoSeconds,
     'clock24': ?clock24,
+    'suggestRaiseAfter': ?suggestRaiseAfter,
+    'suggestRaiseBy': ?suggestRaiseBy,
+    if (raiseNotNow != null) 'raiseNotNow': _isoDays(raiseNotNow),
   });
 
   @override

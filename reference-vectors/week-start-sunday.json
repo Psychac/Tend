@@ -183,6 +183,20 @@
         "value": 60
       },
       {
+        "id": "me:suggestRaiseAfter",
+        "key": "suggestRaiseAfter",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 21
+      },
+      {
+        "id": "me:suggestRaiseBy",
+        "key": "suggestRaiseBy",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "user_id": "me",
+        "value": 10
+      },
+      {
         "id": "me:undoSeconds",
         "key": "undoSeconds",
         "updated_at": "2026-01-01T00:00:00.000Z",

@@ -406,10 +406,15 @@ class StatCards extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RollingText(
-                        value,
-                        style: t.numeralSmall.copyWith(
-                          color: i == 0 ? colors.card : colors.ink,
+                      // "100%" in large text is wider than a third.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: RollingText(
+                          value,
+                          style: t.numeralSmall.copyWith(
+                            color: i == 0 ? colors.card : colors.ink,
+                          ),
                         ),
                       ),
                       const SizedBox(height: Space.x2),

@@ -141,7 +141,9 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 Every detail screen ends with one button that returns to the sentence.
 
-**Growing a target** (v1.x; domain spec DV4a; no design file yet). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" with the new target ("5 km → 6 km", or one line per day when it varies). **Go up** accepts, **Adjust** opens the target steppers filled in, **Not now** dismisses. It is never a notification and never blocks logging.
+**Growing a target** (v1.x; domain spec DV4a; no design file). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" with the new target ("5 km → 6 km", or one line per day when it varies). It is under the three numbers. **Go up** accepts, with Undo. **Adjust** opens a sheet with a stepper for each amount, filled in, and **Don't ask again for this one**. **Not now** puts it away until as many more in a row, with Undo. On a shared item it says who else it changes for. Settings has **Offer to go up**: Never, or after 14, 21 or 30 in a row. It is never a notification and never blocks logging.
+
+**A change that waits to start**, a raise or an edit of a week's target, is said under the schedule: "From tomorrow: 6 km".
 
 **Typed schedules (Should):** parse only simple patterns ("every 3 days", "every 2 weeks", "3 times a week", "every Monday", "daily", "last day of the month", "15th of each month", "first Monday", "every year on 4 March"). Echo the result back as the sentence. If parsing fails, keep the quick picks. Never block saving.
 

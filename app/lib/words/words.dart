@@ -5,6 +5,7 @@ library;
 
 export 'calendar.dart';
 export 'clock.dart';
+export 'growing.dart';
 export 'limits.dart';
 export 'schedules.dart';
 export 'status.dart';

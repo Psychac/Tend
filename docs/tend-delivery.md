@@ -202,6 +202,8 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. **Notes on a completion** (domain spec E12), third, are **built** the same day, also with no server change and no migration: the `note` column was there from v0.1. **Limits and things to stop** (domain spec AV1 to AV8), fourth, are **built** the same day, with no server change and no migration; they have not been on a phone. Left for later: cutting down step by step, which fits growing targets, an estimate of money saved, what to do instead when tempted, and the widget. Doing them with someone is planned in [tend-limits-shared.md](tend-limits-shared.md), which agreed 29 Dec 2026, and waits for part one to be used on a phone and for the v0.3 trial.
 
+**Growing targets** (DV4a), fifth, are **built** 29 Dec 2026, with no server change and no migration; they have not been on a phone. Shrinking an often-missed target (the other half of DV4b) is not built: how much to lower it by is still to be decided.
+
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 
 ## 10. Making a release
