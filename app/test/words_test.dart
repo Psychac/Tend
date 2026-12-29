@@ -309,6 +309,19 @@ void main() {
         ),
         '10 of 30 min today',
       );
+      // Minutes saved by the add screen are not divided again.
+      expect(
+        say(
+          const StatusAmount(
+            done: 10,
+            target: 20,
+            type: MeasureType.duration,
+            unit: 'min',
+            periodDays: 1,
+          ),
+        ),
+        '10 of 20 min today',
+      );
       expect(
         say(
           const StatusAmount(
