@@ -68,7 +68,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 
 **Actions sheet** (`TodayActions.dc.html`), from a long-press. A bottom sheet with the item's icon, name and schedule. For count, amount and duration items the amount entry sits on top: a big number with − and +, shortcuts ("+2", "+5", "Fill to 8"), a progress bar, and Save. A number over the E4 bound shows a calm line asking to check it. Below are, in order: **Skip today**, **I did it on another day**, **Pause**, **Edit**, **Open**. On items with a minimum (after v1) the sheet also offers **Just the minimum**.
 
-**I did it on another day** (`LogDay.dc.html`). A month calendar of the last 60 days. Done days are filled with the item's colour, missed days are grey and tappable, today and future days are not available. A line explains the result before saving ("It counts for Tue 1 Dec, the day it was due. Today stays as it is."). Counted items ask how many. After saving, an Undo message.
+**I did it on another day** (`LogDay.dc.html`). A month calendar of the last 60 days. Done days are filled with the item's colour, missed days are grey, partly done ones (6 of 8 glasses) a light shade of the colour, both tappable, today and future days are not available. A line explains the result before saving ("It counts for Tue 1 Dec, the day it was due. Today stays as it is."). Counted items ask how many. After saving, an Undo message.
 
 **Pause** (`PauseSheet.dc.html`). A bottom sheet: one line on what pausing does ("leaves Today, no reminders, nothing counts as missed, your streak waits"), then **Until a day** (with quick dates and "Pick a date…") or **Until I resume**. The button says what will happen ("Pause until Mon 14 Dec"). There is no confirmation screen: it returns to Today with an Undo message and the quiet paused line. Resume ends either kind early (domain spec L4).
 
@@ -90,7 +90,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - Back, and a ⋯ menu with **Edit**, **Pause** (or Resume), **Log another day**, **Export** and **Archive**.
 - The icon, the name, and the schedule with its reminder ("Every evening · reminder at 9:30 pm").
 - Three numbers: current streak (on the item's colour), best streak, and this month's rate.
-- A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day. A year grid (after v1).
+- A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, partly done days (6 of 8 glasses) in a light shade of it, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day; tapping a partly done one asks "How many more glasses?" with what is left filled in. "Partly done" is in the key only when there is such a day. It is for amounts a day has to itself, not "20 km a week", where any day with something logged is done. A year grid (after v1).
 - **Coming up:** the next five dates.
 - One big button at the bottom: **Done for today**, which turns to "Done today · tap to undo".
 

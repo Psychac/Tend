@@ -15,6 +15,7 @@ export 'src/policy.dart';
 export 'src/measure.dart';
 export 'src/occurrences.dart';
 export 'src/organization.dart';
+export 'src/partly_done.dart';
 export 'src/planning.dart';
 export 'src/presets.dart';
 export 'src/reminder.dart';
