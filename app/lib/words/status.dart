@@ -45,10 +45,12 @@ String statusText(ItemStatus status, LocalDate today) {
 }
 
 String _amount(StatusAmount s) {
-  final minutes = s.type == MeasureType.duration;
+  // A time with no unit is in seconds (5.3); one with a unit ("min", as the
+  // add screen saves it) is already in that unit.
+  final seconds = s.type == MeasureType.duration && s.unit == null;
   String amount(num v) =>
-      minutes ? formatAmount((v / 60).round()) : formatAmount(v);
-  final unit = minutes ? 'min' : (s.unit ?? '');
+      seconds ? formatAmount((v / 60).round()) : formatAmount(v);
+  final unit = seconds ? 'min' : (s.unit ?? '');
   final days = s.periodDays;
   final period = switch (days) {
     1 => 'today',
