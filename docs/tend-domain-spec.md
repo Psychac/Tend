@@ -517,7 +517,7 @@ Chosen per version for habits and routines.
 | ----------------- | --------- | ---------------------------------------------------------------------------------------------------- |
 | `build` (default) | `atLeast` | Reach the target                                                                                     |
 | `avoidCounter`    | none      | No pass or fail; the person logs occurrences and sees counts and time since last                     |
-| `avoidLimit`      | `atMost`  | Stay at or under the limit. Shown as an **allowance counting down** (7.3); never completes by itself |
+| `avoidLimit`      | `atMost`  | Stay at or under the limit. Shown as an **allowance counting down** (7.3); never completes by itself if nothing was logged |
 
 ### 7.2 Period result
 
@@ -535,7 +535,7 @@ states: upcoming | open | completed | partial | failed | skipped | tracked | unc
 | `failed`      | Closed with none, or limit exceeded, or an explicit `fail`                                                |
 | `skipped`     | Intentionally not expected. `reason`: user, pause, archived, cancelled                                    |
 | `tracked`     | `avoidCounter` and untargeted ratings: no evaluation, progress still reported                             |
-| `unconfirmed` | `avoidLimit` only: the period closed and nobody confirmed it. Neutral: never counts as success or failure |
+| `unconfirmed` | `avoidLimit` only: the period closed with nothing logged. Neutral: never counts as success or failure |
 
 `ratio` is `min(progress ÷ target, 1)`, used for strength and display.
 
@@ -545,18 +545,19 @@ For one occurrence, one required track, effective entries `E` and today `d`:
 
 1. `progress` comes from `E` per E1 and E2. If a `complete` entry exists, the target is met (E3).
 2. **build.** Met gives `completed`. Else a resolution (E9): `skip` gives `skipped(user)`, `fail` gives `failed`. Else a covering pause gives `skipped(pause)`. Else if `d` is after `periodEnd + grace`: progress above zero gives `partial`, zero gives `failed`. Else `open` (or `upcoming` before `periodStart`).
-3. **avoidLimit.** The period starts with an **allowance** equal to the limit. `remaining = limit − progress`; the person logs what they used (a "subtract 1" control writes `add 1`) and the app shows `remaining`.
+3. **avoidLimit.** The period starts with an **allowance** equal to the limit. `remaining = limit − progress`; the person logs what they used and the app shows `remaining`. **A period is judged when it ends**, because more can be used until then.
    - `remaining < 0`: `failed` immediately (reverses if entries are voided or lowered).
-   - `remaining = 0` **with a limit above 0 and something used**: `completed` (the allowance is used up and not exceeded). Another entry makes it `failed`.
-   - **Limit 0** ("avoid completely") starts with 0 remaining but is **not** complete: it stays `open` until the person confirms the day. Any entry is a slip and makes it `failed`.
-   - `remaining > 0`: stays `open` until the person confirms with "done for today" (a `complete` entry), which makes it `completed`.
+   - `remaining >= 0` while the period lasts: `open`, also at 0.
+   - Ended, not over, **with something logged**: `completed`. There is nothing to confirm.
+   - Ended with **nothing logged**: `open` for one more day, in which the person can say (AV5), then `unconfirmed`. **There is never an automatic success**, so streaks cannot grow while the app is unused. A past day can still be confirmed later by backfill (E7).
+   - A `complete` entry says "none": `completed` at any time, unless the limit is passed.
+   - **Limit 0** is the same, with any entry a slip, except that there is no extra day: it is `unconfirmed` as soon as it ends, and nothing asks (AV3).
    - A resolution or pause applies as in step 2.
-   - Closed with `remaining > 0` and no confirmation: `unconfirmed`. **There is never an automatic success**, so streaks cannot grow while the app is unused. A past day can still be confirmed later by backfill (E7).
    - `limitResolution: auto` is the opt-in alternative: an unconfirmed closed period counts as `completed`.
 4. **avoidCounter.** Always `tracked`.
 5. **Several required tracks.** `completed` only if all are; `failed` only if all failed or none progressed; otherwise `partial`.
 
-- **[P1]** **Grace** (`graceDays`) is how long after `periodEnd` a period stays open for late logging. Default 0 for one-day periods, 1 for 7 to 27 days, 3 for 28 days or more. Overridable per version.
+- **[P1]** **Grace** (`graceDays`) is how long after `periodEnd` a period stays open for late logging. Default 0 for one-day periods, 1 for 7 to 27 days, 3 for 28 days or more. Overridable per version. A limit has 1 and something to stop has 0, whatever the length (AV5).
 - **[P2]** A period met early is `completed` immediately; later entries still record but do not change the state.
 - **[P3]** **Overdue** (S4) is a display flag, separate from the state. A one-time task never reaches `failed` (8.2). Severity (S4a) is display only.
 
@@ -617,9 +618,11 @@ A behaviour to cultivate or avoid. It uses any schedule, a behaviour policy (7.1
 
 **Avoid habits** (positive-direction "avoid" items such as smoking or junk food):
 
-- **[AV1]** An avoid item with limit 0 ("avoid completely") shows **days since the last slip**, derived from the latest effective entry.
+- **[AV1]** Something to stop (limit 0) shows the **days so far**: since the latest slip, or since the item's first day with none. The longest run and "27 of the last 28 days" come from the same slips. The count runs by itself; no entry is needed for a good day.
 - **[AV2]** A limit above 0 is "at most N". The counter policy (`avoidCounter`) is "just show me the numbers".
-- **[AV3]** With limit 0 the day is `completed` only when the person confirms it (7.3); any entry is a slip.
+- **[AV3]** With limit 0 any entry is a slip. The day is `completed` only when the person confirms it (7.3), which no screen asks for: its unconfirmed days are not shown, since AV1 says how it is going.
+- **[AV4]** **The kind of an item**, do, limit or stop, is read from its target alone: `atMost` with a value above 0 on any day is a limit, `atMost` 0 on every day is something to stop. A partner's phone gets an item's tracks but not its policy (TX27). The kind is chosen once: changing it would turn past successes into slips.
+- **[AV5]** On a limit or something to stop, an `add` or `set` above 0 is a **use**, not a completion, and "none" is a `complete`. A use never makes the item done today, never fills a day as done and is never told to others as something done. "Last time" and "days since" look at uses only. A limit with nothing logged asks about the period just ended for one day.
 
 State transitions of a **period** (the only moving part):
 
@@ -971,7 +974,7 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 | **Gym 3× a week**                       | `PeriodQuota(week)`, count `atLeast 3`, `distinctDays`                                                   | A week with entries Monday and Wednesday closes `partial` (ratio 0.67). With the neutral policy the streak is unchanged and strength rises by the partial credit                                                                                  |
 | **Water, 8 glasses**                    | `Every(1, day)`, quantity `atLeast 8`, `increment(1)`                                                    | Eight `add 1` entries give `completed`. A later `set 6` that day returns it to `open` while within grace and today                                                                                                                                |
 | **Meds twice daily**                    | `Every(1, day)`, count `atLeast 2`, slots `[morning, evening]`                                           | Two entries any time that day give `completed`. One entry at day close gives `partial`. With `slotEvaluation: perSlot`, two entries both labelled morning meet only the morning slot, so the day closes `partial`                                 |
-| **Cigarettes, limit 3**                 | `avoidLimit`, count `atMost 3`                                                                           | The day starts with 3 left. Each use counts down: 2, 1, 0. At 0, `completed`. A 4th gives `failed` immediately; voiding it returns to `completed`. With 1 left, "done for today" gives `completed`. Never opened: `unconfirmed`, streak unchanged |
+| **Cigarettes, limit 3**                 | `avoidLimit`, count `atMost 3`                                                                           | The day starts with 3 left. Each use counts down: 2, 1, 0. At 0 it is still `open`, and `completed` once the day is over. A 4th gives `failed` immediately; voiding it puts the day back within the limit. Nothing logged: `open` for one more day, then `unconfirmed`, streak unchanged |
 | **Cigarettes, counter**                 | `avoidCounter`                                                                                           | Always `tracked`; shows the count and days since last                                                                                                                                                                                             |
 | **Change the air filter**               | Chore, interval 90 days                                                                                  | Done 1 Mar, due 30 May. `dueSoon` from 23 May. A backfilled record moves the date                                                                                                                                                                 |
 | **Car service, 10,000 km or 12 months** | `AnyOf(Usage(odometer, 10000), Every(12, month))`                                                        | Chore profile. Status shows km left and the date, whichever comes first. A completion records the odometer reading                                                                                                                                |

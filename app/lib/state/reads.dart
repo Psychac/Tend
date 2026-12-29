@@ -169,6 +169,7 @@ class TendReads {
   /// The days in the last [days] days on which [item] was done or had
   /// progress; every such day when [days] is null.
   Set<LocalDate> doneDays(Item item, {int? days = 28}) {
+    if (isAvoided(item)) return const {}; // AV5: a use is not a completion
     final list = entriesOf(item);
     // Folded once per item's entries list, which is replaced on change, not
     // on every call: Log a day asks on each tap of a day (QS100).
@@ -190,6 +191,7 @@ class TendReads {
   /// back (DV1a); null if it is not done today.
   /// Only the person's own: another member's entry cannot be undone (SY3).
   Entry? doneToday(Item item) {
+    if (isAvoided(item)) return null; // AV5
     final me = _source.writeContext.userId;
     return doneTodayEntry([
       for (final e in entriesOf(item))
@@ -199,7 +201,7 @@ class TendReads {
 
   /// The entry that makes [item] done today, whoever wrote it.
   Entry? doneTodayByAnyone(Item item) =>
-      doneTodayEntry(entriesOf(item), _today);
+      isAvoided(item) ? null : doneTodayEntry(entriesOf(item), _today);
 
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.

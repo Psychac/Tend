@@ -74,11 +74,6 @@ class StreakCounter {
 
 enum _Step { done, miss, ignore }
 
-/// Days since the latest effective entry that [countsAsDone] (AV1, HB3),
-/// or null when there is none. For avoid and as-needed items.
-int? daysSinceLast(Iterable<Entry> effective, LocalDate today) =>
-    lastDoneOn(effective)?.daysUntil(today);
-
 /// The latest day an effective entry [countsAsDone], or null.
 LocalDate? lastDoneOn(Iterable<Entry> effective) {
   LocalDate? last;

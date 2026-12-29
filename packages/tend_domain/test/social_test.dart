@@ -1,7 +1,7 @@
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
-import 'support/fixtures.dart' show count, d, en, ver;
+import 'support/fixtures.dart' show count, d, daily, en, itemOn, ver;
 
 /// Together (domain spec 12.3) and what others did lately, over the rows a
 /// phone receives (tech spec 9.4).
@@ -373,6 +373,21 @@ void main() {
         [for (final l in lines) (l.personName, l.itemName, '${l.on}')],
         [('Sam', 'Gym', '2026-12-03'), ('Sam', 'Gym', '2026-12-02')],
       );
+    });
+
+    test('AV5 a slip is never news', () {
+      final smoking = itemOn(
+        daily('2026-12-01'),
+        id: 'i2',
+        tracks: [count(0, c: Comparator.atMost)],
+        policy: const Policy(behaviour: Behaviour.avoidLimit),
+        from: '2026-12-01',
+      );
+      final lines = lately(
+        social: pair(theirs: [done('i2', 'u2', '2026-12-02')]),
+        myItems: [smoking],
+      );
+      expect(lines, isEmpty);
     });
 
     test('at most the limit', () {

@@ -386,11 +386,11 @@ Scenario _medsPerSlot() {
 
 Scenario _cigarettesLimit() {
   final log = Log();
-  // Thursday: three, at 0 left the day is complete.
+  // Thursday: three, none left, so kept once the day is over.
   for (var i = 0; i < 3; i++) {
     log.add(1, '2026-11-12');
   }
-  // Friday: a fourth fails at once; voiding it completes the day again.
+  // Friday: a fourth fails at once; voiding it puts the day back within.
   for (var i = 0; i < 3; i++) {
     log.add(1, '2026-11-13');
   }
@@ -404,16 +404,18 @@ Scenario _cigarettesLimit() {
   log.add(1, '2026-11-15');
   log.add(1, '2026-11-15');
   log.done('2026-11-15');
-  // Monday: never opened. Tuesday (today): one so far.
-  log.add(1, '2026-11-17');
+  // Monday: never opened. Tuesday: nothing logged, still to be answered.
+  // Wednesday (today): one so far.
+  log.add(1, '2026-11-18');
   return Scenario(
     id: 'cigarettes-limit-three',
     title:
-        'Cigarettes, limit 3: at 0 left the day is complete; a 4th fails, '
-        'and voiding it completes again; "done for today" completes; a day '
-        'never opened is unconfirmed; today shows 2 left',
-    rules: ['AV3', 'E5'],
-    today: '2026-11-17',
+        'Cigarettes, limit 3: three used is kept once the day is over; a 4th '
+        'fails, and voiding it is kept again; "none today" keeps it; a day '
+        'with nothing logged is open for one more day, then unconfirmed; '
+        'today shows 2 left',
+    rules: ['AV3', 'AV5', 'E5'],
+    today: '2026-11-18',
     from: '2026-11-12',
     items: [
       item('Cigarettes', [

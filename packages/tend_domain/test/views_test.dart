@@ -1099,7 +1099,8 @@ void main() {
         tracks: [count(0, c: Comparator.atMost)],
         policy: const Policy(behaviour: Behaviour.avoidLimit),
       );
-      expect(statusOf(view(it, '2026-11-16')), const StatusSinceSlip(null));
+      // With no slip, since the first day.
+      expect(statusOf(view(it, '2026-11-16')), const StatusSinceSlip(15));
       final v = view(
         it,
         '2026-11-16',

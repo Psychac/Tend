@@ -16,6 +16,7 @@ export 'src/intervals.dart';
 export 'src/item.dart';
 export 'src/item_view.dart';
 export 'src/lifecycle.dart';
+export 'src/limits.dart';
 export 'src/list_walk.dart' show lineNameOf;
 export 'src/local_date.dart';
 export 'src/measure.dart';

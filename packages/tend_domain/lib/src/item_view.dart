@@ -2,6 +2,7 @@ import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
 import 'lifecycle.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
@@ -208,6 +209,16 @@ ItemView buildItemView(
       ? null
       : _nextDue(item, log.effective, today, pauses, overrides, s);
 
+  // AV1: on something avoided the last time is the last use or slip, never
+  // "none today"; with no slip, the count runs from the first day.
+  final kind = kindOf(version);
+  final lastDone = kind == HabitKind.build
+      ? lastDoneOn(log.effective)
+      : lastDoneOn(log.effective.where(isUse));
+  final countFrom = kind == HabitKind.stop && !firstStart.isAfter(today)
+      ? lastDone ?? firstStart
+      : lastDone;
+
   return ItemView(
     item: item,
     version: version,
@@ -219,9 +230,9 @@ ItemView buildItemView(
     overdueSince: since,
     severity: severity,
     nextDue: nextDue,
-    lastDone: lastDoneOn(log.effective),
+    lastDone: lastDone,
     streak: streak,
-    daysSince: daysSinceLast(log.effective, today),
+    daysSince: countFrom?.daysUntil(today),
     today: today,
     archived: isArchived(item.events),
     done: oneOff.completed || oneOff.dropped,

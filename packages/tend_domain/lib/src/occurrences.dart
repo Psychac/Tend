@@ -1,5 +1,6 @@
 import 'entry.dart';
 import 'item.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'schedule.dart';
 import 'track.dart';
@@ -126,7 +127,13 @@ int defaultGraceDays(int? lengthDays) {
 /// Grace for [occurrence] under [version]: the version's setting, or the
 /// default for the period length (P1).
 int graceDaysFor(ItemVersion version, Occurrence occurrence) =>
-    version.policy.graceDays ?? defaultGraceDays(occurrence.lengthDays);
+    version.policy.graceDays ??
+    switch (kindOf(version)) {
+      HabitKind.build => defaultGraceDays(occurrence.lengthDays),
+      // The one day on which "yesterday: none?" is asked (AV5).
+      HabitKind.limit => 1,
+      HabitKind.stop => 0,
+    };
 
 /// The version in effect on [date] (V2): the latest whose `effectiveFrom` is
 /// on or before it. Null when [date] is before every version.

@@ -1,14 +1,15 @@
 {
   "id": "cigarettes-limit-three",
-  "title": "Cigarettes, limit 3: at 0 left the day is complete; a 4th fails, and voiding it completes again; \"done for today\" completes; a day never opened is unconfirmed; today shows 2 left",
+  "title": "Cigarettes, limit 3: three used is kept once the day is over; a 4th fails, and voiding it is kept again; \"none today\" keeps it; a day with nothing logged is open for one more day, then unconfirmed; today shows 2 left",
   "rules": [
     "AV3",
+    "AV5",
     "E5"
   ],
   "user": "me",
-  "today": "2026-11-17",
+  "today": "2026-11-18",
   "from": "2026-11-12",
-  "to": "2026-11-17",
+  "to": "2026-11-18",
   "data": {
     "entries": [
       {
@@ -226,9 +227,9 @@
         "id": "i1-e16",
         "idempotency_key": "i1-k16",
         "item_id": "i1",
-        "occurred_on": "2026-11-17",
+        "occurred_on": "2026-11-18",
         "op": "add",
-        "recorded_at": "2026-11-17T12:00:16.000Z",
+        "recorded_at": "2026-11-18T12:00:16.000Z",
         "source": "increment",
         "tz": "UTC",
         "user_id": "me",
@@ -386,6 +387,21 @@
             "end": "2026-11-17",
             "due": "2026-11-17",
             "state": "open",
+            "progress": 0,
+            "target": 3,
+            "ratio": 0,
+            "overdue": false,
+            "daysLate": 0,
+            "severity": "none",
+            "tracks": {
+              "main": 0
+            }
+          },
+          {
+            "start": "2026-11-18",
+            "end": "2026-11-18",
+            "due": "2026-11-18",
+            "state": "open",
             "progress": 1,
             "target": 3,
             "ratio": 0.3333,
@@ -402,12 +418,12 @@
             "kind": "limit",
             "left": 2
           },
-          "current": "2026-11-17",
+          "current": "2026-11-18",
           "streak": {
             "current": 3,
             "best": 3
           },
-          "lastDone": "2026-11-17",
+          "lastDone": "2026-11-18",
           "daysSince": 0,
           "overdueCount": 0,
           "severity": "none",
@@ -418,6 +434,18 @@
       }
     },
     "today": [
+      {
+        "item": "i1",
+        "group": "overdue",
+        "overdueCount": 1,
+        "overdueSince": "2026-11-17",
+        "severity": "none",
+        "status": {
+          "kind": "overdue",
+          "count": 1,
+          "since": "2026-11-17"
+        }
+      },
       {
         "item": "i1",
         "group": "anytime",

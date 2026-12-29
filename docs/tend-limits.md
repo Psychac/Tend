@@ -1,8 +1,8 @@
 # Design: limits and things to stop
 
-**Status: proposed 29 Dec 2026; waiting for the owner.** Nothing on a screen is built. The domain already has rules for limits (domain spec 7.3, AV1 to AV3), written before there was a screen for them; section 6 lists what this design changes in them. As each step is built, its rules move to the domain spec and its screens to the UX spec; when all are done, this file is deleted.
+**Status: agreed by the owner, 29 Dec 2026. Step 1 (the rules) is built; nothing on a screen is.** Its rules are in the domain spec (7.3, AV1 to AV5). Doing it with someone is part two, [tend-limits-shared.md](tend-limits-shared.md). As each step is built, its rules move to the domain spec and its screens to the UX spec; when all are done, this file is deleted.
 
-Sections 1 to 4 are what a person sees. Section 5 is what to decide. Sections 6 to 8 are for building it.
+Sections 1 to 4 are what a person sees. Section 5 is what was decided. Sections 6 to 8 are for building it.
 
 ---
 
@@ -94,28 +94,26 @@ The big button says **Add one** or **I slipped**. The second is a quiet outline,
 
 ## 4. With other people
 
-Both are **just me** at first: the page has no "Add someone". The app that is on both phones now would tell the other person "Sam did Smoking" for a slip. Doing it with a friend ("we both stop") is a good later feature, but needs its own words and both phones updated.
+Both are **just me** at first: the page has no "Add someone". The app that is on both phones now would tell the other person "Sam did Smoking" for a slip. Doing it with a friend is part two: [tend-limits-shared.md](tend-limits-shared.md).
 
-## 5. To decide
+## 5. Decided 29 Dec 2026
 
-Each has a recommendation, used in the sections above.
-
-| | Question | Recommended | The other way |
+| | Question | Decided | The other way |
 | --- | --- | --- | --- |
 | 1 | Does something to stop need a tap each day? | **No.** The count runs until a slip is logged | A daily "none today". More certain, but a daily reminder of the thing being given up, and a missed tap looks like a failure |
 | 2 | A limit day within the limit, with something logged | **Kept**, nothing to confirm | "Done for today" each evening, as the domain spec says now |
 | 3 | A limit day with nothing logged | **Ask once the next day**, then leave it neutral | Count it as kept. No question, but the streak grows while the app is not used |
 | 4 | Where they show on Today | **Their own group**, outside the header's count | Among the other tiles, by time of day |
 | 5 | Tapping something to stop | **Opens the sheet** | Logs a slip at once, with Undo |
-| 6 | Sharing them | **Not at first** | Build the words for it now |
+| 6 | Sharing them | **Not at first**, and planned properly as part two | Build the words for it now |
 
-Question 1 is the one most worth thinking about. The recommendation trusts the person to log a slip. The count can be wrong if they do not, but only they see it.
+Question 1 trusts the person to log a slip. The count can be wrong if they do not, but only they see it.
 
 ## 6. The model
 
 Nothing new is stored. A limit is `behaviour: avoidLimit` with an `atMost` target, and something to stop is the same with a target of 0. Both exist, are checked (AV2), and travel in the item's `policy` and `tracks`, which the server keeps as JSON without reading. **No migration is expected.**
 
-**Rules that change** (domain spec 7.3 step 3, AV1, AV3 and decision 17):
+**Rules that changed in step 1** (domain spec 7.3 step 3, AV1, AV3 and decision 17; "now" below is before it):
 
 - **A limit is judged when its period ends.** Now, using the last of the allowance makes it `completed` at once, so the tile would turn to done and the next tap would undo instead of log. It stays `open` while within the limit. Going over is still `failed` at once.
 - **Closed, within the limit, with something logged: `completed`.** Now it is `unconfirmed`.
@@ -123,7 +121,7 @@ Nothing new is stored. A limit is `behaviour: avoidLimit` with an `atMost` targe
 - **A target of 0 keeps its states**, but no screen asks for the `complete` or shows `unconfirmed`. Its numbers come from the slips and the start day.
 - **Days so far** counts from the last slip, or from the start day when there is none.
 
-**Two faults in the rules as they are.** Neither can be seen today, since no screen makes such an item:
+**Two faults it fixed.** Neither could be seen, since no screen makes such an item:
 
 - Saying "none today" sets "days since the last slip" back to 0, because the confirmation counts as the latest entry.
 - A slip counts as having **done** the item: it makes the row done, and fills the day on the calendar.
@@ -138,13 +136,13 @@ Both come from one question the code asks in about ten places: "does this entry 
 - **Days go by the item's day start**, so a coffee at 1 am belongs to the day before if the day starts at 4.
 - **It is a sensitive subject.** Names of these items show on Today and in reminders. The add screen says once that a reminder shows the name on the lock screen.
 
-**Left for later:** cutting down step by step (10 a day, then 8), which fits growing targets, the next feature, as an offer to lower a limit; an estimate of money saved; what to do instead when tempted; and limits kept together.
+**Left for later:** cutting down step by step (10 a day, then 8), which fits growing targets, the next feature, as an offer to lower a limit; an estimate of money saved; what to do instead when tempted.
 
 ## 8. Steps
 
 Each ends with every test passing and a commit.
 
-1. **Rules:** judging a limit at its end, the one-day question, days so far and the longest, and the second question beside `countsAsDone`. Tests, examples and vectors.
+1. **Rules (built 29 Dec 2026):** judging a limit at its end, the one-day question, days so far and the longest, and the second question beside `countsAsDone`. Tests, examples and vectors.
 2. **Setting it up:** the row, "At most", "Counting from", and typing.
 3. **Today:** the group, the tiles, the sheet, the messages, and yesterday's question.
 4. **The item page:** the numbers, the calendar and the button.

@@ -337,8 +337,10 @@ PeriodResult evaluatePeriod({
     final lim = limitEval!.target.value;
     final over = limitEval.progress > lim;
     final confirmed = hasComplete(entryList, trackId: limitEval.track.id);
-    final usedUp = lim > 0 && limitEval.progress == lim;
-    met = !over && (confirmed || usedUp);
+    // Kept is known once the period is over; until then more can be used. A
+    // period with nothing logged waits for an answer.
+    final ended = end != null && today.isAfter(end);
+    met = !over && (confirmed || (ended && limitEval.progress > 0));
   } else {
     met = evals.every((e) => e.met);
   }

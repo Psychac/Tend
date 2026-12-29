@@ -494,9 +494,26 @@ void main() {
       expect(stateOf(limit(0), [add(1), confirm], mon), PeriodState.failed);
     });
 
-    test('7.3 a closed, unconfirmed day is unconfirmed, never a success', () {
-      expect(stateOf(limit(3), [add(1)], wed), PeriodState.unconfirmed);
-      expect(stateOf(limit(0), [], wed), PeriodState.unconfirmed);
+    test(
+      '7.3 a limit is kept once its day is over, if anything was logged',
+      () {
+        final three = [add(1), add(1), add(1)];
+        expect(stateOf(limit(3), [add(1)], mon), PeriodState.open);
+        expect(stateOf(limit(3), three, mon), PeriodState.open); // none left
+        expect(stateOf(limit(3), [add(1)], tue), PeriodState.completed);
+        expect(stateOf(limit(3), three, tue), PeriodState.completed);
+        expect(stateOf(limit(3), [...three, add(1)], mon), PeriodState.failed);
+      },
+    );
+
+    test('AV5 a limit day with nothing logged can be answered for one day, '
+        'then is unconfirmed, never a success', () {
+      expect(stateOf(limit(3), [], tue), PeriodState.open);
+      expect(stateOf(limit(3), [], wed), PeriodState.unconfirmed);
+      expect(stateOf(limit(3), [confirm], wed), PeriodState.completed);
+      expect(stateOf(limit(3), [add(4)], tue), PeriodState.failed);
+      // Something to stop is never asked about.
+      expect(stateOf(limit(0), [], tue), PeriodState.unconfirmed);
     });
 
     test('7.3 limitResolution auto counts an unconfirmed day as completed', () {
@@ -507,7 +524,7 @@ void main() {
           limitResolution: LimitResolution.auto,
         ),
       );
-      expect(stateOf(v, [add(1)], wed), PeriodState.completed);
+      expect(stateOf(v, [], wed), PeriodState.completed);
     });
 
     test('7.3 a skip or pause still applies to a limit day', () {
@@ -573,8 +590,7 @@ void main() {
         ];
         expect(es.map(countsAsDone), [true, true, false, false, false, false]);
         expect(lastDoneOn(es), d('2026-11-14'));
-        expect(daysSinceLast(es, d(mon)), 2);
-        expect(daysSinceLast(const [], d(mon)), isNull);
+        expect(lastDoneOn(const []), isNull);
         expect(doneTodayEntry(es, d(mon)), isNull);
         expect(doneTodayEntry(es, d('2026-11-14')), es[1]);
       },

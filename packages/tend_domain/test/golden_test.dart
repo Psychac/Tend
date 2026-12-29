@@ -190,27 +190,30 @@ void main() {
       PeriodResult day(List<Entry> es, {String today = mon}) =>
           at(run(item([v]), es, today: today, from: mon, to: mon), mon);
 
-      test(
-        'Q4 the allowance counts down 2, 1, 0; at 0 the day is complete',
-        () {
-          final es = <Entry>[];
-          for (final left in [2, 1]) {
-            es.add(add(1));
-            expect(day(es).state, PeriodState.open);
-            expect(statusOf(view(item([v]), es, mon)), StatusLimit(left));
-          }
+      test('Q4 the allowance counts down 2, 1, 0; at 0 it is still open, and '
+          'kept once the day is over', () {
+        final es = <Entry>[];
+        for (final left in [2, 1]) {
           es.add(add(1));
-          expect(day(es).state, PeriodState.completed);
+          expect(day(es).state, PeriodState.open);
+          expect(statusOf(view(item([v]), es, mon)), StatusLimit(left));
+        }
+        es.add(add(1));
+        expect(day(es).state, PeriodState.open);
+        expect(day(es, today: tue).state, PeriodState.completed);
+      });
+
+      test(
+        'Q4 a 4th fails at once; voiding it puts the day back within the limit',
+        () {
+          final fourth = add(1);
+          final es = [add(1), add(1), add(1), fourth];
+          expect(day(es).state, PeriodState.failed);
+          final undo = en(EntryOp.void_, voids: fourth.id);
+          expect(day([...es, undo]).state, PeriodState.open);
+          expect(day([...es, undo], today: tue).state, PeriodState.completed);
         },
       );
-
-      test('Q4 a 4th fails at once; voiding it completes the day again', () {
-        final fourth = add(1);
-        final es = [add(1), add(1), add(1), fourth];
-        expect(day(es).state, PeriodState.failed);
-        final undo = en(EntryOp.void_, voids: fourth.id);
-        expect(day([...es, undo]).state, PeriodState.completed);
-      });
 
       test('Q4 with 1 left, "done for today" completes it', () {
         expect(

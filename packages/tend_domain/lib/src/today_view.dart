@@ -3,6 +3,7 @@ import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'lifecycle.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'names.dart';
@@ -110,6 +111,8 @@ List<TodayRow> buildToday(
 /// The done row for something done today with nothing left open (DV1a), in
 /// the part of the day it was done for; null if nothing was done today.
 TodayRow? _doneRow(ItemView v, EntryLog log, LocalDate today, UserSettings s) {
+  // Using some of a limit, or a slip, is not doing the item (AV5).
+  if (kindOf(v.version) != HabitKind.build) return null;
   final done = _doneToday(log, today);
   if (done == null) return null;
   final slots = v.shownOccurrence?.slots ?? v.version.schedule.slots;

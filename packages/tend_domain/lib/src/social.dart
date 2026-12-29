@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'core.dart';
 import 'entry.dart';
 import 'item.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'names.dart';
@@ -505,6 +506,11 @@ List<LatelyLine> lately({
     for (final i in myItems) i.id: i.name,
     for (final i in social.partnerItems) i.id: i.name,
   };
+  // A slip is never news (AV5).
+  final avoided = {
+    for (final i in [...myItems, ...social.partnerItems])
+      if (isAvoided(i)) i.id,
+  };
   final byPersonItem = <(String, String), List<Entry>>{};
   for (final e in social.sharedEntries) {
     byPersonItem.putIfAbsent((e.userId, e.itemId), () => []).add(e);
@@ -513,7 +519,7 @@ List<LatelyLine> lately({
   for (final MapEntry(key: (person, itemId), value: entries)
       in byPersonItem.entries) {
     final name = names[itemId];
-    if (name == null) continue;
+    if (name == null || avoided.contains(itemId)) continue;
     final firstEachDay = <LocalDate, Entry>{};
     for (final e in EntryLog(entries).effective) {
       if (countsAsDone(e)) firstEachDay.putIfAbsent(e.occurredOn, () => e);
