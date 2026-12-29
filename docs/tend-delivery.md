@@ -200,7 +200,7 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: `supabase/migrations/20261229000100_entry_line.sql` must be run before a version with it goes on a phone. Group C (times that differ) is **built** the same day, with no migration of its own. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
 
-**Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. **Notes on a completion** (domain spec E12), third, are **built** the same day, also with no server change and no migration: the `note` column was there from v0.1. Next: limit and avoid habits.
+**Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. **Notes on a completion** (domain spec E12), third, are **built** the same day, also with no server change and no migration: the `note` column was there from v0.1. Next: limit and avoid habits, whose design is [tend-limits.md](tend-limits.md), waiting for the owner's answers (its section 5).
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 
