@@ -62,7 +62,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - **Waiting for you** uses ordinary tiles with a calm line ("Since Tue, no rush"). Severity (domain spec S4a) shows only through order. A collapsed task row reads "Overdue ×N, since Tue". Never red, never alarm copy.
 - **Long-press a tile** opens the actions sheet (3.2).
 - **Paused items** leave Today; a quiet line at the bottom reads "Paused: Gym · Resume".
-- A limit habit shows an **allowance counting down** ("2 left") with a minus control and a "Done for today" action (domain spec 7.3; after v1). An unconfirmed day is shown calmly (section 7).
+- **Limits and things to stop** have their own group at the bottom, "Keeping an eye on" (3.10). It is not in the header's count or the ring.
 - **Shared and Together tiles** (v0.2) show the other person's initials where the tick would be, and the Undo message says what happened ("done for you both", "Sam will see it") (`TodaySocial.dc.html`).
   - **Shared, in v0.3 (27 Dec 2026):** the line is "With Sam · anyone" while it is due, or the usual status when it is late or part done ("Since Tue", "3 of 8 glasses"). Done, it is "Done for you both" or "Done by Sam", whoever gets the credit (SY2). The message after Done is "Done for you both. Sam will see it." Tapping a tile only Sam did undoes nothing and says "Only Sam can undo this."; if both did it, undoing yours says "Still done: Sam did it too". Until someone joins, and after everyone else leaves, it is an ordinary tile.
 
@@ -244,6 +244,26 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 **Invite, the other person's view** (`InviteAccept.dc.html`): who is inviting, the item, what "one of you does it" or "we each do it" means, a short list (how often, who does it, reminders, needs an account), that only completions are visible, then **Join** or **Not now**. After joining: both faces, "You and Priya share it now", and **See Today**.
 
 - **In v0.3 (27 Dec 2026), a Shared invite:** facts are How often, Who does it (Anyone), Reminders (Both of you, until one is done) and Needs. After joining, the line says the item shows on Today **when it is due** (it keeps the inviter's days, so it may not be due today) and that changing your reminder does not change theirs. The waiting card on the People tab says "one of us does it".
+
+### 3.10 Limits and things to stop (v1.x; no design file)
+
+Domain spec 7.3 and AV1 to AV7. Something to do is finished; these are not, so nothing here fills, folds or counts as left. The words stay calm: no red, no praise and no blame.
+
+**Setting one up.** The add screen's card starts with **Do it**, **Limit it**, **Stop it**. Do it is the default. Typing picks one too (AV6): "max 2 coffees a day" gives "Coffees **at most 2** **a day**".
+
+- **Limit it:** "Coffee **at most 2 cups** **a day**". The first part opens a stepper, Count, Amount or Minutes, and what is counted; the second is a day, a week or a month. **Does it change?** offers By weekday, where a day can allow none, or have no limit.
+- **Stop it:** "Smoking **counting from today**". The highlighted part opens a calendar of the last ten years. There is nothing else to set.
+- One line says what to expect, in place of Coming up. How much, If you miss one, extra days and the reminder are not offered.
+- An edit shows what it is, and says it cannot be changed (AV4).
+
+**Today: "Keeping an eye on".**
+
+- **A limit's tile** has a + where the tick would be. A tap logs one: "Coffee: 1 left today", with Undo. The tile says "1 left today", "3 left this week", "None left today" or "1 over today".
+- **The tile of something to stop** says "12 days", or "Counting from today". A tap opens the sheet and logs nothing. **I slipped** is its first row; the message is "Logged. That was 12 days.", with Undo.
+- **The sheet** of a limit has the amount entry without a bar or "Fill to", then **None today** while nothing is logged. Both kinds have **Take back the last one** (today's, for a tap noticed too late), **Add a note** once something is logged, **It was on another day**, Pause, Edit and Open. There is no Skip today.
+- **The question.** The day after a limit's day, week or month with nothing logged, a card over the tiles asks "Coffee: none yesterday?", with **None** and **I had some**. It is not on the tile, where a tap means one more today. I had some asks how many; for a week or a month it opens the calendar first. Left alone, the card is gone the next day.
+
+**Everything** says the limit under the name ("At most 2 a day") and how it stands on the right. The widget leaves both out.
 
 ## 4. Reminders (UX)
 

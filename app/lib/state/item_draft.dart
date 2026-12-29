@@ -8,6 +8,19 @@ import '../words/words.dart';
 /// options).
 enum HowCounted { check, count, amount, time }
 
+/// What was chosen for something to do, kept while the draft is a limit or
+/// something to stop, in case it is changed back.
+typedef _Doing = ({
+  When? when,
+  HowCounted howCounted,
+  num target,
+  String unit,
+  Map<int, num> dayTargets,
+  Map<int, String> dayNames,
+  Map<int, List<String>> dayTimes,
+  VariesBy? by,
+});
+
 /// One line of the list being built (VR4). Its [id] never changes.
 class DraftLine {
   DraftLine(this.id, {this.name = '', required this.amount, this.slots});
@@ -29,9 +42,12 @@ class DraftLine {
 /// here so they can be tested without a widget. Listeners hear every change.
 class ItemDraft extends ChangeNotifier {
   /// A new item, from nothing or a typed [name].
-  ItemDraft({required this.today, UserSettings? settings, this.name = ''})
+  ItemDraft({required this.today, UserSettings? settings, String name = ''})
     : settings = settings ?? UserSettings(),
-      structure = Structure.simple;
+      structure = Structure.simple,
+      name = name {
+    typeName(name);
+  }
 
   /// An item being edited: its current definition, and the reminder it has.
   /// [view] says where its list is, if it has one.
@@ -53,6 +69,7 @@ class ItemDraft extends ChangeNotifier {
     basePolicy = v.policy;
     grace = v.policy.graceDays;
     _loadedVersion = v;
+    kind = kindOf(v);
     _view = view;
     _upWhenOpened = view == null
         ? v.schedule.variations?.start?.lineId
@@ -62,6 +79,10 @@ class ItemDraft extends ChangeNotifier {
     _miss = v.policy.onMiss;
     _missFor = _chosenWhen!.sentence;
   }
+
+  /// What a new limit starts with: 2 times, or an hour.
+  static const startLimit = 2;
+  static const startLimitMinutes = 60;
 
   /// A count target and unit a newly counted item starts with.
   static const startCount = 8;
@@ -183,8 +204,123 @@ class ItemDraft extends ChangeNotifier {
   /// Applies [change] and tells the listeners.
   void edit(void Function(ItemDraft draft) change) {
     change(this);
+    // None on every day is something to stop, which is another kind (AV4).
+    if (kind == HabitKind.limit && target == 0 && !canBeNone) {
+      target = targetStep;
+    }
     notifyListeners();
   }
+
+  // ---- Do it, limit it or stop it (AV4) ---------------------------------
+
+  /// What it is. Chosen once: an item being edited keeps its kind.
+  HabitKind kind = HabitKind.build;
+
+  /// Whether it is a limit or something to stop.
+  bool get isAvoided => kind != HabitKind.build;
+
+  /// Whether the kind can still be chosen.
+  bool get canPickKind => _loadedVersion == null;
+
+  /// The first day of something to stop, when it is before today.
+  LocalDate? startedOn;
+
+  /// Whether the person picked the kind, so typing no longer does.
+  bool _kindPicked = false;
+  String _typed = '';
+  TypedLimit? _read;
+  _Doing? _doing;
+
+  /// The name field changed to [text]. "Max 2 coffees a day" fills in what
+  /// it is, how much and how often (AV6), once: what is changed after that
+  /// stays as it was changed.
+  void typeName(String text) {
+    _typed = text;
+    if (canPickKind && preset == null) {
+      final read = parseTypedLimit(text);
+      if (read != _read) {
+        _read = read;
+        final next = read?.kind ?? HabitKind.build;
+        if (!_kindPicked) _become(next);
+        if (read != null && kind == next) _fill(read);
+      }
+    }
+    name = _shownName;
+  }
+
+  /// The words that say what it is are not part of the name.
+  String get _shownName => isAvoided && _read != null ? _read!.name : _typed;
+
+  /// Picks what it is, by hand.
+  void pickKind(HabitKind next) {
+    if (!canPickKind) return;
+    _kindPicked = true;
+    if (_typed.isEmpty) _typed = name;
+    _become(next);
+    name = _shownName;
+  }
+
+  void _become(HabitKind next) {
+    if (next == kind) return;
+    if (kind == HabitKind.build) {
+      _doing = (
+        when: _chosenWhen,
+        howCounted: howCounted,
+        target: target,
+        unit: unit,
+        dayTargets: _dayTargets,
+        dayNames: _dayNames,
+        dayTimes: _dayTimes,
+        by: _by,
+      );
+    }
+    kind = next;
+    if (next == HabitKind.build) {
+      final was = _doing!;
+      _chosenWhen = was.when;
+      howCounted = was.howCounted;
+      target = was.target;
+      unit = was.unit;
+      _dayTargets = was.dayTargets;
+      _dayNames = was.dayNames;
+      _dayTimes = was.dayTimes;
+      _by = was.by;
+      return;
+    }
+    limitPer = null;
+    howCounted = HowCounted.count;
+    target = startLimit;
+    unit = startUnit;
+    _dayTargets = {};
+    _dayNames = {};
+    _dayTimes = {};
+    _by = null;
+  }
+
+  void _fill(TypedLimit read) {
+    if (read.kind != HabitKind.limit) return;
+    limitPer = read.per;
+    howCounted = switch (read.type) {
+      MeasureType.duration => HowCounted.time,
+      MeasureType.quantity => HowCounted.amount,
+      _ => HowCounted.count,
+    };
+    target = read.amount;
+    unit = read.unit ?? startUnit;
+    _dayTargets = {};
+  }
+
+  /// A limit's week or month; null for a day.
+  QuotaPeriod? get limitPer => switch (when.rule) {
+    PeriodQuota(:final period) => period,
+    _ => null,
+  };
+  set limitPer(QuotaPeriod? per) => _chosenWhen = When(
+    per == null ? Every(1, EveryUnit.day, today) : PeriodQuota(per),
+  );
+
+  /// Whether the usual limit can be none: some day allows more.
+  bool get canBeNone => ownTargets.values.any((n) => n > 0);
 
   // ---- Schedule ---------------------------------------------------------
 
@@ -216,7 +352,8 @@ class ItemDraft extends ChangeNotifier {
 
   /// The chosen times of day, cut to one when the schedule cannot repeat in a
   /// day (only daily and weekday schedules can).
-  List<String> get shownSlots => _fitting(slots);
+  /// A limit is for the whole day, and something to stop has no schedule.
+  List<String> get shownSlots => isAvoided ? const [] : _fitting(slots);
 
   List<String> _fitting(List<String> slots) =>
       allowsManySlots(when.rule) ? slots : slots.take(1).toList();
@@ -238,6 +375,10 @@ class ItemDraft extends ChangeNotifier {
 
   /// The schedule to save: the picked rule and times of day.
   Schedule get schedule {
+    if (kind == HabitKind.stop) {
+      return _loadedVersion?.schedule ??
+          Schedule(Every(1, EveryUnit.day, startedOn ?? today));
+    }
     final names = ownNames;
     final times = ownTimes;
     return Schedule(
@@ -271,6 +412,10 @@ class ItemDraft extends ChangeNotifier {
   /// Fills the draft from [p], as it is on [today].
   void pickPreset(Preset p) {
     final def = p.definition(today);
+    kind = HabitKind.build;
+    _kindPicked = false;
+    _read = null;
+    _typed = p.name;
     preset = p;
     _presetDef = def;
     basePolicy = def.policy;
@@ -311,7 +456,7 @@ class ItemDraft extends ChangeNotifier {
         ),
     ];
     if (_lines.isNotEmpty) _by = VariesBy.list;
-    if (rule is PeriodQuota && value != null) {
+    if (rule is PeriodQuota && value != null && !isAvoided) {
       _chosenWhen = When(rule, times: value.round());
       return;
     }
@@ -325,7 +470,9 @@ class ItemDraft extends ChangeNotifier {
     };
     // A per-slot count (one tap per time of day) is "just done" on screen.
     if (counted == null ||
-        (counted == HowCounted.count && track.measurement.unit == null)) {
+        (counted == HowCounted.count &&
+            track.measurement.unit == null &&
+            !isAvoided)) {
       return;
     }
     howCounted = counted;
@@ -341,7 +488,12 @@ class ItemDraft extends ChangeNotifier {
   void countBy(HowCounted next) {
     if (next == howCounted) return;
     howCounted = next;
-    target = next == HowCounted.time ? startMinutes : startCount;
+    target = switch ((kind, next)) {
+      (HabitKind.limit, HowCounted.time) => startLimitMinutes,
+      (HabitKind.limit, _) => startLimit,
+      (_, HowCounted.time) => startMinutes,
+      _ => startCount,
+    };
     _dayTargets = {};
     for (final l in _lines) {
       l.amount = target;
@@ -359,6 +511,10 @@ class ItemDraft extends ChangeNotifier {
   /// to its target; an item due several times a day that is only checked
   /// counts to the number of slots, one tap per slot.
   List<Track> get tracks {
+    if (kind == HabitKind.stop) {
+      return _loadedVersion?.tracks ?? [stopTrack()];
+    }
+    final atMost = kind == HabitKind.limit;
     final w = when;
     if (w.isQuota && w.times != null) {
       final base = _baseQuotaTrack;
@@ -372,13 +528,33 @@ class ItemDraft extends ChangeNotifier {
     switch (howCounted) {
       case HowCounted.count:
         return [
-          countTrack(usual, unit: unitText, byDay: byDay, byLine: byLine),
+          countTrack(
+            usual,
+            unit: unitText,
+            byDay: byDay,
+            byLine: byLine,
+            atMost: atMost,
+          ),
         ];
       case HowCounted.amount:
-        return [amountTrack(usual, unitText, byDay: byDay, byLine: byLine)];
+        return [
+          amountTrack(
+            usual,
+            unitText,
+            byDay: byDay,
+            byLine: byLine,
+            atMost: atMost,
+          ),
+        ];
       case HowCounted.time:
         return [
-          minutesTrack(usual, step: minuteStep, byDay: byDay, byLine: byLine),
+          minutesTrack(
+            usual,
+            step: minuteStep,
+            byDay: byDay,
+            byLine: byLine,
+            atMost: atMost,
+          ),
         ];
       case HowCounted.check:
         return [_ticks];
@@ -413,10 +589,10 @@ class ItemDraft extends ChangeNotifier {
   // ---- From one time to the next (6.6) -----------------------------------
 
   /// Whether it can differ at all: it comes round again.
-  bool get canVary => canVaryByDay || canAlternate;
+  bool get canVary => kind != HabitKind.stop && (canVaryByDay || canAlternate);
 
   /// Whether it can have a list (VR4).
-  bool get canAlternate => allowsList(when.rule);
+  bool get canAlternate => !isAvoided && allowsList(when.rule);
 
   /// How it differs, as chosen, where the schedule allows that.
   VariesBy? get varies => switch (_by) {
@@ -681,7 +857,7 @@ class ItemDraft extends ChangeNotifier {
 
   /// Whether "If you miss one" applies: not for a schedule that always waits
   /// (a one-off, a chore, no schedule; CH1), the domain's rule (QS79).
-  bool get missApplies => !alwaysWaits(when.rule);
+  bool get missApplies => !isAvoided && !alwaysWaits(when.rule);
 
   /// The choice shown and saved for the current schedule.
   OnMiss get miss =>
@@ -712,7 +888,9 @@ class ItemDraft extends ChangeNotifier {
   /// one-off or a chore always waits; a calendar schedule only when "If you
   /// miss one" is "It waits until you do it"; "Just log" never does.
   bool get waits =>
-      when.rule is! AsNeeded && (!missApplies || miss == OnMiss.overdue);
+      !isAvoided &&
+      when.rule is! AsNeeded &&
+      (!missApplies || miss == OnMiss.overdue);
 
   /// The grace days the schedule gets when none are chosen.
   int get defaultGrace => defaultGraceDays(approxPeriodDays(when.rule));
@@ -727,6 +905,11 @@ class ItemDraft extends ChangeNotifier {
 
   /// The policy to save.
   Policy get policy {
+    if (isAvoided) {
+      return (canPickKind ? const Policy() : basePolicy).copyWith(
+        behaviour: Behaviour.avoidLimit,
+      );
+    }
     final p = basePolicy.copyWith(
       graceDays: () => grace,
       slotEvaluation: slotEvaluationFor(schedule, tracks.first.target),

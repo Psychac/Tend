@@ -2,6 +2,7 @@ import 'core.dart';
 import 'counting.dart';
 import 'item.dart';
 import 'item_view.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'occurrences.dart';
 import 'policy.dart';
@@ -53,7 +54,8 @@ class StatusLastLogged extends ItemStatus {
   Map<String, Object?> get _fields => {'lastDone': ?lastDone?.toIso()};
 }
 
-/// A zero limit: days since the last slip, or null if there was none.
+/// Something to stop: days so far, since the last slip or the first day
+/// (AV1); null before it starts.
 class StatusSinceSlip extends ItemStatus {
   const StatusSinceSlip(this.days);
   final int? days;
@@ -63,14 +65,21 @@ class StatusSinceSlip extends ItemStatus {
   Map<String, Object?> get _fields => {'days': ?days};
 }
 
-/// A limit: [left] still allowed this period; below zero is over.
+/// A limit: [left] still allowed, in [unit] if it has one; below zero is
+/// over. For this [period], or for today when that is null.
 class StatusLimit extends ItemStatus {
-  const StatusLimit(this.left);
+  const StatusLimit(this.left, {this.period, this.unit});
   final num left;
+  final QuotaPeriod? period;
+  final String? unit;
   @override
   String get kind => 'limit';
   @override
-  Map<String, Object?> get _fields => {'left': left};
+  Map<String, Object?> get _fields => {
+    'left': left,
+    'period': ?period?.name,
+    'unit': ?unit,
+  };
 }
 
 /// "N times a week": [done] of [target] this [period].
@@ -171,9 +180,20 @@ ItemStatus statusOf(ItemView v) {
   if (v.isOverdue) return StatusOverdue(v.overdueCount, v.overdueSince!);
   if (rule is AsNeeded) return StatusLastLogged(v.lastDone);
 
-  if (policy.behaviour == Behaviour.avoidLimit && target != null) {
-    if (target.value == 0) return StatusSinceSlip(v.daysSince);
-    return StatusLimit(target.value - (cur?.result.progress ?? 0));
+  switch (kindOf(v.version)) {
+    case HabitKind.stop:
+      return StatusSinceSlip(v.daysSince);
+    case HabitKind.limit:
+      // A day with no limit says when the next one is.
+      final now = periodNow(v);
+      if (now == null) return StatusNextLast(next: v.nextDue);
+      return StatusLimit(
+        now.occurrence.targetFor(track!)!.value - now.result.progress,
+        period: rule is PeriodQuota ? rule.period : null,
+        unit: track.measurement.unit,
+      );
+    case HabitKind.build:
+      break;
   }
   if (policy.behaviour == Behaviour.avoidCounter) {
     return StatusLastLogged(v.lastDone);

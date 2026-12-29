@@ -49,7 +49,8 @@ void showUndo(
     ScaffoldMessenger.of(context)
         .sayUndo(TendScope.read(context).settings, message, undo);
 
-/// One tap done. Count items add one. Shows the undo toast.
+/// One tap done. Count items add one; on a limit or something to stop it is
+/// a use or a slip (AV5). Shows the undo toast.
 Future<void> doneWithUndo(
   BuildContext context,
   ItemView view, {
@@ -60,7 +61,9 @@ Future<void> doneWithUndo(
   if (entry == null || !context.mounted) return;
   showUndo(
     context,
-    withWin(c, view, _doneMessage(context, c, view)),
+    isAvoided(view.item)
+        ? usedLine(view, c.reads.viewFor(view.item))
+        : withWin(c, view, _doneMessage(context, c, view)),
     () => c.undo(entry),
   );
 }
@@ -97,6 +100,20 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
     return '${doneForAll(shared)}. ${sharedWith(shared)} will see it.';
   }
   return 'Done: ${view.item.name}';
+}
+
+/// "None" for the period of [view]'s limit that has the key [occurrence]
+/// (AV5): today's, or one that is over when [past].
+Future<void> sayNoneWithUndo(
+  BuildContext context,
+  ItemView view,
+  LocalDate occurrence, {
+  bool past = false,
+}) async {
+  final c = TendScope.read(context);
+  final entry = await c.sayNone(view, occurrence);
+  if (entry == null || !context.mounted) return;
+  showUndo(context, saidNoneLine(view, past: past), () => c.undo(entry));
 }
 
 Future<void> skipWithUndo(BuildContext context, ItemView view) async {

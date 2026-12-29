@@ -1,6 +1,6 @@
 # Design: limits and things to stop
 
-**Status: agreed by the owner, 29 Dec 2026. Step 1 (the rules) is built; nothing on a screen is.** Its rules are in the domain spec (7.3, AV1 to AV5). Doing it with someone is part two, [tend-limits-shared.md](tend-limits-shared.md). As each step is built, its rules move to the domain spec and its screens to the UX spec; when all are done, this file is deleted.
+**Status: agreed by the owner, 29 Dec 2026. Steps 1 to 3 of 5 (the rules, setting it up, Today) are built; not seen on a phone.** Their rules are in the domain spec (7.3, AV1 to AV7) and their screens in the UX spec (3.10), which is right where this differs. Doing it with someone is part two, [tend-limits-shared.md](tend-limits-shared.md). As each step is built, its rules move to the domain spec and its screens to the UX spec; when all are done, this file is deleted.
 
 Sections 1 to 4 are what a person sees. Section 5 is what was decided. Sections 6 to 8 are for building it.
 
@@ -143,9 +143,9 @@ Both come from one question the code asks in about ten places: "does this entry 
 Each ends with every test passing and a commit.
 
 1. **Rules (built 29 Dec 2026):** judging a limit at its end, the one-day question, days so far and the longest, and the second question beside `countsAsDone`. Tests, examples and vectors.
-2. **Setting it up:** the row, "At most", "Counting from", and typing.
-3. **Today:** the group, the tiles, the sheet, the messages, and yesterday's question.
+2. **Setting it up (built 29 Dec 2026):** the row, "At most", "Counting from", and typing.
+3. **Today (built 29 Dec 2026):** the group, the tiles, the sheet, the messages, and yesterday's question.
 4. **The item page:** the numbers, the calendar and the button.
-5. **Around it:** reminders, small wins, You, the widget and sharing left out, and the docs.
+5. **Around it:** reminders (none can be set until then, and the line about the name on the lock screen comes with them), small wins, You, sharing left out, and the docs. The widget already leaves them out, and the item page already has no "Add someone".
 
 Then a look on a phone before anything else is built on it.

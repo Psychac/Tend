@@ -337,10 +337,16 @@ void main() {
       expect(say(const StatusLastLogged(null)), 'Not logged yet');
       expect(say(StatusLastLogged(d('2026-11-12'))), 'Last: 4 days ago');
       expect(say(StatusLastLogged(today)), 'Last: today');
-      expect(say(const StatusSinceSlip(null)), 'No slips logged');
-      expect(say(const StatusSinceSlip(3)), '3 days since the last slip');
-      expect(say(const StatusLimit(2)), '2 left');
-      expect(say(const StatusLimit(-1)), 'Over by 1');
+      expect(say(const StatusSinceSlip(0)), 'Counting from today');
+      expect(say(const StatusSinceSlip(1)), '1 day');
+      expect(say(const StatusSinceSlip(12)), '12 days');
+      expect(say(const StatusLimit(2)), '2 left today');
+      expect(say(const StatusLimit(0, unit: 'min')), 'None left today');
+      expect(say(const StatusLimit(-1, unit: 'times')), '1 over today');
+      expect(
+        say(const StatusLimit(25, unit: 'min', period: QuotaPeriod.week)),
+        '25 min left this week',
+      );
       expect(
         say(const StatusQuota(2, 3, QuotaPeriod.week)),
         '2 of 3 this week',

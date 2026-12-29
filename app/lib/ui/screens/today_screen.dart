@@ -12,6 +12,7 @@ import '../scope.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'item_detail_screen.dart';
+import 'limit_questions.dart';
 import 'line_picker.dart';
 import 'note_sheet.dart';
 import 'pause_sheet.dart';
@@ -84,10 +85,13 @@ class _TodayScreenState extends State<TodayScreen> {
     if (c.reads.activeItems.isEmpty) return const FirstRun();
 
     final rows = c.reads.todayTiles;
-    final total = rows.length;
-    final done = rows.where((r) => r.isDone).length;
+    // Limits and things to stop are nothing to do (AV7), so not counted.
+    final toDo = rows.where((r) => !r.isWatched);
+    final total = toDo.length;
+    final done = toDo.where((r) => r.isDone).length;
     final left = total - done;
     final paused = c.reads.pausedItems;
+    final questions = c.reads.limitQuestions;
 
     final groups = <TodayGroup, List<TodayRow>>{};
     for (final r in rows) {
@@ -113,7 +117,16 @@ class _TodayScreenState extends State<TodayScreen> {
           trailing: total > 0 ? DayRing(done: done, total: total) : null,
         ),
         for (final g in TodayGroup.values)
-          if (groups[g] != null) ...[
+          if (g == TodayGroup.watched) ...[
+            if (groups[g] != null || questions.isNotEmpty) ...[
+              const SizedBox(height: Space.group),
+              _Watched(
+                key: const ValueKey('group-watched'),
+                rows: groups[g] ?? const [],
+                questions: questions,
+              ),
+            ],
+          ] else if (groups[g] != null) ...[
             const SizedBox(height: Space.group),
             _Group(
               key: ValueKey('group-${g.name}'),
@@ -181,6 +194,87 @@ class _Group extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// "Keeping an eye on" (UX 3.10): limits and things to stop. Never folds and
+/// says no number left: nothing here is to be done.
+class _Watched extends StatelessWidget {
+  const _Watched({super.key, required this.rows, required this.questions});
+  final List<TodayRow> rows;
+
+  /// The limits to ask about (AV5).
+  final List<ItemView> questions;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GroupHeader(name: todayGroupTitle(TodayGroup.watched)),
+      const SizedBox(height: Space.inGroup),
+      if (questions.isNotEmpty) ...[
+        LimitQuestions(views: questions),
+        if (rows.isNotEmpty) const SizedBox(height: Space.inGroup),
+      ],
+      TileGrid(
+        children: [
+          for (final r in rows)
+            _WatchedTile(key: ValueKey('tile-${r.key}'), view: r.view),
+        ],
+      ),
+    ],
+  );
+}
+
+/// A limit's tile logs one on a tap; it counts down and never fills as done.
+/// The tile of something to stop opens the sheet: a slip is never one stray
+/// tap away.
+class _WatchedTile extends StatelessWidget {
+  const _WatchedTile({super.key, required this.view});
+  final ItemView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = view.item;
+    final colors = context.colors;
+    final limit = kindOf(view.version) == HabitKind.limit;
+    final line = statusLine(view, h24: context.clock24);
+    void more() => showActions(context, view);
+    return Semantics(
+      customSemanticsActions: {
+        if (limit) const CustomSemanticsAction(label: 'More'): more,
+      },
+      child: ItemTile(
+        name: item.name,
+        iconKey: item.icon,
+        colourKey: item.colour,
+        meta: line,
+        done: false,
+        // No ring to tick. A limit has a +, since a tap adds one.
+        badge: limit
+            ? Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.control, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: LineIcon.ui(
+                  UiIcon.add,
+                  size: 14,
+                  color: colors.inkSecondary,
+                  strokeWidth: 3.2,
+                ),
+              )
+            : const SizedBox.shrink(),
+        semanticLabel: limit
+            ? 'Add one to ${item.name}. $line'
+            : '${item.name}. $line',
+        onTap: limit ? () => doneWithUndo(context, view) : more,
+        onLongPress: more,
+      ),
     );
   }
 }
@@ -556,6 +650,17 @@ Future<void> showActions(
   final isCount = countsEachTap(view, slot: slot);
   final c = TendScope.read(context);
   final noted = noteEntryOn(view, view.today, c.userId);
+  final kind = kindOf(view.version);
+  final avoided = kind != HabitKind.build;
+  final lastUse = avoided ? c.reads.lastUseToday(view) : null;
+  // "None today" is for a day: a week is not over yet.
+  final now = kind == HabitKind.limit && limitPeriodOf(view) == null
+      ? periodNow(view)
+      : null;
+  final canSayNone =
+      now != null &&
+      now.result.state == PeriodState.open &&
+      now.result.progress == 0;
   final action = await showTendSheet<_SheetAction>(
     context,
     builder: (ctx) => Column(
@@ -565,17 +670,44 @@ Future<void> showActions(
           title: item.name,
           subtitle: [
             ?view.shownOccurrence?.name,
-            scheduleSentence(view.version.schedule),
+            if (avoided)
+              versionSentence(view.version)
+            else
+              scheduleSentence(view.version.schedule),
             if (slot != null) slotLabel(slot, h24: context.clock24),
           ].join(' · '),
           iconKey: item.icon,
           colourKey: item.colour,
         ),
-        if (isCount) ...[
+        if (isCount && kind != HabitKind.stop) ...[
           const SizedBox(height: Space.x16),
           AmountCard(view: view, slot: slot),
         ],
         const SizedBox(height: Space.x8),
+        if (kind == HabitKind.stop)
+          SheetRow(
+            key: const ValueKey('action-slipped'),
+            icon: UiIcon.add,
+            label: 'I slipped',
+            subtitle: 'The days start again. Your longest stays.',
+            onTap: () => Navigator.pop(ctx, _SheetAction.slipped),
+          ),
+        if (canSayNone)
+          SheetRow(
+            key: const ValueKey('action-none'),
+            icon: UiIcon.tick,
+            label: 'None today',
+            subtitle: 'So it won’t ask tomorrow',
+            onTap: () => Navigator.pop(ctx, _SheetAction.none),
+          ),
+        if (lastUse != null)
+          SheetRow(
+            key: const ValueKey('action-take-back'),
+            icon: UiIcon.back,
+            label: 'Take back the last one',
+            subtitle: 'Logged by mistake',
+            onTap: () => Navigator.pop(ctx, _SheetAction.takeBack),
+          ),
         if (view.isDue && view.current?.occurrence.lineId != null)
           SheetRow(
             key: const ValueKey('action-different'),
@@ -585,7 +717,7 @@ Future<void> showActions(
             onTap: () => Navigator.pop(ctx, _SheetAction.different),
           ),
         // A counted item is done bit by bit, so it is noted once some is.
-        if (noted != null || (view.isDue && !isCount))
+        if (noted != null || (view.isDue && !isCount && !avoided))
           SheetRow(
             key: const ValueKey('action-note'),
             icon: UiIcon.edit,
@@ -599,17 +731,18 @@ Future<void> showActions(
                 : oneLine(noted!.note!),
             onTap: () => Navigator.pop(ctx, _SheetAction.note),
           ),
-        SheetRow(
-          key: const ValueKey('action-skip'),
-          icon: UiIcon.skip,
-          label: 'Skip today',
-          subtitle: 'It will not count against you',
-          onTap: () => Navigator.pop(ctx, _SheetAction.skip),
-        ),
+        if (!avoided)
+          SheetRow(
+            key: const ValueKey('action-skip'),
+            icon: UiIcon.skip,
+            label: 'Skip today',
+            subtitle: 'It will not count against you',
+            onTap: () => Navigator.pop(ctx, _SheetAction.skip),
+          ),
         SheetRow(
           key: const ValueKey('action-earlier'),
           icon: UiIcon.calendar,
-          label: 'I did it on another day',
+          label: avoided ? 'It was on another day' : 'I did it on another day',
           subtitle: 'Log a past day',
           onTap: () => Navigator.pop(ctx, _SheetAction.earlier),
         ),
@@ -624,14 +757,18 @@ Future<void> showActions(
           key: const ValueKey('action-edit'),
           icon: UiIcon.edit,
           label: 'Edit',
-          subtitle: 'Name, schedule, options',
+          subtitle: switch (kind) {
+            HabitKind.build => 'Name, schedule, options',
+            HabitKind.limit => 'Name, limit, colour',
+            HabitKind.stop => 'Name, colour, icon',
+          },
           onTap: () => Navigator.pop(ctx, _SheetAction.edit),
         ),
         SheetRow(
           key: const ValueKey('action-open'),
           icon: UiIcon.open,
           label: 'Open',
-          subtitle: 'History and streak',
+          subtitle: avoided ? 'History' : 'History and streak',
           last: true,
           onTap: () => Navigator.pop(ctx, _SheetAction.open),
         ),
@@ -640,6 +777,14 @@ Future<void> showActions(
   );
   if (action == null || !context.mounted) return;
   switch (action) {
+    case _SheetAction.slipped:
+      await doneWithUndo(page, view);
+    case _SheetAction.none:
+      await sayNoneWithUndo(page, view, now!.occurrence.key);
+    case _SheetAction.takeBack:
+      await c.undo(lastUse!);
+      if (!page.mounted) return;
+      showUndo(page, 'Took back the last one', () => c.redo(lastUse));
     case _SheetAction.different:
       await didDifferentOne(context, view, slot: slot);
     case _SheetAction.note:
@@ -659,7 +804,18 @@ Future<void> showActions(
 }
 
 /// What the actions sheet offers.
-enum _SheetAction { different, note, skip, earlier, pause, edit, open }
+enum _SheetAction {
+  slipped,
+  none,
+  takeBack,
+  different,
+  note,
+  skip,
+  earlier,
+  pause,
+  edit,
+  open,
+}
 
 /// The amount entry on top of the actions sheet: a big number with − and +,
 /// shortcuts, a bar, and Save. Saving adds the amount and shows Undo.
@@ -685,6 +841,22 @@ class _AmountCardState extends State<AmountCard> {
         0;
   }
 
+  /// A limit is not something to fill: no bar, and no "Fill to".
+  bool get _isLimit => kindOf(widget.view.version) == HabitKind.limit;
+
+  String get _unitLine {
+    final unit = unitWord(widget.view);
+    if (_isLimit) {
+      final per = limitPeriodOf(widget.view);
+      final when = per == null ? 'today' : 'this ${quotaPeriodWord(per)}';
+      return '$unit $when, '
+          'at most ${_target == 0 ? 'none' : formatAmount(_target)}';
+    }
+    return _target > 0
+        ? 'of ${formatAmount(_target)} $unit today'
+        : '$unit today';
+  }
+
   Future<void> _save() async {
     if (_add <= 0) return;
     final c = TendScope.read(context);
@@ -701,7 +873,9 @@ class _AmountCardState extends State<AmountCard> {
     navigator.pop();
     messenger.sayUndo(
       c.settings,
-      withWin(c, view, 'Added ${formatAmount(amount)} ${unitWord(view)}'),
+      _isLimit
+          ? usedLine(view, c.reads.viewFor(view.item))
+          : withWin(c, view, 'Added ${formatAmount(amount)} ${unitWord(view)}'),
       () => c.undo(entry),
     );
   }
@@ -724,13 +898,11 @@ class _AmountCardState extends State<AmountCard> {
         children: [
           CountStepper(
             value: formatAmount(total),
-            unitLine: target > 0
-                ? 'of ${formatAmount(target)} $unit today'
-                : '$unit today',
+            unitLine: _unitLine,
             onMinus: _add > 0 ? () => setState(() => _add -= 1) : null,
             onPlus: () => setState(() => _add += 1),
           ),
-          if (target > 0) ...[
+          if (target > 0 && !_isLimit) ...[
             const SizedBox(height: Space.x16),
             ProgressBar(
               value: total / target,
@@ -753,7 +925,7 @@ class _AmountCardState extends State<AmountCard> {
                     ),
                   ),
                 ),
-              if (toFill > 0)
+              if (toFill > 0 && !_isLimit)
                 Expanded(
                   child: TendChip(
                     label: 'Fill to ${formatAmount(target)}',

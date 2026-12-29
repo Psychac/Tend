@@ -20,7 +20,11 @@ const todayWidgetRows = 5;
 /// date, how many are done, and a tile per thing, due ones first, then what
 /// was done today (DV1a). Colours go as ARGB numbers for the Kotlin side.
 Map<String, Object?> todayWidgetData(TendController c) {
-  final tiles = c.reads.todayTiles;
+  // Limits and things to stop are left out: a Done there would be a slip.
+  final tiles = [
+    for (final r in c.reads.todayTiles)
+      if (!r.isWatched) r,
+  ];
   final ordered = [
     for (final r in tiles)
       if (!r.isDone) r,

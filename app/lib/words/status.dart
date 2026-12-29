@@ -2,6 +2,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
 import 'clock.dart';
+import 'limits.dart';
 import 'schedules.dart';
 import 'text.dart';
 
@@ -21,11 +22,8 @@ String statusText(ItemStatus status, LocalDate today) {
     StatusLastLogged(:final lastDone) =>
       lastDone == null ? 'Not logged yet' : 'Last: ${daysAgo(lastDone, today)}',
     StatusSinceSlip(:final days) =>
-      days == null ? 'No slips logged' : '$days days since the last slip',
-    StatusLimit(:final left) =>
-      left >= 0
-          ? '${formatAmount(left)} left'
-          : 'Over by ${formatAmount(-left)}',
+      (days ?? 0) < 1 ? 'Counting from today' : daysWord(days!),
+    StatusLimit() => _limit(status),
     StatusQuota(:final done, :final target, :final period) =>
       '${formatAmount(done)} of ${formatAmount(target)} this '
           '${quotaPeriodWord(period)}',
@@ -43,6 +41,17 @@ String statusText(ItemStatus status, LocalDate today) {
       if (lastDone != null) last(lastDone),
     ].join(' · '),
   };
+}
+
+/// "1 left today", "None left this week", "10 min over today".
+String _limit(StatusLimit s) {
+  final when = s.period == null
+      ? 'today'
+      : 'this ${quotaPeriodWord(s.period!)}';
+  if (s.left == 0) return 'None left $when';
+  final unit = s.unit == null || s.unit == 'times' ? '' : ' ${s.unit}';
+  return '${formatAmount(s.left.abs())}$unit '
+      '${s.left > 0 ? 'left' : 'over'} $when';
 }
 
 String _amount(StatusAmount s) {

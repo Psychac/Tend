@@ -140,4 +140,165 @@ void main() {
     final over = [...es, add(5, on: '2026-11-06'), add(5, on: '2026-11-07')];
     expect(view(atMost(2), over, '2026-11-08').streak.current, 0);
   });
+
+  group('AV7 on Today', () {
+    List<TodayRow> rows(Item it, List<Entry> es, String today) =>
+        buildToday([it], entries: es, today: d(today), includeDoneToday: true);
+    ItemStatus said(TodayRow r) => statusOf(r.view);
+
+    test('a limit has one row all day, saying what is left', () {
+      final it = atMost(1);
+      final fresh = rows(it, [], mon).single;
+      expect(fresh.isWatched, isTrue);
+      expect(fresh.isDone, isFalse);
+      expect(said(fresh), const StatusLimit(1));
+      final one = [add(1, on: mon)];
+      expect(said(rows(it, one, mon).single), const StatusLimit(0));
+      final two = [...one, add(1, on: mon)];
+      final over = rows(it, two, mon).single;
+      expect(said(over), const StatusLimit(-1));
+      // Over, today is judged; the row still acts on today, not on a
+      // yesterday nobody has answered for.
+      expect(over.view.current!.occurrence.contains(d(mon)), isTrue);
+      expect(view(it, two, mon).current!.occurrence.contains(d(mon)), isFalse);
+    });
+
+    test('a week’s limit says so, and a unit is said', () {
+      final it = atMost(3, on: weekly);
+      expect(
+        said(rows(it, [add(1, on: mon)], wed).single),
+        const StatusLimit(2, period: QuotaPeriod.week),
+      );
+      final games = itemOn(
+        daily(),
+        policy: avoid,
+        tracks: [minutesTrack(60, atMost: true)],
+      );
+      expect(
+        said(rows(games, [], mon).single),
+        const StatusLimit(60, unit: 'min'),
+      );
+    });
+
+    test('something to stop says its days', () {
+      expect(said(rows(atMost(0), [], mon).single), const StatusSinceSlip(15));
+      final slip = [add(1, on: mon)];
+      expect(said(rows(atMost(0), slip, mon).single), const StatusSinceSlip(0));
+    });
+
+    test('a day with no limit, and a pause, have no row', () {
+      final weekend = atMost(2, on: const Schedule(Weekdays({6, 7})));
+      expect(rows(weekend, [], mon), isEmpty);
+      expect(
+        statusOf(view(weekend, [], mon)),
+        StatusNextLast(next: d('2026-11-21')),
+      );
+      final paused = buildToday(
+        [atMost(0)],
+        entries: const [],
+        today: d(mon),
+        pauses: [
+          Pause(
+            id: 'p1',
+            itemId: 'i1',
+            from: d(mon),
+            createdAt: t0,
+            createdBy: 'u1',
+          ),
+        ],
+      );
+      expect(paused, isEmpty);
+    });
+
+    test('they come after everything there is to do', () {
+      final names = [
+        for (final r in buildToday(
+          [atMost(0), itemOn(daily(), id: 'i2')],
+          entries: const [],
+          today: d(mon),
+        ))
+          r.view.item.id,
+      ];
+      expect(names, ['i2', 'i1']);
+    });
+  });
+
+  group('AV5 "Yesterday: none?"', () {
+    LocalDate? asked(Item it, List<Entry> es, String today) =>
+        limitQuestionOf(view(it, es, today))?.occurrence.periodEnd;
+
+    test('asked once, about a day with nothing logged', () {
+      expect(asked(atMost(2), [], tue), d(mon));
+      expect(asked(atMost(2), [add(1, on: mon)], tue), isNull);
+      expect(asked(atMost(2), [], '2026-11-01'), isNull); // its first day
+      expect(asked(atMost(0), [], tue), isNull); // never for stopping
+      expect(asked(itemOn(daily()), [], tue), isNull);
+    });
+
+    test('still asked when today is over already', () {
+      expect(asked(atMost(1), [add(2, on: tue)], tue), d(mon));
+    });
+
+    test('a week is asked about on its next day only', () {
+      final it = atMost(3, on: weekly);
+      expect(asked(it, [], '2026-11-23'), d('2026-11-22'));
+      expect(asked(it, [], '2026-11-24'), isNull);
+    });
+
+    test('"None" keeps that day, and is no use', () {
+      final it = atMost(2);
+      final v = view(it, [], tue);
+      final e = sayNone(
+        ctx(at: DateTime.utc(2026, 11, 17, 9)),
+        v,
+        itemEntries: const [],
+        occurrence: limitQuestionOf(v)!.occurrence,
+      ).require;
+      expect((e.op, e.occurredOn), (EntryOp.complete, d(mon)));
+      expect(asked(it, [e], tue), isNull);
+      final after = view(it, [e], tue);
+      expect(after.streak.current, 1);
+      expect(after.lastDone, isNull);
+      expect(statusOf(after), const StatusLimit(2));
+    });
+  });
+
+  group('making one', () {
+    final c = ctx(at: DateTime.utc(2026, 11, 17, 9));
+
+    test('AV1 counting from an earlier day', () {
+      WriteResult<NewItem> stop(String? from) => createItem(
+        c,
+        name: 'Smoking',
+        schedule: daily(),
+        tracks: [stopTrack()],
+        policy: avoid,
+        startedOn: from == null ? null : d(from),
+      );
+      expect(stop(null).require.version.effectiveFrom, d(tue));
+      expect(stop('2026-10-01').require.version.effectiveFrom, d('2026-10-01'));
+      expect(stop(wed).issues.single.rule, 'AV1');
+    });
+
+    test('AV4 it cannot become another kind', () {
+      WriteResult<ItemVersion> edit(Item it, List<Track> to, Policy policy) =>
+          editVersion(c, it, schedule: daily(), tracks: to, policy: policy);
+      final rules = [
+        edit(itemOn(daily()), [stopTrack()], avoid),
+        edit(atMost(2), [stopTrack()], avoid),
+        edit(atMost(2), [Track.check()], const Policy()),
+      ].map((r) => r.issues.single.rule);
+      expect(rules, everyElement('AV4'));
+      expect(edit(atMost(2), [countTrack(3, atMost: true)], avoid).ok, isTrue);
+    });
+  });
+
+  test('DV4 ten days within a limit is not "done ten times"', () {
+    final es = [
+      for (var i = 1; i <= 12; i++)
+        add(1, on: '2026-11-${'$i'.padLeft(2, '0')}'),
+    ];
+    final kinds = smallWinsOf(view(atMost(2), es, mon)).map((w) => w.kind);
+    expect(kinds, [SmallWinKind.firstFullWeek]);
+  });
 }

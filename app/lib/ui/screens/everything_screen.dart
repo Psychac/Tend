@@ -274,6 +274,8 @@ class _EverythingRow extends StatelessWidget {
     if (view.isOverdue && view.overdueSince != null) {
       return ('Since ${formatDate(view.overdueSince!, today)}', colors.waiting);
     }
+    // A limit or something to stop says how it is going (AV7).
+    if (isAvoided(item)) return (statusLine(view), null);
     final cur = view.current;
     final track = mainTrack(view.version);
     if (cur != null && track != null && track.target != null) {

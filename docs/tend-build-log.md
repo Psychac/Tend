@@ -785,3 +785,19 @@ Domain spec E12. Rules in `packages/tend_domain/lib/src/notes.dart`, the sheet a
 - Not seen on a phone yet.
 
 **Fixed on the way, on v0.1 and merged forward:** the item page's icon square was stretched across the page.
+
+### Limits and things to stop, steps 1 to 3: built (29 Dec 2026)
+
+Domain spec 7.3 and AV1 to AV7, UX spec 3.10, design in [tend-limits.md](tend-limits.md). Rules in `limits.dart` and `typed_limit.dart` (domain), the screens in `add_item_screen.dart`, `today_screen.dart` and `limit_questions.dart`. No server change and no migration. What was found or decided while building:
+
+- **"The period you can act on" was the wrong one.** It is the latest open period. Once today is over its limit it is closed, and the latest open one is a yesterday nobody has answered for, so the next coffee would have been logged there. A use or a slip now always goes to the period today is in (AV7).
+- **The question is a card over the tiles**, not on the tile as the design had it: a tap on the tile means one more today.
+- **"Take back the last one" was added.** Undo lasts five seconds, and a stray slip would otherwise have cost the whole count for good.
+- **A month** was added beside a day and a week: the rules had it, and "max 2 a month" is as easy to type.
+- **"What is it?" is in the card with the sentence**, not in More options, so what typing filled in can be seen.
+- **No reminder can be set on them yet.** Today's reminder would say "Every day" and have a Done button, which on something to stop would log a slip. They come in step 5.
+- **The first day of something to stop is chosen once.** A wrong one means adding it again.
+- The widget leaves them out from the start, for the same Done button.
+- The item page still has the streak and calendar of a habit until step 4; only its button is right ("Add one", "I slipped").
+- Ten years of counting takes about 20 ms to work out on this computer.
+- Not seen on a phone yet.

@@ -171,7 +171,8 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
               ],
             ),
           ),
-          if (!when.isQuota) ...[
+          // A limit says how much in its sentence.
+          if (!when.isQuota && !d.isAvoided) ...[
             const SizedBox(height: Space.x16),
             card([
               heading('How do you count it?'),
@@ -254,11 +255,15 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
             _LinkCard(
               key: const ValueKey('more-varies'),
               title: 'Does it change?',
-              value: changesWord(
-                d.schedule,
-                d.tracks.first,
-                h24: context.clock24,
-              ),
+              value: d.isAvoided
+                  ? d.ownTargets.isEmpty
+                        ? 'Same every day'
+                        : limitWord(d.when.rule, d.tracks.first)
+                  : changesWord(
+                      d.schedule,
+                      d.tracks.first,
+                      h24: context.clock24,
+                    ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: d)),
               ),
@@ -290,7 +295,7 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
               ]),
             ]),
           ],
-          if (when.rule is! AsNeeded) ...[
+          if (when.rule is! AsNeeded && !d.isAvoided) ...[
             const SizedBox(height: Space.x16),
             card([
               heading(
@@ -363,13 +368,15 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
               ]),
             ]),
           ],
-          const SizedBox(height: Space.x16),
-          _LinkCard(
-            key: const ValueKey('more-time'),
-            title: 'Reminder and time of day',
-            value: widget.reminderWord(),
-            onTap: () => Navigator.of(context).pop(true),
-          ),
+          if (!d.isAvoided) ...[
+            const SizedBox(height: Space.x16),
+            _LinkCard(
+              key: const ValueKey('more-time'),
+              title: 'Reminder and time of day',
+              value: widget.reminderWord(),
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(

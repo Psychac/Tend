@@ -140,11 +140,11 @@ void main() {
     final c = await pumpApp(tester);
     await startOwn(tester, 'Call mum');
     await openWhen(tester);
-    // Exactly three suggestions, plus Just once and Custom (UX 3.5).
-    bool isSlotChip(Widget w) =>
-        w is TendChip && w.key.toString().contains('slot-');
+    // Exactly three suggestions, plus Just once and Custom (UX 3.5), beside
+    // the times of day and "Do it", "Limit it", "Stop it".
+    bool isOther(Widget w) => RegExp('slot-|kind-').hasMatch('${w.key}');
     expect(
-      find.byWidgetPredicate((w) => w is TendChip && !isSlotChip(w)),
+      find.byWidgetPredicate((w) => w is TendChip && !isOther(w)),
       findsNWidgets(3 + 2),
     );
     expect(find.byKey(const ValueKey('just-once')), findsOneWidget);

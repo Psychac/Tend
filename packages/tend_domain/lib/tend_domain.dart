@@ -41,6 +41,7 @@ export 'src/streak.dart';
 export 'src/time.dart';
 export 'src/today_view.dart';
 export 'src/track.dart';
+export 'src/typed_limit.dart';
 export 'src/typed_schedule.dart';
 export 'src/upcoming.dart';
 export 'src/validate.dart';

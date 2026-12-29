@@ -1,0 +1,472 @@
+// Limits and things to stop on the screens (UX spec 3.10; domain spec AV1 to
+// AV7): setting one up, its tile, its sheet and yesterday's question.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tend/platform/today_widget.dart';
+import 'package:tend/state/controller.dart';
+import 'package:tend/state/item_draft.dart';
+import 'package:tend/ui/screens/add_item_screen.dart';
+import 'package:tend/ui/screens/item_detail_screen.dart';
+import 'package:tend/ui/screens/varies_screen.dart';
+import 'package:tend/words/words.dart';
+import 'package:tend_domain/tend_domain.dart';
+
+import 'support/fixtures.dart';
+
+Finder key(String k) => find.byKey(ValueKey(k));
+
+const avoid = Policy(behaviour: Behaviour.avoidLimit);
+
+Future<Item> addLimit(
+  TendController c, {
+  String name = 'Coffee',
+  num n = 2,
+  ScheduleRule? rule,
+}) async => (await c.addItem(
+  name: name,
+  schedule: Schedule(rule ?? Every(1, EveryUnit.day, c.today)),
+  tracks: [countTrack(n, unit: 'times', atMost: true)],
+  policy: avoid,
+))!;
+
+Future<Item> addStop(TendController c, {LocalDate? from}) async =>
+    (await c.addItem(
+      name: 'Smoking',
+      schedule: Schedule(Every(1, EveryUnit.day, from ?? c.today)),
+      tracks: [stopTrack()],
+      policy: avoid,
+      startedOn: from,
+    ))!;
+
+/// The app, with a clock a second on at each look, so no two taps are one
+/// (E8). [ago] is how many days before 17 Nov it starts.
+class Stage {
+  late TendController c;
+  DateTime now = t0;
+
+  Future<void> start(WidgetTester tester, {int ago = 0}) async {
+    now = t0.subtract(Duration(days: ago));
+    c = await pumpApp(
+      tester,
+      clock: () => now = now.add(const Duration(seconds: 1)),
+    );
+  }
+
+  Future<void> today(WidgetTester tester) async {
+    now = t0;
+    c.refresh();
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+Future<void> hold(WidgetTester tester, String text) async {
+  await tester.longPress(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  final today = d('2026-11-17');
+
+  group('the draft', () {
+    ItemDraft typed(String text) => ItemDraft(today: today)..typeName(text);
+
+    test('AV6 typing fills in the kind, the number and how often', () {
+      final x = typed('max 3 takeaways a week');
+      expect((x.kind, x.name), (HabitKind.limit, 'Takeaways'));
+      expect(x.schedule.rule, const PeriodQuota(QuotaPeriod.week));
+      expect(x.tracks.single, countTrack(3, unit: 'times', atMost: true));
+      expect(x.policy.behaviour, Behaviour.avoidLimit);
+      x.typeName('max 1 hour of games a day');
+      expect((x.name, x.howCounted, x.target), ('Games', HowCounted.time, 60));
+      expect(x.limitPer, isNull);
+      x.typeName('no smoking');
+      expect((x.kind, x.name), (HabitKind.stop, 'Smoking'));
+      expect(x.tracks.single, stopTrack());
+      x.typeName('Walk');
+      expect((x.kind, x.name), (HabitKind.build, 'Walk'));
+      expect(x.policy.behaviour, Behaviour.build);
+    });
+
+    test('AV6 what was changed by hand stays as typing goes on', () {
+      final x = typed('max 2 coffees')..target = 4;
+      x.typeName('max 2 coffees ');
+      expect(x.target, 4);
+      // Not a limit after all: the whole text is the name, and stays so.
+      final y = typed('no smoking')..pickKind(HabitKind.build);
+      expect((y.kind, y.name), (HabitKind.build, 'no smoking'));
+      y.typeName('no smoking area sign');
+      expect((y.kind, y.name), (HabitKind.build, 'no smoking area sign'));
+      // Picked first, typed after.
+      final z = ItemDraft(today: today)..pickKind(HabitKind.limit);
+      z.typeName('max 5 sweets a week');
+      expect((z.target, z.limitPer), (5, QuotaPeriod.week));
+    });
+
+    test('going to a limit and back keeps what was set up', () {
+      final x = typed('Run')
+        ..countBy(HowCounted.amount)
+        ..unit = 'km'
+        ..setTargetOn(DateTime.saturday, 10)
+        ..toggleSlot('morning');
+      final (schedule, tracks) = (x.schedule, x.tracks);
+      x.pickKind(HabitKind.limit);
+      expect(x.tracks.single, countTrack(2, unit: 'times', atMost: true));
+      expect(x.schedule.slots, isEmpty);
+      expect(x.missApplies || x.waits || x.canAlternate, isFalse);
+      x.pickKind(HabitKind.build);
+      expect(x.schedule, schedule);
+      expect(x.tracks, tracks);
+    });
+
+    test('AV4 none on some days is a limit; none on every day is not', () {
+      final x = typed('max 2 coffees')
+        ..edit((d) => d.setTargetOn(DateTime.saturday, 4))
+        ..edit((d) => d.target = 0);
+      expect(x.target, 0);
+      x.edit((d) => d.sameAsOtherDays(DateTime.saturday));
+      expect(x.target, 1);
+    });
+
+    test(
+      'an edit that changes nothing is no edit, and keeps the kind',
+      () async {
+        final c = await make();
+        for (final item in [
+          await addLimit(c),
+          await addLimit(c, rule: const PeriodQuota(QuotaPeriod.week)),
+          await addStop(c, from: d('2026-10-01')),
+        ]) {
+          final x = ItemDraft.of(
+            item,
+            today: today,
+            reminder: c.reads.reminderChoiceFor(item),
+          );
+          expect(x.canPickKind, isFalse);
+          expect(x.kind, kindOf(item.versions.single));
+          await c.updateItem(
+            item,
+            name: 'Renamed',
+            schedule: x.schedule,
+            tracks: x.tracks,
+            policy: x.policy,
+            extra: x.extra,
+          );
+          final after = c.reads.itemById(item.id)!;
+          expect(after.name, 'Renamed');
+          expect(after.versions, hasLength(1));
+        }
+      },
+    );
+  });
+
+  group('words', () {
+    String say(ScheduleRule rule, Track track) => versionSentence(
+      draftVersion(
+        itemId: 'i',
+        from: today,
+        schedule: Schedule(rule),
+        tracks: [track],
+        policy: avoid,
+      ),
+    );
+    final daily = Every(1, EveryUnit.day, today);
+
+    test('what a limit is', () {
+      Track cups(num n, [Map<int, num> byDay = const {}]) =>
+          countTrack(n, unit: 'cups', byDay: byDay, atMost: true);
+      expect(say(daily, countTrack(2, atMost: true)), 'At most 2 a day');
+      expect(say(daily, cups(2)), 'At most 2 cups a day');
+      expect(
+        say(const PeriodQuota(QuotaPeriod.week), cups(3)),
+        'At most 3 cups a week',
+      );
+      expect(
+        say(daily, minutesTrack(60, atMost: true)),
+        'At most 60 min a day',
+      );
+      expect(say(daily, cups(2, {6: 4})), 'At most 2 cups, 4 on Sat · A day');
+      expect(say(daily, cups(0, {6: 2})), 'None, 2 on Sat · A day');
+      expect(say(daily, stopTrack()), 'Counting the days');
+    });
+  });
+
+  group('adding', () {
+    Future<Stage> open(WidgetTester tester) async {
+      final s = Stage();
+      await s.start(tester);
+      Navigator.of(tester.element(find.text('You')))
+          .push(MaterialPageRoute<void>(builder: (_) => const AddItemScreen()));
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    testWidgets('AV6 a limit typed as a name', (tester) async {
+      final s = await open(tester);
+      await tester.enterText(key('name-field'), 'max 2 coffees a day');
+      await tester.pumpAndSettle();
+      expect(find.text('Add “Coffees”'), findsOneWidget);
+      expect(find.text('at most 2'), findsOneWidget);
+      expect(find.text('a day'), findsOneWidget);
+      expect(key('preview'), findsNothing);
+      await tapKey(tester, 'limit-word');
+      await tapKey(tester, 'limit-more');
+      await tapKey(tester, 'per-word');
+      await tapKey(tester, 'per-week');
+      await tapKey(tester, 'save');
+      final item = s.c.items.single;
+      expect(item.name, 'Coffees');
+      expect(versionSentence(item.versions.single), 'At most 3 a week');
+      expect(find.text('3 left this week'), findsOneWidget);
+    });
+
+    testWidgets('AV6 typing on closes a picker that no longer fits', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.enterText(key('name-field'), 'max 2 coffees a day');
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'limit-word');
+      await tester.enterText(key('name-field'), 'max 3 cups of tea');
+      await tester.pumpAndSettle();
+      expect(find.text('cups'), findsOneWidget); // the unit field follows
+      await tester.enterText(key('name-field'), 'no tea');
+      await tester.pumpAndSettle();
+      expect(key('limit-unit'), findsNothing);
+      expect(find.text('Add “Tea”'), findsOneWidget);
+    });
+
+    testWidgets('AV1 something to stop, counting from an earlier day', (
+      tester,
+    ) async {
+      final s = await open(tester);
+      await tester.enterText(key('name-field'), 'Smoking');
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'kind-stop');
+      expect(key('when-word'), findsNothing);
+      await tapKey(tester, 'start-word');
+      await tapText(tester, '5');
+      await tapText(tester, 'OK');
+      expect(find.text('counting from 5 Nov'), findsOneWidget);
+      await tapKey(tester, 'more-options');
+      expect(key('more-row-miss'), findsNothing);
+      expect(key('more-row-reminder'), findsNothing);
+      await tapKey(tester, 'save');
+      expect(s.c.items.single.firstStart, d('2026-11-05'));
+      expect(find.text('12 days'), findsOneWidget);
+    });
+
+    testWidgets('AV4 an edit shows the kind and cannot change it', (
+      tester,
+    ) async {
+      final s = Stage();
+      await s.start(tester);
+      final item = await addLimit(s.c);
+      Navigator.of(tester.element(find.text('You'))).push(
+        MaterialPageRoute<void>(builder: (_) => AddItemScreen(existing: item)),
+      );
+      await tester.pumpAndSettle();
+      expect(key('kind-row'), findsNothing);
+      expect(find.text('at most 2'), findsOneWidget);
+      expect(find.textContaining('A limit stays a limit'), findsOneWidget);
+    });
+
+    testWidgets('AV4 a limit by weekday can be none on a day', (tester) async {
+      final draft = ItemDraft(today: today)..typeName('max 1 coffee a day');
+      phoneSize(tester);
+      final s = Stage();
+      await s.start(tester);
+      Navigator.of(tester.element(find.text('You'))).push(
+        MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: draft)),
+      );
+      await tester.pumpAndSettle();
+      expect(key('varies-list'), findsNothing);
+      await tapKey(tester, 'varies-weekday');
+      await tapKey(tester, 'day-1');
+      expect(key('day-name'), findsNothing);
+      await tapKey(tester, 'day-target-less');
+      expect(draft.targetOn(1), 0);
+      expect(find.text('none'), findsOneWidget);
+      expect(find.text('No limit on Monday'), findsOneWidget);
+    });
+  });
+
+  group('AV7 Today', () {
+    testWidgets('a limit counts down, stays, and is not counted', (
+      tester,
+    ) async {
+      final s = Stage();
+      await s.start(tester);
+      final item = await addLimit(s.c);
+      await tester.pumpAndSettle();
+      expect(find.text('Keeping an eye on'), findsOneWidget);
+      expect(find.text('All done'), findsOneWidget);
+      expect(find.text('2 left today'), findsOneWidget);
+      await tapText(tester, 'Coffee');
+      expect(find.text('Coffee: 1 left today'), findsOneWidget);
+      await tapText(tester, 'Coffee');
+      expect(find.text('Coffee: none left today'), findsOneWidget);
+      await tapText(tester, 'Coffee');
+      expect(find.text('Coffee: 1 over today'), findsOneWidget);
+      expect(find.text('1 over today'), findsOneWidget);
+      await tapText(tester, 'Undo');
+      expect(find.text('None left today'), findsOneWidget);
+      expect(s.c.reads.lastUseToday(s.c.reads.viewFor(item)), isNotNull);
+    });
+
+    testWidgets('AV5 over today, a tap still goes to today', (tester) async {
+      final s = Stage();
+      await s.start(tester, ago: 1);
+      final item = await addLimit(s.c, n: 1);
+      await s.today(tester);
+      for (var i = 0; i < 3; i++) {
+        await tapText(tester, 'Coffee');
+      }
+      expect(find.text('2 over today'), findsOneWidget);
+      final days = {
+        for (final e in s.c.reads.entriesOf(item)) (e.occurredOn, e.forPeriod),
+      };
+      expect(days, {(today, null)});
+      expect(key('ask-${item.id}'), findsOneWidget);
+    });
+
+    testWidgets('a tap on something to stop logs nothing', (tester) async {
+      final s = Stage();
+      await s.start(tester);
+      final item = await addStop(s.c, from: d('2026-11-05'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Smoking');
+      expect(s.c.reads.entriesOf(item), isEmpty);
+      expect(key('action-skip'), findsNothing);
+      expect(key('action-note'), findsNothing);
+      await tapKey(tester, 'action-slipped');
+      expect(find.text('Logged. That was 12 days.'), findsOneWidget);
+      expect(find.text('Counting from today'), findsOneWidget);
+
+      // The note is offered, and a slip logged by mistake can go.
+      await tapText(tester, 'Smoking');
+      expect(find.text('Add a note'), findsOneWidget);
+      await tapKey(tester, 'action-take-back');
+      expect(find.text('12 days'), findsOneWidget);
+      await tapText(tester, 'Undo');
+      expect(find.text('Counting from today'), findsOneWidget);
+    });
+
+    testWidgets('a limit’s sheet: several, none today, another day', (
+      tester,
+    ) async {
+      final s = Stage();
+      await s.start(tester, ago: 3);
+      final item = await addLimit(s.c, n: 4);
+      await s.today(tester);
+      await hold(tester, 'Coffee');
+      expect(find.text('At most 4 a day'), findsOneWidget);
+      expect(find.text('times today, at most 4'), findsOneWidget);
+      expect(find.textContaining('Fill to'), findsNothing);
+      await tapText(tester, '+2');
+      await tapKey(tester, 'amount-save');
+      expect(find.text('Coffee: 2 left today'), findsOneWidget);
+      await hold(tester, 'Coffee');
+      expect(key('action-none'), findsNothing); // some was had
+      await tapKey(tester, 'action-earlier');
+      await tapKey(tester, 'log-day-2026-11-15');
+      await tapKey(tester, 'log-save');
+      await tester.enterText(find.byType(TextField).last, '3');
+      await tapText(tester, 'Add');
+      expect(useDays(s.c.reads.viewFor(item)), [d('2026-11-15'), today]);
+    });
+
+    testWidgets('AV5 "None today" is not asked about tomorrow', (tester) async {
+      final s = Stage();
+      await s.start(tester, ago: 1);
+      final item = await addLimit(s.c);
+      await tester.pumpAndSettle();
+      await hold(tester, 'Coffee');
+      await tapKey(tester, 'action-none');
+      expect(find.text('Coffee: none today'), findsOneWidget);
+      expect(find.text('2 left today'), findsOneWidget);
+      await s.today(tester);
+      expect(key('ask-${item.id}'), findsNothing);
+      expect(s.c.reads.viewFor(item).streak.current, 1);
+    });
+  });
+
+  group('AV5 the question', () {
+    testWidgets('None keeps yesterday, with Undo', (tester) async {
+      final s = Stage();
+      await s.start(tester, ago: 1);
+      final item = await addLimit(s.c);
+      await s.today(tester);
+      expect(find.text('Coffee: none yesterday?'), findsOneWidget);
+      await tapKey(tester, 'ask-none-${item.id}');
+      expect(find.text('Coffee: none yesterday'), findsOneWidget);
+      expect(find.text('Coffee: none yesterday?'), findsNothing);
+      await tapText(tester, 'Undo');
+      expect(find.text('Coffee: none yesterday?'), findsOneWidget);
+    });
+
+    testWidgets('I had some logs it on yesterday', (tester) async {
+      final s = Stage();
+      await s.start(tester, ago: 1);
+      final item = await addLimit(s.c);
+      await s.today(tester);
+      await tapKey(tester, 'ask-some-${item.id}');
+      await tester.enterText(find.byType(TextField), '3');
+      await tapText(tester, 'Add');
+      expect(useDays(s.c.reads.viewFor(item)), [d('2026-11-16')]);
+      expect(find.text('2 left today'), findsOneWidget);
+      expect(key('ask-${item.id}'), findsNothing);
+    });
+
+    testWidgets('a week’s limit asks about last week, then which day', (
+      tester,
+    ) async {
+      final s = Stage();
+      await s.start(tester, ago: 8); // Monday 9 Nov
+      final item = await addLimit(
+        s.c,
+        name: 'Takeaway',
+        rule: const PeriodQuota(QuotaPeriod.week),
+      );
+      s.now = t0.subtract(const Duration(days: 1)); // Monday 16 Nov
+      s.c.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Takeaway: none last week?'), findsOneWidget);
+      await tapKey(tester, 'ask-some-${item.id}');
+      expect(find.text('It was on another day'), findsOneWidget);
+    });
+  });
+
+  testWidgets('AV7 the widget leaves them out, Everything says how it goes', (
+    tester,
+  ) async {
+    final s = Stage();
+    await s.start(tester);
+    await addLimit(s.c);
+    await addStop(s.c, from: d('2026-11-05'));
+    await tester.pumpAndSettle();
+    expect(todayWidgetData(s.c)['rows'], isEmpty);
+    await tapText(tester, 'Everything');
+    expect(find.text('2 left today'), findsOneWidget);
+    expect(find.text('At most 2 a day'), findsOneWidget);
+    expect(find.text('12 days'), findsOneWidget);
+  });
+
+  testWidgets('the item page’s button logs, in its own words', (tester) async {
+    final s = Stage();
+    await s.start(tester);
+    final item = await addStop(s.c, from: d('2026-11-05'));
+    Navigator.of(tester.element(find.text('You'))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ItemDetailScreen(itemId: item.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapText(tester, 'I slipped');
+    expect(find.text('Logged. That was 12 days.'), findsOneWidget);
+  });
+}

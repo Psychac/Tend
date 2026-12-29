@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart'
     as domain
-    show markDone, setNextUp;
+    show markDone, sayNone, setNextUp;
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
@@ -340,7 +340,8 @@ class TendController extends ChangeNotifier implements ReadSource {
   }
 
   /// Creates an item from the add screen. Returns null if the definition was
-  /// refused (the screen already prevents the usual causes).
+  /// refused (the screen already prevents the usual causes). [startedOn] is
+  /// an earlier first day, for something already stopped (AV1).
   Future<Item?> addItem({
     required String name,
     required Schedule schedule,
@@ -351,6 +352,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     String? icon,
     ReminderChoice? reminder,
     Map<String, Object?>? extra,
+    LocalDate? startedOn,
   }) async {
     final r = createItem(
       _ctx,
@@ -363,6 +365,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       colour: colour,
       icon: icon,
       coloursInUse: _coloursInUse,
+      startedOn: startedOn,
     );
     if (!r.ok) return null;
     await _saveNew(r.require, reminder: reminder);
@@ -527,8 +530,14 @@ class TendController extends ChangeNotifier implements ReadSource {
   }) async {
     view = _fresh(view);
     Occurrence? named;
-    for (final p in view.periods) {
-      if (p.occurrence.key == occurrence) named = p.occurrence;
+    if (kindOf(view.version) != HabitKind.build) {
+      // AV7: a use or a slip is always now, whatever row was tapped.
+      named = periodNow(view)?.occurrence;
+      if (named == null) return null;
+    } else {
+      for (final p in view.periods) {
+        if (p.occurrence.key == occurrence) named = p.occurrence;
+      }
     }
     final o = named ?? view.current?.occurrence;
     // E8: a double tap is one tap. A second tap on the same row within
@@ -561,6 +570,27 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// Taps on one row closer together than this are one tap (E8).
   static const doubleTapWindow = Duration(milliseconds: 400);
   final _lastTap = <String, DateTime>{};
+
+  /// "None" for the period of [view]'s limit that has the key [occurrence]
+  /// (AV5). Returns the entry so the caller can offer undo.
+  Future<Entry?> sayNone(ItemView view, LocalDate occurrence) async {
+    final item = reads.itemById(view.item.id);
+    if (item == null) return null;
+    final now = reads.viewFor(item);
+    final p = now.periods
+        .where((p) => p.occurrence.key == occurrence)
+        .lastOrNull;
+    if (p == null) return null;
+    final r = domain.sayNone(
+      _ctx,
+      now,
+      itemEntries: reads.entriesOf(item),
+      occurrence: p.occurrence,
+    );
+    if (!r.ok) return null;
+    await _append(entries: [r.require]);
+    return r.require;
+  }
 
   /// Logs that the item was done on an earlier [date] ("I did it yesterday").
   /// It counts for the period that date falls in, not for today's, so a daily

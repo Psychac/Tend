@@ -81,6 +81,26 @@ class TendReads {
     ),
   );
 
+  /// The limits with a day, week or month to ask about (AV5): just ended,
+  /// with nothing logged. By name.
+  List<ItemView> get limitQuestions => _memoised(
+    'limitQuestions',
+    () => [
+      for (final i in activeItems)
+        if (!isPaused(i))
+          if (viewFor(i) case final v when limitQuestionOf(v) != null) v,
+    ]..sort((a, b) => compareNames(a.item.name, b.item.name)),
+  );
+
+  /// The person's last use or slip today on [view]'s item, which "Take back
+  /// the last one" undoes; null if there is none.
+  Entry? lastUseToday(ItemView view) {
+    final me = _source.writeContext.userId;
+    return view.log.effective
+        .where((e) => isUse(e) && e.userId == me && e.occurredOn == _today)
+        .lastOrNull;
+  }
+
   /// Active items by next due, for Everything.
   List<ItemView> get everything => _memoised(
     'everything',

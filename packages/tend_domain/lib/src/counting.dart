@@ -48,22 +48,35 @@ Track quotaTrack(int times) => Track(
 );
 
 /// The track for "count the times": a count of [target] [unit], one tap
-/// adds one. [byDay] holds the weekdays with a target of their own (G3), and
+/// adds one. With [atMost] it is a limit (AV2). [byDay] holds the weekdays with a target of their own (G3), and
 /// [byLine] the lines of a list that alternates (G3c), here and below.
 Track countTrack(
   num target, {
   String? unit,
   Map<int, num> byDay = const {},
   Map<String, num> byLine = const {},
+  bool atMost = false,
 }) => Track(
   id: 'main',
   measurement: Measurement(MeasureType.count, unit: unit, step: 1),
-  target: _atLeast(target, byDay, byLine),
+  target: _target(target, byDay, byLine, atMost: atMost),
   inputMethod: InputMethod.increment,
 );
 
-Target _atLeast(num value, Map<int, num> byDay, Map<String, num> byLine) =>
-    Target(Comparator.atLeast, value, dayOverrides: byDay, lineValues: byLine);
+Target _target(
+  num value,
+  Map<int, num> byDay,
+  Map<String, num> byLine, {
+  bool atMost = false,
+}) => Target(
+  atMost ? Comparator.atMost : Comparator.atLeast,
+  value,
+  dayOverrides: byDay,
+  lineValues: byLine,
+);
+
+/// The track for something to stop (AV1): at most none, one tap is a slip.
+Track stopTrack() => countTrack(0, atMost: true);
 
 /// The track for "time spent": [target] minutes, one tap adds [step].
 Track minutesTrack(
@@ -71,10 +84,11 @@ Track minutesTrack(
   num step = 5,
   Map<int, num> byDay = const {},
   Map<String, num> byLine = const {},
+  bool atMost = false,
 }) => Track(
   id: 'main',
   measurement: Measurement(MeasureType.duration, unit: 'min', step: step),
-  target: _atLeast(target, byDay, byLine),
+  target: _target(target, byDay, byLine, atMost: atMost),
   inputMethod: InputMethod.increment,
 );
 
@@ -85,10 +99,11 @@ Track amountTrack(
   String unit, {
   Map<int, num> byDay = const {},
   Map<String, num> byLine = const {},
+  bool atMost = false,
 }) => Track(
   id: 'main',
   measurement: Measurement(MeasureType.quantity, unit: unit, step: 1),
-  target: _atLeast(target, byDay, byLine),
+  target: _target(target, byDay, byLine, atMost: atMost),
   inputMethod: InputMethod.increment,
 );
 
@@ -103,7 +118,7 @@ Track perSlotTrack(
 }) => Track(
   id: 'main',
   measurement: const Measurement(MeasureType.count, step: 1),
-  target: _atLeast(slots, byDay, byLine),
+  target: _target(slots, byDay, byLine),
   inputMethod: InputMethod.increment,
 );
 

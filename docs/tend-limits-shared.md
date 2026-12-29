@@ -1,8 +1,8 @@
 # Design: limits and things to stop, with someone
 
-**Status: proposed 29 Dec 2026; waiting for the owner (section 6).** Part two of [tend-limits.md](tend-limits.md), which builds them for one person first. Nothing here is built. When it is, its rules move to the domain spec and its screens to the UX spec, and this file is deleted.
+**Status: agreed by the owner, 29 Dec 2026.** Part two of [tend-limits.md](tend-limits.md), which builds them for one person first. Nothing here is built. When it is, its rules move to the domain spec and its screens to the UX spec, and this file is deleted.
 
-Sections 1 to 5 are what people see. Section 6 is what to decide. Sections 7 to 9 are for building it.
+Sections 1 to 5 are what people see. Section 6 is what was decided. Sections 7 to 9 are for building it.
 
 ---
 
@@ -81,9 +81,9 @@ You invite Sam as a supporter. Sam gets no item of their own, no reminder and no
 - More than one supporter is possible, each invited separately. They do not see each other.
 - It fits any habit, not only these: "Sam supports my gym". It should be built that way, and offered on limits and things to stop first.
 
-## 6. To decide
+## 6. Decided 29 Dec 2026
 
-| | Question | Recommended | The other way |
+| | Question | Decided | The other way |
 | --- | --- | --- | --- |
 | 1 | What does the other person see after a slip? | **The smaller number, only if they look** | Nothing until the person chooses to tell. Kinder, but the number they see would then be untrue |
 | 2 | Is there a goal or a race for the pair? | **No** | "50 smoke-free days between us this month", as Together has now. One slip then costs the other person too |

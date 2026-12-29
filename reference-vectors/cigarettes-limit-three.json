@@ -436,19 +436,7 @@
     "today": [
       {
         "item": "i1",
-        "group": "overdue",
-        "overdueCount": 1,
-        "overdueSince": "2026-11-17",
-        "severity": "none",
-        "status": {
-          "kind": "overdue",
-          "count": 1,
-          "since": "2026-11-17"
-        }
-      },
-      {
-        "item": "i1",
-        "group": "anytime",
+        "group": "watched",
         "overdueCount": 0,
         "severity": "none",
         "status": {

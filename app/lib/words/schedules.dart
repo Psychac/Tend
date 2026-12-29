@@ -2,6 +2,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
 import 'clock.dart';
+import 'limits.dart';
 import 'text.dart';
 
 // Schedules in plain words, never internal terms (UX spec 3.5).
@@ -251,6 +252,7 @@ String? variesLine(Schedule schedule, Track? track) {
 /// The sentence for a version, reading the target for "3 times a week", and
 /// saying what differs from one time to the next.
 String versionSentence(ItemVersion v) =>
+    avoidedSentence(v) ??
     [_rhythm(v), ?variesLine(v.schedule, mainTrack(v))].join(' · ');
 
 String _rhythm(ItemVersion v) {

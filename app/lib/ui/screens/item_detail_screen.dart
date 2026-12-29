@@ -162,7 +162,10 @@ class ItemDetailScreen extends StatelessWidget {
             if (together != null) ...[
               TogetherSection(view: together, me: social!.me),
               const SizedBox(height: Space.x16),
-            ] else if (shared == null && social != null && !archived) ...[
+            ] else if (shared == null &&
+                social != null &&
+                !archived &&
+                !isAvoided(item)) ...[
               if (sharing != null) ...[
                 const SharedWaiting(),
                 const SizedBox(height: Space.x16),
@@ -980,6 +983,19 @@ class _DoneButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final item = view.item;
+    final kind = kindOf(view.version);
+    if (kind != HabitKind.build) {
+      final stop = kind == HabitKind.stop;
+      return TendButton(
+        key: const ValueKey('item-done'),
+        label: stop ? 'I slipped' : 'Add one',
+        tone: stop ? TendButtonTone.quiet : TendButtonTone.ink,
+        // A day with no limit has nothing to add to.
+        onPressed: periodNow(view) == null
+            ? null
+            : () => doneWithUndo(context, view),
+      );
+    }
     final hue = ItemPalette.of(item.colour);
     final colors = context.colors;
     final isMine = doneEntry != null && !view.isDue;

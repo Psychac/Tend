@@ -75,7 +75,13 @@ class _VariesScreenState extends State<VariesScreen> {
     _select(_day == day ? null : day);
   }
 
-  String _amount(num value) => amountWord(value, d.tracks.first.measurement);
+  String _amount(num value) => _limit && value == 0
+      ? 'none'
+      : amountWord(value, d.tracks.first.measurement);
+
+  /// A limit has an amount for each day and nothing else, and a day can
+  /// allow none.
+  bool get _limit => d.kind == HabitKind.limit;
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +204,9 @@ class _VariesScreenState extends State<VariesScreen> {
       key: ValueKey('day-$day'),
       day: day,
       value: !on
-          ? 'off'
+          ? (_limit ? 'any' : 'off')
+          : _limit && d.targetOn(day) == 0
+          ? 'none'
           : d.hasAmounts
           ? formatAmount(d.targetOn(day))
           : null,
@@ -207,7 +215,10 @@ class _VariesScreenState extends State<VariesScreen> {
       selected: day == _day,
       said: [
         weekdayName(day),
-        if (!on) 'off' else if (d.hasAmounts) _amount(d.targetOn(day)),
+        if (!on)
+          (_limit ? 'no limit' : 'off')
+        else if (d.hasAmounts)
+          _amount(d.targetOn(day)),
         ?name,
         if (d.ownTimes[day] case final own?)
           timesWord(own, h24: context.clock24),
@@ -225,6 +236,7 @@ class _VariesScreenState extends State<VariesScreen> {
     ];
     final value = day == null ? d.target : d.targetOn(day);
     final step = d.targetStep;
+    final least = _limit && (day != null || d.canBeNone) ? 0 : step;
     void change(num to) =>
         _set((d) => day == null ? d.target = to : d.setTargetOn(day, to));
     return TendCard(
@@ -250,7 +262,9 @@ class _VariesScreenState extends State<VariesScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  d.howCounted == HowCounted.time
+                  _limit
+                      ? 'At most'
+                      : d.howCounted == HowCounted.time
                       ? 'Amount'
                       : 'Amount (${d.unitText})',
                   style: t.chip,
@@ -264,7 +278,9 @@ class _VariesScreenState extends State<VariesScreen> {
                       : formatAmount(value),
                   lessLabel: 'Less',
                   moreLabel: 'More',
-                  onMinus: value > step ? () => change(value - step) : null,
+                  onMinus: value - step >= least
+                      ? () => change(value - step)
+                      : null,
                   onPlus: () => change(value + step),
                 ),
               ],
@@ -282,7 +298,9 @@ class _VariesScreenState extends State<VariesScreen> {
                 ),
               ),
             Text(
-              d.hasAmounts
+              _limit
+                  ? 'Tap a day to change what it allows.'
+                  : d.hasAmounts
                   ? 'Tap a day to give it its own amount, name or time, or to '
                         'take it off.'
                   : 'Tap a day to give it a name or its own time, or to take '
@@ -290,29 +308,31 @@ class _VariesScreenState extends State<VariesScreen> {
               style: t.subhead,
             ),
           ] else ...[
-            TextField(
-              key: const ValueKey('day-name'),
-              controller: _name,
-              style: t.body,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: 'Name',
-                hintText: 'Add a name',
-                fillColor: context.colors.paper,
+            if (!_limit) ...[
+              TextField(
+                key: const ValueKey('day-name'),
+                controller: _name,
+                style: t.body,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  hintText: 'Add a name',
+                  fillColor: context.colors.paper,
+                ),
+                onChanged: (text) => d.edit((d) => d.setNameOn(day, text)),
               ),
-              onChanged: (text) => d.edit((d) => d.setNameOn(day, text)),
-            ),
-            const SizedBox(height: Space.x8),
-            OwnTime(
-              keyPrefix: 'day',
-              draft: d,
-              title: weekdayName(day),
-              slots: d.ownTimes[day],
-              usual: 'Same time as other days',
-              onChanged: (slots) => _set((d) => d.setTimesOn(day, slots)),
-            ),
-            const SizedBox(height: Space.x8),
+              const SizedBox(height: Space.x8),
+              OwnTime(
+                keyPrefix: 'day',
+                draft: d,
+                title: weekdayName(day),
+                slots: d.ownTimes[day],
+                usual: 'Same time as other days',
+                onChanged: (slots) => _set((d) => d.setTimesOn(day, slots)),
+              ),
+              const SizedBox(height: Space.x8),
+            ],
             Wrap(
               spacing: Space.x8,
               children: [
@@ -333,7 +353,11 @@ class _VariesScreenState extends State<VariesScreen> {
                       _set((d) => d.takeDayOff(day));
                       _select(null);
                     },
-                    child: Text('Take ${weekdayName(day)} off'),
+                    child: Text(
+                      _limit
+                          ? 'No limit on ${weekdayName(day)}'
+                          : 'Take ${weekdayName(day)} off',
+                    ),
                   ),
               ],
             ),

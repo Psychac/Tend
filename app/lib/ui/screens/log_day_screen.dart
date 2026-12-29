@@ -40,7 +40,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     if (date == null || _saving) return;
     final c = TendScope.read(context);
     num? amount;
-    if (countedTrack(view) != null) {
+    if (countedTrack(view) != null && kindOf(view.version) != HabitKind.stop) {
       amount = await askAmount(context, view);
       if (amount == null || amount <= 0 || !mounted) return;
     }
@@ -77,7 +77,10 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final today = c.today;
     // Any day since the item started can be logged (QS53).
     final start = item.firstStart;
-    final done = c.reads.doneDays(item, days: null);
+    final avoided = isAvoided(item);
+    final done = avoided
+        ? useDays(view).toSet()
+        : c.reads.doneDays(item, days: null);
     final hue = ItemPalette.of(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
     final firstMonth = LocalDate(start.year, start.month, 1);
@@ -94,7 +97,9 @@ class _LogDayScreenState extends State<LogDayScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('I did it on another day'),
+        title: Text(
+          avoided ? 'It was on another day' : 'I did it on another day',
+        ),
         centerTitle: true,
       ),
       body: ListView(
@@ -107,7 +112,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         children: [
           SheetHeader(
             title: item.name,
-            subtitle: 'Pick the day you did it',
+            subtitle: avoided ? 'Pick the day' : 'Pick the day you did it',
             iconKey: item.icon,
             colourKey: item.colour,
           ),
@@ -169,8 +174,14 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   spacing: Space.x12,
                   runSpacing: Space.x4,
                   children: [
-                    DayKey(fill: hue, label: 'Already done'),
-                    DayKey(fill: colors.hairline, label: 'Missed'),
+                    DayKey(
+                      fill: hue,
+                      label: avoided ? 'Logged' : 'Already done',
+                    ),
+                    DayKey(
+                      fill: colors.hairline,
+                      label: avoided ? 'Nothing logged' : 'Missed',
+                    ),
                     Text(
                       'Back to ${plainDate(start)}',
                       style: t.label.weight(FontWeight.w600),
@@ -183,7 +194,12 @@ class _LogDayScreenState extends State<LogDayScreen> {
           const SizedBox(height: Space.x16),
           TendCard(
             child: Text(
-              picked == null
+              avoided
+                  ? picked == null
+                        ? 'Tap a day to log it there. Today is not here; use '
+                              'the tile on Today for that.'
+                        : 'It counts for $pickedName. Today stays as it is.'
+                  : picked == null
                   ? 'Grey days were missed. Tap one to mark it done. Today '
                         'and future days are not here; tap the tile on Today '
                         'for those.'
@@ -205,7 +221,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
           child: TendButton(
             key: const ValueKey('log-save'),
             tone: TendButtonTone.ink,
-            label: picked == null ? 'Pick a day' : 'Mark $pickedName done',
+            label: picked == null
+                ? 'Pick a day'
+                : avoided
+                ? 'Log it for $pickedName'
+                : 'Mark $pickedName done',
             onPressed: picked == null || _saving ? null : () => _save(view),
           ),
         ),
@@ -227,7 +247,9 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final isToday = date == today;
     final isDone = state == DayState.done;
     // Only a missed day can be logged; a paused one had nothing due (QS74).
-    final off = state != DayState.missed;
+    // A limit can have more on a day that has some.
+    final avoided = isAvoided(item);
+    final off = state != DayState.missed && !(avoided && isDone && !isToday);
     final picked = date == _picked;
     final bg = picked
         ? colors.ink
@@ -249,9 +271,9 @@ class _LogDayScreenState extends State<LogDayScreen> {
     // here too, for screen readers (QS70).
     return Semantics(
       label: switch (state) {
-        DayState.done => '$name, already done',
+        DayState.done => avoided ? '$name, logged' : '$name, already done',
         DayState.paused => '$name, paused',
-        DayState.missed => '$name, missed',
+        DayState.missed => avoided ? '$name, nothing logged' : '$name, missed',
         DayState.today || DayState.coming => '$name, not available',
       },
       selected: picked,

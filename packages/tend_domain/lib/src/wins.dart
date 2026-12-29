@@ -1,4 +1,5 @@
 import 'item_view.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'period.dart';
 import 'schedule.dart';
@@ -46,6 +47,7 @@ List<SmallWin> smallWinsOf(ItemView view) {
   final unbroken = StreakCounter(policy.partialPolicy, 0);
   final rules = {for (final v in view.item.versions) v.id: v.schedule.rule};
   final wins = <SmallWin>[];
+  final builds = kindOf(view.version) == HabitKind.build;
   var done = 0;
   var toBeat = 0;
   var hadWeek = false;
@@ -72,7 +74,8 @@ List<SmallWin> smallWinsOf(ItemView view) {
       hadWeek = true;
       won(SmallWinKind.firstFullWeek, unbroken.current);
     }
-    if (done == 10) won(SmallWinKind.tenth, done);
+    // Ten days within a limit is not doing something ten times.
+    if (done == 10 && builds) won(SmallWinKind.tenth, done);
     // Once for each streak, as it passes the old best.
     if (toBeat >= bestStreakFloor && streak.current > toBeat) {
       won(SmallWinKind.bestStreak, streak.current);

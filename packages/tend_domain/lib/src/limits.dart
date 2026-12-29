@@ -1,7 +1,9 @@
 import 'entry.dart';
+import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
+import 'period.dart';
 import 'policy.dart';
 import 'track.dart';
 
@@ -49,6 +51,25 @@ List<LocalDate> useDays(ItemView view) => {
   for (final e in view.log.effective)
     if (isUse(e)) e.occurredOn,
 }.toList()..sort((a, b) => a.compareTo(b));
+
+/// The period today is in, whatever its state: the one a use or a slip goes
+/// to. Not `view.current`, which is the latest period still open: once today
+/// is over its limit, that is a yesterday nobody has answered for. Null on a
+/// day with no limit.
+EvaluatedPeriod? periodNow(ItemView view) =>
+    view.periods.where((p) => p.occurrence.contains(view.today)).lastOrNull;
+
+/// The period to ask about, "Yesterday: none?" (AV5): a limit's, just ended
+/// with nothing logged. Null when there is nothing to ask.
+EvaluatedPeriod? limitQuestionOf(ItemView view) {
+  if (kindOf(view.version) != HabitKind.limit) return null;
+  for (final p in view.periods.reversed) {
+    final end = p.occurrence.periodEnd;
+    if (end == null || !end.isBefore(view.today)) continue;
+    return p.result.state == PeriodState.open ? p : null;
+  }
+  return null;
+}
 
 /// How something to stop is going (AV1).
 class StopCount {

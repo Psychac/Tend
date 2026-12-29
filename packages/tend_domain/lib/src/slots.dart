@@ -86,8 +86,9 @@ bool allowsManySlots(ScheduleRule rule) => switch (rule) {
   AnyOf() => false,
 };
 
-/// The Today groups (DV1). No slot means anytime.
-enum TodayGroup { overdue, morning, afternoon, evening, anytime }
+/// The Today groups (DV1). No slot means anytime. Limits and things to stop
+/// are in [watched], whatever the time (AV7).
+enum TodayGroup { overdue, morning, afternoon, evening, anytime, watched }
 
 /// The Today group [slot] belongs to (DV1). A day part is its own group,
 /// whatever time it stands for. A specific time is morning before the

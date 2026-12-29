@@ -3,6 +3,7 @@ import 'core.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
@@ -325,6 +326,32 @@ WriteResult<Entry> setProgress(
   );
 }
 
+/// "None" for [occurrence] of a limit (AV5): nothing was used in it. On its
+/// last day when it is over, else today.
+WriteResult<Entry> sayNone(
+  WriteContext ctx,
+  WriteTarget view, {
+  required Iterable<Entry> itemEntries,
+  required Occurrence occurrence,
+}) {
+  final end = occurrence.periodEnd;
+  final over = end != null && end.isBefore(ctx.todayFor(view.item.timezone));
+  return _write(
+    ctx,
+    view,
+    itemEntries,
+    occurrence,
+    (o) => _buildEntry(
+      ctx,
+      view,
+      o,
+      EntryOp.complete,
+      trackId: mainTrack(view.version)?.id,
+      onDate: over ? end : null,
+    ),
+  );
+}
+
 /// "Not this time" (UX 3.1): skips the occurrence. Neutral for streaks.
 WriteResult<Entry> skipOccurrence(
   WriteContext ctx,
@@ -599,6 +626,8 @@ class NewItem {
 /// [colour] and [icon] default to the preset's; with no preset, the icon is
 /// matched from the name and the colour is the one used least in
 /// [coloursInUse], the colours of the person's active items (AP2).
+///
+/// [startedOn] is an earlier first day, for something already stopped (AV1).
 WriteResult<NewItem> createItem(
   WriteContext ctx, {
   required String name,
@@ -615,6 +644,7 @@ WriteResult<NewItem> createItem(
   Iterable<String> coloursInUse = const [],
   String? timezone,
   Map<String, Object?>? extra,
+  LocalDate? startedOn,
 }) {
   final preset = presetById(presetId);
   final zone = timezone ?? ctx.settings.homeTimezone ?? ctx.deviceZone;
@@ -625,11 +655,9 @@ WriteResult<NewItem> createItem(
   final version = ItemVersion(
     id: ctx.newId(),
     itemId: itemId,
-    effectiveFrom: firstEffectiveFrom(
-      schedule,
-      today,
-      weeks: ctx.settings.weekGrid,
-    ),
+    effectiveFrom:
+        startedOn ??
+        firstEffectiveFrom(schedule, today, weeks: ctx.settings.weekGrid),
     tracks: tracks ?? [Track.check()],
     schedule: schedule,
     policy: policy,
@@ -640,6 +668,8 @@ WriteResult<NewItem> createItem(
   final issues = [
     if (name.trim().isEmpty)
       const ValidationIssue('4.1', 'An item needs a name'),
+    if (startedOn != null && startedOn.isAfter(today))
+      const ValidationIssue('AV1', 'It cannot have started after today'),
     ...validateVersion(frozen(version)),
   ];
   if (issues.isNotEmpty) return WriteResult.refused(issues);
@@ -730,6 +760,10 @@ WriteResult<ItemVersion> editVersion(
   );
   // U6: the behaviour is stored with the version, not worked out later.
   final saved = frozenVersion(item.structure, version);
-  final issues = validateVersion(saved);
+  final issues = [
+    if (kindOf(saved) != kindOf(current))
+      const ValidationIssue('AV4', 'What it is cannot change once it is made'),
+    ...validateVersion(saved),
+  ];
   return issues.isEmpty ? WriteResult.ok(saved) : WriteResult.refused(issues);
 }

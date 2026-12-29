@@ -46,6 +46,10 @@ class TodayRow {
 
   bool get isOverdue => group == TodayGroup.overdue;
 
+  /// Whether this is a limit or something to stop (AV7): there to look at and
+  /// log on, not something left to do.
+  bool get isWatched => group == TodayGroup.watched;
+
   /// Unique among Today's rows: an item can have a row per open period and
   /// per slot.
   String get key {
@@ -64,8 +68,8 @@ bool _oneOffVisible(ItemView v, int leadDays) {
 }
 
 /// Everything due now: overdue first (by severity, then oldest), then
-/// Morning, Afternoon, Evening and Anytime. An empty list means "All done for
-/// today" (DV1).
+/// Morning, Afternoon, Evening and Anytime. Nothing left to do means "All
+/// done for today" (DV1). Limits and things to stop come last (AV7).
 ///
 /// With [includeDoneToday], things done today with nothing left open also
 /// come back, as done rows in their part of the day, so Today can show them
@@ -96,6 +100,12 @@ List<TodayRow> buildToday(
           overrides: overrides,
           settings: s,
         );
+    if (kindOf(v.version) != HabitKind.build) {
+      // AV7: one row all day, for the period today is in.
+      final now = periodNow(v);
+      if (now != null && !now.result.isSilenced) rows.add(_watchedRow(v, now));
+      continue;
+    }
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
       if (includeDoneToday) {
         final done = _doneRow(v, v.log, today, s);
@@ -108,11 +118,17 @@ List<TodayRow> buildToday(
   return rows..sort(_todayOrder(today, s));
 }
 
+/// The row of a limit or something to stop (AV7), acting on [now].
+TodayRow _watchedRow(ItemView v, EvaluatedPeriod now) => TodayRow(
+  view: v.withCurrent(now),
+  group: TodayGroup.watched,
+  overdueCount: 0,
+  severity: Severity.none,
+);
+
 /// The done row for something done today with nothing left open (DV1a), in
 /// the part of the day it was done for; null if nothing was done today.
 TodayRow? _doneRow(ItemView v, EntryLog log, LocalDate today, UserSettings s) {
-  // Using some of a limit, or a slip, is not doing the item (AV5).
-  if (kindOf(v.version) != HabitKind.build) return null;
   final done = _doneToday(log, today);
   if (done == null) return null;
   final slots = v.shownOccurrence?.slots ?? v.version.schedule.slots;

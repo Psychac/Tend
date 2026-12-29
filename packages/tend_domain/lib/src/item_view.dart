@@ -205,13 +205,19 @@ ItemView buildItemView(
       : const Streak(current: 0, best: 0);
 
   final oneOff = _oneOffOutcome(version, periods);
-  final nextDue = current != null
+  final kind = kindOf(version);
+  // A limit's yesterday can still be open, waiting for an answer, on a day
+  // that has no limit (AV5): what is next is still worth saying.
+  final openNow =
+      current != null &&
+      (kind == HabitKind.build ||
+          periods.any((p) => p.occurrence.contains(today)));
+  final nextDue = openNow
       ? null
       : _nextDue(item, log.effective, today, pauses, overrides, s);
 
   // AV1: on something avoided the last time is the last use or slip, never
   // "none today"; with no slip, the count runs from the first day.
-  final kind = kindOf(version);
   final lastDone = kind == HabitKind.build
       ? lastDoneOn(log.effective)
       : lastDoneOn(log.effective.where(isUse));

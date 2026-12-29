@@ -11,6 +11,7 @@ String todayGroupTitle(TodayGroup g) => switch (g) {
   TodayGroup.afternoon => 'Afternoon',
   TodayGroup.evening => 'Evening',
   TodayGroup.anytime => 'Anytime',
+  TodayGroup.watched => 'Keeping an eye on',
 };
 
 /// The words for the week so far (UX spec 3.8).
