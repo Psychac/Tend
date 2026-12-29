@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/main.dart';
+import 'package:tend/ui/item_detail_screen.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/store.dart';
@@ -114,6 +115,21 @@ void main() {
     expect(find.text('Walk'), findsOneWidget);
     // History is append-only: the undo is a new entry, nothing is removed.
     expect(c.entries, hasLength(2));
+  });
+
+  testWidgets('the item page shows its icon in a square', (tester) async {
+    await pumpApp(tester);
+    await addPreset(tester, 'walk');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Walk').last);
+    await tester.pumpAndSettle();
+    final icon = find.descendant(
+      of: find.byType(ItemDetailScreen),
+      matching: find.byType(IconSquare),
+    );
+    expect(tester.getSize(icon.first), const Size(52, 52));
   });
 
   testWidgets('a count item adds one per tap', (tester) async {

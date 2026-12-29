@@ -63,7 +63,15 @@ class ItemDetailScreen extends StatelessWidget {
             140,
           ),
           children: [
-            IconSquare(iconKey: item.icon, colourKey: item.colour, size: 52),
+            // A list gives its children the full width; the square keeps its own.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconSquare(
+                iconKey: item.icon,
+                colourKey: item.colour,
+                size: 52,
+              ),
+            ),
             const SizedBox(height: 10),
             Semantics(
               header: true,
