@@ -401,7 +401,8 @@ class TendController extends ChangeNotifier implements ReadSource {
     Map<String, Object?>? extra,
   }) async {
     final item = reads.itemById(given.id) ?? given;
-    final current = currentVersion(item, today);
+    // V3b: one waiting to start is the one the edit screen showed.
+    final current = editedVersion(item, today);
     final changed = definitionChanged(
       current,
       item.structure,

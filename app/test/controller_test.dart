@@ -347,6 +347,42 @@ void main() {
       },
     );
 
+    test('V3b an edit taken back before it starts', () async {
+      var at = DateTime.utc(2026, 11, 17, 9);
+      final c = await make(clock: () => at);
+      const week = Schedule(PeriodQuota(QuotaPeriod.week));
+      Track times(int n) => Track(
+        id: 'main',
+        measurement: const Measurement(MeasureType.count, step: 1),
+        target: Target(Comparator.atLeast, n),
+        inputMethod: InputMethod.increment,
+      );
+      await c.addItem(name: 'Gym', schedule: week, tracks: [times(3)]);
+      Future<num> save(int n) async {
+        at = at.add(const Duration(minutes: 5));
+        await c.updateItem(
+          c.items.single,
+          name: 'Gym',
+          schedule: week,
+          tracks: [times(n)],
+        );
+        final next = currentVersion(c.items.single, c.today.addDays(7));
+        return next.tracks.single.target!.value;
+      }
+
+      expect(await save(4), 4);
+      expect(await save(3), 3);
+      // This week is judged as it began.
+      final now = currentVersion(c.items.single, c.today);
+      expect(now.tracks.single.target!.value, 3);
+      // A name alone keeps what waits.
+      expect(await save(5), 5);
+      expect(
+        editedVersion(c.items.single, c.today).tracks.single.target!.value,
+        5,
+      );
+    });
+
     test('an edit that is refused changes nothing', () async {
       final c = await make();
       final item = await c.addFromPreset(preset('walk'));

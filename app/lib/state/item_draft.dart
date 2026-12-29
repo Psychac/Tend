@@ -28,7 +28,7 @@ class ItemDraft extends ChangeNotifier {
   }) : settings = settings ?? UserSettings(),
        structure = item.structure,
        name = item.name {
-    final v = currentVersion(item, today);
+    final v = editedVersion(item, today);
     colour = item.colour;
     icon = item.icon;
     slots = v.schedule.slots;
