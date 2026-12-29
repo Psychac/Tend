@@ -36,6 +36,7 @@ class PlannedNotification {
     required this.schedule,
     this.clock,
     this.name,
+    this.lineId,
     this.amount,
   });
 
@@ -65,6 +66,10 @@ class PlannedNotification {
 
   /// What this occurrence is called, when it has a name of its own (VR2).
   final String? name;
+
+  /// The line of the item's list it is for (VR5), so Done records the one
+  /// the person saw.
+  final String? lineId;
 
   /// How much it asks for and in what, when that differs by weekday (G3).
   final (num, Measurement)? amount;
@@ -653,6 +658,7 @@ class _ItemPlan {
           schedule: versionsById[next.occurrence.versionId]!.schedule,
           clock: next.clock,
           name: next.occurrence.name,
+          lineId: next.occurrence.lineId,
           amount: varyingAmountOn(
             next.occurrence,
             versionsById[next.occurrence.versionId]!,

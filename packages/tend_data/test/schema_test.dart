@@ -91,6 +91,7 @@ const specColumns = {
     'for_period',
     'level',
     'slot',
+    'line_id',
     'visibility',
     'voids',
     'supersedes',

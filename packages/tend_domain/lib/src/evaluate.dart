@@ -1,6 +1,7 @@
 import 'entry.dart';
 import 'item.dart';
 import 'lifecycle.dart';
+import 'list_walk.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'occurrences.dart';
@@ -58,10 +59,16 @@ List<EvaluatedPeriod> evaluateItem({
   final spans = archivedSpans(item.events);
   final versionsById = {for (final v in item.versions) v.id: v};
 
+  // A list's place depends on everything before (VR5), so it is walked from
+  // the start whatever was asked for.
+  final walk = ListWalk.of(item, today);
+  final start = walk != null && item.firstStart.isBefore(from)
+      ? item.firstStart
+      : from;
   final occs = occurrences(
     itemId: item.id,
     versions: item.versions,
-    from: from,
+    from: start,
     to: to,
     overrides: overrides,
     completions: chainDates(folded.effective),
@@ -70,11 +77,12 @@ List<EvaluatedPeriod> evaluateItem({
 
   final profiles = <String, ProfileInfo>{};
   final shared = item.mode == ItemMode.shared;
-  EvaluatedPeriod evaluate(Occurrence o) {
+  EvaluatedPeriod evaluate(Occurrence planned) {
+    var o = planned;
     final v = versionsById[o.versionId]!;
     final entries = entriesForOccurrence(folded, o);
-    PeriodResult judge(List<Entry> es) => evaluatePeriod(
-      occurrence: o,
+    PeriodResult judge(List<Entry> es, [Occurrence? as]) => evaluatePeriod(
+      occurrence: as ?? o,
       version: v,
       entries: es,
       today: today,
@@ -82,7 +90,13 @@ List<EvaluatedPeriod> evaluateItem({
       pauses: itemPauses,
       archived: spans,
     );
-    final result = judge(entries);
+    final PeriodResult result;
+    if (walk == null) {
+      result = judge(entries);
+    } else {
+      // Which line it is for depends on how those before it went (VR5).
+      (o, result) = walk.take(o, entries, (as) => judge(entries, as));
+    }
     return EvaluatedPeriod(
       o,
       result,
@@ -90,7 +104,12 @@ List<EvaluatedPeriod> evaluateItem({
     );
   }
 
-  final first = [for (final o in occs) evaluate(o)];
+  final first = [
+    for (final p in [for (final o in occs) evaluate(o)])
+      if (p.occurrence.periodEnd == null ||
+          !p.occurrence.periodEnd!.isBefore(from))
+        p,
+  ];
 
   // The overdue count only changes severity (S4a), so with several overdue
   // periods only their severity is worked out again, not the whole period.

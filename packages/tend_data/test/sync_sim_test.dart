@@ -68,6 +68,7 @@ extension Acts on SimPhone {
     DateTime? recordedAt,
     bool complete = false,
     String? id,
+    String? line,
   }) async {
     final uid = await me();
     final e = Entry(
@@ -77,6 +78,7 @@ extension Acts on SimPhone {
       itemId: itemId,
       op: complete ? EntryOp.complete : EntryOp.add,
       amount: complete ? null : 1,
+      lineId: line,
       visibility: shared ? EntryVisibility.shared : EntryVisibility.private,
       occurredOn: d(day),
       recordedAt: recordedAt ?? world.now,
@@ -250,6 +252,52 @@ void main() {
           expect(monday.creditedTo, 'u2', reason: '$p');
         }
       });
+
+      test(
+        'two people offline do different lines of a shared list: every '
+        'phone agrees on what was done and what is next (VR5, VR7)',
+        () async {
+          final s = await People.start(faults, seed);
+          await s.a1.edit(
+            (b) => with_(
+              b,
+              versions: [
+                ...b.versions,
+                simVersion('s1', 'u1').copyWith(
+                  id: 'v-list',
+                  createdAt: t0.add(const Duration(minutes: 1)),
+                  schedule: Schedule(
+                    Every(1, EveryUnit.day, d('2026-11-01')),
+                    variations: Variations.list(const [
+                      VariationLine('a', 'Deep'),
+                      VariationLine('b', 'Quick'),
+                    ], start: ListStart(d('2026-11-16'), 'a')),
+                  ),
+                ),
+              ],
+            ),
+          );
+          await s.syncAndSettle();
+          s.offline([s.a1, s.b]);
+          await s.a1.done('s1', complete: true, recordedAt: t0, line: 'a');
+          await s.b.done(
+            's1',
+            complete: true,
+            recordedAt: t0.add(const Duration(minutes: 1)),
+            line: 'b',
+          );
+          s.offline([s.a1, s.b], false);
+          await s.syncAndSettle();
+
+          for (final p in s.w.phones) {
+            final days = [
+              for (final e in await p.judged('s1')) e.occurrence.name,
+            ];
+            // Both did Monday; the later one counts, so Tuesday is Deep.
+            expect(days, [null, 'Quick', 'Deep'], reason: '$p');
+          }
+        },
+      );
 
       test('a same-millisecond tie between two people is credited the same '
           'on every phone (SY6, fix list SH1)', () async {

@@ -17,6 +17,7 @@ class Occurrence {
     this.targets = const {},
     this.slots = const [],
     this.name,
+    this.lineId,
   });
 
   final String itemId;
@@ -51,6 +52,9 @@ class Occurrence {
   /// What this one is called, when it has a name of its own (VR2).
   final String? name;
 
+  /// The line of the item's list this one is for (VR5); null without one.
+  final String? lineId;
+
   /// The date other code should use to refer to this occurrence: where it
   /// started before any move.
   LocalDate get key => originalPeriodStart ?? periodStart;
@@ -72,6 +76,9 @@ class Occurrence {
     LocalDate? periodEnd,
     LocalDate? dueOn,
     LocalDate? originalPeriodStart,
+    Map<String, Target>? targets,
+    String? name,
+    String? lineId,
   }) => Occurrence(
     itemId: itemId,
     versionId: versionId,
@@ -79,9 +86,25 @@ class Occurrence {
     periodEnd: periodEnd ?? this.periodEnd,
     dueOn: dueOn ?? this.dueOn,
     originalPeriodStart: originalPeriodStart ?? this.originalPeriodStart,
-    targets: targets,
+    targets: targets ?? this.targets,
     slots: slots,
+    name: name ?? this.name,
+    lineId: lineId ?? this.lineId,
+  );
+
+  /// This occurrence for the line [id] of the item's list, called [name],
+  /// with that line's amounts from [tracks] (VR5, G3c).
+  Occurrence onLine(String id, String? name, List<Track> tracks) => _with(
+    lineId: id,
     name: name,
+    targets: {
+      for (final t in tracks)
+        if (t.target case final target?)
+          t.id: switch (target.lineValues[id]) {
+            final own? => target.asking(own),
+            null => targets[t.id] ?? target,
+          },
+    },
   );
 
   @override
@@ -126,6 +149,9 @@ ItemVersion currentVersion(Item item, LocalDate today) =>
 /// The date shown for an occurrence: the day it is due, moved or not, else
 /// the day its period starts. The same day its reminder plans for (QS73).
 LocalDate displayDate(Occurrence o) => o.dueOn ?? o.periodStart;
+
+/// Whether [a] was made after [b] (V2); ids settle a tie.
+bool isNewerVersion(ItemVersion a, ItemVersion b) => _newer(a, b);
 
 bool _newer(ItemVersion a, ItemVersion b) {
   final byTime = a.createdAt.compareTo(b.createdAt);
@@ -417,12 +443,7 @@ Map<String, Target> _resolveTargets(List<Track> tracks, LocalDate? due) => {
   for (final t in tracks)
     if (t.target != null)
       t.id: due != null && t.target!.dayOverrides.containsKey(due.isoWeekday)
-          ? Target(
-              t.target!.comparator,
-              t.target!.dayOverrides[due.isoWeekday]!,
-              aggregation: t.target!.aggregation,
-              dayOverrides: t.target!.dayOverrides,
-            )
+          ? t.target!.asking(t.target!.dayOverrides[due.isoWeekday]!)
           : t.target!,
 };
 

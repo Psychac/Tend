@@ -47,6 +47,19 @@ List<String> normalizeSlots(Iterable<String> slots, [UserSettings? settings]) {
 /// picked-weekday schedule, where every period is one day of the week.
 bool allowsWeekdayTargets(ScheduleRule rule) => weekdaysOf(rule).isNotEmpty;
 
+/// Whether an item on [rule] can have a list that alternates (VR4): anything
+/// that comes round again on its own.
+bool allowsList(ScheduleRule rule) => switch (rule) {
+  OneTime() || AsNeeded() || Usage() || Triggered() || AnyOf() => false,
+  _ => true,
+};
+
+/// Whether a list on [rule] can follow the dates alone (VR6): not where
+/// there are none to follow, as with "3 times a week" or "from when I last
+/// did it".
+bool allowsCarryOn(ScheduleRule rule) =>
+    allowsList(rule) && rule is! PeriodQuota && rule is! AfterCompletion;
+
 /// The weekdays (ISO, 1 to 7) a daily or picked-weekday schedule is due on;
 /// empty for every other kind.
 Set<int> weekdaysOf(ScheduleRule rule) => switch (rule) {

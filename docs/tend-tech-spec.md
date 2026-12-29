@@ -238,6 +238,7 @@ JSON shapes are defined by the domain spec types and validated by `tend_domain.v
 | `for_period`                   | date null        | FP1                                                             |
 | `level`                        | text null        | `full` or `minimum`                                             |
 | `slot`                         | text null        | 5.4                                                             |
+| `line_id`                      | text null        | domain VR7: the line of a list it was for                       |
 | `visibility`                   | text             | `private` (default) or `shared` (PV1)                           |
 | `voids`, `supersedes`          | uuid null        | E5, E6                                                          |
 | `timer_session_id`, `block_id` | uuid null        | refs                                                            |

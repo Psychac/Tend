@@ -112,6 +112,7 @@ Entry _buildEntry(
   String? supersedes,
   DateTime? at,
   bool nameOccurrence = false,
+  String? lineId,
 }) {
   final item = view.item;
   final occurredOn = onDate ?? ctx.todayFor(item.timezone);
@@ -132,6 +133,10 @@ Entry _buildEntry(
     op: op,
     amount: amount,
     slot: slot,
+    // VR7: what was done is recorded, so later changes never re-label it.
+    lineId: op == EntryOp.void_ || op == EntryOp.snooze
+        ? null
+        : lineId ?? occurrence.lineId,
     forPeriod: forPeriod,
     level: level,
     visibility: _visibilityFor(item, track),
@@ -222,7 +227,9 @@ WriteResult<Entry> _write(
 ///
 /// [slot] is the slot of the row tapped. [onDate] logs for another day ("I did
 /// it yesterday"); the date must not be in the future (E7). [performedBy],
-/// [durationSeconds] and [cost] make it a maintenance record (CH3).
+/// [durationSeconds] and [cost] make it a maintenance record (CH3). [lineId]
+/// says a different line of the item's list was done than the one that was up
+/// (VR7).
 WriteResult<Entry> markDone(
   WriteContext ctx,
   WriteTarget view, {
@@ -236,6 +243,7 @@ WriteResult<Entry> markDone(
   String? performedBy,
   int? durationSeconds,
   num? cost,
+  String? lineId,
 }) {
   final track = mainTrack(view.version) ?? view.version.tracks.first;
   final type = track.measurement.type;
@@ -280,6 +288,7 @@ WriteResult<Entry> markDone(
       performedBy: performedBy,
       durationSeconds: durationSeconds,
       cost: cost,
+      lineId: lineId,
     ),
   );
 }

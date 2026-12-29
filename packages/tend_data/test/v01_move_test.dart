@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -100,7 +101,12 @@ void main() {
         final want = section == 'entries'
             ? [
                 for (final e in before[section] as List)
-                  {...e as Map, 'device_id': expected['deviceId']},
+                  // `line_id` came with lists (v1.x) and is empty here.
+                  SplayTreeMap<String, Object?>.of({
+                    ...(e as Map).cast<String, Object?>(),
+                    'device_id': expected['deviceId'],
+                    'line_id': null,
+                  }),
               ]
             : before[section];
         expect(

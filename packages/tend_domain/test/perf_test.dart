@@ -52,6 +52,30 @@ void main() {
     expect(ms, lessThan(150), reason: 'buildItemView took $ms ms');
   });
 
+  test('perf: a daily list over five years, and what comes next', () {
+    final w = Workload.build(itemCount: 1, entryCount: 10000, days: 1826);
+    final plain = w.items.first;
+    final v = plain.versions.single;
+    final listed = plain.copyWith(
+      versions: [
+        v.copyWith(
+          schedule: Schedule(
+            v.schedule.rule,
+            variations: Variations.list(const [
+              VariationLine('a', 'A'),
+              VariationLine('b', 'B'),
+            ], start: ListStart(v.effectiveFrom, 'a')),
+          ),
+        ),
+      ],
+    );
+    final ms = bestMs(
+      () => comingUp(buildItemView(listed, entries: w.entries, today: w.today)),
+    );
+    // One forward pass (VR5), so close to the plain item above.
+    expect(ms, lessThan(150), reason: 'a list took $ms ms');
+  });
+
   test('perf: reminders for 100 items and 15,000 entries', () {
     final w = Workload.build(itemCount: 100, entryCount: 15000);
     final ms = bestMs(

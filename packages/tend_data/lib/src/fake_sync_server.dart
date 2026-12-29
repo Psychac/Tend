@@ -715,6 +715,7 @@ class FakeSyncServer {
     'for_period',
     'level',
     'slot',
+    'line_id',
     'voids',
     'supersedes',
   ];

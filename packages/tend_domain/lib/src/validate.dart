@@ -219,7 +219,9 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   }
 
   if (s.variations case final varies?) {
-    if (!allowsWeekdayTargets(s.rule)) {
+    if (varies.isList) {
+      _checkList(version, varies, add);
+    } else if (!allowsWeekdayTargets(s.rule)) {
       add('VR3', 'Only a daily or day-picked schedule can differ by weekday');
     }
     for (final MapEntry(key: day, value: name) in varies.names.entries) {
@@ -251,6 +253,21 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
       add('5.4', 'A target cannot be negative');
     }
     if (target != null) {
+      final lines = {
+        for (final l in s.variations?.lines ?? const <VariationLine>[]) l.id,
+      };
+      if (lines.isNotEmpty && target.dayOverrides.isNotEmpty) {
+        add('VR4', 'It can differ by weekday or alternate, not both');
+      }
+      for (final MapEntry(key: line, :value) in target.lineValues.entries) {
+        if (!lines.contains(line)) {
+          add('G3c', 'An amount is for a line that is not in the list');
+        }
+        if (value < 0 ||
+            value == 0 && target.comparator == Comparator.atLeast) {
+          add('G3c', 'A line needs an amount above 0');
+        }
+      }
       for (final MapEntry(key: day, :value) in target.dayOverrides.entries) {
         if (day < 1 || day > 7) add('G3a', 'There is no weekday $day');
         if (value < 0) {
@@ -328,6 +345,45 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
   }
   return issues;
 }
+
+/// VR4: what a list needs to be saved.
+void _checkList(
+  ItemVersion version,
+  Variations list,
+  void Function(String rule, String message) add,
+) {
+  final rule = version.schedule.rule;
+  if (!allowsList(rule)) {
+    add('VR4', 'Only something that comes round again can alternate');
+  }
+  final n = list.lines.length;
+  if (n < minListLines || n > maxListLines) {
+    add('VR4', 'A list has $minListLines to $maxListLines lines');
+  }
+  final ids = {for (final l in list.lines) l.id};
+  if (ids.length != n) add('VR4', 'Two lines cannot share an id');
+  if (!ids.contains(list.start?.lineId)) {
+    add('VR4', 'Next up is not in the list');
+  }
+  if (list.onMissed == OnMissedLine.carryOn && !allowsCarryOn(rule)) {
+    add('VR6', 'This schedule has no dates for the list to follow');
+  }
+  final target = mainTrack(version)?.target;
+  for (final l in list.lines) {
+    final named = l.name?.trim().isNotEmpty ?? false;
+    if (!named && !(target?.lineValues.containsKey(l.id) ?? false)) {
+      add('VR4', 'A line needs a name or an amount');
+    }
+  }
+  // On a quota the target is how many times, which no line can change.
+  if (rule is PeriodQuota && (target?.lineValues.isNotEmpty ?? false)) {
+    add('G3c', '"N times a week" counts times, not an amount for each line');
+  }
+}
+
+/// How many lines a list can have (VR4).
+const minListLines = 2;
+const maxListLines = 12;
 
 /// The most one entry may carry for [track], in the person's settings (E4,
 /// X8), or null when its measurement has no such limit.

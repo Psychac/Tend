@@ -68,6 +68,7 @@ class Target with JsonEquality {
     this.value, {
     this.aggregation = Aggregation.sum,
     this.dayOverrides = const {},
+    this.lineValues = const {},
   });
 
   final Comparator comparator;
@@ -77,8 +78,28 @@ class Target with JsonEquality {
   /// A different value on some weekdays, ISO numbering (G3).
   final Map<int, num> dayOverrides;
 
-  /// Every value a day can have: the usual one and each weekday's own (G3a).
-  Iterable<num> get values => [value, ...dayOverrides.values];
+  /// The value for each line of a list that alternates, by line id (G3c).
+  final Map<String, num> lineValues;
+
+  /// Whether it can ask for a different amount from one time to the next.
+  bool get varies => dayOverrides.isNotEmpty || lineValues.isNotEmpty;
+
+  /// Every value it can have: the usual one, and each weekday's or line's
+  /// own (G3a, G3c).
+  Iterable<num> get values => [
+    value,
+    ...dayOverrides.values,
+    ...lineValues.values,
+  ];
+
+  /// This target asking for [value] instead.
+  Target asking(num value) => Target(
+    comparator,
+    value,
+    aggregation: aggregation,
+    dayOverrides: dayOverrides,
+    lineValues: lineValues,
+  );
 
   factory Target.fromJson(Map<String, Object?> json) {
     final overrides = json['dayOverrides'] as Map<String, Object?>? ?? const {};
@@ -93,6 +114,12 @@ class Target with JsonEquality {
       dayOverrides: {
         for (final e in overrides.entries) int.parse(e.key): e.value as num,
       },
+      lineValues: {
+        for (final e
+            in (json['lineValues'] as Map<String, Object?>? ?? const {})
+                .entries)
+          e.key: e.value as num,
+      },
     );
   }
 
@@ -106,6 +133,10 @@ class Target with JsonEquality {
         // In day order, so the same targets always read the same.
         for (final day in dayOverrides.keys.toList()..sort())
           '$day': dayOverrides[day],
+      },
+    if (lineValues.isNotEmpty)
+      'lineValues': {
+        for (final id in lineValues.keys.toList()..sort()) id: lineValues[id],
       },
   };
 }

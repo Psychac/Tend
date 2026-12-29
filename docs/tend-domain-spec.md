@@ -256,6 +256,7 @@ Entry {
   op            // add | set | reading | complete | skip | fail | snooze | cancel | trigger | void
   amount?       // for add, set and reading, in the track's unit (or a rating)
   slot?         // which time-of-day slot this was for (6.4)
+  lineId?       // which line of its list was done (VR7)
   forPeriod?    // start date of the period it counts for (FP1)
   level?        // full | minimum (5.5); default full
   visibility    // private | shared (PV1)
@@ -342,6 +343,7 @@ Target {
 - **[G3]** `dayOverrides` makes the target vary by weekday (45 minutes on Saturday, 20 on weekdays). The target is **resolved when the occurrence is generated** (S7), so the occurrence carries its own value.
 - **[G3a]** A weekday with no override uses `value`. An override is on weekday 1 to 7 and follows the same checks as `value`: never negative, and with `perSlot` a multiple of the number of slots (S9). An `atLeast` override is never 0: a rest day is a day left out of the schedule. An `atMost` one can be ("none on weekdays, 2 on Saturday"). Example: a run every day with `value` 5 km and overrides Tuesday 6 and Saturday 10.
 - **[G3b]** Weekday targets are offered on daily and picked-weekday schedules, for counts, amounts and time. A period longer than a day, such as "3 times a week", has one target. Changing them is an ordinary edit (V1 to V3): closed periods keep the target they had.
+- **[G3c]** On an item with a list (VR4) each line can have a target of its own (`lineValues`), above 0 for an at-least target. A line without one has the base value. Not on a quota, whose target is how many times.
 - **[G4]** A target never has a different period from the schedule. It always belongs to the period the schedule produces (6.3).
 
 ### 5.5 Minimum version
@@ -470,14 +472,31 @@ Append-only. `move` shifts one occurrence ("do Wednesday's session on Thursday")
 ### 6.6 Variations
 
 ```
-Schedule { ..., variations?: { by: weekday, lines[]: { id, name } } }   // id: "1" (Monday) to "7"
+Schedule { ..., variations?: {
+  by: weekday | list,
+  lines[]: { id, name? },          // weekday: id is "1" (Monday) to "7"
+  start?: { on, lineId },          // list: Next up, from this date
+  onMissed?: again | carryOn       // list: again when left out
+} }
+Target   { ..., lineValues?: { lineId: value } }
+Entry    { ..., lineId? }
 ```
 
-An item can differ from one day to the next. How much it asks for is on the target (`dayOverrides`, G3); what it is called is here. Lists that alternate and times that differ are designed but not built ([tend-variations.md](tend-variations.md)).
+An item can differ from one time to the next, by weekday or by a list that alternates. How much it asks for is on the target (`dayOverrides`, G3; `lineValues`, G3c); what it is called is here. Times that differ are designed but not built ([tend-variations.md](tend-variations.md)).
+
+**By weekday**
 
 - **[VR1]** A weekday can have a **name** of its own ("Long run" on Saturday, "Legs" on Monday). A day without one goes by the item's name alone. It is still one item: a name never changes a result, a streak or the history.
-- **[VR2]** The occurrence **carries** its name, as it carries its target (S7). Today, reminders, the widget and the item page read it from there, so they always agree. A moved occurrence keeps its name.
+- **[VR2]** The occurrence **carries** its name, as it carries its target (S7), and for a list its line. Today, reminders, the widget and the item page read it from there, so they always agree. A moved occurrence keeps its name.
 - **[VR3]** Names are refused on a schedule that is not daily or picked weekdays (G3b), for a weekday outside 1 to 7, and when empty. Changing them is an ordinary edit (V1 to V3).
+
+**A list that alternates**
+
+- **[VR4]** An item can have a list of 2 to 12 **lines** that take turns ("Deep clean", "Quick clean"), on any schedule that comes round again: not a one-off or "Just log". Each line has an id that never changes, and a name, an amount of its own (G3c), or both. An item varies by weekday or by a list, never both.
+- **[VR5]** **What comes next follows what was last done.** The line up is the one after the line last done; before anything is done it is the start's. A skipped, unfinished, missed or undone one stays up. "Done" is a completed period; on "N times a week" it is each session, so the list moves on within the week. A period still to come shows the line it has if everything before it is done.
+- **[VR6]** With `carryOn` the list follows the **dates alone**: each date is one line on from the one before, whatever happened on it, a pause included. Bins work like this. It is refused where there are no dates to follow (a quota, "from when I last did it").
+- **[VR7]** An entry records the line it was for, and **what was recorded wins**: that period is for that line, whatever was up, so adding an old completion later can change what is next but never the target of a period already logged. If a period's entries disagree, the latest counts. An entry with no line (an older version, an import) counts for the line that was up.
+- **[VR8]** **Next up** is the list's `start`: from the date `on`, that line is up. Work done before `on` does not move it on. Set while today is open, it starts today; after today is done, it starts after it. An edit that changes the lines, their order or the schedule saves a new start with the line that is up, so Next up does not jump. A line's name is read from the newest version that has it, so a rename reaches history and a removed line keeps its name there.
 
 ---
 

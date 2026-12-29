@@ -2,8 +2,10 @@ import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
+import 'list_walk.dart';
 import 'local_date.dart';
 import 'occurrences.dart';
+import 'period.dart';
 import 'schedule.dart';
 import 'settings.dart';
 import 'track.dart';
@@ -47,6 +49,7 @@ List<Occurrence> _upcomingOccurrences(
   Iterable<OccurrenceOverride> overrides,
   UserSettings s, {
   required int count,
+  ListWalk? Function()? walkFromToday,
 }) {
   final mine = [
     for (final p in pauses)
@@ -56,10 +59,15 @@ List<Occurrence> _upcomingOccurrences(
   bool paused(LocalDate d) => mine.any((p) => p.covers(d));
 
   final completions = chainDates(effective);
-  List<Occurrence> ahead(Iterable<Occurrence> os) => [
-    for (final o in os)
-      if (o.periodStart.isAfter(today) && !paused(displayDate(o))) o,
-  ];
+  List<Occurrence> ahead(Iterable<Occurrence> os) {
+    // Each look-ahead starts again from today, so it gets its own walk.
+    final walk = walkFromToday?.call();
+    return [
+      for (final o in os)
+        if (o.periodStart.isAfter(today))
+          ?_onItsLine(walk, o, paused: paused(displayDate(o))),
+    ];
+  }
 
   // Fast path: with no overrides, the occurrences from tomorrow are exactly
   // the later part of those from the first start, so they are asked for
@@ -119,6 +127,67 @@ List<Occurrence> _upcomingOccurrences(
   return out.take(count).toList();
 }
 
+/// [o] for the line it will have if all before it is done (VR5), or null when
+/// it is [paused]. A paused one still counts for a list that follows the
+/// dates (VR6), so it is walked too.
+Occurrence? _onItsLine(ListWalk? walk, Occurrence o, {required bool paused}) {
+  final next =
+      walk
+          ?.take(
+            o,
+            const [],
+            (_) => PeriodResult(
+              state: paused ? PeriodState.skipped : PeriodState.upcoming,
+              progress: 0,
+              ratio: 0,
+            ),
+          )
+          .$1 ??
+      o;
+  return paused ? null : next;
+}
+
+/// [view]'s list walked up to today, or null when it has none.
+ListWalk? listWalkOf(ItemView view) {
+  final walk = ListWalk.of(view.item, view.today);
+  if (walk == null) return null;
+  for (final p in view.periods) {
+    walk.take(
+      p.occurrence,
+      entriesForOccurrence(view.log, p.occurrence),
+      (_) => p.result,
+    );
+  }
+  return walk;
+}
+
+/// "Next up" (VR8): the line of [view]'s list that is up now, or null when
+/// it has no list.
+String? nextLineOf(ItemView view) =>
+    view.version.schedule.variations?.isList ?? false
+    ? listWalkOf(view)?.nextLine
+    : null;
+
+/// The start to save when [lineId] is made next up on [view] (VR8): from
+/// today, or from after what is already done, so that is left as it was.
+ListStart listStartFor(ItemView view, String lineId) {
+  final today = view.today;
+  for (final p in view.periods.reversed) {
+    if (!p.occurrence.contains(today)) continue;
+    if (p.result.state == PeriodState.open) {
+      final quota = view.version.schedule.rule is PeriodQuota;
+      final session =
+          quota &&
+          view.log.effective.any(
+            (e) => countsAsDone(e) && e.occurredOn == today,
+          );
+      return ListStart(session ? today.addDays(1) : today, lineId);
+    }
+    return ListStart((p.occurrence.periodEnd ?? today).addDays(1), lineId);
+  }
+  return ListStart(today, lineId);
+}
+
 /// The next [count] dates something is due: the current one first when open
 /// (UX 3.2). Projects from the view's own log, so a chore chain goes on from
 /// its last completion (QS48).
@@ -164,6 +233,7 @@ List<ComingUpDate> comingUp(
     overrides,
     settings ?? UserSettings(),
     count: count,
+    walkFromToday: () => listWalkOf(view),
   );
   return [
     ?current,
@@ -179,10 +249,11 @@ List<ComingUpDate> comingUp(
   }).toList();
 }
 
-/// [o]'s amount when its [version]'s differs by weekday (G3), else null.
+/// [o]'s amount when its [version]'s differs from one time to the next (G3,
+/// G3c), else null.
 (num, Measurement)? varyingAmountOn(Occurrence o, ItemVersion version) {
   final track = mainTrack(version);
-  if (track == null || (track.target?.dayOverrides.isEmpty ?? true)) {
+  if (track == null || !(track.target?.varies ?? false)) {
     return null;
   }
   return (o.targetFor(track)!.value, track.measurement);

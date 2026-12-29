@@ -337,31 +337,112 @@ class Schedule with JsonEquality {
   };
 }
 
-/// How an item differs by weekday (6.6): the days with a name of their own,
-/// such as "Long run" on Saturday. A day that is not here goes by the item's
-/// name alone (VR1).
-class Variations with JsonEquality {
-  const Variations.byWeekday(this.names);
+/// What decides which variation a time gets (6.6).
+enum VariesBy { weekday, list }
 
-  /// Names by ISO weekday, 1 (Monday) to 7.
+/// What a list does after a time that was missed (VR5, VR6).
+enum OnMissedLine {
+  /// The same line stays up until it is done.
+  again,
+
+  /// The list follows the dates alone.
+  carryOn,
+}
+
+/// One line of a list that alternates: "Deep clean". Its [id] never changes,
+/// so entries keep pointing at it when it is renamed or moved.
+class VariationLine with JsonEquality {
+  const VariationLine(this.id, [this.name]);
+  final String id;
+
+  /// Null on a counted item whose line is only an amount.
+  final String? name;
+
+  @override
+  Map<String, Object?> toJson() => {'id': id, if (name != null) 'name': name};
+}
+
+/// "Next up" (VR8): from the date [on], [lineId] is up.
+class ListStart with JsonEquality {
+  const ListStart(this.on, this.lineId);
+  final LocalDate on;
+  final String lineId;
+
+  @override
+  Map<String, Object?> toJson() => {'on': on.toIso(), 'lineId': lineId};
+}
+
+/// How an item differs from one time to the next (6.6): by weekday, with
+/// the days that have a name of their own ("Long run" on Saturday; a day not
+/// here goes by the item's name alone, VR1), or by a list that alternates
+/// ("Deep clean", then "Quick clean", VR4).
+class Variations with JsonEquality {
+  const Variations.byWeekday(this.names)
+    : by = VariesBy.weekday,
+      lines = const [],
+      start = null,
+      onMissed = OnMissedLine.again;
+
+  const Variations.list(
+    this.lines, {
+    required ListStart this.start,
+    this.onMissed = OnMissedLine.again,
+  }) : by = VariesBy.list,
+       names = const {};
+
+  final VariesBy by;
+
+  /// Names by ISO weekday, 1 (Monday) to 7. Empty for a list.
   final Map<int, String> names;
 
+  /// The list, in order. Empty when it is by weekday.
+  final List<VariationLine> lines;
+
+  /// Where the list starts; never null for a list.
+  final ListStart? start;
+  final OnMissedLine onMissed;
+
+  bool get isList => by == VariesBy.list;
+
   factory Variations.fromJson(Map<String, Object?> json) {
-    final by = field<String>(json, 'by');
-    if (by != 'weekday') throw FormatException('Unknown variation: $by');
-    return Variations.byWeekday({
-      for (final line in field<List<Object?>>(json, 'lines'))
-        if (line case {'id': final String id, 'name': final String name})
-          int.parse(id): name,
-    });
+    final by = enumByName(VariesBy.values, json['by'], 'variation');
+    final lines = field<List<Object?>>(json, 'lines');
+    if (by == VariesBy.weekday) {
+      return Variations.byWeekday({
+        for (final line in lines)
+          if (line case {'id': final String id, 'name': final String name})
+            int.parse(id): name,
+      });
+    }
+    final start = field<Map<String, Object?>>(json, 'start');
+    return Variations.list(
+      [
+        for (final line in lines)
+          if (line case {'id': final String id})
+            VariationLine(id, (line as Map)['name'] as String?),
+      ],
+      start: ListStart(
+        LocalDate.parse(field<String>(start, 'on')),
+        field<String>(start, 'lineId'),
+      ),
+      onMissed: enumByName(
+        OnMissedLine.values,
+        json['onMissed'] ?? 'again',
+        'onMissed',
+      ),
+    );
   }
 
   @override
   Map<String, Object?> toJson() => {
-    'by': 'weekday',
-    'lines': [
-      for (final day in names.keys.toList()..sort())
-        {'id': '$day', 'name': names[day]},
-    ],
+    'by': by.name,
+    'lines': isList
+        ? [for (final l in lines) l.toJson()]
+        : [
+            for (final day in names.keys.toList()..sort())
+              {'id': '$day', 'name': names[day]},
+          ],
+    if (start != null) 'start': start!.toJson(),
+    if (onMissed != OnMissedLine.again) 'onMissed': onMissed.name,
   };
 }

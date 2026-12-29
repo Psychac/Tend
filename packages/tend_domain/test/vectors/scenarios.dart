@@ -152,6 +152,7 @@ class Log {
     String user = 'me',
     DateTime? at,
     EntrySource source = EntrySource.manual,
+    String? line,
   }) {
     final n = entries.length + 1;
     final e = Entry(
@@ -163,6 +164,7 @@ class Log {
       op: op,
       amount: amount,
       slot: slot,
+      lineId: line,
       forPeriod: forPeriod == null ? null : d(forPeriod),
       voids: voids,
       occurredOn: d(on),
@@ -225,6 +227,8 @@ List<Scenario> scenarios() => [
   _mood(),
   _dailyToWeekly(),
   _weekdayNames(),
+  _listTurns(),
+  _listSessions(),
   _weekdayTargets(),
   _twoDeviceSet(),
   _skipAndFailThenMet(),
@@ -585,6 +589,120 @@ Scenario _weekdayNames() {
           id: 'v2',
           from: '2026-11-22',
           createdAt: made.add(const Duration(days: 1)),
+        ),
+      ]),
+    ],
+    entries: log.entries,
+  );
+}
+
+/// A list of a deep and a quick clean, from Monday.
+Schedule _cleans(
+  ScheduleRule rule, {
+  OnMissedLine onMissed = OnMissedLine.again,
+}) => Schedule(
+  rule,
+  variations: Variations.list(
+    const [VariationLine('a', 'Deep clean'), VariationLine('b', 'Quick clean')],
+    start: ListStart(d('2026-11-16'), 'a'),
+    onMissed: onMissed,
+  ),
+);
+
+Scenario _listTurns() {
+  const monday = '2026-11-16';
+  final entries = <Entry>[];
+  final items = <Item>[];
+  // One item for each row of the table: what happened on Monday, and what
+  // Tuesday is for.
+  void row(
+    String id,
+    String name,
+    void Function(Log log) monday, {
+    OnMissedLine onMissed = OnMissedLine.again,
+    List<Track>? tracks,
+  }) {
+    final log = Log(id);
+    monday(log);
+    entries.addAll(log.entries);
+    items.add(
+      item(name, [
+        ver(
+          _cleans(Every(1, EveryUnit.day, d('2026-01-01')), onMissed: onMissed),
+          item: id,
+          from: '2026-11-16',
+          tracks: tracks,
+        ),
+      ], id: id),
+    );
+  }
+
+  row('i1', 'Done', (log) => log.done(monday));
+  row(
+    'i2',
+    'The other one done',
+    (log) => log.write(EntryOp.complete, monday, line: 'b'),
+  );
+  row('i3', 'Skipped', (log) => log.write(EntryOp.skip, monday));
+  row(
+    'i4',
+    'Started, not finished',
+    (log) => log.add(15, monday), // the deep clean asks for 40 minutes
+    tracks: [
+      const Track(
+        id: 'main',
+        measurement: Measurement(MeasureType.duration, unit: 'min', step: 5),
+        target: Target(Comparator.atLeast, 40, lineValues: {'a': 40, 'b': 10}),
+        inputMethod: InputMethod.increment,
+      ),
+    ],
+  );
+  row('i5', 'Missed, same one again', (_) {});
+  row('i6', 'Missed, carry on', (_) {}, onMissed: OnMissedLine.carryOn);
+  row('i7', 'Done and undone', (log) {
+    final e = log.done(monday);
+    log.write(EntryOp.void_, monday, voids: e.id);
+  });
+  return Scenario(
+    id: 'cleaning-list-whose-turn',
+    title:
+        'A deep clean, then a quick one. Each item had something else happen '
+        'on Monday; Tuesday says whose turn it is',
+    rules: ['VR5', 'VR6', 'VR7', 'G3c'],
+    today: '2026-11-17',
+    from: monday,
+    items: items,
+    entries: entries,
+  );
+}
+
+Scenario _listSessions() {
+  final log = Log();
+  log.add(1, '2026-11-16'); // A
+  log.add(1, '2026-11-18'); // B
+  log.add(1, '2026-11-20'); // C, and the week is met
+  log.add(1, '2026-11-24'); // A again, in the next week
+  return Scenario(
+    id: 'workouts-a-b-c',
+    title:
+        'Workouts A, B and C, 3 times a week: the list moves on with each '
+        'session, across weeks. B is up',
+    rules: ['VR5'],
+    today: '2026-11-25',
+    from: '2026-11-16',
+    items: [
+      item('Workout', [
+        ver(
+          Schedule(
+            const PeriodQuota(QuotaPeriod.week),
+            variations: Variations.list(const [
+              VariationLine('a', 'Workout A'),
+              VariationLine('b', 'Workout B'),
+              VariationLine('c', 'Workout C'),
+            ], start: ListStart(d('2026-11-16'), 'a')),
+          ),
+          from: '2026-11-16',
+          tracks: [counted(3)],
         ),
       ]),
     ],

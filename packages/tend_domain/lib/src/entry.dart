@@ -51,6 +51,7 @@ class Entry {
     required this.op,
     this.amount,
     this.slot,
+    this.lineId,
     this.forPeriod,
     this.level,
     this.visibility = EntryVisibility.private,
@@ -84,6 +85,10 @@ class Entry {
 
   /// Which time-of-day slot this was for (6.4).
   final String? slot;
+
+  /// Which line of the item's list was done (VR7); null for an item without
+  /// one, and on entries from versions before lists.
+  final String? lineId;
 
   /// Start date of the period it counts for, when not the one containing
   /// [occurredOn] (FP1).
@@ -139,6 +144,7 @@ class Entry {
     EntryOp? op,
     num? amount,
     String? slot,
+    String? lineId,
     LocalDate? forPeriod,
     EntryLevel? level,
     EntryVisibility? visibility,
@@ -167,6 +173,7 @@ class Entry {
     op: op ?? this.op,
     amount: amount ?? this.amount,
     slot: slot ?? this.slot,
+    lineId: lineId ?? this.lineId,
     forPeriod: forPeriod ?? this.forPeriod,
     level: level ?? this.level,
     visibility: visibility ?? this.visibility,
@@ -217,6 +224,7 @@ class Entry {
     'for_period': forPeriod?.toIso(),
     'level': level?.name,
     'slot': slot,
+    'line_id': lineId,
     'visibility': visibility.name,
     'voids': voids,
     'supersedes': supersedes,
@@ -244,6 +252,7 @@ class Entry {
       op: EntryOp.fromWire(row['op']),
       amount: row['amount'] as num?,
       slot: row['slot'] as String?,
+      lineId: row['line_id'] as String?,
       forPeriod: forPeriod == null ? null : LocalDate.parse(forPeriod),
       level: level == null
           ? null

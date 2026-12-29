@@ -85,6 +85,8 @@ const Schema tendSchema = Schema([
       Column.text('for_period', nullable: true),
       Column.text('level', nullable: true),
       Column.text('slot', nullable: true),
+      // Which line of the item's list was done (VR7).
+      Column.text('line_id', nullable: true),
       Column.text('visibility'),
       Column.text('voids', nullable: true),
       Column.text('supersedes', nullable: true),
@@ -344,6 +346,8 @@ const Schema tendSchema = Schema([
       Column.text('for_period', nullable: true),
       Column.text('level', nullable: true),
       Column.text('slot', nullable: true),
+      // Which line of the item's list was done (VR7).
+      Column.text('line_id', nullable: true),
       Column.text('voids', nullable: true),
       Column.text('supersedes', nullable: true),
     ],
