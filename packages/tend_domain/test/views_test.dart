@@ -996,6 +996,19 @@ void main() {
       expect(statusLine(v), '10 of 30 min today');
     });
 
+    test('minutes saved by the add screen are not divided again', () {
+      final it = item(
+        daily(),
+        tracks: [count(20, unit: 'min', type: MeasureType.duration)],
+      );
+      final v = view(
+        it,
+        '2026-11-16',
+        entries: [en(it, EntryOp.add, amount: 10)],
+      );
+      expect(statusLine(v), '10 of 20 min today');
+    });
+
     test('a quota item shows times this week', () {
       final it = item(
         const Schedule(PeriodQuota(QuotaPeriod.week)),

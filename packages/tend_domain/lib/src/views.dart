@@ -830,15 +830,15 @@ String _periodWord(Occurrence? o) {
   return 'this time';
 }
 
-String _amountText(Track t, num value) =>
-    t.measurement.type == MeasureType.duration
-    ? _num((value / 60).round())
-    : _num(value);
+/// A time with no unit is in seconds (5.3); one with a unit ("min", as the
+/// add screen saves it) is already in that unit.
+bool _inSeconds(Track t) =>
+    t.measurement.type == MeasureType.duration && t.measurement.unit == null;
 
-String _unitText(Track t) => switch (t.measurement.type) {
-  MeasureType.duration => 'min',
-  _ => t.measurement.unit ?? '',
-};
+String _amountText(Track t, num value) =>
+    _inSeconds(t) ? _num((value / 60).round()) : _num(value);
+
+String _unitText(Track t) => _inSeconds(t) ? 'min' : t.measurement.unit ?? '';
 
 /// The one plain status line under an item's name. A row for one slot of a
 /// several-times-a-day item starts with that slot ("Evening · Streak 4").
