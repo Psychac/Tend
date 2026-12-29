@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'counting.dart';
+import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'limits.dart';
@@ -17,48 +18,67 @@ import 'validate.dart';
 import 'write.dart';
 
 // Growing a target (DV4a): after a good stretch, an offer of a little more.
-// Shown, never applied; nothing here changes an item.
+// And an easier one (DV4c): what usually gets done, when it often falls
+// short. Shown, never applied; nothing here changes an item.
 
-/// An offer to raise a target.
-class RaiseOffer {
-  const RaiseOffer({
-    required this.inARow,
+/// An offer to change a target: a [RaiseOffer] or a [ShrinkOffer].
+sealed class TargetOffer {
+  const TargetOffer({
     required this.from,
     required this.to,
     required this.startsOn,
   });
 
-  /// How many periods in a row were done in full.
-  final int inARow;
-
-  /// The track now, and with the raised target.
+  /// The track now, and with the offered target.
   final Track from;
   final Track to;
 
-  /// The first day the new target would count: after the period today is in,
-  /// so nothing done already comes undone.
+  /// The first day the new target would count.
   final LocalDate startsOn;
 }
 
+/// An offer to raise a target. It starts after the period today is in, so
+/// nothing done already comes undone.
+class RaiseOffer extends TargetOffer {
+  const RaiseOffer({
+    required this.inARow,
+    required super.from,
+    required super.to,
+    required super.startsOn,
+  });
+
+  /// How many periods in a row were done in full.
+  final int inARow;
+}
+
+/// An offer to lower a target to what usually gets done (DV4c). It starts
+/// when any edit does (V3), so a day still open can already be met.
+class ShrinkOffer extends TargetOffer {
+  const ShrinkOffer({
+    required super.from,
+    required super.to,
+    required super.startsOn,
+  });
+}
+
+/// The one offer to make on [view]'s item now, or null.
+TargetOffer? targetOfferOf(ItemView view, UserSettings settings) =>
+    raiseOfferOf(view, settings) ?? shrinkOfferOf(view, settings);
+
 /// The offer to make on [view]'s item now, or null (DV4a, DV4b).
 RaiseOffer? raiseOfferOf(ItemView view, UserSettings settings) {
-  final after = settings.suggestRaiseAfter;
+  if (settings.suggestRaiseAfter == 0) return null;
+  final from = _changeable(view);
+  if (from == null) return null;
   final v = view.version;
-  final from = mainTrack(v);
-  if (after == 0 || from == null || view.archived || !canGrow(view.item, v)) {
-    return null;
-  }
-  // One is waiting to start already.
-  final next = mainTrack(editedVersion(view.item, view.today));
-  if (next == null || !_sameTarget(from, next)) return null;
-  final now = periodNow(view);
-  if (now != null && now.result.isSilenced) return null;
-
+  final after = comesRarely(v.schedule.rule)
+      ? settings.suggestRaiseAfterWeekly
+      : settings.suggestRaiseAfter;
   final inARow = _inARow(view, from, settings.raiseNotNow[view.item.id]);
   if (inARow < after) return null;
   final to = raisedTrack(from, v.schedule, settings.suggestRaiseBy);
   if (_tooMany(v.schedule.rule, to.target!.value)) return null;
-  final end = now?.occurrence.periodEnd;
+  final end = periodNow(view)?.occurrence.periodEnd;
   final offer = RaiseOffer(
     inARow: inARow,
     from: from,
@@ -70,7 +90,79 @@ RaiseOffer? raiseOfferOf(ItemView view, UserSettings settings) {
       : null;
 }
 
-/// Whether [v] asks for an amount that could be a little more: a count, an
+/// The easier target to offer on [view]'s item now, or null (DV4b, DV4c).
+ShrinkOffer? shrinkOfferOf(ItemView view, UserSettings settings) {
+  final after = settings.suggestShrinkAfter;
+  if (after == 0) return null;
+  final from = _changeable(view);
+  if (from == null) return null;
+  final v = view.version;
+  final latest = [
+    for (final p in _like(view, from, settings.shrinkNotNow[view.item.id]))
+      if (p.result.state
+          case PeriodState.completed ||
+              PeriodState.partial ||
+              PeriodState.failed)
+        p.result,
+  ].take(UserSettings.shrinkWithin).toList();
+  if (latest.length < UserSettings.shrinkWithin ||
+      latest.where((r) => r.state != PeriodState.completed).length < after) {
+    return null;
+  }
+  // What gets done when something does: a day with nothing says the day was
+  // missed, not that the target is too high.
+  final shares = [
+    for (final r in latest)
+      if (r.progress > 0)
+        r.state == PeriodState.completed
+            ? 1.0
+            : math.min(r.progress / r.target!, 1.0),
+  ]..sort();
+  if (shares.length < _shrinkSample) return null;
+  final to = loweredTrack(from, v.schedule, shares[(shares.length - 1) ~/ 2]);
+  if (_sameTarget(from, to)) return null;
+  final offer = ShrinkOffer(
+    from: from,
+    to: to,
+    startsOn: defaultEffectiveFrom(
+      v,
+      view.today,
+      weeks: settings.weekGrid,
+      next: v.schedule,
+    ),
+  );
+  return validateVersion(v.copyWith(tracks: withTrack(v, to))).isEmpty
+      ? offer
+      : null;
+}
+
+/// How many of the latest must have something done for "usually" to mean
+/// anything.
+const _shrinkSample = 3;
+
+/// [view]'s main track, if an offer to change its target can be made now.
+Track? _changeable(ItemView view) {
+  final from = mainTrack(view.version);
+  if (from == null || view.archived || !canGrow(view.item, view.version)) {
+    return null;
+  }
+  // One is waiting to start already.
+  final next = mainTrack(editedVersion(view.item, view.today));
+  if (next == null || !_sameTarget(from, next)) return null;
+  return (periodNow(view)?.result.isSilenced ?? false) ? null : from;
+}
+
+/// Whether [rule] comes round once a week at most.
+bool comesRarely(ScheduleRule rule) => switch (rule) {
+  Every(unit: EveryUnit.day, :final n) => n >= 7,
+  Every() => true,
+  Weekdays(:final days) => days.length == 1,
+  PeriodQuota() || NthWeekday() || YearDates() => true,
+  MonthDays(:final days) => days.length <= 4,
+  _ => false,
+};
+
+/// Whether [v] asks for an amount that could be more or less: a count, an
 /// amount or time on something kept up as a habit. Not a tick, a limit, a
 /// count of the times of day it is done, or medicine.
 bool canGrow(Item item, ItemVersion v) {
@@ -99,7 +191,7 @@ bool canGrow(Item item, ItemVersion v) {
       };
 }
 
-/// Units medicine is counted in. More of it is never this app's idea.
+/// Units medicine is counted in. More or less of it is never this app's idea.
 final _dose = RegExp(
   r'^(pill|tablet|tab|capsule|cap|dose|drop|puff|spray|unit|injection|shot|'
   r'patch(e)?|sachet|supplement|vitamin|mg|mcg|µg|iu)s?$',
@@ -115,10 +207,13 @@ bool _tooMany(ScheduleRule rule, num times) => switch (rule) {
   _ => false,
 };
 
-/// Done in full in a row, latest first, with [track]'s target: a skip is
-/// neutral (K2), anything short ends it, and so does a "Not now" said on
-/// [notNow] or a target that was another.
-int _inARow(ItemView view, Track track, LocalDate? notNow) {
+/// [view]'s periods with [track]'s target and the schedule it has now, latest
+/// first, back to a "Not now" said on [notNow].
+Iterable<EvaluatedPeriod> _like(
+  ItemView view,
+  Track track,
+  LocalDate? notNow,
+) sync* {
   final same = {
     for (final v in view.item.versions)
       v.id:
@@ -128,11 +223,19 @@ int _inARow(ItemView view, Track track, LocalDate? notNow) {
             null => false,
           },
   };
-  var n = 0;
   for (final p in view.periods.reversed) {
     final o = p.occurrence;
-    if (!(same[o.versionId] ?? false)) break;
-    if (notNow != null && !o.periodStart.isAfter(notNow)) break;
+    if (!(same[o.versionId] ?? false)) return;
+    if (notNow != null && !o.periodStart.isAfter(notNow)) return;
+    yield p;
+  }
+}
+
+/// Done in full in a row, latest first: a skip is neutral (K2), and anything
+/// short ends it.
+int _inARow(ItemView view, Track track, LocalDate? notNow) {
+  var n = 0;
+  for (final p in _like(view, track, notNow)) {
     switch (p.result.state) {
       case PeriodState.completed:
         n++;
@@ -140,7 +243,7 @@ int _inARow(ItemView view, Track track, LocalDate? notNow) {
         return n;
       case PeriodState.open:
         // Still to be done, today or in its grace.
-        if (!o.contains(view.today)) return n;
+        if (!p.occurrence.contains(view.today)) return n;
       default:
         break;
     }
@@ -220,14 +323,28 @@ Track raisedTrack(Track track, Schedule schedule, num percent) {
   });
 }
 
+/// [track] with every amount lowered to [share] of itself, down to whole
+/// steps: one step at least, and none goes up (DV4c).
+Track loweredTrack(Track track, Schedule schedule, double share) {
+  final step = stepOf(track);
+  return withAmounts(track, {
+    for (final MapEntry(:key, :value) in amountsOf(track, schedule).entries)
+      // A hair over, so that 6 of 8 is 6 and not 5.999.
+      key: math.min(
+        value,
+        math.max(1, (value * share / step + 1e-9).floor()) * step,
+      ),
+  });
+}
+
 /// [v]'s tracks with its main one replaced by [track].
 List<Track> withTrack(ItemVersion v, Track track) => [
   for (final t in v.tracks) t.id == track.id ? track : t,
 ];
 
-/// Accepts a raise (DV4a): an edit of the target alone, to [to], from
+/// Accepts an offer (DV4a, DV4c): an edit of the target alone, to [to], from
 /// [startsOn].
-WriteResult<ItemVersion> raiseTarget(
+WriteResult<ItemVersion> changeTarget(
   WriteContext ctx,
   Item item, {
   required Track to,

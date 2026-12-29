@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart'
     as domain
-    show markDone, raiseTarget, sayNone, setNextUp;
+    show markDone, changeTarget, sayNone, setNextUp;
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
@@ -480,9 +480,9 @@ class TendController extends ChangeNotifier implements ReadSource {
     return true;
   }
 
-  /// Accepts a raise of [item]'s target (DV4a): it asks for [to] from
+  /// Accepts an offer for [item]'s target (DV4a, DV4c): it asks for [to] from
   /// [startsOn]. Returns what takes it back, or null if it was refused.
-  Future<Future<void> Function()?> raiseTarget(
+  Future<Future<void> Function()?> changeTarget(
     Item item, {
     required Track to,
     required LocalDate startsOn,
@@ -490,7 +490,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     Future<ItemVersion?> save(Track track) async {
       final fresh = reads.itemById(item.id);
       if (fresh == null) return null;
-      final r = domain.raiseTarget(_ctx, fresh, to: track, startsOn: startsOn);
+      final r = domain.changeTarget(_ctx, fresh, to: track, startsOn: startsOn);
       if (!r.ok) return null;
       await _append(versions: [r.require]);
       return r.require;
@@ -501,18 +501,27 @@ class TendController extends ChangeNotifier implements ReadSource {
     return () => save(was);
   }
 
-  /// "Not now" to a raise of [item]'s target (DV4a): the count towards the
-  /// next one starts again after today. [never] stops asking for good.
-  /// Returns what takes it back.
-  Future<Future<void> Function()> notNowRaise(
+  /// "Not now" to more of [item]'s target, or with [easier] to less (DV4a,
+  /// DV4c): the count towards the next offer starts again after today.
+  /// [never] stops asking for good. Returns what takes it back.
+  Future<Future<void> Function()> notNow(
     Item item, {
+    required bool easier,
     bool never = false,
   }) async {
-    Future<void> say(LocalDate on) => saveSettings(
-      settings.copyWith(raiseNotNow: {...settings.raiseNotNow, item.id: on}),
-    );
-    final was = settings.raiseNotNow[item.id];
-    await say(never ? UserSettings.neverRaise : today);
+    Map<String, LocalDate> days() =>
+        easier ? settings.shrinkNotNow : settings.raiseNotNow;
+    Future<void> say(LocalDate on) {
+      final next = {...days(), item.id: on};
+      return saveSettings(
+        easier
+            ? settings.copyWith(shrinkNotNow: next)
+            : settings.copyWith(raiseNotNow: next),
+      );
+    }
+
+    final was = days()[item.id];
+    await say(never ? UserSettings.neverAsk : today);
     // From before it began: the same as nothing said, and it reaches the
     // person's other phones, which taking the row out would not.
     return () => say(was ?? item.firstStart.addDays(-1));

@@ -1,5 +1,5 @@
-// Growing a target (domain spec DV4a, DV4b): when a little more is offered,
-// how much, and what accepting it does.
+// Growing a target (domain spec DV4a, DV4b) and an easier one (DV4c): when it
+// is offered, how much, and what accepting it does.
 import 'package:tend_domain/tend_domain.dart';
 import 'package:test/test.dart';
 
@@ -75,7 +75,7 @@ void main() {
       final not = said(d('2026-11-21'));
       expect(offer(it, days(41, 5), '2026-12-11', settings: not), isNull);
       expect(offer(it, days(42, 5), '2026-12-12', settings: not)!.inARow, 21);
-      final never = said(UserSettings.neverRaise);
+      final never = said(UserSettings.neverAsk);
       expect(offer(it, days(90, 5), '2027-01-29', settings: never), isNull);
       // Said about another item.
       final other = UserSettings(raiseNotNow: {'i2': d('2026-11-21')});
@@ -169,7 +169,7 @@ void main() {
 
     test('"3 times a week" becomes 4, and 7 stays', () {
       Item quota(int n) => counted(quotaTrack(n), on: weekly);
-      final s = UserSettings(suggestRaiseAfter: 2);
+      final s = UserSettings(suggestRaiseAfterWeekly: 2);
       List<Entry> weeks(int each) => [
         for (final monday in [2, 9])
           for (var i = 0; i < each; i++)
@@ -181,6 +181,203 @@ void main() {
     });
   });
 
+  group('DV4b what comes round weekly', () {
+    test('after 6 in a row, and Never is never', () {
+      // 3 times a week from Monday 2 Nov, for [n] weeks.
+      List<Entry> weeks(int n) => [
+        for (var w = 0; w < n; w++)
+          for (var i = 1; i <= 3; i++)
+            add(1, on: start.addDays(7 * w + i).toIso()),
+      ];
+      final it = counted(quotaTrack(3), on: weekly);
+      expect(offer(it, weeks(5), '2026-12-07'), isNull);
+      final o = offer(it, weeks(6), '2026-12-14')!;
+      expect((o.inARow, o.to.target!.value), (6, 4));
+      expect(
+        offer(
+          it,
+          weeks(6),
+          '2026-12-14',
+          settings: UserSettings(suggestRaiseAfter: 0),
+        ),
+        isNull,
+      );
+    });
+
+    test('one day a week counts the same', () {
+      final it = counted(km, on: const Schedule(Weekdays({6})));
+      List<Entry> saturdays(int n) => [
+        for (var w = 0; w < n; w++)
+          add(5, on: d('2026-11-07').addDays(7 * w).toIso()),
+      ];
+      expect(offer(it, saturdays(5), '2026-12-06'), isNull);
+      expect(offer(it, saturdays(6), '2026-12-13')!.inARow, 6);
+    });
+
+    test('which those are', () {
+      for (final (rule, rarely) in <(ScheduleRule, bool)>[
+        (Every(1, EveryUnit.day, start), false),
+        (Every(7, EveryUnit.day, start), true),
+        (Every(1, EveryUnit.week, start), true),
+        (const Weekdays({1, 3, 5}), false),
+        (const Weekdays({6}), true),
+        (const MonthDays({1}), true),
+        (const PeriodQuota(QuotaPeriod.month), true),
+      ]) {
+        expect(comesRarely(rule), rarely, reason: '${rule.toJson()}');
+      }
+    });
+  });
+
+  group('DV4c an easier target', () {
+    final water = countTrack(8, unit: 'glasses');
+
+    /// The offer after days with [amounts] from 1 Nov, the day after them.
+    ShrinkOffer? lower(
+      List<num> amounts, {
+      Track? track,
+      Schedule? on,
+      UserSettings? settings,
+      List<Entry> more = const [],
+    }) {
+      final o = targetOfferOf(
+        buildItemView(
+          counted(track ?? water, on: on),
+          entries: [
+            for (final (i, n) in amounts.indexed)
+              if (n > 0) add(n, on: start.addDays(i).toIso()),
+            ...more,
+          ],
+          today: start.addDays(amounts.length),
+        ),
+        settings ?? UserSettings(),
+      );
+      return o as ShrinkOffer?;
+    }
+
+    num? to(List<num> amounts, {Track? track}) =>
+        lower(amounts, track: track)?.to.target!.value;
+
+    test('what usually gets done, when 3 of the last 5 fell short', () {
+      expect(to([6, 6, 8, 6, 8]), 6);
+      expect(to([6, 8, 8, 6, 8]), isNull); // two of five
+      expect(to([6, 6, 6, 6]), isNull); // too soon to say
+      expect(to([1, 1, 1, 1, 1, 6, 6, 8, 6, 8]), 6); // the latest five
+      expect(to([3, 5, 4, 7, 6]), 5);
+    });
+
+    test('a day with nothing done says nothing about how much', () {
+      expect(to([0, 6, 0, 6, 8]), 6);
+      // Done in full or not at all: the amount is not what is in the way.
+      expect(to([0, 8, 0, 8, 0]), isNull);
+      expect(to([0, 8, 0, 8, 8, 0]), isNull);
+      expect(to([0, 0, 0, 2, 2]), isNull); // too little to go by
+    });
+
+    test('a skipped day is passed over', () {
+      expect(
+        lower([6, 6, 0, 8, 6], more: [en(EntryOp.skip, on: '2026-11-03')]),
+        isNull, // four days, not five
+      );
+    });
+
+    test('whole steps, one at least', () {
+      expect(to([1, 1, 1, 1, 1], track: amountTrack(1.5, 'km')), 1);
+      expect(to([0.5, 0.5, 0.5, 0.5, 0.5], track: km), 1);
+      expect(
+        to([0.5, 0.5, 0.5, 0.5, 0.5], track: amountTrack(1, 'km')),
+        isNull,
+      );
+      expect(to([17, 17, 17, 17, 17], track: minutesTrack(30)), 15);
+    });
+
+    test('G3 every day by the same share', () {
+      // Sunday 1 Nov to Saturday 7 Nov: 5 km, and 10 on Saturday.
+      final o = lower([
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        6,
+      ], track: amountTrack(5, 'km', byDay: {6: 10}))!;
+      expect(amountsOf(o.to, daily()).values, [3, 6]);
+    });
+
+    test('"5 times a week" becomes what most weeks have', () {
+      final it = counted(quotaTrack(5), on: weekly);
+      final o = targetOfferOf(
+        buildItemView(
+          it,
+          entries: [
+            for (final (w, n) in [3, 3, 5, 3, 4].indexed)
+              for (var i = 1; i <= n; i++)
+                add(1, on: start.addDays(7 * w + i).toIso()),
+          ],
+          // The last week is judged once its grace is over.
+          today: d('2026-12-09'),
+        ),
+        UserSettings(),
+      );
+      expect(o, isA<ShrinkOffer>());
+      expect(o!.to.target!.value, 3);
+      expect(o.startsOn, d('2026-12-14'));
+    });
+
+    test('never for medicine, a limit, or once turned off', () {
+      const low = <num>[1, 1, 1, 1, 1];
+      expect(to(low, track: amountTrack(3, 'pills')), isNull);
+      expect(to(low, track: amountTrack(3, 'pages')), 1);
+      expect(lower(low, settings: UserSettings(suggestShrinkAfter: 0)), isNull);
+      UserSettings said(LocalDate on) => UserSettings(shrinkNotNow: {'i1': on});
+      expect(lower(low, settings: said(UserSettings.neverAsk)), isNull);
+      // Five more after "Not now".
+      final six = said(d('2026-11-06'));
+      expect(lower([...low, 1, 1, 1, 1, 1], settings: six), isNull);
+      expect(lower([...low, 1, 1, 1, 1, 1, 1], settings: six), isNotNull);
+      // Turning down more is not turning down less.
+      expect(
+        lower(
+          low,
+          settings: UserSettings(raiseNotNow: {'i1': UserSettings.neverAsk}),
+        ),
+        isNotNull,
+      );
+    });
+
+    test('accepted, today can be met, and past days stay as they were', () {
+      final it = counted(water);
+      final es = [
+        for (final (i, n) in [6, 6, 8, 6, 8].indexed)
+          add(n, on: start.addDays(i).toIso()),
+        add(6, on: '2026-11-06'),
+      ];
+      final today = d('2026-11-06');
+      final o =
+          targetOfferOf(
+                buildItemView(it, entries: es, today: today),
+                UserSettings(),
+              )!
+              as ShrinkOffer;
+      expect(o.startsOn, today);
+      final v = changeTarget(
+        ctx(at: DateTime.parse('2026-11-06T12:00:00Z')),
+        it,
+        to: o.to,
+        startsOn: o.startsOn,
+      ).require;
+      final after = buildItemView(
+        it.copyWith(versions: [...it.versions, v]),
+        entries: es,
+        today: today,
+      );
+      expect(after.periods.last.result.state, PeriodState.completed);
+      expect(after.periods.first.result.state, isNot(PeriodState.completed));
+      expect(targetOfferOf(after, UserSettings()), isNull);
+    });
+  });
+
   group('DV4a accepting it', () {
     WriteContext on(String day) => ctx(at: DateTime.parse('${day}T12:00:00Z'));
 
@@ -188,7 +385,7 @@ void main() {
       final it = counted(km);
       final es = days(21, 5);
       final o = offer(it, es, '2026-11-21')!;
-      final v = raiseTarget(
+      final v = changeTarget(
         on('2026-11-21'),
         it,
         to: o.to,
@@ -222,7 +419,7 @@ void main() {
       final from = d('2026-11-22');
       var now = it;
       for (final t in [amountTrack(6, 'km'), km]) {
-        final v = raiseTarget(c, now, to: t, startsOn: from).require;
+        final v = changeTarget(c, now, to: t, startsOn: from).require;
         now = now.copyWith(
           versions: [
             ...now.versions,
@@ -238,7 +435,7 @@ void main() {
     test('V3b another edit while it waits keeps it', () {
       final it = counted(km);
       final c = on('2026-11-21');
-      final v = raiseTarget(
+      final v = changeTarget(
         c,
         it,
         to: amountTrack(6, 'km'),
@@ -269,7 +466,7 @@ void main() {
       );
       final es = days(21, 10);
       final before = buildItemView(it, entries: es, today: d('2026-11-22'));
-      final v = raiseTarget(
+      final v = changeTarget(
         on('2026-11-21'),
         it,
         to: raisedTrack(it.versions.single.tracks.single, list, 10),

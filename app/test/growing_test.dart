@@ -1,4 +1,5 @@
-// Growing a target on the item page (domain spec DV4a, UX spec 3.4).
+// Offers to change a target on the item page (domain spec DV4a and DV4c, UX
+// spec 3.4).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/state/controller.dart';
@@ -36,6 +37,26 @@ Future<void> openPage(WidgetTester tester, Widget page) async {
   await tester.pumpAndSettle();
 }
 
+/// Water every day, 8 glasses; mostly 6 of them on the 5 days up to 16 Nov
+/// and 6 so far today.
+Future<Item> addWater(Stage s, WidgetTester tester) async {
+  final item = (await s.c.addItem(
+    name: 'Water',
+    schedule: Schedule(Every(1, EveryUnit.day, s.c.today)),
+    tracks: [countTrack(8, unit: 'glasses')],
+  ))!;
+  await s.today(tester);
+  for (final (i, n) in [6, 6, 8, 6, 8, 6].indexed) {
+    await s.c.markDoneOn(
+      s.c.reads.viewFor(item),
+      s.c.today.addDays(i - 5),
+      amount: n,
+    );
+  }
+  await tester.pumpAndSettle();
+  return item;
+}
+
 num targetOf(TendController c, Item item) {
   final it = c.reads.itemById(item.id)!;
   return mainTrack(editedVersion(it, c.today))!.target!.value;
@@ -49,8 +70,8 @@ void main() {
     await openPage(tester, ItemDetailScreen(itemId: item.id));
     expect(find.text('21 in a row. Go up a little?'), findsOneWidget);
     expect(find.text('5 km → 6 km'), findsOneWidget);
-    await tapKey(tester, 'raise-yes');
-    expect(key('raise-card'), findsNothing);
+    await tapKey(tester, 'target-yes');
+    expect(key('target-card'), findsNothing);
     expect(key('waiting-line'), findsOneWidget);
     expect(find.text('From tomorrow: 6 km'), findsNWidgets(2));
     expect(targetOf(s.c, item), 6);
@@ -60,7 +81,7 @@ void main() {
     await tapText(tester, 'Undo');
     expect(targetOf(s.c, item), 5);
     expect(key('waiting-line'), findsNothing);
-    expect(key('raise-card'), findsOneWidget);
+    expect(key('target-card'), findsOneWidget);
   });
 
   testWidgets('DV4a Not now puts it away, with Undo', (tester) async {
@@ -68,11 +89,11 @@ void main() {
     await s.start(tester, ago: 20);
     final item = await addRun(s, tester);
     await openPage(tester, ItemDetailScreen(itemId: item.id));
-    await tapKey(tester, 'raise-not-now');
-    expect(key('raise-card'), findsNothing);
+    await tapKey(tester, 'target-not-now');
+    expect(key('target-card'), findsNothing);
     expect(targetOf(s.c, item), 5);
     await tapText(tester, 'Undo');
-    expect(key('raise-card'), findsOneWidget);
+    expect(key('target-card'), findsOneWidget);
   });
 
   testWidgets('DV4a Adjust: each day’s own, and "Don’t ask again"', (
@@ -88,11 +109,11 @@ void main() {
     await openPage(tester, ItemDetailScreen(itemId: item.id));
     expect(find.text('Other days: 5 km → 6 km'), findsOneWidget);
     expect(find.text('Saturday: 10 km → 11 km'), findsOneWidget);
-    await tapKey(tester, 'raise-adjust');
+    await tapKey(tester, 'target-adjust');
     expect(find.text('Now 10 km'), findsOneWidget);
-    await tapKey(tester, 'raise-1-more');
-    await tapKey(tester, 'raise-0-less');
-    await tapKey(tester, 'raise-save');
+    await tapKey(tester, 'target-1-more');
+    await tapKey(tester, 'target-0-less');
+    await tapKey(tester, 'target-save');
     final now = mainTrack(
       editedVersion(s.c.reads.itemById(item.id)!, s.c.today),
     )!.target!;
@@ -100,10 +121,47 @@ void main() {
     expect(now.dayOverrides, {DateTime.saturday: 12});
 
     await tapText(tester, 'Undo');
-    await tapKey(tester, 'raise-adjust');
-    await tapKey(tester, 'raise-never');
-    expect(key('raise-card'), findsNothing);
-    expect(s.c.settings.raiseNotNow[item.id], UserSettings.neverRaise);
+    await tapKey(tester, 'target-adjust');
+    await tapKey(tester, 'target-never');
+    expect(key('target-card'), findsNothing);
+    expect(s.c.settings.raiseNotNow[item.id], UserSettings.neverAsk);
+  });
+
+  testWidgets('DV4c an easier target, from today, with Undo', (tester) async {
+    final s = Stage();
+    await s.start(tester, ago: 5);
+    final item = await addWater(s, tester);
+    await openPage(tester, ItemDetailScreen(itemId: item.id));
+    expect(find.text('Make this a little easier?'), findsOneWidget);
+    expect(find.text('8 glasses → 6 glasses'), findsOneWidget);
+    await tapKey(tester, 'target-yes');
+    expect(key('target-card'), findsNothing);
+    expect(find.text('From today: 6 glasses'), findsOneWidget);
+    expect(targetOf(s.c, item), 6);
+    // Six today is enough now.
+    expect(s.c.reads.viewFor(s.c.reads.itemById(item.id)!).isDue, isFalse);
+
+    await tapText(tester, 'Undo');
+    expect(targetOf(s.c, item), 8);
+    expect(key('target-card'), findsOneWidget);
+  });
+
+  testWidgets('DV4c Not now, and "Don’t ask again", leave going up alone', (
+    tester,
+  ) async {
+    final s = Stage();
+    await s.start(tester, ago: 5);
+    final item = await addWater(s, tester);
+    await openPage(tester, ItemDetailScreen(itemId: item.id));
+    await tapKey(tester, 'target-not-now');
+    expect(key('target-card'), findsNothing);
+    expect(targetOf(s.c, item), 8);
+    await tapText(tester, 'Undo');
+    await tapKey(tester, 'target-adjust');
+    await tapKey(tester, 'target-never');
+    expect(key('target-card'), findsNothing);
+    expect(s.c.settings.shrinkNotNow[item.id], UserSettings.neverAsk);
+    expect(s.c.settings.raiseNotNow, isEmpty);
   });
 
   testWidgets('DV4b Never in Settings', (tester) async {
@@ -123,7 +181,7 @@ void main() {
     Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
     await tester.pumpAndSettle();
     await openPage(tester, ItemDetailScreen(itemId: item.id));
-    expect(key('raise-card'), findsNothing);
+    expect(key('target-card'), findsNothing);
   });
 
   test(
@@ -156,11 +214,25 @@ void main() {
 
   test('words', () {
     const week = Schedule(PeriodQuota(QuotaPeriod.week));
-    expect(raiseLines(quotaTrack(3), quotaTrack(4), week), [
+    RaiseOffer up(int n) => RaiseOffer(
+      inARow: n,
+      from: quotaTrack(3),
+      to: quotaTrack(4),
+      startsOn: d('2026-11-23'),
+    );
+    expect(
+      offerQuestion(up(6), week.rule),
+      '6 weeks in a row. Go up a little?',
+    );
+    expect(
+      offerQuestion(up(21), const Weekdays({1, 3})),
+      '21 in a row. Go up a little?',
+    );
+    expect(offerLines(quotaTrack(3), quotaTrack(4), week), [
       '3 times a week → 4 times a week',
     ]);
     final day = Schedule(Every(1, EveryUnit.day, d('2026-11-01')));
-    expect(raiseLines(minutesTrack(20), minutesTrack(25), day), [
+    expect(offerLines(minutesTrack(20), minutesTrack(25), day), [
       '20 min → 25 min',
     ]);
   });

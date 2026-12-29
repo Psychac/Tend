@@ -175,7 +175,7 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 - Small wins: first full week, 10th time, best streak beaten. Said in the message after Done, on the item page and under This week; never a pop-up.
 - Targets can differ by weekday, for habits with a plan: run 5 km on Monday, 6 on Tuesday, 10 on Saturday. The same target every day stays the default. Planned for v1.x (domain spec G3 to G3b).
 - Difficulty suggestions: raise an easy target, or shrink an often-missed one.
-- Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. Built for v1.x (domain spec DV4a).
+- Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. When a target often falls short, Tend offers what usually gets done instead. Built for v1.x (domain spec DV4a, DV4c).
 - Logging feels rewarding.
 
 **Candidate features:**

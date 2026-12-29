@@ -807,13 +807,16 @@ Domain spec 7.3, AV1 to AV8, RM7 and DV4, UX spec 3.10. The design was agreed th
 
 ### Growing targets: built (29 Dec 2026)
 
-Domain spec DV4a, DV4b (the raise half) and V3b, UX spec 3.4. Rules in `growing.dart` (domain), the card and its sheet in `raise_card.dart`. No server change and no migration. What was found or decided while building:
+Domain spec DV4a, DV4b (the raise half) and V3b, UX spec 3.4. Rules in `growing.dart` (domain), the card and its sheet in `target_card.dart`. No server change and no migration. What was found or decided while building:
 
 - **"Not now" is a setting, not an entry or a version.** It is about the person, not the item, and settings already reach their other phones.
 - **Medicine is never offered more.** "21 in a row. Go up a little?" on two pills a day would be bad advice. It goes by the unit, so pills counted as "times" are not caught; "Don't ask again for this one" is there for the rest.
 - **A raise starts tomorrow**, where another edit of a daily item starts today: raising today's target would undo a day just done.
 - **An edit waiting to start was ignored by the next edit** (V3b). Going from 3 to 4 times a week and back in the same week stayed at 4. It was there from v0.1 on, and is fixed on every branch.
 - **"In a row" forgives no miss**, unlike the streak (K4): after a miss the target is not yet easy.
-- For "3 times a week", 21 in a row is 21 weeks. That may be too long; to be seen in use.
+- **Weekly goals are offered a raise after 6 in a row** (decided the same day): 21 would be 21 weeks. "Weekly" is anything that comes round once a week or less, so "every Saturday" too, not only "3 times a week". Something monthly also takes 6, which is half a year; to be seen in use.
+- **The easier target is what usually gets done** (DV4c, decided the same day), not a fixed step down. Days with nothing done are left out of "usually": someone who does all 8 glasses or none does not need a smaller number, so they get no offer.
+- **It starts today**, where a raise starts tomorrow: a lower target can make today count, and undoes nothing.
+- "Not now" and "Don't ask again" are kept apart for the two offers: turning down less is not turning down more.
 - At the largest text size, "100%" ran out of its box on the item page, and so did the words on the done button. Both fit now.
 - Not seen on a phone yet.

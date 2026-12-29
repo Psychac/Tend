@@ -8,25 +8,27 @@ import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
 
-/// "21 in a row. Go up a little?" (DV4a, UX spec 3.4): one quiet card on the
-/// item page after a good stretch. It is never a notification, and nothing
-/// changes unless the person says so.
-class RaiseCard extends StatelessWidget {
-  const RaiseCard({
+/// "21 in a row. Go up a little?" (DV4a), or "Make this a little easier?"
+/// (DV4c): one quiet card on the item page (UX spec 3.4). It is never a
+/// notification, and nothing changes unless the person says so.
+class TargetCard extends StatelessWidget {
+  const TargetCard({
     super.key,
     required this.view,
     required this.offer,
     this.note,
   });
   final ItemView view;
-  final RaiseOffer offer;
+  final TargetOffer offer;
+
+  bool get _easier => offer is ShrinkOffer;
 
   /// Who else it changes it for, on a shared item.
   final String? note;
 
-  Future<void> _goUp(BuildContext context, Track to) async {
+  Future<void> _change(BuildContext context, Track to) async {
     final c = TendScope.read(context);
-    final undo = await c.raiseTarget(
+    final undo = await c.changeTarget(
       view.item,
       to: to,
       startsOn: offer.startsOn,
@@ -38,15 +40,14 @@ class RaiseCard extends StatelessWidget {
     }
     showUndo(
       context,
-      waitingLine(c.reads.viewFor(c.reads.itemById(view.item.id)!)) ??
-          'It goes up from ${formatDate(offer.startsOn, view.today)}',
+      changedLine(to, view.version.schedule, offer.startsOn, view.today),
       undo,
     );
   }
 
   Future<void> _notNow(BuildContext context, {bool never = false}) async {
     final c = TendScope.read(context);
-    final undo = await c.notNowRaise(view.item, never: never);
+    final undo = await c.notNow(view.item, easier: _easier, never: never);
     if (!context.mounted) return;
     showUndo(
       context,
@@ -66,28 +67,25 @@ class RaiseCard extends StatelessWidget {
     );
     if (picked == null || !context.mounted) return;
     final to = picked.to;
-    return to == null ? _notNow(context, never: true) : _goUp(context, to);
+    return to == null ? _notNow(context, never: true) : _change(context, to);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.type;
+    final schedule = view.version.schedule;
     return TendCard(
-      key: const ValueKey('raise-card'),
+      key: const ValueKey('target-card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(raiseQuestion(offer), style: t.headline),
+          Text(offerQuestion(offer, schedule.rule), style: t.headline),
           const SizedBox(height: Space.x4),
-          for (final line in raiseLines(
-            offer.from,
-            offer.to,
-            view.version.schedule,
-          ))
+          for (final line in offerLines(offer.from, offer.to, schedule))
             Text(line, style: t.body),
-          if (note case final note?) ...[
+          for (final line in [?offerReason(offer), ?note]) ...[
             const SizedBox(height: Space.x4),
-            Text(note, style: t.subhead),
+            Text(line, style: t.subhead),
           ],
           const SizedBox(height: Space.x12),
           Wrap(
@@ -95,18 +93,18 @@ class RaiseCard extends StatelessWidget {
             runSpacing: Space.x4,
             children: [
               TendChip(
-                key: const ValueKey('raise-yes'),
-                label: 'Go up',
+                key: const ValueKey('target-yes'),
+                label: _easier ? 'Make it easier' : 'Go up',
                 selected: true,
-                onTap: () => _goUp(context, offer.to),
+                onTap: () => _change(context, offer.to),
               ),
               TendChip(
-                key: const ValueKey('raise-adjust'),
+                key: const ValueKey('target-adjust'),
                 label: 'Adjust',
                 onTap: () => _adjust(context),
               ),
               TendChip(
-                key: const ValueKey('raise-not-now'),
+                key: const ValueKey('target-not-now'),
                 label: 'Not now',
                 onTap: () => _notNow(context),
               ),
@@ -118,7 +116,7 @@ class RaiseCard extends StatelessWidget {
   }
 }
 
-/// What the Adjust sheet hands back: the track to go up to, or null for
+/// What the Adjust sheet hands back: the track to change to, or null for
 /// "Don't ask again".
 class _Adjusted {
   const _Adjusted(this.to);
@@ -134,7 +132,7 @@ class _AdjustSheet extends StatefulWidget {
   });
   final String name;
   final Schedule schedule;
-  final RaiseOffer offer;
+  final TargetOffer offer;
 
   @override
   State<_AdjustSheet> createState() => _AdjustSheetState();
@@ -196,7 +194,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
                 ),
                 CountStepper(
                   size: StepSize.small,
-                  keyPrefix: 'raise-$i',
+                  keyPrefix: 'target-$i',
                   fill: context.colors.field,
                   value: from.measurement.type == MeasureType.duration
                       ? amountWord(value, from.measurement)
@@ -215,7 +213,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           ),
         const SizedBox(height: Space.x12),
         TendButton(
-          key: const ValueKey('raise-save'),
+          key: const ValueKey('target-save'),
           label: 'Use this',
           tone: TendButtonTone.ink,
           onPressed: changed
@@ -224,7 +222,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
         ),
         const SizedBox(height: Space.x4),
         TextButton(
-          key: const ValueKey('raise-never'),
+          key: const ValueKey('target-never'),
           onPressed: () => Navigator.pop(context, const _Adjusted(null)),
           child: const Text('Don’t ask again for this one'),
         ),

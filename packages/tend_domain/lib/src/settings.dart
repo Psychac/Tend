@@ -72,8 +72,11 @@ class UserSettings {
     int undoSeconds = defaultUndoSeconds,
     bool clock24 = false,
     int suggestRaiseAfter = defaultSuggestRaiseAfter,
+    int suggestRaiseAfterWeekly = defaultSuggestRaiseAfterWeekly,
     int suggestRaiseBy = defaultSuggestRaiseBy,
     Map<String, LocalDate> raiseNotNow = const {},
+    int suggestShrinkAfter = defaultSuggestShrinkAfter,
+    Map<String, LocalDate> shrinkNotNow = const {},
   }) : this._checked({
          'homeTimezone': homeTimezone,
          'dayStartHour': dayStartHour,
@@ -96,8 +99,11 @@ class UserSettings {
          'undoSeconds': undoSeconds,
          'clock24': clock24,
          'suggestRaiseAfter': suggestRaiseAfter,
+         'suggestRaiseAfterWeekly': suggestRaiseAfterWeekly,
          'suggestRaiseBy': suggestRaiseBy,
          'raiseNotNow': _isoDays(raiseNotNow),
+         'suggestShrinkAfter': suggestShrinkAfter,
+         'shrinkNotNow': _isoDays(shrinkNotNow),
        });
 
   /// Settings from stored [values], every key in [fields] present. Throws
@@ -134,7 +140,12 @@ class UserSettings {
   static const defaultSnoozeMinutes = 60;
   static const defaultUndoSeconds = 5;
   static const defaultSuggestRaiseAfter = 21;
+  static const defaultSuggestRaiseAfterWeekly = 6;
   static const defaultSuggestRaiseBy = 10;
+  static const defaultSuggestShrinkAfter = 3;
+
+  /// How many of the latest [suggestShrinkAfter] looks at (DV4b).
+  static const shrinkWithin = 5;
 
   /// Every setting, in the order of spec 4.6.
   static final fields = <SettingField>[
@@ -220,11 +231,22 @@ class UserSettings {
       check: (v) => _atLeast(v, 0),
     ),
     SettingField(
+      'suggestRaiseAfterWeekly',
+      defaultSuggestRaiseAfterWeekly,
+      check: (v) => _atLeast(v, 1),
+    ),
+    SettingField(
       'suggestRaiseBy',
       defaultSuggestRaiseBy,
       check: (v) => _atLeast(v, 1),
     ),
     const SettingField('raiseNotNow', <String, Object?>{}, check: _days),
+    SettingField(
+      'suggestShrinkAfter',
+      defaultSuggestShrinkAfter,
+      check: (v) => _atLeast(v, 0),
+    ),
+    const SettingField('shrinkNotNow', <String, Object?>{}, check: _days),
   ];
 
   /// Keys as stored in the `settings` table (the names in spec 4.6).
@@ -301,19 +323,32 @@ class UserSettings {
   /// Default 21.
   int get suggestRaiseAfter => _get('suggestRaiseAfter');
 
+  /// The same for what comes round once a week or less often, where
+  /// [suggestRaiseAfter] would be most of a year (DV4b). Default 6.
+  int get suggestRaiseAfterWeekly => _get('suggestRaiseAfterWeekly');
+
   /// How much more is offered, in percent (DV4a). Default 10.
   int get suggestRaiseBy => _get('suggestRaiseBy');
 
   /// The day "Not now" was said to a raise, by item: the count starts again
   /// after it (DV4a). The person's own, so on a shared item one does not
-  /// answer for the other. [neverRaise] for "Don't ask again".
-  late final Map<String, LocalDate> raiseNotNow = Map.unmodifiable({
-    for (final e in _get<Map<Object?, Object?>>('raiseNotNow').entries)
+  /// answer for the other. [neverAsk] for "Don't ask again".
+  late final Map<String, LocalDate> raiseNotNow = _daysOf('raiseNotNow');
+
+  /// How many of the last [shrinkWithin] fell short before an easier target
+  /// is offered (DV4b); 0 for never. Default 3.
+  int get suggestShrinkAfter => _get('suggestShrinkAfter');
+
+  /// [raiseNotNow] for the offer of an easier target (DV4c).
+  late final Map<String, LocalDate> shrinkNotNow = _daysOf('shrinkNotNow');
+
+  Map<String, LocalDate> _daysOf(String key) => Map.unmodifiable({
+    for (final e in _get<Map<Object?, Object?>>(key).entries)
       e.key! as String: LocalDate.parse(e.value! as String),
   });
 
-  /// A day in [raiseNotNow] that never comes.
-  static final neverRaise = LocalDate(9999, 12, 31);
+  /// A day in [raiseNotNow] or [shrinkNotNow] that never comes.
+  static final neverAsk = LocalDate(9999, 12, 31);
 
   static Map<String, Object?> _isoDays(Map<String, LocalDate> days) => {
     for (final e in days.entries) e.key: e.value.toIso(),
@@ -362,8 +397,8 @@ class UserSettings {
       });
 
   /// Every setting as a key and a JSON-able value. A null [homeTimezone] and
-  /// an empty [weekStartChanges] or [raiseNotNow] are left out: each is the
-  /// absence of a choice.
+  /// an empty [weekStartChanges], [raiseNotNow] or [shrinkNotNow] are left
+  /// out: each is the absence of a choice.
   Map<String, Object?> toKeyValues() => {
     for (final f in fields)
       if (!_unset(_values[f.key])) f.key: _values[f.key],
@@ -395,8 +430,11 @@ class UserSettings {
     int? undoSeconds,
     bool? clock24,
     int? suggestRaiseAfter,
+    int? suggestRaiseAfterWeekly,
     int? suggestRaiseBy,
     Map<String, LocalDate>? raiseNotNow,
+    int? suggestShrinkAfter,
+    Map<String, LocalDate>? shrinkNotNow,
   }) => UserSettings._checked({
     ..._values,
     if (homeTimezone != null) 'homeTimezone': homeTimezone(),
@@ -419,8 +457,11 @@ class UserSettings {
     'undoSeconds': ?undoSeconds,
     'clock24': ?clock24,
     'suggestRaiseAfter': ?suggestRaiseAfter,
+    'suggestRaiseAfterWeekly': ?suggestRaiseAfterWeekly,
     'suggestRaiseBy': ?suggestRaiseBy,
     if (raiseNotNow != null) 'raiseNotNow': _isoDays(raiseNotNow),
+    'suggestShrinkAfter': ?suggestShrinkAfter,
+    if (shrinkNotNow != null) 'shrinkNotNow': _isoDays(shrinkNotNow),
   });
 
   @override

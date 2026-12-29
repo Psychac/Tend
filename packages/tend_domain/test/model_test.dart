@@ -124,8 +124,11 @@ void main() {
         snoozeMinutes: 30,
         undoSeconds: 10,
         suggestRaiseAfter: 0,
+        suggestRaiseAfterWeekly: 8,
         suggestRaiseBy: 20,
-        raiseNotNow: {'i1': d('2026-11-16'), 'i2': UserSettings.neverRaise},
+        raiseNotNow: {'i1': d('2026-11-16'), 'i2': UserSettings.neverAsk},
+        suggestShrinkAfter: 0,
+        shrinkNotNow: {'i1': d('2026-11-16')},
       );
       final back = UserSettings.fromKeyValues(
         jsonDecode(jsonEncode(s.toKeyValues())) as Map<String, Object?>,
@@ -194,6 +197,7 @@ void main() {
           UserSettings(
                 homeTimezone: 'UTC',
                 raiseNotNow: {'i1': d('2026-11-25')},
+                shrinkNotNow: {'i1': d('2026-11-25')},
               )
               .withWeekStart(DateTime.sunday, d('2026-11-25'))
               .toKeyValues()

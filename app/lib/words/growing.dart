@@ -4,11 +4,25 @@ import 'calendar.dart';
 import 'schedules.dart';
 import 'text.dart';
 
-// Growing a target, in words (domain spec DV4a, UX spec 3.4).
+// Offers to change a target, in words (domain spec DV4a and DV4c, UX spec
+// 3.4).
 
-/// "21 in a row. Go up a little?"
-String raiseQuestion(RaiseOffer offer) =>
-    '${offer.inARow} in a row. Go up a little?';
+/// "21 in a row. Go up a little?", "6 weeks in a row. Go up a little?", or
+/// "Make this a little easier?".
+String offerQuestion(TargetOffer offer, ScheduleRule rule) => switch (offer) {
+  RaiseOffer(:final inARow) =>
+    '$inARow ${switch (rule) {
+      PeriodQuota(:final period) => '${quotaPeriodWord(period)}s in a row',
+      _ => 'in a row',
+    }}. Go up a little?',
+  ShrinkOffer() => 'Make this a little easier?',
+};
+
+/// Why this much: only an easier target needs it said.
+String? offerReason(TargetOffer offer) => switch (offer) {
+  RaiseOffer() => null,
+  ShrinkOffer() => 'It’s about what usually gets done.',
+};
 
 /// What an amount is for, where an item has several: "Sat", a line's name,
 /// "Other days". Null where it has one.
@@ -29,9 +43,9 @@ String targetWord(num value, ScheduleRule rule, Track track) => switch (rule) {
   _ => amountWord(value, track.measurement),
 };
 
-/// What going from [from] to [to] changes, a line for each amount that goes
-/// up: "5 km → 6 km", "Saturday: 10 km → 11 km".
-List<String> raiseLines(Track from, Track to, Schedule schedule) {
+/// What going from [from] to [to] changes, a line for each amount that is
+/// another: "5 km → 6 km", "Saturday: 10 km → 11 km".
+List<String> offerLines(Track from, Track to, Schedule schedule) {
   final now = amountsOf(from, schedule);
   final next = amountsOf(to, schedule);
   String word(num n) => targetWord(n, schedule.rule, from);
@@ -43,6 +57,17 @@ List<String> raiseLines(Track from, Track to, Schedule schedule) {
           '${word(now[key]!)} → ${lowerFirst(word(value))}',
         ].join(': '),
   ];
+}
+
+/// What is said once a target is changed to [to] from [on]: "From today: 6
+/// glasses", or without the amount where there are several.
+String changedLine(Track to, Schedule schedule, LocalDate on, LocalDate today) {
+  final amounts = amountsOf(to, schedule);
+  final day = formatDate(on, today);
+  return amounts.length == 1
+      ? 'From $day: '
+            '${lowerFirst(targetWord(amounts.values.single, schedule.rule, to))}'
+      : 'Changed from $day';
 }
 
 /// "From tomorrow: 6 km", while a change to [view]'s item waits to start;

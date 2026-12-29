@@ -17,7 +17,7 @@ import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
 import 'people/together_section.dart';
-import 'raise_card.dart';
+import 'target_card.dart';
 import 'watched_page.dart';
 
 /// Opens the item's page.
@@ -201,8 +201,8 @@ class ItemDetailScreen extends StatelessWidget {
             if (habit) ...[
               if (avoided) WatchedStats(view: v) else _Stats(view: v),
               const SizedBox(height: Space.x16),
-              if (raiseOfferOf(v, c.settings) case final offer?) ...[
-                RaiseCard(
+              if (targetOfferOf(v, c.settings) case final offer?) ...[
+                TargetCard(
                   view: v,
                   offer: offer,
                   note: shared == null

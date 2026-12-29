@@ -280,7 +280,9 @@ class SettingsScreen extends StatelessWidget {
           card(
             'Offer to go up',
             'After this many in a row, the page of something with an amount '
-                'can offer a little more. Nothing changes unless you say so.',
+                'can offer a little more. For something weekly it’s '
+                '${s.suggestRaiseAfterWeekly} in a row. Nothing changes '
+                'unless you say so.',
             chips<num>(
               keyPrefix: 'raise',
               values: const [0, 14, 21, 30],
@@ -289,6 +291,22 @@ class SettingsScreen extends StatelessWidget {
               label: (n) => n == 0 ? 'Never' : '$n in a row',
               onSelect: (n) =>
                   c.saveSettings(s.copyWith(suggestRaiseAfter: n.toInt())),
+            ),
+          ),
+          card(
+            'Offer to make it easier',
+            'When an amount often falls short, its page can offer what '
+                'usually gets done instead. Nothing changes unless you say '
+                'so.',
+            chips<num>(
+              keyPrefix: 'easier',
+              values: const [0, UserSettings.defaultSuggestShrinkAfter],
+              selected: s.suggestShrinkAfter,
+              sort: true,
+              label: (n) =>
+                  n == 0 ? 'Never' : 'After $n of ${UserSettings.shrinkWithin}',
+              onSelect: (n) =>
+                  c.saveSettings(s.copyWith(suggestShrinkAfter: n.toInt())),
             ),
           ),
           card(

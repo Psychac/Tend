@@ -141,7 +141,9 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 Every detail screen ends with one button that returns to the sentence.
 
-**Growing a target** (v1.x; domain spec DV4a; no design file). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" with the new target ("5 km → 6 km", or one line per day when it varies). It is under the three numbers. **Go up** accepts, with Undo. **Adjust** opens a sheet with a stepper for each amount, filled in, and **Don't ask again for this one**. **Not now** puts it away until as many more in a row, with Undo. On a shared item it says who else it changes for. Settings has **Offer to go up**: Never, or after 14, 21 or 30 in a row. It is never a notification and never blocks logging.
+**Growing a target** (v1.x; domain spec DV4a; no design file). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" ("6 weeks in a row" for a weekly goal) with the new target ("5 km → 6 km", or one line per day when it varies). It is under the three numbers. **Go up** accepts, with Undo. **Adjust** opens a sheet with a stepper for each amount, filled in, and **Don't ask again for this one**. **Not now** puts it away until as many more in a row, with Undo. On a shared item it says who else it changes for. Settings has **Offer to go up**: Never, or after 14, 21 or 30 in a row; something weekly is always after 6. It is never a notification and never blocks logging.
+
+**An easier target** (v1.x; domain spec DV4c; no design file). The same card, in the same place, when an amount often falls short: "Make this a little easier?", "8 glasses → 6 glasses" and "It’s about what usually gets done." **Make it easier** accepts, with Undo ("From today: 6 glasses"); **Adjust** and **Not now** are as above. The words never say missed, failed or behind. Settings has **Offer to make it easier**: Never, or after 3 of 5. Only one of the two cards ever shows.
 
 **A change that waits to start**, a raise or an edit of a week's target, is said under the schedule: "From tomorrow: 6 km".
 
