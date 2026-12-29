@@ -16,6 +16,7 @@ import 'settings.dart';
 import 'slots.dart';
 import 'time.dart';
 import 'track.dart';
+import 'upcoming.dart';
 
 // The reminder planner (10.1, tech spec TX39 to TX43). Pure: it says which
 // notifications should exist; an adapter reconciles that with the OS. The OS
@@ -652,18 +653,12 @@ class _ItemPlan {
           schedule: versionsById[next.occurrence.versionId]!.schedule,
           clock: next.clock,
           name: next.occurrence.name,
-          amount: _varyingAmount(next.occurrence),
+          amount: varyingAmountOn(
+            next.occurrence,
+            versionsById[next.occurrence.versionId]!,
+          ),
         ),
   ];
-
-  /// [o]'s amount when the item's differs by weekday, else null.
-  (num, Measurement)? _varyingAmount(Occurrence o) {
-    final track = mainTrack(versionsById[o.versionId]!);
-    if (track == null || (track.target?.dayOverrides.isEmpty ?? true)) {
-      return null;
-    }
-    return (o.targetFor(track)!.value, track.measurement);
-  }
 }
 
 /// TX41: the item's occurrences, nearest first (by the earliest reminder

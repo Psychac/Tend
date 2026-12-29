@@ -133,7 +133,7 @@ class TendReads {
   );
 
   /// The next dates [view]'s item is due, as evaluation sees them (DV2).
-  List<LocalDate> nextDatesOf(ItemView view, {int count = 5}) => nextDates(
+  List<ComingUpDate> nextDatesOf(ItemView view, {int count = 5}) => comingUp(
     view,
     count: count,
     pauses: _pauses,
@@ -206,7 +206,7 @@ class TendReads {
   /// [ctx] is only used to build a draft item; nothing is written.
   /// The next dates [schedule] would be due, for the live preview while
   /// adding or editing (UX 3.3). Empty if the definition is not valid yet.
-  List<LocalDate> previewDates(
+  List<ComingUpDate> previewDates(
     Schedule schedule, {
     List<Track>? tracks,
     int count = 4,
@@ -228,9 +228,9 @@ class TendReads {
     return dates;
   }
 
-  (String, List<LocalDate>)? _preview;
+  (String, List<ComingUpDate>)? _preview;
 
-  List<LocalDate> _previewDates(
+  List<ComingUpDate> _previewDates(
     WriteContext ctx,
     Schedule schedule, {
     List<Track>? tracks,
@@ -245,7 +245,7 @@ class TendReads {
     if (!r.ok) return const [];
     final n = r.require;
     final draft = n.item.copyWith(versions: [n.version]);
-    return nextDates(
+    return comingUp(
       buildItemView(
         draft,
         entries: const [],

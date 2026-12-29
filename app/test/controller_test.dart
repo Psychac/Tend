@@ -816,7 +816,7 @@ void main() {
         Schedule(Every(1, EveryUnit.week, LocalDate(2026, 11, 17))),
         count: 3,
       );
-      expect(dates, [
+      expect(dates.map((d) => d.date), [
         LocalDate(2026, 11, 17),
         LocalDate(2026, 11, 24),
         LocalDate(2026, 12, 1),

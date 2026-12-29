@@ -584,7 +584,7 @@ class ComingUp extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
     final dates = when.isQuota
-        ? const <LocalDate>[]
+        ? const <ComingUpDate>[]
         : c.reads.previewDates(schedule, tracks: tracks, count: count);
     final String? note = switch (when.rule) {
       AsNeeded() => 'Never due. Log it whenever it happens.',

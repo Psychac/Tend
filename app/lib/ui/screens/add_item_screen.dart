@@ -15,6 +15,7 @@ import '../scope.dart';
 import 'custom_schedule_sheet.dart';
 import 'more_options_screen.dart';
 import 'people/shared_words.dart';
+import 'varies_screen.dart';
 import 'when_in_day_screen.dart';
 
 /// Opens the editor for [item], from Today's sheet or the item's menu.
@@ -212,6 +213,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
     if (openTime == true && mounted) await _openWhenInDay();
   }
 
+  /// Which weekdays differ, on their own screen.
+  Future<void> _openVaries() {
+    FocusScope.of(context).unfocus();
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: _draft)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
@@ -407,6 +416,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         label: 'How much',
                         value: _howMuch(),
                         onTap: _openMore,
+                      ),
+                    if (_draft.canVaryByDay)
+                      _SummaryRow(
+                        key: const ValueKey('more-row-varies'),
+                        label: 'Does it change?',
+                        value: _draft.daysOn.any(_draft.differs)
+                            ? 'By weekday'
+                            : 'Same every time',
+                        onTap: _openVaries,
                       ),
                     if (_draft.missApplies)
                       _SummaryRow(

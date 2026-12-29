@@ -84,6 +84,16 @@ String amountWord(num value, Measurement m) =>
     ? '${formatAmount((value / 60).round())} min'
     : '${formatAmount(value)} ${m.unit ?? 'times'}';
 
+/// What a day has of its own, amount first: "10 km" and "Long run".
+List<String> ownWords(String? name, (num, Measurement)? amount) => [
+  if (amount case (final value, final m)) amountWord(value, m),
+  ?name,
+];
+
+/// The "Does it change?" row: "Same every time", or what differs.
+String changesWord(Schedule schedule, Track? track) =>
+    variesLine(schedule, track) ?? 'Same every time';
+
 const _variesByDay = 'varies by day';
 
 /// The amount of an item whose days differ (G3): "5 km, 10 on Sat", or

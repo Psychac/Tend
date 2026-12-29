@@ -9,6 +9,7 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import 'varies_screen.dart';
 
 /// More options (AddMore.dc.html): colour and icon, how it is counted, what
 /// a miss does, extra days and while paused. Changes go straight to the add
@@ -198,7 +199,9 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          d.howCounted == HowCounted.time
+                          d.ownTargets.isNotEmpty
+                              ? 'Other days'
+                              : d.howCounted == HowCounted.time
                               ? 'At least'
                               : 'Target each time',
                           style: t.chip,
@@ -238,6 +241,17 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                 ],
               ],
             ]),
+          ],
+          if (d.canVaryByDay) ...[
+            const SizedBox(height: Space.x16),
+            _LinkCard(
+              key: const ValueKey('more-varies'),
+              title: 'Does it change?',
+              value: changesWord(d.schedule, d.tracks.first),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: d)),
+              ),
+            ),
           ],
           if (d.missApplies) ...[
             const SizedBox(height: Space.x16),
@@ -339,37 +353,11 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
             ]),
           ],
           const SizedBox(height: Space.x16),
-          TendCard(
-            padding: EdgeInsets.zero,
-            child: Pressable(
-              key: const ValueKey('more-time'),
-              pressedScale: 1,
-              dim: 0.5,
-              onTap: () => Navigator.of(context).pop(true),
-              child: Padding(
-                padding: const EdgeInsets.all(Space.x16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Reminder and time of day', style: t.headline),
-                          const SizedBox(height: Space.x2),
-                          Text(widget.reminderWord(), style: t.subhead),
-                        ],
-                      ),
-                    ),
-                    LineIcon.ui(
-                      UiIcon.chevron,
-                      size: 20,
-                      color: colors.inkSecondary,
-                      strokeWidth: 2.4,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          _LinkCard(
+            key: const ValueKey('more-time'),
+            title: 'Reminder and time of day',
+            value: widget.reminderWord(),
+            onTap: () => Navigator.of(context).pop(true),
           ),
         ],
       ),
@@ -386,6 +374,55 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
             label: 'Done',
             tone: TendButtonTone.ink,
             onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card that opens another screen: what it is, and what is chosen there.
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onTap,
+  });
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return TendCard(
+      padding: EdgeInsets.zero,
+      child: Pressable(
+        pressedScale: 1,
+        dim: 0.5,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.x16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.headline),
+                    const SizedBox(height: Space.x2),
+                    Text(value, style: t.subhead),
+                  ],
+                ),
+              ),
+              LineIcon.ui(
+                UiIcon.chevron,
+                size: 20,
+                color: context.colors.inkSecondary,
+                strokeWidth: 2.4,
+              ),
+            ],
           ),
         ),
       ),

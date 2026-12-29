@@ -724,4 +724,14 @@ Two earlier designs were dropped: a switch with a stepper for every day (up to s
 
 **Risk to know about:** a phone still on 0.2.0 or 0.3.0 shows and judges weekday targets correctly, but its edit form drops them (the first point under "missing" above). On a Shared item, one member editing from an older version would take them off for both. So both phones get the new version before a Shared item uses them, or step 3's loading fix goes into 0.3.x first.
 
+### Weekday amounts and names: built (29 Dec 2026)
+
+Group A of [tend-variations.md](tend-variations.md), steps 4 to 7. What was found or decided on the way:
+
+- **An "off" day that is tapped is also selected**, so it can be changed, or taken off again, at once.
+- **"Same every time" keeps what was set** until the item is saved, in case of second thoughts. Days taken off stay off: they are part of the schedule.
+- **Coming up needed the occurrences, not only their dates.** `comingUp` in `upcoming.dart` gives each date its name and amount; `nextDates` is now made from it.
+- **The minutes bug.** An item counted in minutes said "0 of 0 min today" for 10 of 20: the add screen saves minutes with the unit "min", and the status line divided by 60 as if they were seconds. Fixed here in `344bc1c`. 0.2.0 and v0.3 have it too; only the words are wrong, not what is stored or judged.
+- **Two versions made at the same instant** are ordered by their random ids, so a test that edits an item must move its clock.
+
 **Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).

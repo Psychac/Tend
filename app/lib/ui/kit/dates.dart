@@ -20,7 +20,7 @@ class ComingUpDates extends StatelessWidget {
     this.bigHeading = false,
   });
 
-  final List<LocalDate> dates;
+  final List<ComingUpDate> dates;
   final LocalDate today;
   final String? note;
   final int count;
@@ -35,8 +35,7 @@ class ComingUpDates extends StatelessWidget {
     final note = this.note;
     return Semantics(
       label:
-          note ??
-          'Coming up: ${dates.map((d) => formatDate(d, today)).join(', ')}',
+          note ?? 'Coming up: ${dates.map((d) => _said(d, today)).join(', ')}',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,7 +66,12 @@ class ComingUpDates extends StatelessWidget {
   }
 }
 
-/// The next dates as small cards: the weekday (or "Today") over the day.
+/// "Sat, 10 km, Long run".
+String _said(ComingUpDate d, LocalDate today) =>
+    [formatDate(d.date, today), ...ownWords(d.name, d.amount)].join(', ');
+
+/// The next dates as small cards: the weekday (or "Today") over the day, and
+/// under it the amount and name of a day that has its own.
 ///
 /// [onCard] is for a row inside a white card: paper-coloured boxes with a
 /// smaller day. Off a card each date is a white card of its own.
@@ -79,7 +83,7 @@ class DateCards extends StatelessWidget {
     required this.count,
     this.onCard = false,
   });
-  final List<LocalDate> dates;
+  final List<ComingUpDate> dates;
   final LocalDate today;
 
   /// How many slots the row has; missing dates leave a slot empty.
@@ -90,7 +94,8 @@ class DateCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.type;
     final colors = context.colors;
-    Widget card(LocalDate d) {
+    Widget card(ComingUpDate next) {
+      final d = next.date;
       final face = Column(
         children: [
           Text(
@@ -98,11 +103,22 @@ class DateCards extends StatelessWidget {
             style: t.caption.copyWith(letterSpacing: 0),
           ),
           Text('${d.day}', style: onCard ? t.entry : t.title3),
+          for (final word in ownWords(next.name, next.amount))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+              child: Text(
+                word,
+                style: t.caption.copyWith(letterSpacing: 0),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
       );
       const padding = EdgeInsets.symmetric(vertical: Space.x8);
       return Semantics(
-        label: formatDate(d, today),
+        label: _said(next, today),
         excludeSemantics: true,
         child: onCard
             ? Container(
@@ -118,6 +134,7 @@ class DateCards extends StatelessWidget {
     }
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < count; i++) ...[
           if (i > 0) const SizedBox(width: Space.x8),

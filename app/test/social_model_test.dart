@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase/supabase.dart';
 import 'package:tend/data/store.dart';
@@ -194,6 +196,56 @@ void main() {
       expect(v.goal!.perMonth, 24);
       expect(r.social.waiting, isEmpty);
       expect(await r.prefs.invites(), isEmpty);
+    });
+
+    test('VR2 a joined copy, and a shared item, keep what differs by '
+        'weekday', () async {
+      final r = await Rig.start();
+      final source = (await r.controller.addItem(
+        name: 'Run',
+        schedule: const Schedule(
+          Weekdays({2, 4, 6}),
+          variations: Variations.byWeekday({6: 'Long run'}),
+        ),
+        tracks: [
+          amountTrack(5, 'km', byDay: {6: 10}),
+        ],
+      ))!;
+      final sent = source.versions.single;
+
+      final together = r.fake.inviteFrom('Priya', source);
+      await r.social.open(together);
+      final copyId = await r.social.join(together);
+      final shared = r.fake.sharedInviteFrom('Sam', source);
+      await r.social.open(shared);
+      final before = {for (final i in r.controller.items) i.id};
+      await r.social.join(shared);
+      final joined = r.controller.items.singleWhere(
+        (i) => !before.contains(i.id),
+      );
+
+      for (final item in [r.controller.reads.itemById(copyId!)!, joined]) {
+        final got = item.versions.last;
+        expect(got.schedule.variations!.names, {6: 'Long run'});
+        expect(got.tracks.single.target!.dayOverrides, {6: 10});
+      }
+
+      // What the server sends before joining is read the same way.
+      final preview = InvitePreview.fromJson(
+        jsonDecode(
+          jsonEncode({
+            'state': 'open',
+            'kind': 'together',
+            'item': {'name': 'Run'},
+            'version': {
+              'schedule': sent.schedule.toJson(),
+              'tracks': [for (final t in sent.tracks) t.toJson()],
+            },
+          }),
+        ),
+      );
+      expect(preview.schedule!.variations!.names, {6: 'Long run'});
+      expect(preview.tracks!.single.target!.dayOverrides, {6: 10});
     });
 
     test('joining again after a failure never makes a second copy', () async {

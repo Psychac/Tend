@@ -195,15 +195,15 @@ Entry { ..., lineId? }                      // new; list only
 
 ## 9. Steps
 
-Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next.
+Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next. **Group A is built** (29 Dec 2026); group B is next.
 
 | # | Step | Done when |
 | - | --- | --- |
 | **A** | **Weekday amounts and names** | |
-| 4 | `variations` by weekday in the model, with names; the occurrence carries the name; validation; the draft keeps and sets names | Domain and draft tests; a reference vector; an edit of something else keeps them |
-| 5 | Words for the summaries, Today, reminders and the widget | `words_test.dart` |
-| 6 | The **Does it change?** row and the week view | Widget tests for every tap in section 2; fits a small phone at the largest text size |
-| 7 | All the way through the app, Shared and Together included | App tests |
+| 4 (done) | `variations` by weekday in the model, with names; the occurrence carries the name; validation; the draft keeps and sets names | Domain and draft tests; a reference vector; an edit of something else keeps them |
+| 5 (done) | Words for the summaries, Today, reminders and the widget | `words_test.dart` |
+| 6 (done) | The **Does it change?** row and the week view | Widget tests for every tap in section 2; fits a small phone at the largest text size. `varies_screen_test.dart` |
+| 7 (done) | All the way through the app, Shared and Together included | App tests: `varies_screen_test.dart`, `social_model_test.dart` |
 | **B** | **Lists** | |
 | 8 | The migration, `lineId` on entries, and rules 3 to 7 | Server tests; a vector for each row of the table in section 4; the sync harness with two people offline |
 | 9 | The list screen, Next up, **I did a different one**, and history with names | Widget and app tests |
