@@ -58,7 +58,22 @@ Future<void> doneWithUndo(
   final c = TendScope.read(context);
   final entry = await c.markDone(view, slot: slot);
   if (entry == null || !context.mounted) return;
-  showUndo(context, _doneMessage(context, c, view), () => c.undo(entry));
+  showUndo(
+    context,
+    withWin(c, view, _doneMessage(context, c, view)),
+    () => c.undo(entry),
+  );
+}
+
+/// [message], and the small win the entry just written earned, if any (DV4).
+/// [before] is the item's view from before that entry.
+String withWin(TendController c, ItemView before, String message) {
+  final win = newSmallWin(before, c.reads.viewFor(before.item));
+  if (win == null) return message;
+  return andThen(
+    message,
+    winSentence(win, streakUnitOf(before.version.schedule.rule)),
+  );
 }
 
 String _doneMessage(BuildContext context, TendController c, ItemView view) {

@@ -173,6 +173,7 @@ class ItemDetailScreen extends StatelessWidget {
               _Stats(view: v),
               const SizedBox(height: Space.x16),
               _Calendar(item: item, view: v),
+              _SmallWins(view: v),
               if (shared != null) ...[
                 const SizedBox(height: Space.x16),
                 WhoDidItCard(view: v),
@@ -520,6 +521,57 @@ class _Stats extends StatelessWidget {
   }
 }
 
+/// The item's small wins (DV4), newest first: each kind once, with the day it
+/// was last reached. Nothing until there is one.
+class _SmallWins extends StatelessWidget {
+  const _SmallWins({required this.view});
+  final ItemView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final latest = {for (final w in smallWinsOf(view)) w.kind: w};
+    if (latest.isEmpty) return const SizedBox.shrink();
+    final wins = latest.values.toList()..sort((a, b) => b.on.compareTo(a.on));
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.x16),
+      child: TendCard(
+        key: const ValueKey('small-wins'),
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.x16,
+                Space.x16,
+                Space.x16,
+                Space.x8,
+              ),
+              child: Text('Small wins', style: t.headline),
+            ),
+            for (final w in wins)
+              CardRow(
+                last: w == wins.last,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.x16,
+                  vertical: Space.x12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(winName(w.kind), style: t.callout)),
+                    const SizedBox(width: Space.x12),
+                    Text(formatDate(w.on, view.today), style: t.subhead),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Five weeks ending this week, starting on the week-start day (N4). Done
 /// days in the item's colour, missed grey, paused dashed, today outlined.
 /// Tapping a past day that is not done marks it done for that day.
@@ -543,7 +595,7 @@ class _Calendar extends StatelessWidget {
     }
     showUndo(
       context,
-      'Logged ${item.name} for ${formatDate(day, c.today)}',
+      withWin(c, view, 'Logged ${item.name} for ${formatDate(day, c.today)}'),
       () => c.undo(entry),
     );
   }

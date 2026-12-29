@@ -681,7 +681,7 @@ class _AmountCardState extends State<AmountCard> {
     navigator.pop();
     messenger.sayUndo(
       c.settings,
-      'Added ${formatAmount(amount)} ${unitWord(view)}',
+      withWin(c, view, 'Added ${formatAmount(amount)} ${unitWord(view)}'),
       () => c.undo(entry),
     );
   }

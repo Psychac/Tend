@@ -67,7 +67,7 @@ CQ2   v2: strength and consequences
 CQ3   v2: strength and consequences
 
 # v2: small wins, year grid and weekly review
-DV4   v1.x: small wins and suggestions
+DV4b  v1.x: suggestions
 DV5   v2: small wins, year grid and weekly review
 DV6   v2: small wins, year grid and weekly review
 

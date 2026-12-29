@@ -57,7 +57,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
     }
     showUndo(
       context,
-      'Logged ${view.item.name} for ${formatDate(date, c.today)}',
+      withWin(
+        c,
+        view,
+        'Logged ${view.item.name} for ${formatDate(date, c.today)}',
+      ),
       () => c.undo(entry),
     );
   }

@@ -44,5 +44,6 @@ export 'src/upcoming.dart';
 export 'src/validate.dart';
 export 'src/week_grid.dart';
 export 'src/when.dart';
+export 'src/wins.dart';
 export 'src/write.dart';
 export 'src/write_target.dart';

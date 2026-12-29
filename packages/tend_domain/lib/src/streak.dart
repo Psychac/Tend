@@ -25,14 +25,30 @@ class Streak {
 /// forgiven while fewer than `missTolerance` misses in a row have happened
 /// (K4); the next one ends the streak. Tolerance 0 is a strict streak.
 Streak streakOf(Iterable<PeriodResult> results, Policy policy) {
-  var current = 0;
-  var best = 0;
-  var misses = 0;
+  final s = StreakCounter(policy.partialPolicy, policy.missTolerance);
   for (final r in results) {
-    final kind = switch (r.state) {
+    s.add(r.state);
+  }
+  return Streak(current: s.current, best: s.best);
+}
+
+/// Counts a streak one period at a time, by the rules of [streakOf].
+class StreakCounter {
+  StreakCounter(this.partialPolicy, this.missTolerance);
+  final PartialPolicy partialPolicy;
+  final int missTolerance;
+
+  int get current => _current;
+  int get best => _best;
+  var _current = 0;
+  var _best = 0;
+  var _misses = 0;
+
+  void add(PeriodState state) {
+    final kind = switch (state) {
       PeriodState.completed => _Step.done,
       PeriodState.failed => _Step.miss,
-      PeriodState.partial => switch (policy.partialPolicy) {
+      PeriodState.partial => switch (partialPolicy) {
         PartialPolicy.neutral => _Step.ignore,
         PartialPolicy.miss => _Step.miss,
         PartialPolicy.done => _Step.done,
@@ -43,18 +59,17 @@ Streak streakOf(Iterable<PeriodResult> results, Policy policy) {
       case _Step.ignore:
         break;
       case _Step.done:
-        current++;
-        misses = 0;
-        if (current > best) best = current;
+        _current++;
+        _misses = 0;
+        if (_current > _best) _best = _current;
       case _Step.miss:
-        misses++;
-        if (misses > policy.missTolerance) {
-          current = 0;
-          misses = 0;
+        _misses++;
+        if (_misses > missTolerance) {
+          _current = 0;
+          _misses = 0;
         }
     }
   }
-  return Streak(current: current, best: best);
 }
 
 enum _Step { done, miss, ignore }

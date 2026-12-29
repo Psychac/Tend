@@ -233,7 +233,7 @@ Every default in this specification is a setting. Settings that change how a per
 | `undoSeconds`                                               | user                | 5                                                 | UX spec    |
 | `clock24`                                                   | user                | false (12-hour clock)                             | UX spec    |
 | `maxCountAmount`, `maxQuantityAmount`, `maxDurationSeconds` | user                | 10,000; 1,000,000; 86,400 (24 hours)              | E4         |
-| `suggestRaiseAfter`, `suggestShrinkAfter`                   | user                | 21 periods, 3 of the last 5                       | DV4        |
+| `suggestRaiseAfter`, `suggestShrinkAfter`                   | user                | 21 periods, 3 of the last 5                       | DV4b       |
 | `suggestRaiseBy`                                            | user                | 10%                                               | DV4a       |
 | `features`: `dependencies`, `calendarBlocks`, `priority`    | user                | off (hidden)                                      | SP1        |
 | `maxConcurrentTimers`, `maxTimerSession`                    | user                | 1, 12 hours                                       | TM5, TM6   |
@@ -806,8 +806,13 @@ Everything here is computed, never stored (X1).
 
 ### 11.3 Small wins, suggestions, grid and review
 
-- **[DV4]** **Small wins** are milestones derived from entries: first week, 10th completion, best streak beaten. **Suggestions** are shown, never applied: raise an easy target (completed in full for `suggestRaiseAfter` periods in a row, default 21), or shrink an often-missed one (missed or partial in `suggestShrinkAfter`, default 3 of the last 5). Both thresholds are settings.
-- **[DV4a]** **Growing a target** is the "raise" suggestion of DV4, so a habit can start small and build up. It is for at-least counts, amounts and time. The offer raises the target by `suggestRaiseBy` (default 10%), rounded to the track's step, by at least one step. With weekday targets (G3) every day is raised by the same proportion and rounded the same way; no day goes down. The person accepts, adjusts or ignores it. Accepting is an ordinary edit from the next period (V1 to V3). After an accept or an ignore, the count towards `suggestRaiseAfter` starts again. A target never rises by itself or on a fixed calendar, so a bad week or an illness never makes the habit harder.
+- **[DV4]** **Small wins** are milestones derived from entries, for items that keep a streak (K6). Nothing is stored, so an undo takes one back, and logging a past day can move one to another day. Three kinds:
+  - **First full week**, once: everything due in a week done, with no miss between. That is as many periods in a row as a week holds: 7 for every day, 3 for Monday, Wednesday and Friday, and one completed week for "3 times a week". A skip is neutral (K2). Items due once a week or less have none.
+  - **Tenth time**, once: the tenth completed period, misses or not.
+  - **Best streak beaten**, once for each streak: it passes the best streak before it, if that was 3 or more. An item's first streak beats nothing.
+  - The message after Done names what that entry earned, one at most: best streak first, then first full week, then tenth time.
+- **[DV4b]** **Suggestions** are shown, never applied: raise an easy target (completed in full for `suggestRaiseAfter` periods in a row, default 21), or shrink an often-missed one (missed or partial in `suggestShrinkAfter`, default 3 of the last 5). Both thresholds are settings.
+- **[DV4a]** **Growing a target** is the "raise" suggestion of DV4b, so a habit can start small and build up. It is for at-least counts, amounts and time. The offer raises the target by `suggestRaiseBy` (default 10%), rounded to the track's step, by at least one step. With weekday targets (G3) every day is raised by the same proportion and rounded the same way; no day goes down. The person accepts, adjusts or ignores it. Accepting is an ordinary edit from the next period (V1 to V3). After an accept or an ignore, the count towards `suggestRaiseAfter` starts again. A target never rises by itself or on a fixed calendar, so a bad week or an illness never makes the habit harder.
 - **[DV5]** **Year grid:** one cell per day showing the period state of that day, for habits.
 - **[DV6]** **Weekly review:** the last 7 days summarised: completed, partial and missed counts, best streak, small wins, suggestions.
 
@@ -1071,18 +1076,10 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | `Condition` schedules                             | Reserved (6.2); to be designed when needed                                                            |
 | Social edge cases                                 | Take-turns rotation, compete scoring and merge rules (12) are validated in the sync spike before v0.2 |
 | Engagement economy                                | Extension; the evaluation must happen before any design is built (14)                                 |
-| Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4, U2)                                     |
+| Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4b, U2)                                    |
 | Goal hierarchies                                  | Reserved (PG6)                                                                                        |
 | Strict per-slot rules beyond 6.4                  | Reserved                                                                                              |
-| Variations                                        | Designed in [tend-variations.md](tend-variations.md), agreed 29 Dec 2026; not built. Why, below        |
-
-**Variations.** An item whose occurrences differ in a repeating pattern that is not tied to weekdays: deep clean the first weekend and quick clean the next; workout A, B, A, B; a longer run every fourth week. Two things can differ: how much (a target, as G3 does by weekday) and **what** is done (a name such as "Deep clean", shown on Today and in the reminder). What its design had to settle:
-
-- What the pattern counts: the occurrences due (1st, 2nd, 1st, 2nd), or a place in the calendar (the first weekend of each month).
-- Whether a missed or skipped turn is used up or waits for the next time. Take turns (12.2) asks the same question about people, so the two should share an answer.
-- How it combines with `dayOverrides`. G3 stays as it is: weekday targets are the common case and need no pattern.
-
-Until then: one item for each part, for example "Deep clean" on the first Saturday of the month.
+| Variations                                        | Built 29 Dec 2026: rules VR1 to VR10, design in [tend-variations.md](tend-variations.md)               |
 
 ---
 

@@ -75,7 +75,7 @@ The order is indicative; trial results decide it.
 
 | Phase | Likely contents                                                                                                                                                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1.x  | In this order (decided 28 Dec 2026): 1. weekday targets (domain spec G3 to G3b); 2. small wins (DV4); 3. notes on a completion; 4. limit and avoid habits; 5. growing targets, and shrinking often-missed ones (DV4, DV4a); 6. Take turns for Shared, once the v0.3 trial is done. Variations (a pattern such as deep clean, then quick clean; domain spec section 20) are designed next to Take turns, since both ask whose or which turn it is. Everyone for Shared and compete rounds for Together wait for the same trial, and for a real use |
+| v1.x  | In this order (decided 28 Dec 2026): 1. weekday targets (domain spec G3 to G3b); 2. small wins (DV4); 3. notes on a completion; 4. limit and avoid habits; 5. growing targets, and shrinking often-missed ones (DV4b, DV4a); 6. Take turns for Shared, once the v0.3 trial is done. Variations (a pattern such as deep clean, then quick clean; domain spec section 20) are designed next to Take turns, since both ask whose or which turn it is. Everyone for Shared and compete rounds for Together wait for the same trial, and for a real use |
 | v2    | Strength score, minimum version, year grid (DV5), weekly review, ratings (mood, energy), usage-based schedules in the UI, fuller schedule text parsing, details (checklist, meter, cost), consequences, PC web build with calendar and keyboard |
 | Later | iOS and app stores; self-hosting; encryption; Health Connect / Apple Health; location reminders; habit stacking; insights; gamification if evaluated                                                                                                                                              |
 
@@ -199,6 +199,8 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 **Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
 
 **Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: `supabase/migrations/20261229000100_entry_line.sql` must be run before a version with it goes on a phone. Group C (times that differ) is **built** the same day, with no migration of its own. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
+
+**Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. Next: notes on a completion.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 

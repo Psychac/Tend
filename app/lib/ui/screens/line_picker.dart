@@ -79,10 +79,14 @@ Future<void> didDifferentOne(
   final next = nextLineOf(after);
   showUndo(
     context,
-    [
-      'Done: ${lineWordOf(after, line)}',
-      if (next != null) 'Next: ${lineWordOf(after, next)}',
-    ].join('. '),
+    withWin(
+      c,
+      view,
+      [
+        'Done: ${lineWordOf(after, line)}',
+        if (next != null) 'Next: ${lineWordOf(after, next)}',
+      ].join('. '),
+    ),
     () => c.undo(entry),
   );
 }

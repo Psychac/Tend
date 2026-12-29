@@ -9,3 +9,4 @@ export 'schedules.dart';
 export 'status.dart';
 export 'text.dart';
 export 'today.dart';
+export 'wins.dart';

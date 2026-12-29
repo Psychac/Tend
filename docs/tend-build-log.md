@@ -759,3 +759,15 @@ Group C of [tend-variations.md](tend-variations.md), step 10. What was found or 
 - Not seen on a phone yet.
 
 **Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).
+
+### Small wins: built (29 Dec 2026)
+
+Domain spec DV4. The rules are in `packages/tend_domain/lib/src/wins.dart`, the words in `app/lib/words/wins.dart`. What was decided:
+
+- **Worked out, never stored.** No table, setting or migration. Undo takes a win back, and history from before this version counts.
+- **"First week" means the first full week kept**, not a week since the item was made, and it can still be won after a bad start.
+- **"Best streak beaten" needs a best of 3 or more to beat.** Otherwise a new habit would beat its record every day.
+- **Habits only**, like streaks (K6). A chore done ten times has no message.
+- **No pop-up, sound or setting.** It is a few words on a message that was already there. Done from a reminder or the widget shows no message, so You lists the week's wins too.
+- DV4 also held the suggestions. They are not built, so they now have their own ID, DV4b, and come with growing targets (fifth in the order).
+- Not seen on a phone yet.

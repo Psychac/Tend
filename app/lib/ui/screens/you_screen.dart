@@ -40,6 +40,10 @@ class YouScreen extends StatelessWidget {
               today: c.today,
               grid: c.settings.weekGrid,
             ),
+            wins: smallWinsSince(
+              c.reads.activeItems.map(c.reads.viewFor),
+              c.settings.weekGrid.weekOf(c.today).$1,
+            ),
           ),
           const SizedBox(height: Space.x20),
         ],
@@ -142,8 +146,12 @@ class YouScreen extends StatelessWidget {
 }
 
 class _ThisWeek extends StatelessWidget {
-  const _ThisWeek({required this.glance});
+  const _ThisWeek({required this.glance, required this.wins});
   final WeekGlance glance;
+
+  /// This week's small wins, newest first (DV4). A win reached from a
+  /// reminder or the widget has no message, so it is said here.
+  final List<({ItemView view, SmallWin win})> wins;
 
   @override
   Widget build(BuildContext context) {
@@ -247,6 +255,13 @@ class _ThisWeek extends StatelessWidget {
             key: const ValueKey('week-line'),
             style: t.chip.copyWith(color: green),
           ),
+          for (final w in wins.take(3)) ...[
+            const SizedBox(height: Space.x4),
+            Text(
+              '${w.view.item.name}: ${lowerFirst(winName(w.win.kind))}',
+              style: t.subhead,
+            ),
+          ],
         ],
       ),
     );

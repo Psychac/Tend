@@ -57,6 +57,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - **Groups:** **Waiting for you** on top (overdue items), then **Morning** (slot before 12:00), **Afternoon** (12:00 to 16:59), **Evening** (17:00 or later) and **Anytime** (no slot). The grouping rule is domain spec DV1. A group header shows its name and "2 left".
 - **Tiles:** two columns of equal tiles (124 px tall). Each tile has the item's icon in a tinted square, an empty tick circle top right (so it reads as tappable), the name (two lines at most) and one plain line (3.5). Tapping the tile marks it done: the tile fills with the item's colour, the tick fills, a short pop and a haptic, and an Undo message. Tapping a done tile undoes it.
 - **Counts:** a count item adds one per tap and shows a thin progress bar and "3 of 8 glasses". It fills with colour when the target is reached.
+- **A small win** (domain spec DV4) is added to that message: "Done: Walk. That’s the first full week", "That’s 10 times now", "Best streak yet: 8 days". No pop-up and no extra tap. The words never say "you", as on a Shared item someone else may have done part of it.
 - **A finished group folds** into one white line: a filled tick, the group's name and "3 done · Show". Tapping it opens the group again. Today gets shorter as the day goes on.
 - **Waiting for you** uses ordinary tiles with a calm line ("Since Tue, no rush"). Severity (domain spec S4a) shows only through order. A collapsed task row reads "Overdue ×N, since Tue". Never red, never alarm copy.
 - **Long-press a tile** opens the actions sheet (3.2).
@@ -92,6 +93,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - The icon, the name, and the schedule with its reminder ("Every evening · reminder at 9:30 pm").
 - Three numbers: current streak (on the item's colour), best streak, and this month's rate.
 - A **calendar of the last five weeks**, starting on the week-start day: done days filled with the item's colour, missed days grey, paused days dashed, today outlined. Tapping a missed day marks it done for that day. A year grid (after v1).
+- **Small wins** (domain spec DV4), under the calendar once there is one: "First full week", "Done 10 times", "Best streak beaten", each with its day, newest first.
 - **Coming up:** the next five dates.
 - One big button at the bottom: **Done for today**, which turns to "Done today · tap to undo".
 
@@ -196,7 +198,7 @@ Schedule sentences: "Every 2 weeks on Sunday · next: Sun 23 Nov", "3 times a we
 
 **You** (`YouTab.dc.html`):
 
-- **This week:** a bar per day (green when the day was complete, the accent for today), then three numbers: done, on time, best streak, and one encouraging line ("Back on track after a quiet Tuesday."). The full weekly review (domain spec DV6) comes after v1 and replaces this card.
+- **This week:** a bar per day (green when the day was complete, the accent for today), then three numbers: done, on time, best streak, and one encouraging line ("Back on track after a quiet Tuesday."). Under it, this week's small wins (three at most, "Walk: first full week"), so one reached from a reminder or the widget is still seen. The full weekly review (domain spec DV6) comes after v1 and replaces this card.
 - **Your data:** **Save a backup** (export; the line says when the last one was saved), **Bring in a backup** (import), **Copy backup as text** (the fallback when saving a file does not work).
 - **App:** Settings, and About (version, how many things, works offline).
 

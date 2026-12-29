@@ -172,7 +172,7 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 - Three measures: check, amount, rating.
 - **Never miss twice:** a streak survives one missed window and ends on the second. Skips are neutral. A strict streak is opt-in.
 - Minimum version (two-minute rule): v2. Only for at-least targets. It counts fully for the streak and at half weight for strength (configurable).
-- Small wins: first week, 10th time, best streak beaten.
+- Small wins: first full week, 10th time, best streak beaten. Said in the message after Done, on the item page and under This week; never a pop-up.
 - Targets can differ by weekday, for habits with a plan: run 5 km on Monday, 6 on Tuesday, 10 on Saturday. The same target every day stays the default. Planned for v1.x (domain spec G3 to G3b).
 - Difficulty suggestions: raise an easy target, or shrink an often-missed one.
 - Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. Planned for v1.x (domain spec DV4a).
