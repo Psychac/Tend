@@ -731,7 +731,7 @@ Group A of [tend-variations.md](tend-variations.md), steps 4 to 7. What was foun
 - **An "off" day that is tapped is also selected**, so it can be changed, or taken off again, at once.
 - **"Same every time" keeps what was set** until the item is saved, in case of second thoughts. Days taken off stay off: they are part of the schedule.
 - **Coming up needed the occurrences, not only their dates.** `comingUp` in `upcoming.dart` gives each date its name and amount; `nextDates` is now made from it.
-- **The minutes bug.** An item counted in minutes said "0 of 0 min today" for 10 of 20: the add screen saves minutes with the unit "min", and the status line divided by 60 as if they were seconds. Fixed here in `344bc1c`. 0.2.0 and v0.3 have it too; only the words are wrong, not what is stored or judged.
+- **The minutes bug.** An item counted in minutes said "0 of 0 min today" for 10 of 20: the add screen saves minutes with the unit "min", and the status line divided by 60 as if they were seconds. Only the words were wrong, not what is stored or judged. Fixed on `feat/tend-v0.2` (`7540bab`) and merged forward. The released 0.2.0 still has it, until the next release goes on the phones.
 - **Two versions made at the same instant** are ordered by their random ids, so a test that edits an item must move its clock.
 
 **Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).
