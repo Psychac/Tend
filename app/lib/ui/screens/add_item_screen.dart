@@ -71,6 +71,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             today: c.today,
             settings: c.settings,
             reminder: c.reads.reminderChoiceFor(e),
+            view: c.reads.viewFor(e),
           );
     _draft.addListener(_changed);
   }
@@ -213,7 +214,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     if (openTime == true && mounted) await _openWhenInDay();
   }
 
-  /// Which weekdays differ, on their own screen.
+  /// How one time differs from the next, on its own screen.
   Future<void> _openVaries() {
     FocusScope.of(context).unfocus();
     return Navigator.of(context).push(
@@ -417,11 +418,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         value: _howMuch(),
                         onTap: _openMore,
                       ),
-                    if (_draft.canVaryByDay)
+                    if (_draft.canVary)
                       _SummaryRow(
                         key: const ValueKey('more-row-varies'),
                         label: 'Does it change?',
-                        value: _draft.daysOn.any(_draft.differs)
+                        value: _draft.hasList
+                            ? 'It alternates'
+                            : _draft.daysOn.any(_draft.differs)
                             ? 'By weekday'
                             : 'Same every time',
                         onTap: _openVaries,

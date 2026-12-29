@@ -123,7 +123,7 @@ The rule in one line: **what comes next follows what you last did.**
 ## 5. With other people
 
 - **Shared:** there is one list for everyone. If Sam does the deep clean, the quick clean is next for both.
-- **Together:** each person has their own copy, so their own list and place in it. Someone who joins starts with a copy of the inviter's variations. Each can see the names on the other's copy, as they already see the item's name.
+- **Together:** each person has their own copy, so their own list and place in it. Someone who joins starts with a copy of the inviter's variations, from the line the inviter's list started on, not the one the inviter is at; they can change **Next up**. Each can see the names on the other's copy, as they already see the item's name.
 - **Older versions:** a phone on 0.2.0 or 0.3.0 does not know about names, times or lists. It shows the usual ones, and **editing the item there removes the variations**. On a Shared item that removes them for both people, so both phones are updated before a Shared item varies.
 
 ## 6. Decided 29 Dec 2026
@@ -195,7 +195,7 @@ Entry { ..., lineId? }                      // new; list only
 
 ## 9. Steps
 
-Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next. **Group A is built** (29 Dec 2026); group B is next.
+Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next. **Groups A and B are built** (29 Dec 2026); group C is next.
 
 | # | Step | Done when |
 | - | --- | --- |
@@ -205,8 +205,8 @@ Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the pl
 | 6 (done) | The **Does it change?** row and the week view | Widget tests for every tap in section 2; fits a small phone at the largest text size. `varies_screen_test.dart` |
 | 7 (done) | All the way through the app, Shared and Together included | App tests: `varies_screen_test.dart`, `social_model_test.dart` |
 | **B** | **Lists** | |
-| 8 | The migration, `lineId` on entries, and rules 3 to 7 | Server tests; a vector for each row of the table in section 4; the sync harness with two people offline |
-| 9 | The list screen, Next up, **I did a different one**, and history with names | Widget and app tests |
+| 8 (done) | The migration, `lineId` on entries, and rules 3 to 7 | Server tests; a vector for each row of the table in section 4; the sync harness with two people offline |
+| 9 (done) | The list screen, Next up, **I did a different one**, and history with names | Widget and app tests: `list_screen_test.dart` |
 | **C** | **Times** | |
 | 10 | Rules 8 and 9, and Time on both screens | Reminder tests: 7:00 on weekdays and 10:00 on Saturday, moved, turned off, and on a Shared item |
 | **D** | **Phones** | |

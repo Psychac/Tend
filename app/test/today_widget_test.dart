@@ -72,6 +72,7 @@ void main() {
       final link = doneLink('abc', 'evening');
       expect(link.toString(), 'tend://done?item=abc&slot=evening');
       expect(doneLink('abc', null).queryParameters, {'item': 'abc'});
+      expect(doneLink('abc', null, 'l1').queryParameters['line'], 'l1');
     });
   });
 }

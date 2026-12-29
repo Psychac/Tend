@@ -101,6 +101,7 @@ class TodayWidget : HomeWidgetProvider() {
                     val link = Uri.Builder().scheme("tend").authority("done")
                         .appendQueryParameter("item", row.optString("item"))
                     if (row.has("slot")) link.appendQueryParameter("slot", row.optString("slot"))
+                    if (row.has("line")) link.appendQueryParameter("line", row.optString("line"))
                     v.setOnClickPendingIntent(
                         rowIds[i],
                         HomeWidgetBackgroundIntent.getBroadcast(context, link.build()),

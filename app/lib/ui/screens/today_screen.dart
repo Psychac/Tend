@@ -12,6 +12,7 @@ import '../scope.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'item_detail_screen.dart';
+import 'line_picker.dart';
 import 'pause_sheet.dart';
 import 'people/people_kit.dart';
 import 'people/shared_words.dart';
@@ -573,6 +574,14 @@ Future<void> showActions(
           AmountCard(view: view, slot: slot),
         ],
         const SizedBox(height: Space.x8),
+        if (view.isDue && view.current?.occurrence.lineId != null)
+          SheetRow(
+            key: const ValueKey('action-different'),
+            icon: UiIcon.tick,
+            label: 'I did a different one',
+            subtitle: 'Pick which',
+            onTap: () => Navigator.pop(ctx, _SheetAction.different),
+          ),
         SheetRow(
           key: const ValueKey('action-skip'),
           icon: UiIcon.skip,
@@ -614,6 +623,8 @@ Future<void> showActions(
   );
   if (action == null || !context.mounted) return;
   switch (action) {
+    case _SheetAction.different:
+      await didDifferentOne(context, view, slot: slot);
     case _SheetAction.skip:
       await skipWithUndo(context, view);
     case _SheetAction.earlier:
@@ -628,7 +639,7 @@ Future<void> showActions(
 }
 
 /// What the actions sheet offers.
-enum _SheetAction { skip, earlier, pause, edit, open }
+enum _SheetAction { different, skip, earlier, pause, edit, open }
 
 /// The amount entry on top of the actions sheet: a big number with − and +,
 /// shortcuts, a bar, and Save. Saving adds the amount and shows Undo.

@@ -37,6 +37,7 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'item': r.view.item.id,
           'name': r.view.item.name,
           if (r.slot != null) 'slot': r.slot,
+          'line': ?r.view.current?.occurrence.lineId,
           'meta': r.isDone
               ? doneLine(r.view)
               : statusLine(r.view, slot: r.slot, h24: c.settings.clock24),
@@ -56,10 +57,10 @@ Map<String, Object?> todayWidgetData(TendController c) {
 }
 
 /// The link a row's Done button sends to [onTodayWidgetTap].
-Uri doneLink(String itemId, String? slot) => Uri(
+Uri doneLink(String itemId, String? slot, [String? line]) => Uri(
   scheme: 'tend',
   host: 'done',
-  queryParameters: {'item': itemId, 'slot': ?slot},
+  queryParameters: {'item': itemId, 'slot': ?slot, 'line': ?line},
 );
 
 /// Hands the widget its rows and asks Android to redraw it. Never throws:
@@ -89,6 +90,7 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
     final entry = await controller.markDone(
       controller.reads.viewFor(item),
       slot: slot,
+      lineId: uri.queryParameters['line'], // the one it showed (VR7)
     );
     trace(entry == null ? 'nothing written' : 'entry written');
     await replanAndRepublish(controller);

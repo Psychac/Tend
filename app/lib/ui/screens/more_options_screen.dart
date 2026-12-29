@@ -182,7 +182,14 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                   _unit.text = d.unit;
                 },
               ),
-              if (counted) ...[
+              if (counted && d.lineAmounts.isNotEmpty) ...[
+                const SizedBox(height: Space.x12),
+                Text(
+                  'Each one has its own amount, under “Does it change?”.',
+                  key: const ValueKey('amounts-in-list'),
+                  style: t.subhead,
+                ),
+              ] else if (counted) ...[
                 const SizedBox(height: Space.x12),
                 Container(
                   padding: const EdgeInsets.fromLTRB(
@@ -223,26 +230,26 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                     ],
                   ),
                 ),
-                if (d.howCounted != HowCounted.time) ...[
-                  const SizedBox(height: Space.x8),
-                  TextField(
-                    key: const ValueKey('unit-field'),
-                    controller: _unit,
-                    style: t.body,
-                    decoration: InputDecoration(
-                      labelText: 'What you count',
-                      hintText: d.howCounted == HowCounted.amount
-                          ? 'litres, km, ₹'
-                          : 'glasses, pages, reps',
-                      fillColor: colors.paper,
-                    ),
-                    onChanged: (text) => d.edit((d) => d.unit = text),
+              ],
+              if (counted && d.howCounted != HowCounted.time) ...[
+                const SizedBox(height: Space.x8),
+                TextField(
+                  key: const ValueKey('unit-field'),
+                  controller: _unit,
+                  style: t.body,
+                  decoration: InputDecoration(
+                    labelText: 'What you count',
+                    hintText: d.howCounted == HowCounted.amount
+                        ? 'litres, km, ₹'
+                        : 'glasses, pages, reps',
+                    fillColor: colors.paper,
                   ),
-                ],
+                  onChanged: (text) => d.edit((d) => d.unit = text),
+                ),
               ],
             ]),
           ],
-          if (d.canVaryByDay) ...[
+          if (d.canVary) ...[
             const SizedBox(height: Space.x16),
             _LinkCard(
               key: const ValueKey('more-varies'),

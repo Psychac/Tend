@@ -381,6 +381,29 @@ void main() {
       ]);
     });
 
+    test('changed while an older one still waits, that one takes it', () {
+      Item waits(Variations list) => item([
+        ver(
+          on(const Weekdays({1, 2, 3, 4, 5, 6, 7}), list),
+          from: mon,
+          policy: const Policy(onMiss: OnMiss.overdue, trackStreak: false),
+        ),
+      ]);
+      final es = [done(mon, line: deep)];
+      final view = seen(waits(cleans()), es, wed);
+      expect(view.current!.occurrence.lineId, quick);
+      expect(view.isOverdue, isTrue);
+      final start = listStartFor(view, deep);
+      expect(start, ListStart(d(tue), deep));
+      final next = edited(
+        waits(cleans()),
+        cleans(start: tue, next: deep),
+        '2026-11-19',
+      );
+      expect(seen(next, es, wed).current!.occurrence.lineId, deep);
+      expect(nextLineOf(seen(next, es, wed)), deep);
+    });
+
     test('a new start takes the place of a later, older one', () {
       final it = item([ver(on(everyDay), from: mon)]);
       final a = edited(it, cleans(start: tue, next: deep), mon);
@@ -413,6 +436,14 @@ void main() {
       final next = edited(it, cleans(start: start.on.toIso()), mon);
       expect(names(next, es, today: mon, to: tue), [null, 'Deep']);
     });
+  });
+
+  test('VR7 linesDoneOn says which was done on a day', () {
+    final it = item([ver(on(everyDay), from: mon)]);
+    final view = seen(it, [done(mon, line: quick), done(tue)], wed);
+    expect(linesDoneOn(view, d(mon)), [quick]);
+    expect(linesDoneOn(view, d(tue)), [deep]); // none named: the one up
+    expect(linesDoneOn(view, d(wed)), isEmpty);
   });
 
   test('VR2 a reminder names the line and its amount', () {

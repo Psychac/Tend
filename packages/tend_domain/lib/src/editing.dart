@@ -4,10 +4,15 @@ import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
+import 'occurrences.dart';
+import 'period.dart';
 import 'planning.dart';
 import 'policy.dart';
 import 'schedule.dart';
 import 'track.dart';
+import 'upcoming.dart';
+import 'validate.dart';
+import 'write.dart';
 
 // Editing an item (UX spec 3.5): what the Add and Edit screens need to know
 // about a definition before it is saved. Pure, so the screens and the
@@ -76,6 +81,82 @@ bool definitionChanged(
     if (json(wouldSave.toJson()) != json(current.policy.toJson())) return true;
   }
   return false;
+}
+
+/// When an edit of [view]'s item to [schedule] and [tracks] starts, if it
+/// changes its list (VR8a): with the time today is in, so a list given to a
+/// weekly clean shows this week, not next. Null leaves it to V3: another
+/// rhythm, no list, or new amounts for a time that is already judged.
+LocalDate? listEditFrom(
+  ItemView view, {
+  required Schedule schedule,
+  List<Track>? tracks,
+}) {
+  final now = view.version.schedule;
+  final listed =
+      (now.variations?.isList ?? false) ||
+      (schedule.variations?.isList ?? false);
+  if (!listed || schedule.rule != now.rule) return null;
+  for (final p in view.periods.reversed) {
+    final o = p.occurrence;
+    if (!o.contains(view.today)) continue;
+    if (o.versionId != view.version.id || o.periodEnd == null) return null;
+    if (p.result.state != PeriodState.open && tracks != null) {
+      final aligned = alignTracks(view.version.tracks, tracks, () => 'new');
+      String json(List<Track> ts) =>
+          jsonEncode([for (final t in ts) t.toJson()]);
+      if (json(aligned) != json(view.version.tracks)) return null;
+    }
+    final from = view.version.effectiveFrom;
+    return o.periodStart.isBefore(from) ? from : o.periodStart;
+  }
+  return null;
+}
+
+/// Makes [lineId] next up in [view]'s list (VR8): a version that differs only
+/// in where the list starts. One saved for later is the one changed, so what
+/// it says is kept.
+WriteResult<ItemVersion> setNextUp(
+  WriteContext ctx,
+  ItemView view,
+  String lineId,
+) {
+  var from = view.version;
+  for (final v in view.item.versions) {
+    if (v.effectiveFrom.isAfter(view.today) && isNewerVersion(v, from)) {
+      from = v;
+    }
+  }
+  final s = from.schedule;
+  final list = s.variations;
+  if (list == null || !list.isList) {
+    return const WriteResult.refused([
+      ValidationIssue('VR8', 'This has no list'),
+    ]);
+  }
+  final schedule = Schedule(
+    s.rule,
+    startOn: s.startOn,
+    endOn: s.endOn,
+    excludedDates: s.excludedDates,
+    slots: s.slots,
+    variations: Variations.list(
+      list.lines,
+      start: listStartFor(view, lineId),
+      onMissed: list.onMissed,
+    ),
+  );
+  return editVersion(
+    ctx,
+    view.item,
+    schedule: schedule,
+    tracks: from.tracks,
+    policy: from.policy,
+    extra: from.extra ?? const {},
+    effectiveFrom: identical(from, view.version)
+        ? listEditFrom(view, schedule: schedule)
+        : from.effectiveFrom,
+  );
 }
 
 /// The reminder an edited item keeps when the person did not choose one

@@ -99,7 +99,14 @@ class WhoDidItCard extends StatelessWidget {
                   ),
                   const SizedBox(width: Space.x12),
                   Expanded(
-                    child: Text(formatDate(d.on, today), style: t.callout),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(formatDate(d.on, today), style: t.callout),
+                        if (doneLineWord(view, d.on) case final word?)
+                          Text(word, style: t.subhead),
+                      ],
+                    ),
                   ),
                   Text(_note(d, me, social.data), style: t.subhead),
                 ],

@@ -11,6 +11,7 @@ import '../kit/tokens.dart';
 import '../scope.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
+import 'line_picker.dart';
 import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
@@ -52,6 +53,7 @@ class ItemDetailScreen extends StatelessWidget {
     final cover = c.reads.coveringPause(item);
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
+    final next = nextLineOf(v);
     final doneEntry = c.reads.doneToday(item);
     // Together (v0.2): only when the app has people.
     final social = SocialScope.maybeOf(context);
@@ -157,6 +159,18 @@ class ItemDetailScreen extends StatelessWidget {
               AddSomeoneEntry(item: item),
               const SizedBox(height: Space.x16),
             ],
+            if (next != null && !archived) ...[
+              NextUpCard(
+                lines: v.version.schedule.variations!.lines,
+                track: mainTrack(v.version),
+                nextUp: next,
+                onPick: (id) async {
+                  if (await c.setNextUp(item, id) || !context.mounted) return;
+                  showMessage(context, 'Couldn’t change that.');
+                },
+              ),
+              const SizedBox(height: Space.x16),
+            ],
             if (habit) ...[
               _Stats(view: v),
               const SizedBox(height: Space.x16),
@@ -164,6 +178,9 @@ class ItemDetailScreen extends StatelessWidget {
               if (shared != null) ...[
                 const SizedBox(height: Space.x16),
                 WhoDidItCard(view: v),
+              ] else if (next != null) ...[
+                const SizedBox(height: Space.x16),
+                _DoneBefore(item: item, view: v),
               ],
             ] else ...[
               _StatusCard(
@@ -797,7 +814,14 @@ class _DoneBefore extends StatelessWidget {
                   ),
                   const SizedBox(width: Space.x12),
                   Expanded(
-                    child: Text(formatDate(shown[i], today), style: t.callout),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(formatDate(shown[i], today), style: t.callout),
+                        if (doneLineWord(view, shown[i]) case final word?)
+                          Text(word, style: t.subhead),
+                      ],
+                    ),
                   ),
                   Text(
                     note(shown[i], days.indexOf(shown[i])),

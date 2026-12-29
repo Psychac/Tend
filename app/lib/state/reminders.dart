@@ -35,6 +35,7 @@ class ReminderPayload {
     required this.occurrence,
     this.slot,
     this.reminderId,
+    this.lineId,
   });
 
   final String itemId;
@@ -45,11 +46,16 @@ class ReminderPayload {
   /// notification scheduled before it was recorded.
   final String? reminderId;
 
+  /// The line of the item's list it named, so Done records what the person
+  /// saw (VR7).
+  final String? lineId;
+
   String encode() => jsonEncode({
     'item': itemId,
     'occurrence': occurrence.toIso(),
     if (slot != null) 'slot': slot,
     if (reminderId != null) 'reminder': reminderId,
+    if (lineId != null) 'line': lineId,
   });
 
   /// Null if [text] is not one of ours.
@@ -62,6 +68,7 @@ class ReminderPayload {
         occurrence: LocalDate.parse(j['occurrence'] as String),
         slot: j['slot'] as String?,
         reminderId: j['reminder'] as String?,
+        lineId: j['line'] as String?,
       );
     } catch (_) {
       return null;
@@ -73,6 +80,7 @@ class ReminderPayload {
     occurrence: n.occurrenceKey,
     slot: n.slot,
     reminderId: n.reminderId,
+    lineId: n.lineId,
   );
 }
 
@@ -139,7 +147,9 @@ Future<PlanDiff> reconcileReminders({
   String snooze(PlannedNotification p) =>
       snoozeLabel(snoozeMinutesFor(reminders[p.reminderId], s));
   String content(PlannedNotification p) =>
-      '${p.title}\n${body(p)}\n${snooze(p)}';
+      '${p.title}\n${body(p)}\n${snooze(p)}'
+      // Two lines can share a name; Done must still record the right one.
+      '${p.lineId == null ? '' : '\n${p.lineId}'}';
   final diff = diffPlan(plan, await store.scheduled(), contentOf: content);
 
   var allowed = true;
@@ -178,6 +188,7 @@ Future<bool> recordDone(
     controller.reads.viewFor(item),
     slot: payload.slot,
     occurrence: payload.occurrence, // the one it reminded of (QS32)
+    lineId: payload.lineId,
   );
   return entry != null;
 }

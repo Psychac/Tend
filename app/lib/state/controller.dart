@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:tend_domain/tend_domain.dart' as domain show markDone;
+import 'package:tend_domain/tend_domain.dart'
+    as domain
+    show markDone, setNextUp;
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
@@ -421,6 +423,11 @@ class TendController extends ChangeNotifier implements ReadSource {
         tracks: tracks,
         policy: policy,
         extra: extra,
+        effectiveFrom: listEditFrom(
+          reads.viewFor(item),
+          schedule: schedule,
+          tracks: tracks,
+        ),
       );
       if (!r.ok) return false;
       version = r.require;
@@ -467,6 +474,19 @@ class TendController extends ChangeNotifier implements ReadSource {
     return true;
   }
 
+  /// Makes [lineId] next up in [item]'s list (VR8). Returns false if it was
+  /// refused.
+  Future<bool> setNextUp(Item item, String lineId) async {
+    final fresh = reads.itemById(item.id);
+    if (fresh == null) return false;
+    final view = reads.viewFor(fresh);
+    if (nextLineOf(view) == lineId) return true;
+    final r = domain.setNextUp(_ctx, view, lineId);
+    if (!r.ok) return false;
+    await _append(versions: [r.require]);
+    return true;
+  }
+
   Future<void> archive(Item item) => _append(events: [archiveItem(_ctx, item)]);
 
   Future<void> unarchive(Item item) =>
@@ -494,11 +514,15 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// that is marked, if the item still has it; otherwise the current one
   /// (QS32). Monday's evening reminder pressed on Tuesday morning does
   /// Monday.
+  ///
+  /// [lineId] is the line of the item's list that was done, when it may not be
+  /// the one that is up (VR7).
   Future<Entry?> markDone(
     ItemView view, {
     String? slot,
     num? amount,
     LocalDate? occurrence,
+    String? lineId,
   }) async {
     view = _fresh(view);
     Occurrence? named;
@@ -525,6 +549,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       occurrence: named,
       slot: slot,
       amount: amount,
+      lineId: lineId,
     );
     if (!r.ok) return null;
     await _append(entries: [r.require]);

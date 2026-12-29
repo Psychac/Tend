@@ -254,6 +254,7 @@ enum UiIcon {
   down('M6 9l6 6 6-6'),
   chevron('M9 6l6 6-6 6'),
   close('M6 6l12 12 M18 6L6 18'),
+  drag('M5 9h14 M5 15h14'),
   // A thumb up, from TogetherItem.dc.html.
   cheer(
     'M7 11l3-7c1.5 0 2.5 1 2.5 2.5V9h4.5a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 16 19H7z'

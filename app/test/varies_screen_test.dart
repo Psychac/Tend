@@ -156,14 +156,21 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).last,
     );
-    await tapKey(tester, 'varies-weekday');
-    await tester.ensureVisible(key('day-6'));
+    await tester.ensureVisible(key('varies-weekday'));
     await tester.pumpAndSettle();
+    await tapKey(tester, 'varies-weekday');
+    await tester.scrollUntilVisible(
+      key('day-6'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       tester.getTopLeft(key('day-7')).dy,
       greaterThan(tester.getTopLeft(key('day-1')).dy),
     );
     expect(tester.getSize(key('day-6')).width, greaterThanOrEqualTo(44));
+    await tester.ensureVisible(key('day-6'));
+    await tester.pumpAndSettle();
     await tapKey(tester, 'day-6');
     await tester.scrollUntilVisible(
       key('day-off'),

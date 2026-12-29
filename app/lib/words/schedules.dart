@@ -98,10 +98,16 @@ const _variesByDay = 'varies by day';
 
 /// The amount of an item whose days differ (G3): "5 km, 10 on Sat", or
 /// "5 to 10 km, varies by day" when more than two do or no day has the usual
-/// one. Null when every day asks for the same.
+/// one. For a list that alternates (G3c), "5 to 10 km". Null when every time
+/// asks for the same.
 String? varyingAmount(ScheduleRule rule, Track? track) {
   final target = track?.target;
   if (target == null) return null;
+  if (target.lineValues.isNotEmpty) {
+    final all = target.lineValues.values.toList()..sort();
+    final most = amountWord(all.last, track!.measurement);
+    return all.first == all.last ? null : '${formatAmount(all.first)} to $most';
+  }
   final days = weekdaysOf(rule).toList()..sort();
   num on(int day) => target.dayOverrides[day] ?? target.value;
   final own = [
@@ -122,9 +128,43 @@ String? varyingAmount(ScheduleRule rule, Track? track) {
       : '${formatAmount(all.first)} to $most, $_variesByDay';
 }
 
+/// A line of a list by its name, or by its amount when it has none.
+String lineWord(VariationLine line, Track? track) =>
+    line.name ?? lineAmount(line.id, track) ?? '';
+
+/// What a line asks for, when each has an amount of its own: "10 km".
+String? lineAmount(String lineId, Track? track) =>
+    switch (track?.target?.lineValues[lineId]) {
+      final value? => amountWord(value, track!.measurement),
+      null => null,
+    };
+
+/// What the line [lineId] of [view]'s list is called, one no longer in it
+/// included. Null when nothing is known of it.
+String? lineWordOf(ItemView view, String lineId) =>
+    lineNameOf(view.item, lineId) ??
+    lineAmount(lineId, mainTrack(view.version));
+
+/// What was done of [view]'s list on [day] (VR7): "Quick clean".
+String? doneLineWord(ItemView view, LocalDate day) {
+  final words = [
+    for (final id in linesDoneOn(view, day)) ?lineWordOf(view, id),
+  ];
+  return words.isEmpty ? null : words.join(', ');
+}
+
+/// The lines of a list in turn: "Deep clean, then Quick clean", or "5 that
+/// alternate" when they are too many to say.
+String _listLine(Variations list, Track? track) => list.lines.length > 3
+    ? '${list.lines.length} that alternate'
+    : [for (final l in list.lines) lineWord(l, track)].join(', then ');
+
 /// What differs by weekday, in one line: "5 km, 10 on Sat · Long run on
-/// Sat". Null when nothing does.
+/// Sat"; or a list in turn. Null when nothing does.
 String? variesLine(Schedule schedule, Track? track) {
+  if (schedule.variations case final list? when list.isList) {
+    return _listLine(list, track);
+  }
   final amount = varyingAmount(schedule.rule, track);
   final days = weekdaysOf(schedule.rule);
   final names = {
@@ -148,16 +188,26 @@ String? variesLine(Schedule schedule, Track? track) {
 }
 
 /// The sentence for a version, reading the target for "3 times a week", and
-/// saying what differs by weekday.
-String versionSentence(ItemVersion v) {
+/// saying what differs from one time to the next.
+String versionSentence(ItemVersion v) =>
+    [_rhythm(v), ?variesLine(v.schedule, mainTrack(v))].join(' · ');
+
+String _rhythm(ItemVersion v) {
   final rule = v.schedule.rule;
   final target = mainTrack(v)?.target;
   return rule is PeriodQuota && target != null
       ? quotaSentence(rule.period, target.value)
-      : [
-          scheduleSentence(v.schedule),
-          ?variesLine(v.schedule, mainTrack(v)),
-        ].join(' · ');
+      : scheduleSentence(v.schedule);
+}
+
+/// [versionSentence] for a list of items: one that alternates says what is
+/// next, "Every week · Next: Deep clean", not the whole list.
+String itemSentence(ItemView view) {
+  final next = nextLineOf(view);
+  final word = next == null ? null : lineWordOf(view, next);
+  return word == null
+      ? versionSentence(view.version)
+      : '${_rhythm(view.version)} · Next: $word';
 }
 
 /// Plain words for a pick under "When": "Every week on Tuesday",

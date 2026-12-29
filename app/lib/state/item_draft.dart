@@ -1,11 +1,25 @@
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
+import 'package:uuid/uuid.dart';
 
 import '../words/words.dart';
 
 /// How an item is counted, as the add screen offers it (UX spec 3.5, More
 /// options).
 enum HowCounted { check, count, amount, time }
+
+/// One line of the list being built (VR4). Its [id] never changes.
+class DraftLine {
+  DraftLine(this.id, {this.name = '', required this.amount});
+  final String id;
+  String name;
+
+  /// What it asks for, on a counted item.
+  num amount;
+
+  VariationLine get saved =>
+      VariationLine(id, name.trim().isEmpty ? null : name.trim());
+}
 
 /// The item the Add or Edit screen is building (UX spec 3.5): every choice on
 /// the screen and in More options, and the rules that turn those choices into
@@ -20,11 +34,13 @@ class ItemDraft extends ChangeNotifier {
       structure = Structure.simple;
 
   /// An item being edited: its current definition, and the reminder it has.
+  /// [view] says where its list is, if it has one.
   ItemDraft.of(
     Item item, {
     required this.today,
     required ReminderChoice? reminder,
     UserSettings? settings,
+    ItemView? view,
   }) : settings = settings ?? UserSettings(),
        structure = item.structure,
        name = item.name {
@@ -37,6 +53,10 @@ class ItemDraft extends ChangeNotifier {
     basePolicy = v.policy;
     grace = v.policy.graceDays;
     _loadedVersion = v;
+    _view = view;
+    _upWhenOpened = view == null
+        ? v.schedule.variations?.start?.lineId
+        : nextLineOf(view);
     warnBefore = v.warnBefore;
     _loadDefinition(v.schedule, v.tracks);
     _miss = v.policy.onMiss;
@@ -78,9 +98,23 @@ class ItemDraft extends ChangeNotifier {
   /// The weekdays given a name of their own (VR1), as [_dayTargets] is.
   Map<int, String> _dayNames = {};
 
-  /// Whether days may differ. Turning it off keeps what was set, in case it
-  /// is turned on again before saving.
-  bool _byDay = false;
+  /// What decides how one time differs from the next; null when none do.
+  /// Changing it keeps what was set, in case it is changed back before saving.
+  VariesBy? _by;
+
+  /// The list, in order (VR4). It can hold lines not filled in yet;
+  /// [_readyLines] are the ones saved.
+  List<DraftLine> _lines = [];
+
+  /// The line picked as next up (VR8); null leaves the one that is up.
+  String? _pickedNext;
+
+  /// The line that was up when the item was opened, and its view then.
+  String? _upWhenOpened;
+  ItemView? _view;
+
+  /// Whether the list goes on after a missed one (VR6), where it can.
+  bool _carryOn = false;
   String unit = startUnit;
   List<String> slots = const [];
 
@@ -203,7 +237,11 @@ class ItemDraft extends ChangeNotifier {
     return Schedule(
       when.rule,
       slots: shownSlots,
-      variations: names.isEmpty ? null : Variations.byWeekday(names),
+      variations: hasList
+          ? _list
+          : names.isEmpty
+          ? null
+          : Variations.byWeekday(names),
     );
   }
 
@@ -249,8 +287,20 @@ class ItemDraft extends ChangeNotifier {
     _baseQuotaTrack = rule is PeriodQuota ? track : null;
     howCounted = HowCounted.check;
     _dayTargets = {};
-    _dayNames = {...?schedule.variations?.names};
-    _byDay = _dayNames.isNotEmpty;
+    final varies = schedule.variations;
+    _dayNames = {...?varies?.names};
+    _by = _dayNames.isNotEmpty ? VariesBy.weekday : null;
+    _pickedNext = null;
+    _carryOn = varies?.onMissed == OnMissedLine.carryOn;
+    _lines = [
+      for (final l in varies?.lines ?? const <VariationLine>[])
+        DraftLine(
+          l.id,
+          name: l.name ?? '',
+          amount: track?.target?.lineValues[l.id] ?? value ?? startCount,
+        ),
+    ];
+    if (_lines.isNotEmpty) _by = VariesBy.list;
     if (rule is PeriodQuota && value != null) {
       _chosenWhen = When(rule, times: value.round());
       return;
@@ -271,7 +321,7 @@ class ItemDraft extends ChangeNotifier {
     howCounted = counted;
     target = value;
     _dayTargets = {...track.target!.dayOverrides};
-    if (_dayTargets.isNotEmpty) _byDay = true;
+    if (_dayTargets.isNotEmpty) _by = VariesBy.weekday;
     unit = track.measurement.unit ?? startUnit;
   }
 
@@ -283,6 +333,9 @@ class ItemDraft extends ChangeNotifier {
     howCounted = next;
     target = next == HowCounted.time ? startMinutes : startCount;
     _dayTargets = {};
+    for (final l in _lines) {
+      l.amount = target;
+    }
     unit = next == HowCounted.amount ? startAmountUnit : startUnit;
   }
 
@@ -302,17 +355,160 @@ class ItemDraft extends ChangeNotifier {
       if (base != null && base.target?.value == w.times) return [base];
       return [quotaTrack(w.times!)];
     }
+    final byDay = ownTargets;
+    final byLine = lineAmounts;
+    // A phone that knows no lists shows the first one's amount.
+    final usual = byLine.values.firstOrNull ?? target;
     switch (howCounted) {
       case HowCounted.count:
-        return [countTrack(target, unit: unitText, byDay: ownTargets)];
+        return [
+          countTrack(usual, unit: unitText, byDay: byDay, byLine: byLine),
+        ];
       case HowCounted.amount:
-        return [amountTrack(target, unitText, byDay: ownTargets)];
+        return [amountTrack(usual, unitText, byDay: byDay, byLine: byLine)];
       case HowCounted.time:
-        return [minutesTrack(target, step: minuteStep, byDay: ownTargets)];
+        return [
+          minutesTrack(usual, step: minuteStep, byDay: byDay, byLine: byLine),
+        ];
       case HowCounted.check:
         final n = shownSlots.length;
         return [if (n > 1) perSlotTrack(n) else Track.check()];
     }
+  }
+
+  // ---- From one time to the next (6.6) -----------------------------------
+
+  /// Whether it can differ at all: it comes round again.
+  bool get canVary => canVaryByDay || canAlternate;
+
+  /// Whether it can have a list (VR4).
+  bool get canAlternate => allowsList(when.rule);
+
+  /// How it differs, as chosen, where the schedule allows that.
+  VariesBy? get varies => switch (_by) {
+    VariesBy.weekday when canVaryByDay => VariesBy.weekday,
+    VariesBy.list when canAlternate => VariesBy.list,
+    _ => null,
+  };
+  set varies(VariesBy? by) {
+    _by = by;
+    if (by != VariesBy.list) return;
+    while (_lines.length < minListLines) {
+      addLine();
+    }
+  }
+
+  // ---- A list that alternates (VR4 to VR8) -------------------------------
+
+  /// The list on show, lines not filled in yet included.
+  List<DraftLine> get lines => List.unmodifiable(_lines);
+
+  /// Whether each line has an amount; "3 times a week" counts times (G3c).
+  bool get linesHaveAmounts => hasAmounts && !when.isQuota;
+
+  /// The lines that say something: a name, or an amount.
+  List<DraftLine> get _readyLines => [
+    for (final l in _lines)
+      if (linesHaveAmounts || l.name.trim().isNotEmpty) l,
+  ];
+
+  /// Whether the list can be saved: at least two lines, not all the same.
+  bool get listReady {
+    final ready = _readyLines;
+    return ready.length >= minListLines &&
+        (ready.any((l) => l.name.trim().isNotEmpty) ||
+            {for (final l in ready) l.amount}.length > 1);
+  }
+
+  /// Whether it alternates, and will be saved so.
+  bool get hasList => varies == VariesBy.list && listReady;
+
+  /// The list as saved, for showing its lines.
+  List<VariationLine> get savedLines => [for (final l in _readyLines) l.saved];
+
+  /// What each line asks for (G3c); empty without a list or amounts.
+  Map<String, num> get lineAmounts => {
+    if (hasList && linesHaveAmounts)
+      for (final l in _readyLines) l.id: l.amount,
+  };
+
+  bool get canAddLine => _lines.length < maxListLines;
+  bool get canRemoveLine => _lines.length > minListLines;
+
+  /// Adds an empty line, asking for as much as the last one.
+  void addLine() {
+    if (!canAddLine) return;
+    _lines = [
+      ..._lines,
+      DraftLine(
+        const Uuid().v4(),
+        amount: _lines.isEmpty ? target : _lines.last.amount,
+      ),
+    ];
+  }
+
+  /// Takes line [id] away. If it was next up, the one after it is.
+  void removeLine(String id) {
+    final i = _lines.indexWhere((l) => l.id == id);
+    if (i < 0 || !canRemoveLine) return;
+    if (nextUp == id) _pickedNext = _lines[(i + 1) % _lines.length].id;
+    _lines = [..._lines]..removeAt(i);
+  }
+
+  /// Moves the line at [from] so that it ends up at [to].
+  void moveLine(int from, int to) {
+    // A new list's first line is next up until one is picked; moving the
+    // lines of a list in use does not change what is up.
+    final all = [..._lines];
+    all.insert(to, all.removeAt(from));
+    _lines = all;
+  }
+
+  /// "Next up" (VR8): the one picked, or that is up, or the first.
+  String? get nextUp {
+    final ready = _readyLines;
+    for (final id in [_pickedNext, _upWhenOpened]) {
+      if (id != null && ready.any((l) => l.id == id)) return id;
+    }
+    return ready.firstOrNull?.id;
+  }
+
+  set nextUp(String? id) => _pickedNext = id;
+
+  /// Whether "After a missed one" applies: a miss can happen, and there are
+  /// dates for the list to follow (VR6).
+  bool get canCarryOn => allowsCarryOn(when.rule) && !waits;
+
+  /// Whether the list goes on after a missed one, where it can.
+  bool get carriesOn => canCarryOn && _carryOn;
+  set carriesOn(bool on) => _carryOn = on;
+
+  Variations get _list => Variations.list(
+    savedLines,
+    start: _listStart,
+    onMissed: carriesOn ? OnMissedLine.carryOn : OnMissedLine.again,
+  );
+
+  /// Where the list starts. Kept when nothing that moves it changed, so an
+  /// edit of something else is no edit of the list; otherwise from now with
+  /// the line that is up, so that does not jump (VR8).
+  ListStart get _listStart {
+    final next = nextUp!;
+    final loaded = _loadedVersion?.schedule;
+    final was = loaded?.variations;
+    if (was != null &&
+        was.isList &&
+        next == _upWhenOpened &&
+        loaded!.rule == when.rule &&
+        (was.onMissed == OnMissedLine.carryOn) == carriesOn &&
+        listEquals(
+          [for (final l in was.lines) l.id],
+          [for (final l in savedLines) l.id],
+        )) {
+      return was.start!;
+    }
+    final view = _view;
+    return view == null ? ListStart(today, next) : listStartFor(view, next);
   }
 
   // ---- Days that differ (G3, VR1) ----------------------------------------
@@ -325,8 +521,8 @@ class ItemDraft extends ChangeNotifier {
   bool get hasAmounts => howCounted != HowCounted.check;
 
   /// Whether days may differ, as chosen; false where they cannot.
-  bool get variesByDay => canVaryByDay && _byDay;
-  set variesByDay(bool on) => _byDay = on;
+  bool get variesByDay => varies == VariesBy.weekday;
+  set variesByDay(bool on) => varies = on ? VariesBy.weekday : null;
 
   /// Whether [day] differs from the others in anything.
   bool differs(int day) =>
@@ -342,7 +538,7 @@ class ItemDraft extends ChangeNotifier {
 
   /// Names [day]; empty takes its name away.
   void setNameOn(int day, String name) {
-    _byDay = true;
+    _by = VariesBy.weekday;
     _dayNames[day] = name;
   }
 
@@ -362,7 +558,7 @@ class ItemDraft extends ChangeNotifier {
   /// Gives [day] a target of its own; the usual number makes it an ordinary
   /// day again, which then follows the usual one.
   void setTargetOn(int day, num value) {
-    _byDay = true;
+    _by = VariesBy.weekday;
     if (value == target) {
       _dayTargets.remove(day);
     } else {
@@ -431,7 +627,8 @@ class ItemDraft extends ChangeNotifier {
     draftVersion(
       itemId: 'draft',
       from: today,
-      schedule: schedule,
+      // Without its variations, which never decide this (and which ask it).
+      schedule: Schedule(when.rule, slots: shownSlots),
       tracks: tracks,
       policy: basePolicy,
     ),

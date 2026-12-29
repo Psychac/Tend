@@ -2,6 +2,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import 'calendar.dart';
 import 'clock.dart';
+import 'schedules.dart';
 import 'text.dart';
 
 // The status under an item's name (UX spec 3.1), in words.
@@ -71,8 +72,11 @@ String statusLine(ItemView v, {String? slot, bool h24 = false}) => [
   statusText(statusOf(v), v.today),
 ].join(' · ');
 
-/// The line of something done today: "Done", or "Long run · Done".
-String doneLine(ItemView v) => [?v.shownOccurrence?.name, 'Done'].join(' · ');
+/// The line of something done today: "Done", or "Long run · Done". Of a list
+/// it is the one that was done, which on "3 times a week" is no longer the one
+/// that is up.
+String doneLine(ItemView v) =>
+    [?doneLineWord(v, v.today) ?? v.shownOccurrence?.name, 'Done'].join(' · ');
 
 /// What is counted: "glasses", or "times" when no unit was set.
 String unitWord(ItemView view) => unitOf(view) ?? 'times';

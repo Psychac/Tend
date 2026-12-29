@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tend_domain/tend_domain.dart';
 
 import '../../state/item_draft.dart';
 import '../../words/words.dart';
@@ -9,9 +10,11 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import 'list_panel.dart';
 
 /// "Does it change?" (docs/tend-variations.md, section 2): the same every
-/// time, or by weekday, with the week to say which days differ and how.
+/// time, by weekday, with the week to say which days differ and how, or
+/// alternating between the lines of a list. Only what fits the schedule shows.
 /// Changes go straight to the add screen's draft.
 class VariesScreen extends StatefulWidget {
   const VariesScreen({super.key, required this.draft});
@@ -46,6 +49,11 @@ class _VariesScreenState extends State<VariesScreen> {
   void _set(void Function(ItemDraft d) change) {
     HapticFeedback.selectionClick();
     d.edit(change);
+  }
+
+  void _choose(VariesBy? by) {
+    _select(null);
+    _set((d) => d.varies = by);
   }
 
   void _select(int? day) {
@@ -92,20 +100,33 @@ class _VariesScreenState extends State<VariesScreen> {
           RadioCard(
             key: const ValueKey('varies-same'),
             label: 'Same every time',
-            selected: !d.variesByDay,
-            onTap: () {
-              _select(null);
-              _set((d) => d.variesByDay = false);
-            },
+            selected: d.varies == null,
+            onTap: () => _choose(null),
           ),
-          const SizedBox(height: Space.x8),
-          RadioCard(
-            key: const ValueKey('varies-weekday'),
-            label: 'By weekday',
-            subtitle: 'Some days are different',
-            selected: d.variesByDay,
-            onTap: () => _set((d) => d.variesByDay = true),
-          ),
+          if (d.canVaryByDay) ...[
+            const SizedBox(height: Space.x8),
+            RadioCard(
+              key: const ValueKey('varies-weekday'),
+              label: 'By weekday',
+              subtitle: 'Some days are different',
+              selected: d.variesByDay,
+              onTap: () => _choose(VariesBy.weekday),
+            ),
+          ],
+          if (d.canAlternate) ...[
+            const SizedBox(height: Space.x8),
+            RadioCard(
+              key: const ValueKey('varies-list'),
+              label: 'It alternates',
+              subtitle: 'One after the other, then round again',
+              selected: d.varies == VariesBy.list,
+              onTap: () => _choose(VariesBy.list),
+            ),
+          ],
+          if (d.varies == VariesBy.list) ...[
+            const SizedBox(height: Space.x20),
+            ListPanel(draft: d),
+          ],
           if (d.variesByDay) ...[
             const SizedBox(height: Space.x20),
             _week(context),
@@ -126,7 +147,10 @@ class _VariesScreenState extends State<VariesScreen> {
             key: const ValueKey('varies-done'),
             label: 'Done',
             tone: TendButtonTone.ink,
-            onPressed: () => Navigator.of(context).pop(),
+            // A list that is not filled in would not be saved.
+            onPressed: d.varies == VariesBy.list && !d.listReady
+                ? null
+                : () => Navigator.of(context).pop(),
           ),
         ),
       ),

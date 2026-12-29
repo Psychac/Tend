@@ -323,7 +323,7 @@ class _EverythingRow extends StatelessWidget {
                   ),
                   const SizedBox(height: Space.x2),
                   Text(
-                    versionSentence(view.version),
+                    itemSentence(view),
                     style: t.subhead,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

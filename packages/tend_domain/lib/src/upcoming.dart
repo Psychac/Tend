@@ -169,9 +169,16 @@ String? nextLineOf(ItemView view) =>
     : null;
 
 /// The start to save when [lineId] is made next up on [view] (VR8): from
-/// today, or from after what is already done, so that is left as it was.
+/// today, or from after what is already done, so that is left as it was. One
+/// still waiting from before today takes it too: it is the one on show.
 ListStart listStartFor(ItemView view, String lineId) {
   final today = view.today;
+  LocalDate? waiting;
+  for (final p in view.periods.reversed) {
+    if (p.result.state != PeriodState.open) break;
+    if (!p.occurrence.contains(today)) waiting = p.occurrence.periodStart;
+  }
+  if (waiting != null) return ListStart(waiting, lineId);
   for (final p in view.periods.reversed) {
     if (!p.occurrence.contains(today)) continue;
     if (p.result.state == PeriodState.open) {
@@ -186,6 +193,41 @@ ListStart listStartFor(ItemView view, String lineId) {
     return ListStart((p.occurrence.periodEnd ?? today).addDays(1), lineId);
   }
   return ListStart(today, lineId);
+}
+
+/// The lines of its list that [view]'s item was done for on [day], as recorded
+/// (VR7), in the order done: one, but for two sessions of a quota on one day.
+List<String> linesDoneOn(ItemView view, LocalDate day) {
+  final quota = view.version.schedule.rule is PeriodQuota;
+  final lines = <String>[];
+  for (final e in view.log.effective) {
+    if (e.occurredOn != day || !countsAsDone(e)) continue;
+    var line = e.lineId;
+    if (!quota) {
+      // Its period has the line that counts, should its entries disagree.
+      for (final p in view.periods) {
+        final o = p.occurrence;
+        final its = e.forPeriod == null
+            ? o.contains(e.occurredOn)
+            : o.key == e.forPeriod;
+        if (its) line = o.lineId ?? line;
+      }
+    }
+    if (line == null) continue;
+    if (!quota) lines.clear(); // the latest counts
+    if (!lines.contains(line)) lines.add(line);
+  }
+  return lines;
+}
+
+/// What is left to log for [lineId] on [view]'s current time, on an item with
+/// an amount for each line (G3c); 0 when enough is already logged. Null when
+/// it has none: one tap is all it takes.
+num? leftForLine(ItemView view, String lineId) {
+  final asks = mainTrack(view.version)?.target?.lineValues[lineId];
+  if (asks == null) return null;
+  final left = asks - (view.current?.result.progress ?? 0);
+  return left < 0 ? 0 : left;
 }
 
 /// The next [count] dates something is due: the current one first when open

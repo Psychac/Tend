@@ -734,4 +734,17 @@ Group A of [tend-variations.md](tend-variations.md), steps 4 to 7. What was foun
 - **The minutes bug.** An item counted in minutes said "0 of 0 min today" for 10 of 20: the add screen saves minutes with the unit "min", and the status line divided by 60 as if they were seconds. Only the words were wrong, not what is stored or judged. Fixed on `feat/tend-v0.2` (`7540bab`) and merged forward. The released 0.2.0 still has it, until the next release goes on the phones.
 - **Two versions made at the same instant** are ordered by their random ids, so a test that edits an item must move its clock.
 
+### Lists that alternate: built (29 Dec 2026)
+
+Group B of [tend-variations.md](tend-variations.md), steps 8 and 9. What was found or decided on the way:
+
+- **To run first:** `supabase/migrations/20261229000100_entry_line.sql`, before a version with lists goes on a phone. Without it the server drops which line was done. **Not run yet.**
+- **A list given to a weekly item shows this week** (VR8a). An edit normally starts with the next period, so the list would have seemed not to save.
+- **Next up reaches one that is still waiting.** Changed while an earlier one is overdue, that one takes the new line, since it is the one on show.
+- **A half-made list is not saved.** Done waits until two lines have a name, or an amount that differs.
+- **"I did a different one" on a counted item** logs what was left of that line, so it is done in one go. Undo takes it back.
+- **A reminder and the widget carry the line they showed**, so Done records that one even if Next up has changed since.
+- **"3 times a week" shows what was done**, not what is next, on a row done today ("Push · Done").
+- Not seen on a phone yet. The widget's one new line of Kotlin has not been compiled.
+
 **Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).
