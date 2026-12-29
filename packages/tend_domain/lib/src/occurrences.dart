@@ -77,6 +77,7 @@ class Occurrence {
     LocalDate? dueOn,
     LocalDate? originalPeriodStart,
     Map<String, Target>? targets,
+    List<String>? slots,
     String? name,
     String? lineId,
   }) => Occurrence(
@@ -87,18 +88,22 @@ class Occurrence {
     dueOn: dueOn ?? this.dueOn,
     originalPeriodStart: originalPeriodStart ?? this.originalPeriodStart,
     targets: targets ?? this.targets,
-    slots: slots,
+    slots: slots ?? this.slots,
     name: name ?? this.name,
     lineId: lineId ?? this.lineId,
   );
 
   /// This occurrence for the line [id] of the item's list, called [name],
-  /// with that line's amounts from [tracks] (VR5, G3c).
-  Occurrence onLine(String id, String? name, List<Track> tracks) => _with(
+  /// with that line's amounts and times from [version] (VR5, G3c, VR9).
+  Occurrence onLine(String id, String? name, ItemVersion version) => _with(
     lineId: id,
     name: name,
+    slots: version.schedule.variations?.lines
+        .where((l) => l.id == id)
+        .firstOrNull
+        ?.slots,
     targets: {
-      for (final t in tracks)
+      for (final t in version.tracks)
         if (t.target case final target?)
           t.id: switch (target.lineValues[id]) {
             final own? => target.asking(own),
@@ -364,7 +369,9 @@ List<Occurrence> _generate(
     periodEnd: end,
     dueOn: due,
     targets: sameTargets ?? _resolveTargets(v.tracks, daily ? due : null),
-    slots: s.slots,
+    slots:
+        (daily && due != null ? s.variations?.times[due.isoWeekday] : null) ??
+        s.slots,
     name: daily && due != null ? s.variations?.names[due.isoWeekday] : null,
   );
 

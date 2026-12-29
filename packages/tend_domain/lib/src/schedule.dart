@@ -304,6 +304,9 @@ class Schedule with JsonEquality {
   /// An amount that differs is on the track's target (G3).
   final Variations? variations;
 
+  /// Whether the times of day differ from one time to the next (VR9).
+  bool get variesTimes => variations?.hasTimes ?? false;
+
   factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
     ScheduleRule.fromJson(field<Map<String, Object?>>(json, 'rule')),
     startOn: _date(json['startOn']),
@@ -352,14 +355,21 @@ enum OnMissedLine {
 /// One line of a list that alternates: "Deep clean". Its [id] never changes,
 /// so entries keep pointing at it when it is renamed or moved.
 class VariationLine with JsonEquality {
-  const VariationLine(this.id, [this.name]);
+  const VariationLine(this.id, [this.name, this.slots]);
   final String id;
 
   /// Null on a counted item whose line is only an amount.
   final String? name;
 
+  /// Its own times of day (VR9), empty for anytime; null for the item's.
+  final List<String>? slots;
+
   @override
-  Map<String, Object?> toJson() => {'id': id, if (name != null) 'name': name};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    if (name != null) 'name': name,
+    if (slots != null) 'slots': slots,
+  };
 }
 
 /// "Next up" (VR8): from the date [on], [lineId] is up.
@@ -377,7 +387,7 @@ class ListStart with JsonEquality {
 /// here goes by the item's name alone, VR1), or by a list that alternates
 /// ("Deep clean", then "Quick clean", VR4).
 class Variations with JsonEquality {
-  const Variations.byWeekday(this.names)
+  const Variations.byWeekday(this.names, {this.times = const {}})
     : by = VariesBy.weekday,
       lines = const [],
       start = null,
@@ -388,12 +398,17 @@ class Variations with JsonEquality {
     required ListStart this.start,
     this.onMissed = OnMissedLine.again,
   }) : by = VariesBy.list,
-       names = const {};
+       names = const {},
+       times = const {};
 
   final VariesBy by;
 
   /// Names by ISO weekday, 1 (Monday) to 7. Empty for a list.
   final Map<int, String> names;
+
+  /// Times of day by ISO weekday, for the days with their own (VR9); empty
+  /// for anytime. A list keeps them on its lines.
+  final Map<int, List<String>> times;
 
   /// The list, in order. Empty when it is by weekday.
   final List<VariationLine> lines;
@@ -404,22 +419,39 @@ class Variations with JsonEquality {
 
   bool get isList => by == VariesBy.list;
 
+  /// Whether any day or line has times of its own (VR9).
+  bool get hasTimes => times.isNotEmpty || lines.any((l) => l.slots != null);
+
   factory Variations.fromJson(Map<String, Object?> json) {
     final by = enumByName(VariesBy.values, json['by'], 'variation');
     final lines = field<List<Object?>>(json, 'lines');
     if (by == VariesBy.weekday) {
-      return Variations.byWeekday({
-        for (final line in lines)
-          if (line case {'id': final String id, 'name': final String name})
-            int.parse(id): name,
-      });
+      return Variations.byWeekday(
+        {
+          for (final line in lines)
+            if (line case {'id': final String id, 'name': final String name})
+              int.parse(id): name,
+        },
+        times: {
+          for (final line in lines)
+            if (line case {
+              'id': final String id,
+              'slots': final List<Object?> s,
+            })
+              int.parse(id): s.cast<String>().toList(),
+        },
+      );
     }
     final start = field<Map<String, Object?>>(json, 'start');
     return Variations.list(
       [
         for (final line in lines)
           if (line case {'id': final String id})
-            VariationLine(id, (line as Map)['name'] as String?),
+            VariationLine(
+              id,
+              (line as Map)['name'] as String?,
+              (line['slots'] as List<Object?>?)?.cast<String>().toList(),
+            ),
       ],
       start: ListStart(
         LocalDate.parse(field<String>(start, 'on')),
@@ -439,8 +471,8 @@ class Variations with JsonEquality {
     'lines': isList
         ? [for (final l in lines) l.toJson()]
         : [
-            for (final day in names.keys.toList()..sort())
-              {'id': '$day', 'name': names[day]},
+            for (final day in {...names.keys, ...times.keys}.toList()..sort())
+              VariationLine('$day', names[day], times[day]).toJson(),
           ],
     if (start != null) 'start': start!.toJson(),
     if (onMissed != OnMissedLine.again) 'onMissed': onMissed.name,

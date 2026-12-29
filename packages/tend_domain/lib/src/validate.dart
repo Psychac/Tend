@@ -2,6 +2,7 @@ import 'entry.dart';
 import 'item.dart';
 import 'local_date.dart';
 import 'measure.dart';
+import 'period.dart' show sharesEvenly;
 import 'policy.dart';
 import 'schedule.dart';
 import 'settings.dart';
@@ -230,17 +231,34 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     }
   }
 
-  for (final slot in s.slots) {
-    if (!isValidSlot(slot)) {
-      add('6.4', 'Not a time of day: $slot');
+  void checkSlots(List<String> slots) {
+    for (final slot in slots) {
+      if (!isValidSlot(slot)) {
+        add('6.4', 'Not a time of day: $slot');
+      }
+    }
+    if (slots.toSet().length != slots.length) {
+      add('6.4', 'A time of day is listed twice');
+    }
+    // Several times a day only where a day can hold them (QS36).
+    if (slots.length > 1 && !allowsManySlots(s.rule)) {
+      add('6.4', 'Only a daily or day-picked schedule can have several times');
     }
   }
-  if (s.slots.toSet().length != s.slots.length) {
-    add('6.4', 'A time of day is listed twice');
+
+  checkSlots(s.slots);
+  // VR9: a day's or a line's own times follow the same checks.
+  final varies = s.variations;
+  for (final MapEntry(key: day, value: slots)
+      in (varies?.times ?? const <int, List<String>>{}).entries) {
+    if (day < 1 || day > 7) add('VR3', 'There is no weekday $day');
+    checkSlots(slots);
   }
-  // Several times a day only where a day can hold them (QS36).
-  if (s.slots.length > 1 && !allowsManySlots(s.rule)) {
-    add('6.4', 'Only a daily or day-picked schedule can have several times');
+  for (final l in varies?.lines ?? const <VariationLine>[]) {
+    checkSlots(l.slots ?? const []);
+  }
+  if (s.rule is PeriodQuota && s.variesTimes) {
+    add('VR9', '"N times a week" has no days to give a time of their own');
   }
 
   if (version.tracks.isEmpty) add('5.3', 'A version needs at least one track');
@@ -290,9 +308,8 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     }
     // S9: per-slot evaluation needs a target that splits evenly.
     if (version.policy.slotEvaluation == SlotEvaluation.perSlot &&
-        s.slots.isNotEmpty &&
         target != null &&
-        target.values.any((v) => v % s.slots.length != 0)) {
+        !sharesEvenly(s, target)) {
       add('S9', 'The target must divide evenly between the time slots');
     }
   }

@@ -112,7 +112,7 @@ List<TodayRow> buildToday(
 TodayRow? _doneRow(ItemView v, EntryLog log, LocalDate today, UserSettings s) {
   final done = _doneToday(log, today);
   if (done == null) return null;
-  final slots = v.version.schedule.slots;
+  final slots = v.shownOccurrence?.slots ?? v.version.schedule.slots;
   final slot =
       done.slot ?? _firstSlot(v) ?? (slots.isEmpty ? null : slots.first);
   return TodayRow(

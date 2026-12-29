@@ -18,6 +18,7 @@ class ComingUpDates extends StatelessWidget {
     this.note,
     this.count = 4,
     this.bigHeading = false,
+    this.h24 = false,
   });
 
   final List<ComingUpDate> dates;
@@ -29,13 +30,17 @@ class ComingUpDates extends StatelessWidget {
   /// than a small label and paper-coloured boxes.
   final bool bigHeading;
 
+  /// 24-hour times, for dates that have times of their own.
+  final bool h24;
+
   @override
   Widget build(BuildContext context) {
     final t = context.type;
     final note = this.note;
     return Semantics(
       label:
-          note ?? 'Coming up: ${dates.map((d) => _said(d, today)).join(', ')}',
+          note ??
+          'Coming up: ${dates.map((d) => _said(d, today, h24)).join(', ')}',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -59,6 +64,7 @@ class ComingUpDates extends StatelessWidget {
               today: today,
               count: count,
               onCard: !bigHeading,
+              h24: h24,
             ),
         ],
       ),
@@ -67,8 +73,10 @@ class ComingUpDates extends StatelessWidget {
 }
 
 /// "Sat, 10 km, Long run".
-String _said(ComingUpDate d, LocalDate today) =>
-    [formatDate(d.date, today), ...ownWords(d.name, d.amount)].join(', ');
+String _said(ComingUpDate d, LocalDate today, bool h24) => [
+  formatDate(d.date, today),
+  ...ownWords(d.name, d.amount, slots: d.slots, h24: h24),
+].join(', ');
 
 /// The next dates as small cards: the weekday (or "Today") over the day, and
 /// under it the amount and name of a day that has its own.
@@ -82,6 +90,7 @@ class DateCards extends StatelessWidget {
     required this.today,
     required this.count,
     this.onCard = false,
+    this.h24 = false,
   });
   final List<ComingUpDate> dates;
   final LocalDate today;
@@ -89,6 +98,7 @@ class DateCards extends StatelessWidget {
   /// How many slots the row has; missing dates leave a slot empty.
   final int count;
   final bool onCard;
+  final bool h24;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +113,12 @@ class DateCards extends StatelessWidget {
             style: t.caption.copyWith(letterSpacing: 0),
           ),
           Text('${d.day}', style: onCard ? t.entry : t.title3),
-          for (final word in ownWords(next.name, next.amount))
+          for (final word in ownWords(
+            next.name,
+            next.amount,
+            slots: next.slots,
+            h24: h24,
+          ))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.x4),
               child: Text(
@@ -118,7 +133,7 @@ class DateCards extends StatelessWidget {
       );
       const padding = EdgeInsets.symmetric(vertical: Space.x8);
       return Semantics(
-        label: _said(next, today),
+        label: _said(next, today, h24),
         excludeSemantics: true,
         child: onCard
             ? Container(

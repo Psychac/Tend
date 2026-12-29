@@ -187,11 +187,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
     _draft.shownSlots,
     defaultTime: TendScope.of(context).settings.defaultReminderTime,
     h24: context.clock24,
+    varies: _draft.schedule.variesTimes,
   );
 
   /// The summary rows under "More options".
   String _howMuch() =>
-      varyingAmount(_draft.when.rule, _draft.tracks.first) ??
+      (_draft.hasAmounts
+          ? varyingAmount(_draft.when.rule, _draft.tracks.first)
+          : null) ??
       switch (_draft.howCounted) {
         HowCounted.check => 'Just done or not',
         HowCounted.time => '${formatAmount(_draft.target)} min',

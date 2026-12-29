@@ -49,7 +49,6 @@ class ItemDetailScreen extends StatelessWidget {
     }
     final archived = isArchived(item.events);
     final v = c.reads.viewFor(item);
-    final slots = v.version.schedule.slots;
     final cover = c.reads.coveringPause(item);
     final canResume = cover != null && cover.itemId == item.id;
     final habit = v.info.trackStreak;
@@ -119,8 +118,7 @@ class ItemDetailScreen extends StatelessWidget {
                   togetherSchedules(together)
                 else
                   versionSentence(v.version),
-                if (slots.isNotEmpty)
-                  slotsSentence(slots, h24: context.clock24).toLowerCase(),
+                ?timesLine(v.version.schedule, h24: context.clock24),
               ].join(' · '),
               style: t.body.copyWith(color: colors.inkSecondary),
             ),
@@ -853,6 +851,7 @@ class _ComingUp extends StatelessWidget {
         today: c.today,
         count: 5,
         bigHeading: true,
+        h24: context.clock24,
       ),
     );
   }

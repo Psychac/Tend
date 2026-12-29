@@ -254,7 +254,11 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
             _LinkCard(
               key: const ValueKey('more-varies'),
               title: 'Does it change?',
-              value: changesWord(d.schedule, d.tracks.first),
+              value: changesWord(
+                d.schedule,
+                d.tracks.first,
+                h24: context.clock24,
+              ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: d)),
               ),

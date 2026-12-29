@@ -143,9 +143,7 @@ class ListWalk {
   }
 
   Occurrence _onLine(Occurrence o, ItemVersion version, String? line) =>
-      line == null
-      ? o
-      : o.onLine(line, lineNameOf(_item, line), version.tracks);
+      line == null ? o : o.onLine(line, lineNameOf(_item, line), version);
 
   /// VR7: the line the latest of [entries] was logged for.
   static String? _recorded(List<Entry> entries) {

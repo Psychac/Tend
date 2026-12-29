@@ -10,15 +10,15 @@ enum HowCounted { check, count, amount, time }
 
 /// One line of the list being built (VR4). Its [id] never changes.
 class DraftLine {
-  DraftLine(this.id, {this.name = '', required this.amount});
+  DraftLine(this.id, {this.name = '', required this.amount, this.slots});
   final String id;
   String name;
 
   /// What it asks for, on a counted item.
   num amount;
 
-  VariationLine get saved =>
-      VariationLine(id, name.trim().isEmpty ? null : name.trim());
+  /// Its own times of day (VR9); null for the item's.
+  List<String>? slots;
 }
 
 /// The item the Add or Edit screen is building (UX spec 3.5): every choice on
@@ -97,6 +97,9 @@ class ItemDraft extends ChangeNotifier {
 
   /// The weekdays given a name of their own (VR1), as [_dayTargets] is.
   Map<int, String> _dayNames = {};
+
+  /// The weekdays given times of their own (VR9), as [_dayTargets] is.
+  Map<int, List<String>> _dayTimes = {};
 
   /// What decides how one time differs from the next; null when none do.
   /// Changing it keeps what was set, in case it is changed back before saving.
@@ -213,7 +216,9 @@ class ItemDraft extends ChangeNotifier {
 
   /// The chosen times of day, cut to one when the schedule cannot repeat in a
   /// day (only daily and weekday schedules can).
-  List<String> get shownSlots =>
+  List<String> get shownSlots => _fitting(slots);
+
+  List<String> _fitting(List<String> slots) =>
       allowsManySlots(when.rule) ? slots : slots.take(1).toList();
 
   /// Turns [slot] on or off; a schedule that cannot repeat in a day keeps one.
@@ -234,14 +239,15 @@ class ItemDraft extends ChangeNotifier {
   /// The schedule to save: the picked rule and times of day.
   Schedule get schedule {
     final names = ownNames;
+    final times = ownTimes;
     return Schedule(
       when.rule,
       slots: shownSlots,
       variations: hasList
           ? _list
-          : names.isEmpty
+          : names.isEmpty && times.isEmpty
           ? null
-          : Variations.byWeekday(names),
+          : Variations.byWeekday(names, times: times),
     );
   }
 
@@ -289,7 +295,10 @@ class ItemDraft extends ChangeNotifier {
     _dayTargets = {};
     final varies = schedule.variations;
     _dayNames = {...?varies?.names};
-    _by = _dayNames.isNotEmpty ? VariesBy.weekday : null;
+    _dayTimes = {...?varies?.times};
+    _by = _dayNames.isNotEmpty || _dayTimes.isNotEmpty
+        ? VariesBy.weekday
+        : null;
     _pickedNext = null;
     _carryOn = varies?.onMissed == OnMissedLine.carryOn;
     _lines = [
@@ -298,6 +307,7 @@ class ItemDraft extends ChangeNotifier {
           l.id,
           name: l.name ?? '',
           amount: track?.target?.lineValues[l.id] ?? value ?? startCount,
+          slots: l.slots,
         ),
     ];
     if (_lines.isNotEmpty) _by = VariesBy.list;
@@ -371,9 +381,33 @@ class ItemDraft extends ChangeNotifier {
           minutesTrack(usual, step: minuteStep, byDay: byDay, byLine: byLine),
         ];
       case HowCounted.check:
-        final n = shownSlots.length;
-        return [if (n > 1) perSlotTrack(n) else Track.check()];
+        return [_ticks];
     }
+  }
+
+  /// The track of something only ticked: once, or once per time where any
+  /// day or line has several (VR9).
+  Track get _ticks {
+    int times(List<String> slots) => slots.isEmpty ? 1 : slots.length;
+    final usual = times(shownSlots);
+    final byDay = {
+      for (final MapEntry(:key, :value) in ownTimes.entries)
+        if (times(value) != usual) key: times(value),
+    };
+    final byLine = {
+      if (hasList)
+        for (final l in _readyLines) l.id: times(timesOf(l) ?? shownSlots),
+    };
+    if (usual == 1 &&
+        [...byDay.values, ...byLine.values].every((n) => n == 1)) {
+      return Track.check();
+    }
+    final differ = byLine.values.any((n) => n != usual);
+    return perSlotTrack(
+      usual,
+      byDay: byDay,
+      byLine: differ ? byLine : const {},
+    );
   }
 
   // ---- From one time to the next (6.6) -----------------------------------
@@ -424,7 +458,28 @@ class ItemDraft extends ChangeNotifier {
   bool get hasList => varies == VariesBy.list && listReady;
 
   /// The list as saved, for showing its lines.
-  List<VariationLine> get savedLines => [for (final l in _readyLines) l.saved];
+  List<VariationLine> get savedLines => [
+    for (final l in _readyLines)
+      VariationLine(
+        l.id,
+        l.name.trim().isEmpty ? null : l.name.trim(),
+        timesOf(l),
+      ),
+  ];
+
+  /// Whether a line can have a time of its own: not on "3 times a week".
+  bool get linesHaveTimes => !when.isQuota;
+
+  /// The times [line] has of its own; null when they are the item's.
+  List<String>? timesOf(DraftLine line) =>
+      linesHaveTimes ? _own(line.slots) : null;
+
+  /// [slots] as this schedule can have them; null when they are the usual.
+  List<String>? _own(List<String>? slots) {
+    if (slots == null) return null;
+    final fitting = _fitting(slots);
+    return listEquals(fitting, shownSlots) ? null : fitting;
+  }
 
   /// What each line asks for (G3c); empty without a list or amounts.
   Map<String, num> get lineAmounts => {
@@ -526,7 +581,25 @@ class ItemDraft extends ChangeNotifier {
 
   /// Whether [day] differs from the others in anything.
   bool differs(int day) =>
-      ownTargets.containsKey(day) || ownNames.containsKey(day);
+      ownTargets.containsKey(day) ||
+      ownNames.containsKey(day) ||
+      ownTimes.containsKey(day);
+
+  /// The times of the weekdays that have their own (VR9), in day order.
+  Map<int, List<String>> get ownTimes => {
+    if (variesByDay)
+      for (final day in daysOn.toList()..sort()) day: ?_own(_dayTimes[day]),
+  };
+
+  /// Gives [day] times of its own; null, or the usual ones, takes them away.
+  void setTimesOn(int day, List<String>? slots) {
+    _by = VariesBy.weekday;
+    if (slots == null || _own(slots) == null) {
+      _dayTimes.remove(day);
+    } else {
+      _dayTimes[day] = slots;
+    }
+  }
 
   /// The names of the weekdays that have one, in day order.
   Map<int, String> get ownNames => {
@@ -566,8 +639,9 @@ class ItemDraft extends ChangeNotifier {
     }
   }
 
-  /// Puts [day] back to the usual, with no name of its own.
+  /// Puts [day] back to the usual, with no name or time of its own.
   void sameAsOtherDays(int day) {
+    _dayTimes.remove(day);
     _dayTargets.remove(day);
     _dayNames.remove(day);
   }
@@ -655,11 +729,7 @@ class ItemDraft extends ChangeNotifier {
   Policy get policy {
     final p = basePolicy.copyWith(
       graceDays: () => grace,
-      slotEvaluation: slotEvaluationFor(
-        shownSlots,
-        when.rule,
-        tracks.first.target,
-      ),
+      slotEvaluation: slotEvaluationFor(schedule, tracks.first.target),
     );
     // U6: the behaviour is saved with the version. One choice on screen sets
     // both switches: missed with a streak, or waiting with none.

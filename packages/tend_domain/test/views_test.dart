@@ -70,8 +70,10 @@ void main() {
 
   test('S9 G3a one uneven weekday makes the item judged on its total', () {
     SlotEvaluation judged(Map<int, num> byDay) => slotEvaluationFor(
-      const ['morning', 'evening'],
-      Every(1, EveryUnit.day, d('2026-11-01')),
+      Schedule(
+        Every(1, EveryUnit.day, d('2026-11-01')),
+        slots: const ['morning', 'evening'],
+      ),
       Target(Comparator.atLeast, 4, dayOverrides: byDay),
     );
     expect(judged({6: 6}), SlotEvaluation.perSlot);
@@ -96,20 +98,22 @@ void main() {
   });
 
   test('QS79 the draft rules live in the domain', () {
-    final daily = Every(1, EveryUnit.day, d('2026-11-01'));
     const two = ['morning', 'evening'];
+    final daily = Schedule(
+      Every(1, EveryUnit.day, d('2026-11-01')),
+      slots: two,
+    );
     expect(
-      slotEvaluationFor(two, daily, const Target(Comparator.atLeast, 4)),
+      slotEvaluationFor(daily, const Target(Comparator.atLeast, 4)),
       SlotEvaluation.perSlot,
     );
     expect(
-      slotEvaluationFor(two, daily, const Target(Comparator.atLeast, 3)),
+      slotEvaluationFor(daily, const Target(Comparator.atLeast, 3)),
       SlotEvaluation.total,
     );
     expect(
       slotEvaluationFor(
-        two,
-        const PeriodQuota(QuotaPeriod.week),
+        const Schedule(PeriodQuota(QuotaPeriod.week), slots: two),
         const Target(Comparator.atLeast, 4),
       ),
       SlotEvaluation.total,

@@ -198,7 +198,7 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
 
-**Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: `supabase/migrations/20261229000100_entry_line.sql` must be run before a version with it goes on a phone. Group C (times that differ) is next. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
+**Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: `supabase/migrations/20261229000100_entry_line.sql` must be run before a version with it goes on a phone. Group C (times that differ) is **built** the same day, with no migration of its own. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 

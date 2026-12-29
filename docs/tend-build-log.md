@@ -747,4 +747,15 @@ Group B of [tend-variations.md](tend-variations.md), steps 8 and 9. What was fou
 - **"3 times a week" shows what was done**, not what is next, on a row done today ("Push · Done").
 - Not seen on a phone yet. The widget's one new line of Kotlin has not been compiled.
 
+### Times that differ: built (29 Dec 2026)
+
+Group C of [tend-variations.md](tend-variations.md), step 10. What was found or decided on the way:
+
+- **The time screen is the one the item uses**, asking only for the time. The reminder stays one choice for the item.
+- **A day can have more or fewer times than the others** (meds twice, once on Saturday). One time that day is a plain tick, with no "0 of 1".
+- **Reminders are not rewritten.** The planner stands in for the times no reminder names, as it already did for a Shared item someone else moved (RM5).
+- **A time on one day of an item that is usually anytime turns no reminder on.** Turned on, it would also remind on the anytime days, at the default time.
+- Logging a past day of such an item does all of that day's times.
+- Not seen on a phone yet.
+
 **Not in this feature:** different targets by date or by week, targets that grow (DV4a, fifth in the order; it will raise these per-day targets in proportion), and weekday targets for "N times a week". Patterns that repeat over more than a week, or that change what is done rather than how much, are their own feature: variations (domain spec section 20).

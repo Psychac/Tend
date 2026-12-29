@@ -474,7 +474,7 @@ Append-only. `move` shifts one occurrence ("do Wednesday's session on Thursday")
 ```
 Schedule { ..., variations?: {
   by: weekday | list,
-  lines[]: { id, name? },          // weekday: id is "1" (Monday) to "7"
+  lines[]: { id, name?, slots? },          // weekday: id is "1" (Monday) to "7"
   start?: { on, lineId },          // list: Next up, from this date
   onMissed?: again | carryOn       // list: again when left out
 } }
@@ -482,7 +482,7 @@ Target   { ..., lineValues?: { lineId: value } }
 Entry    { ..., lineId? }
 ```
 
-An item can differ from one time to the next, by weekday or by a list that alternates. How much it asks for is on the target (`dayOverrides`, G3; `lineValues`, G3c); what it is called is here. Times that differ are designed but not built ([tend-variations.md](tend-variations.md)).
+An item can differ from one time to the next, by weekday or by a list that alternates. How much it asks for is on the target (`dayOverrides`, G3; `lineValues`, G3c); what it is called is here. When in the day it is due is here too (VR9). The design is in [tend-variations.md](tend-variations.md).
 
 **By weekday**
 
@@ -498,6 +498,11 @@ An item can differ from one time to the next, by weekday or by a list that alter
 - **[VR7]** An entry records the line it was for, and **what was recorded wins**: that period is for that line, whatever was up, so adding an old completion later can change what is next but never the target of a period already logged. If a period's entries disagree, the latest counts. An entry with no line (an older version, an import) counts for the line that was up.
 - **[VR8]** **Next up** is the list's `start`: from the date `on`, that line is up. Work done before `on` does not move it on. Set while today is open, it starts today; after today is done, it starts after it; one still waiting from an earlier day takes it too. An edit that changes the lines, their order or the schedule saves a new start with the line that is up, so Next up does not jump. A line's name is read from the newest version that has it, so a rename reaches history and a removed line keeps its name there.
 - **[VR8a]** An edit that changes the list and not the rhythm starts with the period **today is in** (the choice V3 allows), so a list given to a weekly clean shows this week. If that period is already judged and the amounts changed too, it starts with the next one.
+
+**Times that differ**
+
+- **[VR9]** A weekday or a line can have **times of day of its own** (`slots`), in place of the item's; empty means anytime, left out means the item's. The occurrence carries them. They follow the checks of 6.4, and are refused on "N times a week". Something only ticked asks for as many ticks as that day has times, and a day with one is a plain tick. S9 looks at the times and the target of the same day or line; if any does not divide evenly, the item is judged on its total.
+- **[VR10]** **Reminders follow them.** On, off, lead and repeat stay one choice for the item. Each of a day's own times is reminded at with the reminder the person has, and an anytime day at `defaultReminderTime`. Off stays off, so an item that is usually anytime, and so has no reminder, gets none from one day's time.
 
 ---
 

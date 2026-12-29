@@ -6,6 +6,7 @@ import '../../words/words.dart';
 import '../kit/kit.dart';
 import '../kit/tokens.dart';
 import 'line_picker.dart';
+import 'own_time.dart';
 
 /// "It alternates" (docs/tend-variations.md, section 2): the lines in order,
 /// what is next up, and what happens after a missed one.
@@ -213,6 +214,20 @@ class _LineState extends State<_Line> {
               ),
             ),
           ],
+          if (d.linesHaveTimes)
+            Padding(
+              padding: const EdgeInsets.only(left: Space.hit),
+              child: OwnTime(
+                keyPrefix: 'line-$n',
+                draft: d,
+                title: line.name.trim().isEmpty
+                    ? 'Number $n'
+                    : line.name.trim(),
+                slots: d.timesOf(line),
+                usual: 'Usual time',
+                onChanged: (slots) => d.edit((_) => line.slots = slots),
+              ),
+            ),
         ],
       ),
     );

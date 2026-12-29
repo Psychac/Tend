@@ -49,6 +49,11 @@ String slotsSentence(List<String> slots, {bool h24 = false}) {
   return capitalise(text);
 }
 
+/// Times of day in the middle of a line: "10:00 am", "morning and evening",
+/// "anytime".
+String timesWord(List<String> slots, {bool h24 = false}) =>
+    slots.isEmpty ? 'anytime' : lowerFirst(slotsSentence(slots, h24: h24));
+
 /// The words on a reminder's snooze button for [minutes]: "In 1 hour",
 /// "In 30 min" (UX spec 4).
 String snoozeLabel(int minutes) => switch (minutes) {
@@ -67,17 +72,20 @@ String timeWord(List<String> slots, {bool h24 = false}) {
 
 /// What the add screen's Reminder row says: off, or when it comes ("In
 /// the evening", "15 min before, at 8:00 am", "At 9:00 am" for anytime).
+/// [varies] when some days or lines have times of their own (VR9).
 String reminderWord(
   ReminderChoice r,
   List<String> slots, {
   required String defaultTime,
   bool h24 = false,
+  bool varies = false,
 }) {
   final anytime = slots.isEmpty;
   if (!r.on) return anytime ? 'None, pick a time' : 'Off';
-  final time = anytime
+  final usual = anytime
       ? 'at ${slotLabel(defaultTime, h24: h24)}'
       : timeWord(slots, h24: h24);
+  final time = varies ? '$usual, or its own time' : usual;
   return switch (r.lead) {
     ReminderLead.atTheTime => capitalise(time),
     ReminderLead.quarterBefore => '15 min before, $time',

@@ -4,13 +4,29 @@ import 'track.dart';
 
 /// The track an item counts on, if it is counted rather than just checked:
 /// a count, amount or duration with a target.
+/// A day with one time of an item that is ticked once per time (VR9) is a
+/// plain tick, like any item done once a day.
 Track? countedTrack(ItemView view) {
   final t = mainTrack(view.version);
   if (t == null) return null;
+  final o = view.shownOccurrence;
+  if (ticksPerTime(view.version) && o != null && o.slots.length < 2) {
+    return null;
+  }
   return switch (t.measurement.type) {
     MeasureType.count || MeasureType.quantity || MeasureType.duration => t,
     _ => null,
   };
+}
+
+/// Whether [v]'s times differ (VR9) and it is only ticked, once per time: its
+/// target is how many times that day has, which is no amount to show.
+bool ticksPerTime(ItemVersion v) {
+  final m = mainTrack(v)?.measurement;
+  return v.schedule.variesTimes &&
+      m != null &&
+      m.type == MeasureType.count &&
+      m.unit == null;
 }
 
 /// Whether one tap on this item's row adds to a count ("Add one") rather than
@@ -78,11 +94,16 @@ Track amountTrack(
 
 /// The track for an item due several times a day that is only checked: it is
 /// done once per slot, so it counts to the number of slots (spec section 16,
-/// "meds twice daily").
-Track perSlotTrack(int slots) => Track(
+/// "meds twice daily"). [byDay] and [byLine] are how many the days and lines
+/// with their own times have (VR9).
+Track perSlotTrack(
+  int slots, {
+  Map<int, num> byDay = const {},
+  Map<String, num> byLine = const {},
+}) => Track(
   id: 'main',
   measurement: const Measurement(MeasureType.count, step: 1),
-  target: Target(Comparator.atLeast, slots),
+  target: _atLeast(slots, byDay, byLine),
   inputMethod: InputMethod.increment,
 );
 

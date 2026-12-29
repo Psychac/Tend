@@ -1,3 +1,4 @@
+import 'counting.dart';
 import 'entry.dart';
 import 'evaluate.dart';
 import 'item.dart';
@@ -224,6 +225,7 @@ List<String> linesDoneOn(ItemView view, LocalDate day) {
 /// an amount for each line (G3c); 0 when enough is already logged. Null when
 /// it has none: one tap is all it takes.
 num? leftForLine(ItemView view, String lineId) {
+  if (ticksPerTime(view.version)) return null;
   final asks = mainTrack(view.version)?.target?.lineValues[lineId];
   if (asks == null) return null;
   final left = asks - (view.current?.result.progress ?? 0);
@@ -251,11 +253,13 @@ List<LocalDate> nextDates(
 ];
 
 /// A date something is due, with what it is called and asks for that day
-/// when those are the day's own (VR2, G3).
+/// when those are the day's own (VR2, G3), and its times when they differ from
+/// one time to the next (VR9).
 typedef ComingUpDate = ({
   LocalDate date,
   String? name,
   (num, Measurement)? amount,
+  List<String>? slots,
 });
 
 /// The dates of [nextDates], each with its name and amount.
@@ -287,6 +291,7 @@ List<ComingUpDate> comingUp(
       date: displayDate(o),
       name: o.name,
       amount: varyingAmountOn(o, version),
+      slots: version.schedule.variesTimes ? o.slots : null,
     );
   }).toList();
 }
@@ -295,7 +300,9 @@ List<ComingUpDate> comingUp(
 /// G3c), else null.
 (num, Measurement)? varyingAmountOn(Occurrence o, ItemVersion version) {
   final track = mainTrack(version);
-  if (track == null || !(track.target?.varies ?? false)) {
+  if (track == null ||
+      !(track.target?.varies ?? false) ||
+      ticksPerTime(version)) {
     return null;
   }
   return (o.targetFor(track)!.value, track.measurement);

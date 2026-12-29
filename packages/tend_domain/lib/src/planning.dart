@@ -445,12 +445,12 @@ ReminderPlan planReminders({
     );
 
     final byReminder = {for (final r in mine) r: plan.candidates(r, periods)};
-    // Someone else may have changed a shared item's times: the person's
-    // reminder follows to the new ones (RM5).
-    for (final (r, slot) in _movedSlots(item, mine)) {
+    // A time none of the reminders names is reminded at too: a shared item's
+    // that someone else changed (RM5), a day's or a line's own (VR10).
+    for (final (r, covers) in _standIns(item, mine)) {
       byReminder[r] = [
         for (final c in plan.candidates(r, periods))
-          if (c.occurrence.slots.contains(slot)) c,
+          if (covers(c.occurrence)) c,
       ];
     }
     for (final MapEntry(key: r, value: candidates) in byReminder.entries) {
@@ -478,39 +478,77 @@ ReminderPlan planReminders({
   );
 }
 
-/// On a shared item, a stand-in for each time of day its versions have and
-/// the person's [mine] do not name, with that time (RM5). Reminders name
-/// their times (`atSlot`) and belong to one person, so when another member
-/// moves the item, nobody rewrites them; without this they would go quiet.
+/// Stand-ins for the times of day the person's [mine] do not name, each with
+/// the occurrences it is for. Reminders name their times (`atSlot`), so
+/// without these they would go quiet:
+///
+/// - on a shared item, when another member moves it, since reminders belong
+///   to one person and nobody rewrites them (RM5);
+/// - on a day or a line with times of its own (VR10), and at the default time
+///   where that is anytime.
+///
 /// A stand-in keeps its reminder's id, lead and repeat. None when the person
-/// has no reminder at a time of day, so off stays off.
-List<(Reminder, String)> _movedSlots(Item item, List<Reminder> mine) {
-  if (item.mode != ItemMode.shared) return const [];
+/// has no reminder at the item's times, so off stays off.
+List<(Reminder, bool Function(Occurrence))> _standIns(
+  Item item,
+  List<Reminder> mine,
+) {
+  final shared = item.mode == ItemMode.shared;
+  final varying = {
+    for (final v in item.versions)
+      if (v.schedule.variesTimes) v.id,
+  };
+  if (!shared && varying.isEmpty) return const [];
   final named = <String>{};
-  Reminder? from;
+  Reminder? atSlot;
+  Reminder? relative;
   for (final r in mine) {
     if (r.rule case AtSlot(:final slot)) {
       named.add(slot);
-      from ??= r;
+      atSlot ??= r;
+    } else if (r.rule is RelativeToDue) {
+      relative ??= r;
     }
   }
+  final from = atSlot ?? relative;
   if (from == null) return const [];
-  final offset = (from.rule as AtSlot).offsetMinutes;
+  final offset = switch (from.rule) {
+    AtSlot(:final offsetMinutes) => offsetMinutes,
+    RelativeToDue(:final offsetMinutes) => offsetMinutes,
+    _ => 0,
+  };
+  Reminder at(ReminderRule rule) => Reminder(
+    id: from.id,
+    itemId: from.itemId,
+    rule: rule,
+    repeat: from.repeat,
+    onlyIfUnmet: from.onlyIfUnmet,
+    snooze: from.snooze,
+    updatedAt: from.updatedAt,
+  );
+  bool varies(Occurrence o) => varying.contains(o.versionId);
+  final slots = {
+    for (final v in item.versions) ...[
+      ...v.schedule.slots,
+      for (final own
+          in v.schedule.variations?.times.values ?? const <List<String>>[])
+        ...own,
+      for (final l in v.schedule.variations?.lines ?? const <VariationLine>[])
+        ...?l.slots,
+    ],
+  };
   return [
-    for (final slot in {for (final v in item.versions) ...v.schedule.slots})
+    for (final slot in slots)
       if (!named.contains(slot))
         (
-          Reminder(
-            id: from.id,
-            itemId: from.itemId,
-            rule: AtSlot(slot, offsetMinutes: offset),
-            repeat: from.repeat,
-            onlyIfUnmet: from.onlyIfUnmet,
-            snooze: from.snooze,
-            updatedAt: from.updatedAt,
-          ),
-          slot,
+          at(AtSlot(slot, offsetMinutes: offset)),
+          (o) =>
+              o.slots.contains(slot) &&
+              (varies(o) || (shared && atSlot != null)),
         ),
+    // An anytime day of an item that has times on others.
+    if (atSlot != null)
+      (at(RelativeToDue(offset)), (o) => o.slots.isEmpty && varies(o)),
   ];
 }
 
@@ -787,7 +825,10 @@ _When? _timeFor(
     case AtTime():
       return build(day, rule.time);
     case AtSlot():
-      if (!o.slots.contains(rule.slot) && o.slots.isNotEmpty) return null;
+      if (!o.slots.contains(rule.slot) &&
+          (o.slots.isNotEmpty || v.schedule.variesTimes)) {
+        return null;
+      }
       return build(
         day,
         slotClock(rule.slot, s),
@@ -795,6 +836,8 @@ _When? _timeFor(
         offset: rule.offsetMinutes,
       );
     case RelativeToDue():
+      // Each of a day's own times has a reminder that names it (VR10).
+      if (v.schedule.variesTimes && o.slots.isNotEmpty) return null;
       return build(day, baseTime, offset: rule.offsetMinutes);
     case DayBefore():
       // A warning for the day before; once that day has passed it has

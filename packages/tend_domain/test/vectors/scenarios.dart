@@ -230,6 +230,7 @@ List<Scenario> scenarios() => [
   _listTurns(),
   _listSessions(),
   _weekdayTargets(),
+  _weekdayTimes(),
   _twoDeviceSet(),
   _skipAndFailThenMet(),
   _sharedDoubleCompletion(),
@@ -589,6 +590,45 @@ Scenario _weekdayNames() {
           id: 'v2',
           from: '2026-11-22',
           createdAt: made.add(const Duration(days: 1)),
+        ),
+      ]),
+    ],
+    entries: log.entries,
+  );
+}
+
+Scenario _weekdayTimes() {
+  final log = Log()
+    ..add(1, '2026-11-20', slot: '08:00')
+    ..add(1, '2026-11-20', slot: '20:00')
+    ..add(1, '2026-11-21', slot: '10:00')
+    ..add(1, '2026-11-22', slot: '08:00');
+  return Scenario(
+    id: 'meds-once-on-saturday',
+    title:
+        'Meds at 8:00 and 20:00, on Saturday once at 10:00. One dose is '
+        'enough on Saturday, and not on Sunday',
+    rules: ['VR9', 'S9'],
+    today: '2026-11-23',
+    from: '2026-11-20',
+    items: [
+      item('Meds', [
+        ver(
+          Schedule(
+            Every(1, EveryUnit.day, d('2026-11-20')),
+            slots: const ['08:00', '20:00'],
+            variations: const Variations.byWeekday(
+              {},
+              times: {
+                6: ['10:00'],
+              },
+            ),
+          ),
+          from: '2026-11-20',
+          tracks: [
+            perSlotTrack(2, byDay: const {6: 1}),
+          ],
+          policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
         ),
       ]),
     ],

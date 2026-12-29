@@ -120,18 +120,42 @@ bool splitsBySlot(List<String> slots, ScheduleRule rule, Target? target) =>
     target.comparator == Comparator.atLeast &&
     allowsManySlots(rule);
 
-/// How a new version on [rule] with [slots] judges [target]: slot by slot
-/// when it splits by slot and evenly on every weekday (S9, G3a), else as a
-/// total (QS79).
-SlotEvaluation slotEvaluationFor(
-  List<String> slots,
-  ScheduleRule rule,
-  Target? target,
-) =>
-    splitsBySlot(slots, rule, target) &&
-        target!.values.every((v) => v % slots.length == 0)
+/// How a new version on [schedule] judges [target]: slot by slot when any day
+/// or line splits by slot and each that does splits evenly (S9, G3a, VR9),
+/// else as a total (QS79).
+SlotEvaluation slotEvaluationFor(Schedule schedule, Target? target) =>
+    target != null &&
+        _asked(
+          schedule,
+          target,
+        ).any((a) => splitsBySlot(a.$1, schedule.rule, target)) &&
+        sharesEvenly(schedule, target)
     ? SlotEvaluation.perSlot
     : SlotEvaluation.total;
+
+/// Whether [target] divides evenly between the times of every day or line of
+/// [schedule] (S9, VR9).
+bool sharesEvenly(Schedule schedule, Target target) => _asked(
+  schedule,
+  target,
+).every((a) => a.$1.length < 2 || a.$2 % a.$1.length == 0);
+
+/// The times and the amount each kind of day, or each line, asks for.
+Iterable<(List<String>, num)> _asked(Schedule s, Target t) {
+  final varies = s.variations;
+  if (varies != null && varies.isList) {
+    return [
+      for (final l in varies.lines)
+        (l.slots ?? s.slots, t.lineValues[l.id] ?? t.value),
+    ];
+  }
+  final times = varies?.times ?? const <int, List<String>>{};
+  return [
+    (s.slots, t.value),
+    for (final day in {...t.dayOverrides.keys, ...times.keys})
+      (times[day] ?? s.slots, t.dayOverrides[day] ?? t.value),
+  ];
+}
 
 /// Whether [slot] has its share of [target] (S9): an entry in it that
 /// completes the track, or progress in it of at least target ÷ [slotCount].

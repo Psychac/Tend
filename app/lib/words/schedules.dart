@@ -85,14 +85,69 @@ String amountWord(num value, Measurement m) =>
     : '${formatAmount(value)} ${m.unit ?? 'times'}';
 
 /// What a day has of its own, amount first: "10 km" and "Long run".
-List<String> ownWords(String? name, (num, Measurement)? amount) => [
+List<String> ownWords(
+  String? name,
+  (num, Measurement)? amount, {
+  List<String>? slots,
+  bool h24 = false,
+}) => [
   if (amount case (final value, final m)) amountWord(value, m),
   ?name,
+  if (slots != null) timesWord(slots, h24: h24),
 ];
 
 /// The "Does it change?" row: "Same every time", or what differs.
-String changesWord(Schedule schedule, Track? track) =>
-    variesLine(schedule, track) ?? 'Same every time';
+String changesWord(Schedule schedule, Track? track, {bool h24 = false}) {
+  final parts = [
+    ?variesLine(schedule, track),
+    ?ownTimesLine(schedule, h24: h24),
+  ];
+  return parts.isEmpty ? 'Same every time' : parts.join(' · ');
+}
+
+/// The times that are not the usual ones (VR9): "10:00 am on Sat and Sun",
+/// or "9:00 am or 6:00 pm" for the lines of a list. Null when there are none.
+String? ownTimesLine(Schedule schedule, {bool h24 = false}) {
+  final varies = schedule.variations;
+  if (varies == null || !varies.hasTimes) return null;
+  if (varies.isList) {
+    final all = {
+      for (final l in varies.lines)
+        timesWord(l.slots ?? schedule.slots, h24: h24),
+    };
+    return all.length > 2 ? 'different times' : all.join(' or ');
+  }
+  // Days at the same time are said together.
+  final days = <String, List<String>>{};
+  for (final day in varies.times.keys.toList()..sort()) {
+    if (!weekdaysOf(schedule.rule).contains(day)) continue;
+    days
+        .putIfAbsent(timesWord(varies.times[day]!, h24: h24), () => [])
+        .add(weekdayShort(day));
+  }
+  if (days.isEmpty) return null;
+  if (days.length > 2) return 'different times on some days';
+  return [
+    for (final MapEntry(key: time, value: on) in days.entries)
+      '$time on ${_and(on)}',
+  ].join(', ');
+}
+
+String _and(List<String> words) => words.length == 1
+    ? words.single
+    : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+
+/// When in the day it is, own times included: "7:00 am, 10:00 am on Sat and
+/// Sun". Null for something anytime.
+String? timesLine(Schedule schedule, {bool h24 = false}) {
+  final own = ownTimesLine(schedule, h24: h24);
+  if (own == null) {
+    return schedule.slots.isEmpty ? null : timesWord(schedule.slots, h24: h24);
+  }
+  return schedule.variations!.isList
+      ? own
+      : '${timesWord(schedule.slots, h24: h24)}, $own';
+}
 
 const _variesByDay = 'varies by day';
 
@@ -165,7 +220,13 @@ String? variesLine(Schedule schedule, Track? track) {
   if (schedule.variations case final list? when list.isList) {
     return _listLine(list, track);
   }
-  final amount = varyingAmount(schedule.rule, track);
+  // On something only ticked, a target that varies is how many times that day
+  // has, which its times already say (VR9).
+  final ticks =
+      schedule.variesTimes &&
+      track?.measurement.type == MeasureType.count &&
+      track?.measurement.unit == null;
+  final amount = ticks ? null : varyingAmount(schedule.rule, track);
   final days = weekdaysOf(schedule.rule);
   final names = {
     for (final MapEntry(:key, :value)

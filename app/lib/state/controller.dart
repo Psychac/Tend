@@ -581,7 +581,12 @@ class TendController extends ChangeNotifier implements ReadSource {
       view,
       itemEntries: reads.entriesOf(view.item),
       occurrence: occurrence,
-      amount: amount,
+      // A day ticked once per time is done whole, however many it has (VR9).
+      amount:
+          amount ??
+          (ticksPerTime(view.version)
+              ? occurrence?.targetFor(mainTrack(view.version)!)?.value
+              : null),
       onDate: date,
     );
     if (!r.ok) return null;

@@ -28,7 +28,21 @@ class WhenInDayScreen extends StatefulWidget {
     required this.rule,
     required this.many,
     this.name = '',
-  });
+  }) : title = null;
+
+  /// Only the time, for one weekday or one line of a list (VR9), named by
+  /// [title]. The reminder is the item's, so it is not asked here.
+  WhenInDayScreen.timeOnly({
+    super.key,
+    required String this.title,
+    required this.slots,
+    required this.rule,
+  }) : reminder = ReminderChoice.off,
+       many = allowsManySlots(rule),
+       name = '';
+
+  /// What the time is for, when only the time is asked; null for the item.
+  final String? title;
 
   final List<String> slots;
   final ReminderChoice reminder;
@@ -101,10 +115,10 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
   });
 
   /// Asks for a time on the clock, starting at [from].
-  Future<String?> _pickTime(String from, {String help = 'Remind me at'}) async {
+  Future<String?> _pickTime(String from) async {
     final picked = await showTimePicker(
       context: context,
-      helpText: help,
+      helpText: widget.title == null ? 'Remind me at' : 'Time',
       initialTime: TimeOfDay(
         hour: minutesOfClock(from) ~/ 60,
         minute: minutesOfClock(from) % 60,
@@ -468,7 +482,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
           icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
         ),
         centerTitle: true,
-        title: Text('When in the day?', style: t.headline),
+        title: Text(widget.title ?? 'When in the day?', style: t.headline),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -515,9 +529,11 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
               child: const Text('+ Add a time'),
             ),
           ),
-          const SizedBox(height: Space.group),
-          remindCard,
-          if (remindersOff && _reminder.on)
+          if (widget.title == null) ...[
+            const SizedBox(height: Space.group),
+            remindCard,
+          ],
+          if (widget.title == null && remindersOff && _reminder.on)
             Padding(
               padding: const EdgeInsets.only(top: Space.x8),
               child: Text(
@@ -526,7 +542,7 @@ class _WhenInDayScreenState extends State<WhenInDayScreen> {
                 style: t.subhead,
               ),
             ),
-          if (_reminder.on) preview,
+          if (widget.title == null && _reminder.on) preview,
         ],
       ),
       bottomNavigationBar: SafeArea(

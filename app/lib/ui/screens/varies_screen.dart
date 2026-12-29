@@ -11,6 +11,7 @@ import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
 import 'list_panel.dart';
+import 'own_time.dart';
 
 /// "Does it change?" (docs/tend-variations.md, section 2): the same every
 /// time, by weekday, with the week to say which days differ and how, or
@@ -208,6 +209,8 @@ class _VariesScreenState extends State<VariesScreen> {
         weekdayName(day),
         if (!on) 'off' else if (d.hasAmounts) _amount(d.targetOn(day)),
         ?name,
+        if (d.ownTimes[day] case final own?)
+          timesWord(own, h24: context.clock24),
       ].join(', '),
       onTap: () => _tapDay(day),
     );
@@ -273,16 +276,17 @@ class _VariesScreenState extends State<VariesScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: Space.x4),
                 child: Text(
-                  '${weekdayShort(day)}: ${[if (d.ownTargets[day] case final own?) _amount(own), ?d.ownNames[day]].join(', ')}',
+                  '${weekdayShort(day)}: ${[if (d.ownTargets[day] case final own?) _amount(own), ?d.ownNames[day], if (d.ownTimes[day] case final own?) timesWord(own, h24: context.clock24)].join(', ')}',
                   key: ValueKey('differs-$day'),
                   style: t.body,
                 ),
               ),
             Text(
               d.hasAmounts
-                  ? 'Tap a day to give it its own amount or name, or to take '
-                        'it off.'
-                  : 'Tap a day to name it or take it off.',
+                  ? 'Tap a day to give it its own amount, name or time, or to '
+                        'take it off.'
+                  : 'Tap a day to give it a name or its own time, or to take '
+                        'it off.',
               style: t.subhead,
             ),
           ] else ...[
@@ -298,6 +302,15 @@ class _VariesScreenState extends State<VariesScreen> {
                 fillColor: context.colors.paper,
               ),
               onChanged: (text) => d.edit((d) => d.setNameOn(day, text)),
+            ),
+            const SizedBox(height: Space.x8),
+            OwnTime(
+              keyPrefix: 'day',
+              draft: d,
+              title: weekdayName(day),
+              slots: d.ownTimes[day],
+              usual: 'Same time as other days',
+              onChanged: (slots) => _set((d) => d.setTimesOn(day, slots)),
             ),
             const SizedBox(height: Space.x8),
             Wrap(

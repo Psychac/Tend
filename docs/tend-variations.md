@@ -195,7 +195,7 @@ Entry { ..., lineId? }                      // new; list only
 
 ## 9. Steps
 
-Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next. **Groups A and B are built** (29 Dec 2026); group C is next.
+Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the plan in the build log. Each group can ship without the next. **Groups A, B and C are built** (29 Dec 2026); group D, the phones, is what is left.
 
 | # | Step | Done when |
 | - | --- | --- |
@@ -208,6 +208,6 @@ Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the pl
 | 8 (done) | The migration, `lineId` on entries, and rules 3 to 7 | Server tests; a vector for each row of the table in section 4; the sync harness with two people offline |
 | 9 (done) | The list screen, Next up, **I did a different one**, and history with names | Widget and app tests: `list_screen_test.dart` |
 | **C** | **Times** | |
-| 10 | Rules 8 and 9, and Time on both screens | Reminder tests: 7:00 on weekdays and 10:00 on Saturday, moved, turned off, and on a Shared item |
+| 10 (done) | Rules 8 and 9, and Time on both screens | Reminder tests: 7:00 on weekdays and 10:00 on Saturday, moved, turned off, and on a Shared item. `times_test.dart`, `own_times_test.dart` |
 | **D** | **Phones** | |
 | 11 | After 0.3.0 has passed its trial. The friend sets "10 km on Saturday", then takes Sunday off, then sets up a deep and a quick clean, with no help | All three done unaided. If not, the design changes |
