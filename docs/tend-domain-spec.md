@@ -1037,9 +1037,9 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4, U2)                                     |
 | Goal hierarchies                                  | Reserved (PG6)                                                                                        |
 | Strict per-slot rules beyond 6.4                  | Reserved                                                                                              |
-| Variations                                        | Not designed (raised by the owner, 28 Dec 2026); see below                                            |
+| Variations                                        | Designed in [tend-variations.md](tend-variations.md), agreed 29 Dec 2026; not built. Why, below        |
 
-**Variations.** An item whose occurrences differ in a repeating pattern that is not tied to weekdays: deep clean the first weekend and quick clean the next; workout A, B, A, B; a longer run every fourth week. Two things can differ: how much (a target, as G3 does by weekday) and **what** is done (a name such as "Deep clean", shown on Today and in the reminder). To settle in its design:
+**Variations.** An item whose occurrences differ in a repeating pattern that is not tied to weekdays: deep clean the first weekend and quick clean the next; workout A, B, A, B; a longer run every fourth week. Two things can differ: how much (a target, as G3 does by weekday) and **what** is done (a name such as "Deep clean", shown on Today and in the reminder). What its design had to settle:
 
 - What the pattern counts: the occurrences due (1st, 2nd, 1st, 2nd), or a place in the calendar (the first weekend of each month).
 - Whether a missed or skipped turn is used up or waits for the next time. Take turns (12.2) asks the same question about people, so the two should share an answer.

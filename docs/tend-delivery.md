@@ -152,7 +152,7 @@ What it runs on: sync is Tend's own (outbox, `push` and `pull` in Supabase, no P
 
 - Step 22, the two-phone sync spike (tech spec 13), including a done on one phone showing on the other with the app closed. Record each item in the build log.
 - Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
-- Step 13, the 90-day removal retention job: done 28 Dec 2026, its migration run on the hosted project. Only left: see that the first nightly run succeeded, from 29 Dec (`supabase/README.md`, Removal retention).
+- Step 13, the 90-day removal retention job: done 28 Dec 2026, its migration run on the hosted project. The first nightly run succeeded on 29 Dec, 03:00 India time. Nothing is left.
 - On a phone with two accounts: People tab, invite by code, Together, a cheer and a partner's entry arriving as a notification, the hourly task's round, network back.
 - A transaction open at the horizon, which PGlite cannot test (step 22).
 
@@ -198,7 +198,7 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
 
-**Now: weekday targets, being built.** Steps 1 to 3 (rules, reference vector, the edit draft) are done; the screen is next. The plan is in [tend-build-log.md](tend-build-log.md) section 5 (cited in code as "v1.x step N"). It needs no server change and no migration.
+**Now: weekday targets, being built.** Steps 1 to 3 (rules, reference vector, the edit draft) are done. The rest follows a wider design that covers names, times and lists too, agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is next. The plan is in [tend-build-log.md](tend-build-log.md) section 5 (cited in code as "v1.x step N"). It needs no server change and no migration.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 
