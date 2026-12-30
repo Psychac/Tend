@@ -96,15 +96,110 @@ void main() {
       );
     });
 
-    test('AP2 with no preset the icon comes from the closest preset name', () {
+    test('AP1 icon keys fit a drawable name; each word finds one icon', () {
+      final seen = <String, String>{};
+      for (final g in iconGroups) {
+        for (final i in g.icons) {
+          expect(i.key, matches(RegExp(r'^[a-z]+$')));
+          expect(i.label, isNotEmpty);
+          for (final w in i.words) {
+            expect(w, matches(RegExp(r'^[a-z]+( [a-z]+)*$')));
+            expect(seen[w], isNull, reason: '$w: ${i.key} and ${seen[w]}');
+            seen[w] = i.key;
+            expect(iconForName(w), i.key, reason: w);
+          }
+        }
+      }
+      expect(itemIcons, containsAll(commonIcons));
+    });
+
+    test('AP1 the first icon keys are all still there', () {
+      expect(
+        itemIcons,
+        containsAll([
+          'pill', 'drop', 'walk', 'gym', 'book', 'plant', 'phone', 'bed', //
+          'bin', 'home', 'filter', 'car', 'gift', 'heart', 'star', 'run',
+        ]),
+      );
+    });
+
+    test('AP1 search finds icons by label, word or the start of one', () {
+      List<String> found(String q) => [
+        for (final g in filterIcons(q))
+          for (final i in g.icons) i.key,
+      ];
+      expect(found(''), itemIcons);
+      expect(found('Guitar'), ['music']);
+      expect(found('denti'), ['tooth']);
+      expect(found('media'), contains('nophone'));
+      expect(found('zzzz'), isEmpty);
+    });
+
+    test('AP2 with no preset the icon comes from the words in the name', () {
       expect(iconForName('Water the plants'), 'plant');
       expect(iconForName('Drink water'), 'drop');
       expect(iconForName('Gym session'), 'gym');
       expect(iconForName('Read a chapter'), 'book');
     });
 
+    test('AP2 what people track most gets a fitting icon', () {
+      const names = {
+        'Go to the gym': 'gym',
+        'Exercise 30 minutes': 'gym',
+        '10,000 steps': 'steps',
+        'GitHub activity': 'code',
+        'Drink 8 glasses of water': 'drop',
+        'Morning water': 'drop',
+        'Morning stretch': 'stretch',
+        'Do pushups': 'gym',
+        'Running': 'run',
+        'Sleep 8 hours': 'sleep',
+        'Take vitamins': 'pill',
+        'Read 10 pages': 'book',
+        'Brush teeth': 'tooth',
+        'Practice coding': 'code',
+        'No alcohol': 'alcohol',
+        'No junk food': 'sweets',
+        'In bed by 10pm': 'bed',
+        'Deep work session': 'focus',
+        'Plan tomorrow': 'plan',
+        'No social media': 'nophone',
+        'Practice language': 'language',
+        'Skincare routine': 'skincare',
+        'Eat fruit': 'apple',
+        'Take the stairs': 'stairs',
+        'Make bed': 'bed',
+        'Quit smoking': 'nosmoking',
+        'Practise guitar': 'music',
+        'Wash the dishes': 'dishes',
+        'Do the laundry': 'laundry',
+        'Clean the oven': 'oven',
+        'Pay rent': 'home',
+        'Electricity bill': 'power',
+        'Credit card bill': 'bill',
+        'Buy groceries': 'shopping',
+        'Call mum': 'phone',
+      };
+      for (final MapEntry(key: name, value: icon) in names.entries) {
+        expect(iconForName(name), icon, reason: name);
+      }
+    });
+
+    test('AP2 the last thing named wins, before any "after" or "with"', () {
+      expect(iconForName('Walk the dog'), 'dog');
+      expect(iconForName('Car insurance'), 'shield');
+      expect(iconForName('Read before bed'), 'book');
+      expect(iconForName('Walk after dinner'), 'walk');
+      expect(iconForName('Take pills with water'), 'pill');
+    });
+
+    test('AP2 a longer word is not a match', () {
+      expect(iconForName('Plant a seed'), 'plant');
+      expect(iconForName('Carnival'), 'dot');
+    });
+
     test('AP2 nothing close: the icon is dot', () {
-      expect(iconForName('Practise guitar'), 'dot');
+      expect(iconForName('Ponder zebras'), 'dot');
       expect(iconForName(''), 'dot');
       expect(iconForName('a to of'), 'dot');
     });

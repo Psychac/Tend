@@ -16,27 +16,6 @@ const itemColours = [
   'coral',
 ];
 
-/// The icon keys (AP1, UX spec 8). `dot` is the fallback.
-const itemIcons = [
-  'pill',
-  'drop',
-  'walk',
-  'gym',
-  'book',
-  'plant',
-  'phone',
-  'bed',
-  'bin',
-  'home',
-  'filter',
-  'car',
-  'gift',
-  'heart',
-  'star',
-  'run',
-  'dot',
-];
-
 /// Drawn for a colour key the app does not know (AP3).
 const fallbackColour = 'teal';
 
@@ -45,12 +24,10 @@ const fallbackColour = 'teal';
 const fallbackIcon = 'dot';
 
 bool isKnownColour(String key) => itemColours.contains(key);
-bool isKnownIcon(String key) => itemIcons.contains(key);
 
 /// The key to draw: [key] if known, else the fallback (AP3). The stored key
 /// is never rewritten.
 String drawnColour(String key) => isKnownColour(key) ? key : fallbackColour;
-String drawnIcon(String key) => isKnownIcon(key) ? key : fallbackIcon;
 
 /// The colour for a new item with no preset (AP2): the palette key used
 /// least among [inUse] (the colours of the person's active items), the

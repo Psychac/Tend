@@ -6,6 +6,7 @@ import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
 import 'package:tend/ui/kit/primitives.dart';
 import 'package:tend/ui/scope.dart';
+import 'package:tend/ui/screens/icon_screen.dart';
 import 'package:tend/ui/screens/item_detail_screen.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -177,6 +178,48 @@ void main() {
     expect(track.measurement.type, MeasureType.count);
     expect(track.measurement.unit, 'pages');
     expect(track.target!.value, 9);
+  });
+
+  testWidgets('AP1 any icon can be found and picked from all of them', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await startOwn(tester, 'Something');
+    await openMore(tester);
+    expect(find.byKey(const ValueKey('icon-chess')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('all-icons')));
+    await tapKey(tester, 'all-icons');
+    expect(find.text('Health and self-care'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('icon-search')), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No icon for that. Try a simpler word.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('icon-search')), 'chess');
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'icon-chess');
+    // Back on More options, shown with the common ones, and still there
+    // after another is tried.
+    await tapKey(tester, 'icon-book');
+    await tapKey(tester, 'icon-chess');
+    await closeMore(tester);
+    await tapKey(tester, 'save');
+    expect(c.items.single.icon, 'chess');
+  });
+
+  testWidgets('AP2 the icon on show follows the name and is what is saved', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await startOwn(tester, 'Practise guitar');
+    await openMore(tester);
+    expect(
+      tester
+          .widget<IconChoice>(find.byKey(const ValueKey('icon-music')))
+          .selected,
+      isTrue,
+    );
+    await closeMore(tester);
+    await tapKey(tester, 'save');
+    expect(c.items.single.icon, 'music');
   });
 
   testWidgets('custom schedule sentence and live preview', (tester) async {

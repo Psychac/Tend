@@ -78,14 +78,14 @@ final presets = <Preset>[
     'Clean the fridge',
     _afterDone(1, EveryUnit.month),
     colour: 'blue',
-    icon: 'home',
+    icon: 'fridge',
   ),
   Preset(
     'kettle',
     'Descale the kettle',
     _afterDone(2, EveryUnit.month),
     colour: 'amber',
-    icon: 'drop',
+    icon: 'kettle',
   ),
   Preset(
     'plants',
@@ -110,21 +110,21 @@ final presets = <Preset>[
     'Vacuum',
     _every(1, EveryUnit.week, policy: _choreLike),
     colour: 'violet',
-    icon: 'home',
+    icon: 'vacuum',
   ),
   Preset(
     'bathroom',
     'Clean the bathroom',
     _every(1, EveryUnit.week, policy: _choreLike),
     colour: 'blue',
-    icon: 'drop',
+    icon: 'bath',
   ),
   Preset(
     'ac-filter',
     'Clean the AC filter',
     _every(3, EveryUnit.month),
     colour: 'amber',
-    icon: 'filter',
+    icon: 'aircon',
   ),
   Preset(
     'purifier',
@@ -145,35 +145,35 @@ final presets = <Preset>[
     'Car service',
     _every(12, EveryUnit.month),
     colour: 'teal',
-    icon: 'car',
+    icon: 'service',
   ),
   Preset(
     'electricity',
     'Pay electricity bill',
     _every(1, EveryUnit.month),
     colour: 'coral',
-    icon: 'home',
+    icon: 'power',
   ),
   Preset(
     'insurance',
     'Renew insurance',
     _every(1, EveryUnit.year),
     colour: 'coral',
-    icon: 'star',
+    icon: 'shield',
   ),
   Preset(
     'domain',
     'Renew a domain',
     _every(1, EveryUnit.year),
     colour: 'violet',
-    icon: 'star',
+    icon: 'web',
   ),
   Preset(
     'backup',
     'Back up the phone',
     _every(1, EveryUnit.month),
     colour: 'blue',
-    icon: 'phone',
+    icon: 'backup',
   ),
   Preset(
     'water',
@@ -221,7 +221,7 @@ final presets = <Preset>[
     icon: 'gym',
   ),
   const Preset('walk', 'Walk', _daily, colour: 'amber', icon: 'walk'),
-  const Preset('stretch', 'Stretch', _daily, colour: 'teal', icon: 'heart'),
+  const Preset('stretch', 'Stretch', _daily, colour: 'teal', icon: 'stretch'),
   const Preset('vitamins', 'Vitamins', _daily, colour: 'rose', icon: 'pill'),
   Preset(
     'call-parent',
@@ -238,7 +238,7 @@ final presets = <Preset>[
     'Birthdays',
     _every(1, EveryUnit.year),
     colour: 'rose',
-    icon: 'gift',
+    icon: 'cake',
   ),
 ];
 
@@ -249,43 +249,6 @@ Preset? presetById(String? id) {
     if (p.id == id) return p;
   }
   return null;
-}
-
-/// The icon for an item with no preset (AP2): the icon of the preset whose
-/// name shares the most words with [name] (a word of four letters or more
-/// matches its plural or a longer form), else `dot`. Ties go to the earlier
-/// preset.
-String iconForName(String name) {
-  final words = _words(name);
-  if (words.isEmpty) return 'dot';
-  var best = 0;
-  var icon = 'dot';
-  for (final p in presets) {
-    var score = 0;
-    for (final w in _words(p.name)) {
-      if (words.any((v) => _sameWord(v, w))) score++;
-    }
-    if (score > best) {
-      best = score;
-      icon = p.icon;
-    }
-  }
-  return icon;
-}
-
-const _filler = {'the', 'and', 'for', 'with', 'my'};
-
-List<String> _words(String s) => s
-    .toLowerCase()
-    .split(RegExp(r'[^a-z]+'))
-    .where((w) => w.length >= 3 && !_filler.contains(w))
-    .toList();
-
-bool _sameWord(String a, String b) {
-  if (a == b) return true;
-  final short = a.length <= b.length ? a : b;
-  final long = a.length <= b.length ? b : a;
-  return short.length >= 4 && long.startsWith(short);
 }
 
 /// Presets whose name contains [query], case-insensitive. All if empty.

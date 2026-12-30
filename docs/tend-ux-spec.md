@@ -130,7 +130,7 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 **More options** (`AddMore.dc.html`):
 
-- **Colour and icon** (domain spec AP1): seven colour dots and a row of icons, with a live preview.
+- **Colour and icon** (domain spec AP1): seven colour dots and the most used icons, with a live preview. If the item's icon is not one of those, it comes first. **All icons** opens the whole set on its own screen, in groups, with a search that knows other words for each ("dentist" finds the tooth); a tap picks one and goes back (no design file).
 - **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
 - **Does it change?** (v1.x; [tend-variations.md](tend-variations.md); domain spec G3 to G3b and VR1 to VR10; no design file): a row that reads "Same every time", or what differs. Not on a one-off or "Just log". It opens its own screen: **Same every time**, **By weekday** (daily and picked-weekday schedules only) or **It alternates**. By weekday shows the week, each day with its number, a tick, or "off". The panel under it changes the other days, or the tapped day: its amount, its name, **Same as other days** and **Take Saturday off**. Tapping an "off" day brings it back. The summary reads "5 km, 10 on Sat · Long run on Sat", or "5 to 10 km, varies by day" when more than two days differ. Today, reminders and the widget show that day's name and number, and Coming up shows each date's. **It alternates** has 2 to 12 lines to name, move and take away, **Next up**, and **After a missed one** where one can be missed. A day, and a line except on "N times a week", can also have its own **Time**, picked on the When in the day screen without its reminder part.
 - **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
@@ -162,24 +162,24 @@ A preset is data (domain spec PR1) and carries a colour and an icon (AP2). First
 | Read                  | Daily, evening                          | check            | green  | book   | Health    |
 | Go to the gym         | 3 times a week                          | check            | violet | gym    | Health    |
 | Walk                  | Daily                                   | check            | amber  | walk   |           |
-| Stretch               | Daily                                   | check            | teal   | heart  |           |
+| Stretch               | Daily                                   | check            | teal   | stretch |           |
 | Water plants          | Every 3 days, from when last done       | check            | teal   | plant  | Home      |
 | Change bedsheets      | Every 2 weeks, from when last done      | check            | amber  | bed    | Home      |
 | Take out the trash    | Weekdays: user picks (default Mon, Thu) | check            | teal   | bin    | Home      |
-| Pay electricity bill  | Every month, fixed date                 | check            | coral  | home   | Home      |
-| Clean the fridge      | Every month, from when last done        | check            | blue   | home   |           |
-| Descale the kettle    | Every 2 months, from when last done     | check            | amber  | drop   |           |
-| Vacuum                | Every week                              | check            | violet | home   |           |
-| Clean the bathroom    | Every week                              | check            | blue   | drop   |           |
-| Clean the AC filter   | Every 3 months                          | check            | amber  | filter |           |
+| Pay electricity bill  | Every month, fixed date                 | check            | coral  | power  | Home      |
+| Clean the fridge      | Every month, from when last done        | check            | blue   | fridge |           |
+| Descale the kettle    | Every 2 months, from when last done     | check            | amber  | kettle |           |
+| Vacuum                | Every week                              | check            | violet | vacuum |           |
+| Clean the bathroom    | Every week                              | check            | blue   | bath   |           |
+| Clean the AC filter   | Every 3 months                          | check            | amber  | aircon |           |
 | Water purifier filter | Every 6 months                          | check            | teal   | filter |           |
 | Wash the car          | Every 2 weeks                           | check            | blue   | car    |           |
-| Car service           | Every 12 months, fixed                  | check            | teal   | car    |           |
-| Renew insurance       | Every year, fixed date                  | check            | coral  | star   |           |
-| Renew a domain        | Every year, fixed date                  | check            | violet | star   |           |
-| Back up the phone     | Every month                             | check            | blue   | phone  |           |
+| Car service           | Every 12 months, fixed                  | check            | teal   | service |           |
+| Renew insurance       | Every year, fixed date                  | check            | coral  | shield |           |
+| Renew a domain        | Every year, fixed date                  | check            | violet | web    |           |
+| Back up the phone     | Every month                             | check            | blue   | backup |           |
 | Call a parent         | Once a week                             | check            | coral  | phone  | People    |
-| Birthdays             | Every year, fixed date                  | check            | rose   | gift   | People    |
+| Birthdays             | Every year, fixed date                  | check            | rose   | cake   | People    |
 
 ### 3.7 Display adapts automatically
 
@@ -378,7 +378,20 @@ These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothin
 | teal   | `#0F7385` |
 | coral  | `#C9452B` |
 
-**Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. Keys: `pill`, `drop`, `walk`, `gym`, `book`, `plant`, `phone`, `bed`, `bin`, `home`, `filter`, `car`, `gift`, `heart`, `star`, `run`, and `dot` (the fallback). The paths are in the design files; `heart`, `star` and `dot` are drawn only in `tokens.dart`, in the same style.
+**Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. They are from [Tabler Icons](https://tabler.io/icons) (MIT licence), except `dot`, the fallback, so the item icons in the design files are older drawings of the same things. The set covers what people most often track, by habit apps' own published numbers, chore lists and hobby surveys (build log, 30 Dec 2026). Keys, by group in the picker:
+
+| Group | Keys |
+| ----- | ---- |
+| Health and self-care | `pill`, `drop`, `tooth`, `bath`, `skincare`, `razor`, `sleep`, `sunrise`, `sun`, `pulse`, `doctor`, `vaccine`, `scales`, `eye`, `lungs`, `nosmoking` |
+| Fitness | `gym`, `run`, `walk`, `steps`, `stretch`, `yoga`, `swim`, `bike`, `hike`, `stairs`, `football`, `basketball`, `tennis`, `cricket`, `karate` |
+| Food and drink | `meal`, `cook`, `apple`, `salad`, `coffee`, `sweets`, `alcohol` |
+| Mind and learning | `book`, `meditate`, `pray`, `journal`, `write`, `study`, `language`, `code`, `focus`, `plan`, `brain`, `mood`, `nophone` |
+| Hobbies | `music`, `piano`, `sing`, `paint`, `camera`, `game`, `chess`, `puzzle`, `film`, `tv`, `sew`, `knit`, `craft`, `camp`, `travel` |
+| Home | `home`, `bed`, `clean`, `vacuum`, `dishes`, `laundry`, `iron`, `tidy`, `bin`, `recycle`, `fridge`, `oven`, `kettle`, `toilet`, `filter`, `aircon`, `bulb`, `repair`, `diy`, `plant`, `garden`, `lawn`, `shopping` |
+| Money and admin | `bill`, `power`, `savings`, `money`, `card`, `shield`, `document`, `passport`, `calendar`, `work`, `email`, `computer`, `backup`, `wifi`, `web`, `key` |
+| Getting around | `car`, `service`, `fuel`, `motorbike` |
+| People and pets | `phone`, `message`, `friends`, `baby`, `gift`, `cake`, `heart`, `dog`, `cat`, `paw`, `fish` |
+| Anything | `star`, `trophy`, `flame`, `bell`, `dot` |
 
 **Type:** Manrope only, weights 600, 700 and 800. Sizes: 30 (screen titles, 800), 22 to 26 (sheet and step titles, 800), 17 (main buttons, 800), 15 (body, names, group headers), 14 (chips and small buttons, 700), 13 (secondary lines), 12 (small labels, 700), 11 (tab labels). Big numbers (counts, streaks) are 26 to 44, weight 800.
 

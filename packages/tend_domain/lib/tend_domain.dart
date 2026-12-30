@@ -13,6 +13,7 @@ export 'src/evaluate.dart';
 export 'src/everything_view.dart';
 export 'src/export.dart';
 export 'src/growing.dart';
+export 'src/icons.dart';
 export 'src/intervals.dart';
 export 'src/item.dart';
 export 'src/item_view.dart';

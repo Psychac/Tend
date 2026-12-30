@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/ui/kit/theme.dart';
@@ -30,6 +32,20 @@ void main() {
         expect(b.isEmpty, isFalse, reason: k);
         expect(b.left >= 0 && b.top >= 0, isTrue, reason: k);
         expect(b.right <= 24 && b.bottom <= 24, isTrue, reason: k);
+      }
+    });
+
+    test('every icon key has a drawing for the home-screen widget', () {
+      for (final k in [...itemIcons, 'tick']) {
+        final f = File('android/app/src/main/res/drawable/widget_icon_$k.xml');
+        expect(
+          f.existsSync(),
+          isTrue,
+          reason: '$k: run tool/widget_icons.dart',
+        );
+        if (k != 'tick') {
+          expect(f.readAsStringSync(), contains('"${ItemIcons.paths[k]}"'));
+        }
       }
     });
 

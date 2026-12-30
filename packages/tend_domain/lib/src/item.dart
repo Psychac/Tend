@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'appearance.dart';
 import 'core.dart';
 import 'entry.dart';
+import 'icons.dart';
 import 'local_date.dart';
 import 'policy.dart';
 import 'presets.dart';

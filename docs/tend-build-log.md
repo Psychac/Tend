@@ -833,3 +833,16 @@ Domain spec SO3 and SO3a, UX spec 3.9. Rules in `turns.dart` (domain); the card,
 - **Giving the turn away does not wake the other phone**: only a done does. It learns within the hour, or when opened.
 - **Migration:** `supabase/migrations/20261230000100_invite_turns.sql`, so the invite can say "You take turns". Run on the hosted project 30 Dec (owner).
 - Not seen on a phone yet.
+
+### More item icons (30 Dec 2026)
+
+Domain spec AP1 and AP2, UX spec 3.5 and 8. The 17 icons missed most of what people track, and `walk` and `run` were nearly the same drawing. There are now 125, in 10 groups.
+
+- **Where the list came from.** Habits: [Loggd's 40 most tracked](https://loggd.life/blog/most-tracked-habits-2026) and [Daily Pact's shares and ideas](https://daily-pact.com/blog/habit-tracker-ideas), both apps' own users, and YouGov's 2026 resolutions. Chores: [a 42-chore list](https://evenhaus.me/blog/household-chores-list/). Hobbies: US surveys by Statista, CivicScience and Self Financial. Admin, car and pets are our own judgement.
+- **All drawn again from one set**, Tabler Icons (MIT), rather than mixing it with ours: it has the same grid, line and caps. The old keys all stay, so nothing saved changes key. The app's own icons (tabs, tick) are unchanged.
+- **The guess from a name used only the preset names**, so "Wash the dishes" got a car. Each icon now has its own words.
+- **The add screen showed a dot** until saving, whatever the guess was. It now shows the icon that will be saved.
+- An app from before this draws a new icon as the dot (AP3).
+- Existing items keep the icon they were saved with.
+- The reference vectors changed only in their `icon` lines: names like "Meds" and "Dishes" now get more than a dot.
+- Not seen on a phone yet.

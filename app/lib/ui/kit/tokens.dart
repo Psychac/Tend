@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
-import 'package:tend_domain/tend_domain.dart' show drawnIcon, itemIcons;
+import 'package:tend_domain/tend_domain.dart' show drawnIcon;
 
 import '../../palette.dart';
+import 'item_icon_paths.dart';
 
 export '../../palette.dart';
 
@@ -182,42 +183,9 @@ extension TendTheme on BuildContext {
 // ─────────────────────── Item colours and icons ───────────────────────
 
 /// The item icons (domain AP1, UX spec 8): 24 px grid, 2 px line, round caps.
-/// The paths come from the design files; `heart`, `star` and `dot` are drawn
-/// here in the same style.
+/// The paths are in item_icon_paths.dart.
 abstract final class ItemIcons {
-  static const paths = {
-    'pill': 'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M7 7l10 10',
-    'drop': 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
-    'walk':
-        'M13 3.5a1.8 1.8 0 1 0 .01 0 M9 21l3-7 3 3v4 M12 14l-1.2-5L15 11l2 3 '
-        'M10.8 9L7 11',
-    'gym': 'M6 7v10 M18 7v10 M3 10v4 M21 10v4 M6 12h12',
-    'book': 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M19 19v2H6',
-    'plant':
-        'M12 21v-8 M12 13c0-4 3-7 7-7 0 4-3 7-7 7z '
-        'M12 15c0-3-2-5-6-5 0 3 2 5 6 5z',
-    'phone':
-        'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2'
-        'A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
-    'bed':
-        'M3 18V8 M3 13h18v5 M21 18v-3a3 3 0 0 0-3-3h-7v1 '
-        'M7 11a1.5 1.5 0 1 0 .01 0',
-    'bin': 'M5 7h14 M9 7V4h6v3 M6 7l1 13h10l1-13',
-    'home': 'M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-5h4v5',
-    'filter': 'M4 6h16v12H4z M4 10h16 M4 14h16',
-    'car': 'M5 16h14v-4l-2-5H7l-2 5z M7 19v-3 M17 19v-3 M5 12h14',
-    'gift':
-        'M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-6-3-5 0 '
-        'M12 7c2-4 6-3 5 0',
-    'heart':
-        'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
-    'star':
-        'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8'
-        '-4.3-4.1 5.9-.9z',
-    'run':
-        'M13 3.5a1.8 1.8 0 1 0 .01 0 M9 21l3-7 3 3v4 M12 14l-1.2-5L15 11l2 3',
-    'dot': 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
-  };
+  static const paths = itemIconPaths;
 
   static final _parsed = <String, Path>{};
 
@@ -227,9 +195,6 @@ abstract final class ItemIcons {
     final k = drawnIcon(key);
     return _parsed[k] ??= parseSvgPathData(paths[k]!);
   }
-
-  /// The keys in picker order.
-  static List<String> get keys => itemIcons;
 }
 
 /// The app's own line icons (tabs, add, tick, rows), same style as the item

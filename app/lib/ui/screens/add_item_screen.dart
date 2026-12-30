@@ -246,7 +246,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   String _shownColour(TendController c) =>
       _draft.colour ??
       leastUsedColour(c.reads.activeItems.map((i) => i.colour));
-  String _shownIcon() => _draft.icon ?? fallbackIcon;
+  String _shownIcon() => _draft.icon ?? iconForName(_name.text);
 
   String _timeWord() => timeWord(_draft.shownSlots, h24: context.clock24);
 

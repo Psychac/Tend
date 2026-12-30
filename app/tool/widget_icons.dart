@@ -1,16 +1,13 @@
-// Run from app/: dart run tool/widget_icons.dart lib/ui/tokens.dart android/app/src/main/res/drawable
+// Run from app/: dart run tool/widget_icons.dart lib/ui/kit android/app/src/main/res/drawable
 import 'dart:io';
 
 /// Writes one Android vector drawable per item icon (and the tick) from the
-/// paths in tokens.dart, so the home-screen widget draws the app's icons.
+/// paths in item_icon_paths.dart, so the home-screen widget draws the app's icons.
 void main(List<String> args) {
-  final src = File(args[0]).readAsStringSync();
+  final src = File('${args[0]}/tokens.dart').readAsStringSync();
+  final paths = File('${args[0]}/item_icon_paths.dart').readAsStringSync();
   final out = Directory(args[1]);
-  final start = src.indexOf('abstract final class ItemIcons');
-  final block = src.substring(
-    src.indexOf('static const paths = {', start),
-    src.indexOf('};', start),
-  );
+  final block = paths.substring(paths.indexOf('const itemIconPaths = {'));
   final entry = RegExp(r"'([a-z]+)':\s*((?:'[^']*'\s*)+),");
   final lit = RegExp(r"'([^']*)'");
   final icons = <String, String>{
@@ -23,7 +20,7 @@ void main(List<String> args) {
     final width = e.key == 'tick' ? '3.2' : '2';
     File('${out.path}/widget_icon_${e.key}.xml').writeAsStringSync('''
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made from tokens.dart by tool/widget_icons.dart; do not edit by hand. -->
+<!-- Made from lib/ui/kit by tool/widget_icons.dart; do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

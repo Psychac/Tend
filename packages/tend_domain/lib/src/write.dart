@@ -2,6 +2,7 @@ import 'appearance.dart';
 import 'core.dart';
 import 'entry.dart';
 import 'evaluate.dart';
+import 'icons.dart';
 import 'item.dart';
 import 'limits.dart';
 import 'local_date.dart';

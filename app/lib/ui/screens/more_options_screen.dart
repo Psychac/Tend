@@ -9,6 +9,7 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import 'icon_screen.dart';
 import 'varies_screen.dart';
 
 /// More options (AddMore.dc.html): colour and icon, how it is counted, what
@@ -54,6 +55,22 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
   }
 
   void _changed() => setState(() {});
+
+  /// The icon shown before the common ones when it is not one of them: the
+  /// item's own, or the last one picked from all. It stays while others are
+  /// tried, so it can be picked again.
+  late String _ownIcon = drawnIcon(widget.icon());
+
+  Future<void> _allIcons(String icon, Color hue) async {
+    final picked = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => IconScreen(selected: icon, hue: hue),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _ownIcon = picked;
+    d.edit((d) => d.icon = picked);
+  }
 
   void _set(void Function(ItemDraft d) change) {
     HapticFeedback.selectionClick();
@@ -155,15 +172,25 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                         spacing: Space.x8,
                         runSpacing: Space.x8,
                         children: [
-                          for (final key in ItemIcons.keys)
-                            _IconChoice(
+                          for (final key in [
+                            if (!commonIcons.contains(_ownIcon)) _ownIcon,
+                            ...commonIcons,
+                          ])
+                            IconChoice(
                               key: ValueKey('icon-$key'),
-                              iconKey: key,
+                              icon: iconByKey(key),
                               hue: hue,
+                              resting: colors.paper,
                               selected: key == icon,
                               onTap: () => _set((d) => d.icon = key),
                             ),
                         ],
+                      ),
+                      const SizedBox(height: Space.x12),
+                      TendChip(
+                        key: const ValueKey('all-icons'),
+                        label: 'All icons',
+                        onTap: () => _allIcons(icon, hue),
                       ),
                     ],
                   ),
@@ -487,47 +514,6 @@ class _ColourDot extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IconChoice extends StatelessWidget {
-  const _IconChoice({
-    super.key,
-    required this.iconKey,
-    required this.hue,
-    required this.selected,
-    required this.onTap,
-  });
-  final String iconKey;
-  final Color hue;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Pressable(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      onTap: onTap,
-      pressedScale: 0.9,
-      semanticLabel: capitalise(iconKey),
-      child: AnimatedContainer(
-        duration: Fade.state,
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: selected ? hue : colors.paper,
-          borderRadius: BorderRadius.circular(Corner.xs),
-        ),
-        alignment: Alignment.center,
-        child: LineIcon(
-          iconKey,
-          size: 18,
-          color: selected ? colors.card : colors.inkSecondary,
         ),
       ),
     );
