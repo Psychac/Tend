@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/ui/kit/kit.dart';
@@ -30,6 +31,41 @@ BoxDecoration _tileBox(WidgetTester tester) =>
 
 void main() {
   group('shared widgets (UX spec 8, design files)', () {
+    testWidgets('tab labels stay on one line, all one size, at 200% text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(() async {
+        final font = File('assets/fonts/Manrope.ttf').readAsBytesSync();
+        await (FontLoader(
+          fontFamily,
+        )..addFont(Future.value(ByteData.sublistView(font)))).load();
+      });
+      const labels = ['Today', 'Everything', 'People', 'You'];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: tendTheme(),
+          home: Scaffold(
+            bottomNavigationBar: TendTabBar(
+              tabs: [for (final l in labels) TabSpec(l, UiIcon.today)],
+              index: 1,
+              onSelect: (_) {},
+            ),
+          ),
+        ),
+      );
+      final heights = {
+        for (final l in labels) tester.getRect(find.text(l)).height,
+      };
+      expect(heights, hasLength(1));
+      expect(heights.single, lessThan(30)); // two lines would be over 40
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('QS27 a button takes no second tap while its save runs', (
       tester,
     ) async {

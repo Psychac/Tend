@@ -870,4 +870,4 @@ UX spec 3.8 and 8. The owner decided: done tiles stay deep with white text (ligh
 - Screens were looked at as test renders in dark: Today, its sheet, Everything, item pages, People, You, Settings, adding, the icon picker, the pickers for date and time, and Today at the largest text.
 - **The Android side is not compiled yet** (`TodayWidget.kt` and the colour resources): it was written on a PC with no Android SDK. Build it on the home PC first.
 - **To check on a phone:** outdoors and at night; switching while the app is open; the status and navigation bars; the widget in both, and whether it follows on HyperOS; the opening screen.
-- At 200% text the tab bar breaks "Everything" over two lines. That is its size, not the colours, and is not fixed here.
+- At 200% text the tab bar broke "Everything" over two lines, in light too. Tab labels now grow to 1.4 times at most and stay on one line.

@@ -1101,18 +1101,29 @@ class TendTabBar extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: Space.x4),
-                            Text(
-                              tabs[i].label,
-                              style: t.caption
-                                  .weight(
-                                    i == index
-                                        ? FontWeight.w800
-                                        : FontWeight.w700,
-                                  )
-                                  .copyWith(
-                                    letterSpacing: 0,
-                                    color: i == index ? c.ink : c.inkSecondary,
-                                  ),
+                            // One line, and the same size for every tab:
+                            // past 1.4 the longest would not fit a narrow
+                            // phone, and the icon is large text's help.
+                            MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.4,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  tabs[i].label,
+                                  style: t.caption
+                                      .weight(
+                                        i == index
+                                            ? FontWeight.w800
+                                            : FontWeight.w700,
+                                      )
+                                      .copyWith(
+                                        letterSpacing: 0,
+                                        color: i == index
+                                            ? c.ink
+                                            : c.inkSecondary,
+                                      ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
