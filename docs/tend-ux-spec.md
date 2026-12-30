@@ -130,7 +130,7 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 **More options** (`AddMore.dc.html`):
 
-- **Colour and icon** (domain spec AP1): seven colour dots and the most used icons, with a live preview. If the item's icon is not one of those, it comes first. **All icons** opens the whole set on its own screen, in groups, with a search that knows other words for each ("dentist" finds the tooth); a tap picks one and goes back (no design file).
+- **Colour and icon** (domain spec AP1): ten colour dots and the most used icons, with a live preview. If the item's icon is not one of those, it comes first. **All icons** opens the whole set on its own screen, in groups, with a search that knows other words for each ("dentist" finds the tooth); a tap picks one and goes back (no design file).
 - **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
 - **Does it change?** (v1.x; [tend-variations.md](tend-variations.md); domain spec G3 to G3b and VR1 to VR10; no design file): a row that reads "Same every time", or what differs. Not on a one-off or "Just log". It opens its own screen: **Same every time**, **By weekday** (daily and picked-weekday schedules only) or **It alternates**. By weekday shows the week, each day with its number, a tick, or "off". The panel under it changes the other days, or the tapped day: its amount, its name, **Same as other days** and **Take Saturday off**. Tapping an "off" day brings it back. The summary reads "5 km, 10 on Sat · Long run on Sat", or "5 to 10 km, varies by day" when more than two days differ. Today, reminders and the widget show that day's name and number, and Coming up shows each date's. **It alternates** has 2 to 12 lines to name, move and take away, **Next up**, and **After a missed one** where one can be missed. A day, and a line except on "N times a week", can also have its own **Time**, picked on the When in the day screen without its reminder part.
 - **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
@@ -336,7 +336,7 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 
 ## 8. Visual identity
 
-These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; no dark theme.
+These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; dark mode is being built from [tend-dark-mode.md](tend-dark-mode.md).
 
 **Colour**
 
@@ -366,17 +366,20 @@ These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothin
 | warning  | `#9A4A00` | a gentle warning ("Check the number?")                    |
 | danger   | `#B3261E` | Archive and other actions that take something away        |
 
-**Item colours** (domain spec AP1). All seven are equally deep, so white text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it.
+**Item colours** (domain spec AP1). Ten uncommon ones, named after old pigments, stones and leather. White text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it. The first seven keys are from an earlier palette and stay, since items store them. The design files still show that palette.
 
-| Key    | Value     |
-| ------ | --------- |
-| rose   | `#C2366B` |
-| blue   | `#2463D1` |
-| amber  | `#A35700` |
-| violet | `#6B48D1` |
-| green  | `#18805A` |
-| teal   | `#0F7385` |
-| coral  | `#C9452B` |
+| Key | Name | Value |
+| --- | ---- | ----- |
+| rose | Tyrian | `#97206F` |
+| blue | Lapis | `#2A3E9E` |
+| amber | Cognac | `#94481A` |
+| violet | Heliotrope | `#7E55B0` |
+| green | Malachite | `#0B663C` |
+| teal | Verdigris | `#17786F` |
+| coral | Oxblood | `#912435` |
+| prussian | Prussian | `#175B83` |
+| absinthe | Absinthe | `#69700F` |
+| rosewood | Rosewood | `#A8566A` |
 
 **Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. They are from [Tabler Icons](https://tabler.io/icons) (MIT licence), except `dot`, the fallback, so the item icons in the design files are older drawings of the same things. The set covers what people most often track, by habit apps' own published numbers, chore lists and hobby surveys (build log, 30 Dec 2026). Keys, by group in the picker:
 

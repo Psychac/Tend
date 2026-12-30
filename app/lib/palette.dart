@@ -10,17 +10,20 @@ import 'package:tend_domain/tend_domain.dart' show drawnColour, itemColours;
 /// The accent, for places outside a theme (the notification colour).
 const brandAccent = Color(0xFFD4462A);
 
-/// The seven item colours (domain AP1, UX spec 8). Equally deep, so white
-/// text passes 4.5:1 on each.
+/// The ten item colours (domain AP1, UX spec 8). All deep enough that white
+/// text passes 4.5:1. The first seven keys are older than the colours.
 abstract final class ItemPalette {
   static const _values = {
-    'rose': Color(0xFFC2366B),
-    'blue': Color(0xFF2463D1),
-    'amber': Color(0xFFA35700),
-    'violet': Color(0xFF6B48D1),
-    'green': Color(0xFF18805A),
-    'teal': Color(0xFF0F7385),
-    'coral': Color(0xFFC9452B),
+    'rose': Color(0xFF97206F), // Tyrian
+    'blue': Color(0xFF2A3E9E), // Lapis
+    'amber': Color(0xFF94481A), // Cognac
+    'violet': Color(0xFF7E55B0), // Heliotrope
+    'green': Color(0xFF0B663C), // Malachite
+    'teal': Color(0xFF17786F), // Verdigris
+    'coral': Color(0xFF912435), // Oxblood
+    'prussian': Color(0xFF175B83), // Prussian
+    'absinthe': Color(0xFF69700F), // Absinthe
+    'rosewood': Color(0xFFA8566A), // Rosewood
   };
 
   /// The colour to draw for [key]; an unknown key draws as teal (AP3).

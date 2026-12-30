@@ -846,3 +846,14 @@ Domain spec AP1 and AP2, UX spec 3.5 and 8. The 17 icons missed most of what peo
 - Existing items keep the icon they were saved with.
 - The reference vectors changed only in their `icon` lines: names like "Meds" and "Dishes" now get more than a dot.
 - Not seen on a phone yet.
+
+### Ten item colours (30 Dec 2026)
+
+Domain spec AP1, UX spec 8. The owner wanted uncommon, rich colours and chose all ten offered, with the deepest three (oxblood, malachite, prussian) a little brighter so their small icons do not look black.
+
+- **The seven old keys stay** and only their colours change, so `coral` now draws oxblood. Existing items change shade; nothing saved changes.
+- **Coral was almost the accent.** Oxblood is clearly apart from the add button.
+- An app from before this draws the three new keys as its teal (AP3).
+- Items from before colours still pick from the first seven, or they would have changed colour.
+- For some colour-blind people a few pairs look alike, as before; every item also has an icon and a name.
+- Not seen on a phone yet.

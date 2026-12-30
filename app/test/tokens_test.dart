@@ -25,6 +25,21 @@ void main() {
       }
     });
 
+    test('every colour reads on its tint, and ink on a part-done day', () {
+      for (final k in itemColours) {
+        expect(
+          _contrast(ItemPalette.of(k), ItemPalette.tintOf(k)),
+          greaterThanOrEqualTo(4),
+          reason: k,
+        );
+        expect(
+          _contrast(TendColors.light.ink, ItemPalette.partOf(k)),
+          greaterThanOrEqualTo(4.5),
+          reason: k,
+        );
+      }
+    });
+
     test('every icon key has a path on the 24 grid', () {
       expect(ItemIcons.paths.keys.toSet(), itemIcons.toSet());
       for (final k in itemIcons) {

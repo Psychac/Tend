@@ -21,7 +21,7 @@ Item _oldRow(Item it) =>
 
 void main() {
   group('palette and icons (AP1)', () {
-    test('AP1 seven colours and the icon keys, dot among them', () {
+    test('AP1 ten colours and the icon keys, dot among them', () {
       expect(itemColours, [
         'rose',
         'blue',
@@ -30,7 +30,11 @@ void main() {
         'green',
         'teal',
         'coral',
+        'prussian',
+        'absinthe',
+        'rosewood',
       ]);
+      expect({for (final c in itemColours) colourName(c)}.length, 10);
       expect(itemIcons.toSet().length, itemIcons.length);
       expect(itemIcons, contains(fallbackIcon));
       expect(itemColours, contains(fallbackColour));
@@ -210,6 +214,11 @@ void main() {
       expect(a.colour, b.colour);
       expect(isKnownColour(a.colour), isTrue);
       expect(a.colour, colourForOldItem('item-1'));
+      // The colours these had when there were seven.
+      expect(
+        [for (var i = 1; i <= 8; i++) colourForOldItem('item-$i')],
+        ['rose', 'blue', 'amber', 'violet', 'green', 'teal', 'coral', 'rose'],
+      );
     });
 
     test('AP2 an old preset item gets the preset\'s look', () {

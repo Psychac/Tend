@@ -6,6 +6,8 @@
 library;
 
 /// The palette keys, in the order the picker shows them (AP1, UX spec 8).
+/// They are stored on items, so a redesign changes what a key is called
+/// ([colourName]), never the key.
 const itemColours = [
   'rose',
   'blue',
@@ -14,7 +16,24 @@ const itemColours = [
   'green',
   'teal',
   'coral',
+  'prussian',
+  'absinthe',
+  'rosewood',
 ];
+
+/// What the colour of [key] is called, for screen readers.
+String colourName(String key) => switch (drawnColour(key)) {
+  'rose' => 'Tyrian purple',
+  'blue' => 'Lapis blue',
+  'amber' => 'Cognac',
+  'violet' => 'Heliotrope',
+  'green' => 'Malachite green',
+  'coral' => 'Oxblood',
+  'prussian' => 'Prussian blue',
+  'absinthe' => 'Absinthe green',
+  'rosewood' => 'Rosewood',
+  _ => 'Verdigris',
+};
 
 /// Drawn for a colour key the app does not know (AP3).
 const fallbackColour = 'teal';
@@ -45,11 +64,12 @@ String leastUsedColour(Iterable<String> inUse) {
 }
 
 /// A colour for an item saved before items had one: the same key every
-/// time for the same id, spread across the palette.
+/// time for the same id, spread across the first seven keys. Only those: a
+/// longer list would move old items to another colour.
 String colourForOldItem(String id) {
   var h = 0;
   for (final unit in id.codeUnits) {
     h = (h * 31 + unit) & 0x7fffffff;
   }
-  return itemColours[h % itemColours.length];
+  return itemColours[h % 7];
 }
