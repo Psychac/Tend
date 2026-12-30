@@ -210,10 +210,12 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **On the phones: Tend 0.4.0** (build 4), decided by the owner 30 Dec 2026. Both phones go from 0.2.0 straight to it, without a 0.3.0 release or trial between. This is an exception to section 2.
 
-1. Deploy the invite page, and build 0.4.0 with the release key.
-2. Install it on both phones the same day, over what they have. The owner's phone already has an earlier build of this branch, marked 0.3.0 (build 3).
+**Published 31 Dec 2026** ([GitHub release](https://github.com/Psychac/Tend/releases/tag/v0.4.0), tag `v0.4.0`), before the two-phone checklist, by the owner's choice, so that the friend can download it.
+
+1. Done 31 Dec: the invite page is deployed and 0.4.0 is built with the release key.
+2. The owner's phone has it since 31 Dec. The friend installs it from the release, over 0.2.0.
 3. No Shared item, list or weekday amount on an item both can edit until both phones have it: a phone on 0.2.0 does not know them, and editing there removes them ([tend-variations.md](tend-variations.md)).
-4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both, then publish 0.4.0. If reminders do not clear by push (its 2.3), it is not published.
+4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both. What it finds is fixed in 0.4.1; reminders not clearing by push (its 2.3) comes first.
 5. One trial of 2 weeks then covers v0.2, v0.3 and v1.x together, by the gates in section 2 and the stop rule. The cost: if it fails, there is more to look through for the cause.
 
 Fixes go on `feat/tend-v1.x` once 0.4.0 is on both phones; 0.2.x gets no more.

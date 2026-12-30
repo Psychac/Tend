@@ -1,6 +1,6 @@
 # Tend two-phone checklist
 
-What to try on two real phones before 0.4.0 is released. Everything here already passes in tests on the PC; phones are where Android, the network and push can still surprise us.
+What to try on two real phones, now that 0.4.0 is out (published 31 Dec 2026, before this list was run). Everything here already passes in tests on the PC; phones are where Android, the network and push can still surprise us.
 
 - **Install first:** both phones go straight from 0.2.0 to 0.4.0 (decided 30 Dec 2026). Do 2.1 before anything else.
 - **Part 1** checks syncing and doing things together (v0.2 steps 4 and 22).
@@ -71,9 +71,10 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
     ) as own_reminders;
   ```
 
-- [ ] Deploy the invite page: `npx firebase-tools deploy --only hosting` from the repo root.
+- [x] Deploy the invite page (done 31 Dec 2026): `npx firebase-tools deploy --only hosting` from the repo root.
 - [x] Move your phone (A) to the release key. Done 30 Dec 2026, so release builds now install over it.
-- [ ] Build 0.4.0 with the release key ([tend-delivery.md](tend-delivery.md) section 10, steps 1 to 3). Install it on both phones the same day, over what they have, **without uninstalling**, and do not publish it yet.
+- [x] Your phone (A) has 0.4.0 (31 Dec 2026).
+- [ ] Your friend's phone (B): save a backup, then install 0.4.0 from the [release](https://github.com/Psychac/Tend/releases/tag/v0.4.0) over 0.2.0, **without uninstalling**.
 - [ ] Both phones still have all their items, and Account says **Up to date**.
 
 ### 2.2 Share an item
@@ -125,6 +126,6 @@ Close the app on A before Test 1's time, and leave it closed for all three rows.
 ## Afterwards
 
 - Record the results in [tend-build-log.md](tend-build-log.md): Part 1 under v0.2 step 22, Part 2 under v0.3 step 13.
-- If Part 2 passes, publish 0.4.0. If 2.3 fails, do not release: clearing reminders by push is part of the v0.3 gate.
+- 0.4.0 is already published. If 2.3 fails, fix it first, in 0.4.1: clearing reminders by push is part of the v0.3 gate.
 
 **Not covered here:** that private columns never reach the other phone's database file (tech spec 13, sync spike item 1). A release build does not let us open that file, and the app has no screen for notes yet, so this rests on the server tests.
