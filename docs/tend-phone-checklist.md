@@ -56,7 +56,7 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
 
 - [ ] Part 1 has passed, 1.1 above all.
 - [x] In the Supabase SQL editor, run `supabase/migrations/20261226000100_shared_push.sql`, then `supabase/migrations/20261227000100_own_reminders.sql`, once each and in that order. Done by 30 Dec 2026.
-- [ ] Check they took. This should return `true` and `true`:
+- [x] Check they took. This should return `true` and `true` (it did, 30 Dec 2026):
 
   ```sql
   select
