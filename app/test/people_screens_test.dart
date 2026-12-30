@@ -8,6 +8,7 @@ import 'package:tend/social/social_model.dart';
 import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
+import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 
@@ -387,6 +388,12 @@ void main() {
       expect(find.text('Doing it together'), findsNothing);
       expect(find.text('Lately'), findsNothing);
       expect(rowOf(tester, item), '${item.name}. With Sam · anyone. To do');
+      // The state ends at the row's right padding.
+      final row = tester.getRect(find.byKey(ValueKey('shared-${item.id}')));
+      expect(
+        tester.getRect(find.text('To do')).right,
+        moreOrLessEquals(row.right - Space.x16, epsilon: 1),
+      );
 
       rig.fake.memberDid(sam, item.id, today);
       await rig.sync();
