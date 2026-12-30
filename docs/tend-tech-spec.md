@@ -484,7 +484,7 @@ The rules are domain spec 12.4, tested as in section 12.
 ### 9.9 Accounts and the local-to-account move
 
 - Sign-in is not needed for solo use and is never asked at first launch. It starts at the first "+ Add someone" or when an invite is opened.
-- **Method (decided 7 Dec 2026): email one-time code**, avoiding deep-link dependence on a sideloaded APK.
+- **Method (decided 7 Dec 2026): email one-time code**, avoiding deep-link dependence on a sideloaded APK. The name, address and time of a code sent are kept on the phone until it is used, dropped, or an hour old, because Android may close Tend while the person is in their email (seen 30 Dec 2026): the next start opens on the code. A second code within a minute is refused by the server, and the screen says how long to wait.
 - [TX49] On first sign-in the local user id is **replaced by the account id** in one local transaction: every `user_id` and `created_by` on local rows is rewritten (the one allowed mutation of append-only rows, TX12), then sync is enabled. There must be no duplicates and no merging of two accounts. A second device signing in to an account that already has data simply pulls; its own local rows, if any, are uploaded by id so duplicates cannot occur.
 - **The move, step by step** (one local transaction from step 3 on):
   1. Verify the code; Supabase returns the session.

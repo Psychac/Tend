@@ -27,6 +27,7 @@ import 'sync/push.dart';
 import 'ui/kit/theme.dart';
 import 'ui/scope.dart';
 import 'ui/screens/item_detail_screen.dart';
+import 'ui/screens/people/sign_in_screen.dart';
 import 'ui/screens/reminder_checklist.dart';
 import 'ui/screens/reminder_prompt.dart';
 import 'ui/shell.dart';
@@ -74,6 +75,7 @@ Future<void> main() async {
   );
   await controller.load();
   await social.load();
+  unawaited(resumeSignIn(_navigator.currentState, social));
   controller.startClock();
   // Push (TX45): a nudge to sync, and the token kept on the profile.
   final push = await AppPush.start(config, sync);

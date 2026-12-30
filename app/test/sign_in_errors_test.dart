@@ -44,6 +44,34 @@ void main() {
     );
   });
 
+  test('a second code within a minute says how long to wait', () async {
+    // What the server answered on a phone, 30 Dec 2026.
+    const limited = AuthException(
+      'For security purposes, you can only request this after 18 seconds.',
+      statusCode: '429',
+      code: 'over_email_send_rate_limit',
+    );
+    await expectLater(
+      guardSignIn<void>(() async => throw limited, SignInFailure.refused),
+      throwsA(
+        isA<SignInError>()
+            .having((e) => e.failure, 'failure', SignInFailure.tooSoon)
+            .having((e) => e.wait, 'wait', const Duration(seconds: 18)),
+      ),
+    );
+    // The hourly limit has the same code and no wait to tell.
+    expect(
+      await failureOf(
+        const AuthException(
+          'email rate limit exceeded',
+          statusCode: '429',
+          code: 'over_email_send_rate_limit',
+        ),
+      ),
+      SignInFailure.refused,
+    );
+  });
+
   test('a socket error is offline', () async {
     expect(
       await failureOf(const SocketException('down')),

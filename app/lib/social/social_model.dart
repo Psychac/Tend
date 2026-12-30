@@ -35,14 +35,61 @@ abstract class SocialSource {
   Future<void> addCheer(Cheer cheer);
 }
 
+/// A sign-in whose code has been emailed and not typed in yet. Kept on the
+/// phone, because Android may close Tend while the person is in their email
+/// (seen 30 Dec 2026).
+class PendingSignIn {
+  const PendingSignIn({
+    required this.name,
+    required this.email,
+    required this.sentAt,
+    this.reopen = true,
+  });
+
+  /// Null when [raw] cannot be read: the person asks for a new code.
+  static PendingSignIn? fromJson(String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return PendingSignIn(
+        name: j['name'] as String,
+        email: j['email'] as String,
+        sentAt: DateTime.parse(j['sentAt'] as String),
+        reopen: j['reopen'] as bool,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  final String name;
+  final String email;
+  final DateTime sentAt;
+
+  /// Whether the next start opens the code screen: not once the person has
+  /// closed it themselves.
+  final bool reopen;
+
+  /// How long the server takes a code (supabase/README.md).
+  static const codeLasts = Duration(hours: 1);
+
+  String toJson() => jsonEncode({
+    'name': name,
+    'email': email,
+    'sentAt': sentAt.toUtc().toIso8601String(),
+    'reopen': reopen,
+  });
+}
+
 /// What the social model keeps on the phone between starts: invites opened
-/// and not answered yet (with the copy made for one, if any), and when the
-/// People tab was last looked at.
+/// and not answered yet (with the copy made for one, if any), when the
+/// People tab was last looked at, and a sign-in waiting for its code.
 abstract class SocialPrefs {
   Future<Map<String, String?>> invites();
   Future<void> setInvites(Map<String, String?> invites);
   Future<DateTime?> seenAt();
   Future<void> setSeenAt(DateTime at);
+  Future<PendingSignIn?> signIn();
+  Future<void> setSignIn(PendingSignIn? pending);
 }
 
 class MemorySocialPrefs implements SocialPrefs {
@@ -58,12 +105,33 @@ class MemorySocialPrefs implements SocialPrefs {
   Future<DateTime?> seenAt() async => seen;
   @override
   Future<void> setSeenAt(DateTime at) async => seen = at;
+  PendingSignIn? pending;
+  @override
+  Future<PendingSignIn?> signIn() async => pending;
+  @override
+  Future<void> setSignIn(PendingSignIn? pending) async =>
+      this.pending = pending;
 }
 
 class SharedPrefsSocialPrefs implements SocialPrefs {
   const SharedPrefsSocialPrefs();
   static const _invites = 'tend.invites_waiting';
   static const _seen = 'tend.people_seen_at';
+  static const _signIn = 'tend.sign_in_waiting';
+
+  @override
+  Future<PendingSignIn?> signIn() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_signIn);
+    return raw == null ? null : PendingSignIn.fromJson(raw);
+  }
+
+  @override
+  Future<void> setSignIn(PendingSignIn? pending) async {
+    final prefs = await SharedPreferences.getInstance();
+    await (pending == null
+        ? prefs.remove(_signIn)
+        : prefs.setString(_signIn, pending.toJson()));
+  }
 
   @override
   Future<Map<String, String?>> invites() async {
@@ -184,6 +252,7 @@ class SocialModel extends ChangeNotifier {
     _account = await sync.account();
     _data = await source.load();
     _seenAt ??= await prefs.seenAt();
+    await (_signInRead ??= _readSignIn());
     notifyListeners();
   }
 
@@ -221,7 +290,68 @@ class SocialModel extends ChangeNotifier {
 
   SyncStatus get syncStatus => controls.status;
 
-  Future<void> sendCode(String email) => controls.sendCode(email.trim());
+  PendingSignIn? _pendingSignIn;
+  Future<void>? _signInRead;
+
+  Future<void> _readSignIn() async {
+    final kept = await prefs.signIn();
+    _pendingSignIn ??= kept;
+    // Neither the name nor the address stays longer than it is of use.
+    if (kept != null && pendingSignIn == null) await _setPending(null);
+  }
+
+  /// The sign-in waiting for its code, or null: none, or the code has run
+  /// out, or the person is signed in.
+  PendingSignIn? get pendingSignIn {
+    final p = _pendingSignIn;
+    if (p == null || signedIn) return null;
+    final age = controller.now.difference(p.sentAt);
+    return age < PendingSignIn.codeLasts ? p : null;
+  }
+
+  Future<void> _setPending(PendingSignIn? pending) {
+    _pendingSignIn = pending;
+    return prefs.setSignIn(pending);
+  }
+
+  /// Emails a code to [email], and remembers that it did until the code is
+  /// used. Throws [SignInError]; when that is [SignInFailure.tooSoon], a
+  /// code is already on its way, which is remembered too.
+  Future<void> sendCode(String email, {required String displayName}) async {
+    final to = email.trim();
+    var sentAt = controller.now;
+    SignInError? tooSoon;
+    try {
+      await controls.sendCode(to);
+    } on SignInError catch (e) {
+      if (e.failure != SignInFailure.tooSoon) rethrow;
+      tooSoon = e;
+      final before = pendingSignIn;
+      if (before != null && before.email == to) sentAt = before.sentAt;
+    }
+    await _setPending(
+      PendingSignIn(name: displayName.trim(), email: to, sentAt: sentAt),
+    );
+    if (tooSoon != null) throw tooSoon;
+  }
+
+  /// The person closed the sign-in screen: the code still works if they go
+  /// back to it, but the next start does not open it.
+  Future<void> closeSignIn() async {
+    final p = pendingSignIn;
+    if (p == null) return;
+    await _setPending(
+      PendingSignIn(
+        name: p.name,
+        email: p.email,
+        sentAt: p.sentAt,
+        reopen: false,
+      ),
+    );
+  }
+
+  /// "Use a different email".
+  Future<void> forgetSignIn() => _setPending(null);
 
   /// Signs in with the emailed [code]: the phone's data becomes the
   /// account's (TX49) and is uploaded. Throws [SignInError].
@@ -235,6 +365,7 @@ class SocialModel extends ChangeNotifier {
       code.trim(),
       displayName: displayName.trim(),
     );
+    await _setPending(null);
     await load();
   }
 
@@ -247,6 +378,7 @@ class SocialModel extends ChangeNotifier {
   /// Erases this phone's data so another account can sign in (TX86).
   Future<void> eraseThisPhone() async {
     await controls.eraseThisPhone();
+    await _setPending(null);
     await load();
   }
 
