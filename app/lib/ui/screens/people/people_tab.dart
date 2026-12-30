@@ -380,7 +380,7 @@ class _SharedCard extends StatelessWidget {
                     ),
                     if (state != null) ...[
                       const SizedBox(width: Space.x8),
-                      Flexible(
+                      Expanded(
                         flex: 2,
                         child: Text(
                           state,
