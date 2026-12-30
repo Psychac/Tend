@@ -342,7 +342,7 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 **Android specifics (verify in the stack spike)**
 
 - Exact reminder times need `SCHEDULE_EXACT_ALARM` (or `USE_EXACT_ALARM`); for the sideloaded APK this is acceptable, for a store build it needs review. Fall back to inexact windows if the permission is denied, and say so in the UI.
-- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app. On Xiaomi (HyperOS) that means **Autostart** on, **Battery saver: No restrictions**, and **Floating notifications** on for Tend: without Autostart no background task runs at all, and floating notifications start off.
+- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app. On Xiaomi (HyperOS) that means **Autostart** on, **Battery saver: No restrictions**, and **Floating notifications** on for Tend: without Autostart no background task runs at all, and floating notifications start off. The checklist reads what the phone reports each time the app comes back: exact alarms, Android's battery flag (which HyperOS 3 sets for "No restrictions"), Autostart (Xiaomi's app op 10008, by reflection) and, on other phones, whether the reminders channel may pop up. HyperOS does not tell apps about Floating notifications, so that one is ticked by hand, as is anything a phone will not say.
 - Notification permission (Android 13+) is requested when the first reminder is set, not at launch.
 
 **Done action**

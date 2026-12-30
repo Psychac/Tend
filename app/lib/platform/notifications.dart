@@ -14,7 +14,7 @@ const doneActionId = 'done';
 const snoozeActionId = 'snooze';
 
 // A new id whenever the channel's importance or sound must change: Android
-// freezes a channel's settings once it exists.
+// freezes a channel's settings once it exists. MainActivity.kt reads it too.
 const _channelId = 'reminders_v2';
 
 /// Reminders on Android, through `flutter_local_notifications` (tech spec

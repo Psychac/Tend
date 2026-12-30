@@ -57,8 +57,10 @@ void main() {
     test('a Xiaomi phone gets Autostart and its own battery saver', () {
       const xiaomi = DeviceInfo(manufacturer: 'Xiaomi', ignoringBattery: true);
       expect(xiaomi.steps.first, ChecklistStep.autostart);
-      // Android's battery flag does not cover HyperOS's battery saver.
-      expect(xiaomi.known(ChecklistStep.battery), isNull);
+      expect(xiaomi.known(ChecklistStep.battery), isTrue);
+      // Older MIUI may not set Android's flag, so off proves nothing.
+      const old = DeviceInfo(manufacturer: 'Redmi', ignoringBattery: false);
+      expect(old.known(ChecklistStep.battery), isNull);
       const pixel = DeviceInfo(manufacturer: 'Google', ignoringBattery: true);
       expect(pixel.steps, isNot(contains(ChecklistStep.autostart)));
       expect(pixel.known(ChecklistStep.battery), isTrue);
@@ -75,11 +77,65 @@ void main() {
       expect(find.text('Battery saver: No restrictions'), findsOneWidget);
       expect(find.text('Floating notifications'), findsOneWidget);
       // Exact alarms are reported on, so nothing to open there.
-      expect(find.text('Already on.'), findsOneWidget);
+      expect(find.text('On'), findsOneWidget);
       expect(find.byKey(const ValueKey('open-exactAlarms')), findsNothing);
 
       await tapKey(tester, 'open-autostart');
       expect(device.opened, [ChecklistStep.autostart]);
+    });
+
+    testWidgets('reads the phone again on coming back from its settings', (
+      tester,
+    ) async {
+      const off = DeviceInfo(
+        manufacturer: 'Google',
+        ignoringBattery: false,
+        exactAlarms: true,
+        popsUp: true,
+      );
+      final device = FakeDevice(off);
+      await _openChecklist(tester, device);
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.textContaining('Turn these on once'), findsOneWidget);
+      await tapKey(tester, 'open-battery');
+
+      device.info_ = const DeviceInfo(
+        manufacturer: 'Google',
+        ignoringBattery: true,
+        exactAlarms: true,
+        popsUp: true,
+      );
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsNothing);
+      expect(find.textContaining('Everything is on'), findsOneWidget);
+      expect(device.ticks, isEmpty);
+    });
+
+    testWidgets('HyperOS: only Floating notifications is left to tick', (
+      tester,
+    ) async {
+      final device = FakeDevice(
+        const DeviceInfo(
+          manufacturer: 'Xiaomi',
+          autostart: true,
+          ignoringBattery: true,
+          exactAlarms: true,
+          popsUp: true,
+        ),
+      );
+      await _openChecklist(tester, device);
+      expect(find.text('On'), findsNWidgets(3));
+      expect(find.textContaining('doesn’t tell Tend'), findsOneWidget);
+      await tapKey(tester, 'tick-notifications');
+      expect(find.textContaining('Everything is on'), findsOneWidget);
     });
 
     testWidgets('a step the phone cannot report is ticked by hand', (

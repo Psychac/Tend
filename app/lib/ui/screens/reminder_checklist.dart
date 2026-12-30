@@ -161,9 +161,17 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
                     const SizedBox(height: Space.x2),
                     Text(explain, style: t.subhead),
                     if (known == true)
+                      Text('On', style: t.subhead.copyWith(color: colors.on))
+                    else if (known == false)
                       Text(
-                        'Already on.',
-                        style: t.subhead.copyWith(color: colors.on),
+                        'Off',
+                        style: t.subhead.copyWith(color: colors.warning),
+                      )
+                    else if (!done)
+                      Text(
+                        'Your phone doesn’t tell Tend about this one. Tick '
+                        'it once it’s on.',
+                        style: t.subhead,
                       ),
                   ],
                 ),
@@ -201,13 +209,13 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
               ),
               children: [
                 Text(
-                  info.isXiaomi
+                  info.steps.every((s) => info.known(s) ?? _ticked.contains(s))
+                      ? 'Everything is on, so reminders can arrive on time.'
+                      : info.isXiaomi
                       ? 'Xiaomi phones hold back apps to save battery, and '
-                            'that can stop reminders. Change these once, '
-                            'then tick them off.'
+                            'that can stop reminders. Turn these on once.'
                       : 'Some phones hold back apps to save battery, and '
-                            'that can delay reminders. Change these once, '
-                            'then tick them off.',
+                            'that can delay reminders. Turn these on once.',
                   style: t.subhead.copyWith(height: 1.45),
                 ),
                 const SizedBox(height: Space.x16),
