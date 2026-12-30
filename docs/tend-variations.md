@@ -210,4 +210,4 @@ Steps 1 to 3 are done and stay as they are. These replace steps 4 to 7 of the pl
 | **C** | **Times** | |
 | 10 (done) | Rules 8 and 9, and Time on both screens | Reminder tests: 7:00 on weekdays and 10:00 on Saturday, moved, turned off, and on a Shared item. `times_test.dart`, `own_times_test.dart` |
 | **D** | **Phones** | |
-| 11 | After 0.3.0 has passed its trial. The friend sets "10 km on Saturday", then takes Sunday off, then sets up a deep and a quick clean, with no help | All three done unaided. If not, the design changes |
+| 11 | Once 0.4.0 is on both phones. The friend sets "10 km on Saturday", then takes Sunday off, then sets up a deep and a quick clean, with no help | All three done unaided. If not, the design changes |

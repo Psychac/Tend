@@ -577,7 +577,7 @@ Code comments cite these as "v0.3 step N". Groups are in order; steps inside a g
 | - | ---- | ----- | --------- | ------ |
 | 12 | 0.3.0 deletes `tend.db.v01` (TX87) | Here | Store test | Done 27 Dec: `deleteRetiredV01File`, at the first start after the one that moved the data. Erasing the phone now deletes the v0.1 files too; before, they stayed, and an unrenamed `tend.db` could have been moved back in. Tests in `v01_upgrade_test.dart` |
 | 13 | Two-phone session: offline double completion; a done on one phone clears the other's reminder with the app closed. Needs v0.2 step 22 first | Phones | Recorded below | |
-| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` and `20261227000100_own_reminders.sql` on the hosted project (both done by 30 Dec, owner), deploy the invite page, release 0.3.0 after the v0.2 gate | Phones | Release published | |
+| 14 | Docs (domain spec for the 26 Dec decisions, UX 3.9 "In v0.3"), run `20261226000100_shared_push.sql` and `20261227000100_own_reminders.sql` on the hosted project (both done by 30 Dec, owner), deploy the invite page, release. Ships in 0.4.0, not as 0.3.0 (decided 30 Dec; delivery section 9a) | Phones | Release published | |
 
 ### Hand-off to the home PC (27 Dec 2026)
 
@@ -720,7 +720,7 @@ Two earlier designs were dropped: a switch with a stepper for every day (up to s
 | 4 | Words: "5 km, 10 on Sat" and "5 to 10 km, varies by day" for the item page, the Everything row and the How much row on the add screen, and in full for a screen reader. A single target reads as it does now | `words_test.dart` | |
 | 5 | More options: the line, the week, the one stepper and its two actions, from the kit's `CountStepper` | Widget tests: shown only where G3b says; the days follow the schedule and the first day of the week; every row of the table above; fits a small phone at the largest text size | |
 | 6 | Through the app: add an item that varies, and Today, the amount sheet, the widget and Everything each show that day's number; tomorrow shows tomorrow's; an edit leaves closed days alone. A Shared item and a Together copy keep their overrides | App tests, plus `tool/check.sh` | |
-| 7 | Try it on the phones, once 0.3.0 has passed its trial. The friend sets "10 km on Saturday", then takes Sunday off, with no help | Both done unaided; recorded below | |
+| 7 | Try it on the phones, once 0.4.0 is on both. The friend sets "10 km on Saturday", then takes Sunday off, with no help | Both done unaided; recorded below | |
 
 **Risk to know about:** a phone still on 0.2.0 or 0.3.0 shows and judges weekday targets correctly, but its edit form drops them (the first point under "missing" above). On a Shared item, one member editing from an older version would take them off for both. So both phones get the new version before a Shared item uses them, or step 3's loading fix goes into 0.3.x first.
 
@@ -868,6 +868,12 @@ UX spec 3.8 and 8. The owner decided: done tiles stay deep with white text (ligh
 - **The widget holds both sets of colours** from Android 12, so it should change with the phone by itself. Before that a widget can hold one, and changes when the app next updates it.
 - A person who picks Light on a dark phone sees a moment of dark as the app opens: Android draws that screen before the app runs.
 - Screens were looked at as test renders in dark: Today, its sheet, Everything, item pages, People, You, Settings, adding, the icon picker, the pickers for date and time, and Today at the largest text.
-- **The Android side is not compiled yet** (`TodayWidget.kt` and the colour resources): it was written on a PC with no Android SDK. Build it on the home PC first.
+- **The Android side** (`TodayWidget.kt` and the colour resources) was written on a PC with no Android SDK. Compiled on the home PC 30 Dec, and on the owner's phone the same day.
 - **To check on a phone:** outdoors and at night; switching while the app is open; the status and navigation bars; the widget in both, and whether it follows on HyperOS; the opening screen.
 - At 200% text the tab bar broke "Everything" over two lines, in light too. Tab labels now grow to 1.4 times at most and stay on one line.
+
+### Home PC, 30 Dec 2026: v1.x on the owner's phone
+
+- **The owner's phone moved to the release key:** backup, uninstall, the published 0.2.0, then the v1.x build (it still said 0.3.0, build 3) over it as an ordinary update.
+- **Signing in failed at first.** HyperOS closed Tend for memory while the person was in their email, and it reopened on Today with nowhere to type the code. Asking again within a minute was refused with only "Couldn't send a code just now". Fixed on `feat/tend-v0.3` (tech spec 9.9). The released 0.2.0 still has it.
+- **The reminder checklist asked for ticks the phone could answer.** It now reads Autostart, the battery setting and pop-ups (tech spec section 8). HyperOS does not tell apps about Floating notifications. Reading Autostart and the battery setting is still to be confirmed in the app on the phone.

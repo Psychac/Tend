@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 28 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is **built** on `feat/tend-v0.3` (steps 1 to 12); its phone checks, release and trial are left (section 9). v1.x is planned on `feat/tend-v1.x`, starting with weekday targets (section 9a).
+As of 30 Dec 2026. v0.1 Solo is **done** (released as Tend 0.1.0 on 5 Dec 2026, branch `feat/tend-v1-mobile`); its trial gate was skipped when 0.2.0 went on the phones. v0.2 Together is **finalized** (released as Tend 0.2.0 on 23 Dec 2026, branch `feat/tend-v0.2`); both people are using it and its gate is running (section 8). v0.3 Shared is **built** on `feat/tend-v0.3` (steps 1 to 12); it will not be released by itself. v1.x is **built** on `feat/tend-v1.x`, with v0.3 in it, and both phones go straight to it as Tend 0.4.0 (decided 30 Dec 2026, section 9a).
 
 ---
 
@@ -165,9 +165,11 @@ Done when (section 2): the friend joins in under 5 minutes unaided, the Together
 - Together habit syncing both ways: _record_.
 - Push arriving on both phones, app open and closed: _record_.
 - Each person's item count, days used, any lost or duplicated completion and any 3-day gap (stop rule): record here as the trial runs.
-- v0.3 is installed on the phones only after this gate passes.
+- What is not recorded here by the time 0.4.0 goes on the phones is judged on 0.4.0 instead (decided 30 Dec 2026, section 9a). It no longer holds the next version back.
 
 ## 9. Status: v0.3 Shared
+
+**Changed 30 Dec 2026:** v0.3 ships inside 0.4.0, and 0.3.0 is not released (section 9a). Where this section says 0.3.0, read 0.4.0; it no longer waits for the v0.2 gate.
 
 Branch `feat/tend-v0.3`, cut from `feat/tend-v0.2` (0.2.0 plus status docs) on 24 Dec 2026. Planned 26 Dec 2026: the 14-step plan (cited in code as "v0.3 step N") is in [tend-build-log.md](tend-build-log.md) section 4.
 
@@ -206,7 +208,15 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Take turns** (domain spec SO3, SO3a), sixth, is **built** 30 Dec 2026, before the v0.3 trial it was meant to wait for, by the owner's choice. `supabase/migrations/20261230000100_invite_turns.sql` lets an invite say that it is taken in turns; it was run on the hosted project 30 Dec 2026. It has not been on a phone.
 
-**On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
+**On the phones: Tend 0.4.0** (build 4), decided by the owner 30 Dec 2026. Both phones go from 0.2.0 straight to it, without a 0.3.0 release or trial between. This is an exception to section 2.
+
+1. Deploy the invite page, and build 0.4.0 with the release key.
+2. Install it on both phones the same day, over what they have. The owner's phone already has an earlier build of this branch, marked 0.3.0 (build 3).
+3. No Shared item, list or weekday amount on an item both can edit until both phones have it: a phone on 0.2.0 does not know them, and editing there removes them ([tend-variations.md](tend-variations.md)).
+4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both, then publish 0.4.0. If reminders do not clear by push (its 2.3), it is not published.
+5. One trial of 2 weeks then covers v0.2, v0.3 and v1.x together, by the gates in section 2 and the stop rule. The cost: if it fails, there is more to look through for the cause.
+
+Fixes go on `feat/tend-v1.x` once 0.4.0 is on both phones; 0.2.x gets no more.
 
 ## 10. Making a release
 

@@ -1,9 +1,10 @@
 # Tend two-phone checklist
 
-What to try on two real phones before 0.3.0 is released. Everything here already passes in tests on the PC; phones are where Android, the network and push can still surprise us.
+What to try on two real phones before 0.4.0 is released. Everything here already passes in tests on the PC; phones are where Android, the network and push can still surprise us.
 
-- **Part 1** checks 0.2.0, which both phones already have (v0.2 steps 4 and 22). Do it any time from now.
-- **Part 2** checks shared items on 0.3.0 (v0.3 step 13). Do it once the v0.2 trial has passed, about 7 January 2027 at the earliest.
+- **Install first:** both phones go straight from 0.2.0 to 0.4.0 (decided 30 Dec 2026). Do 2.1 before anything else.
+- **Part 1** checks syncing and doing things together (v0.2 steps 4 and 22).
+- **Part 2** checks shared items (v0.3 step 13). Do it once Part 1 passes.
 
 **You** have phone A and **your friend** has phone B. Do each part on a call or side by side: about 30 minutes for Part 1 and two hours for Part 2 (over an hour of it waiting for reminders), plus the one-week check. Tick what works. For anything else, write down the time and what each phone showed.
 
@@ -15,11 +16,11 @@ What to try on two real phones before 0.3.0 is released. Everything here already
 - [ ] Notifications are allowed for Tend. On Xiaomi, also turn on Autostart and Floating notifications, and set Battery saver to No restrictions.
 - [ ] You, **Save a backup**, and keep it somewhere other than the phone.
 
-## Part 1: 0.2.0
+## Part 1: syncing and together
 
 ### 1.1 Old 0.1.0 data (only a phone that once ran 0.1.0)
 
-**Must pass on each such phone before it gets 0.3.0.** 0.3.0 deletes the last copy of the old data.
+**Must pass on each such phone before it gets 0.3.0 or later,** which deletes the last copy of the old data.
 
 **Passed 30 Dec 2026** on your phone (A). Your friend's phone (B) never ran 0.1.0, so it has nothing to check.
 
@@ -50,13 +51,13 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
 
 ### 1.4 Before Part 2
 
-- [ ] Fill in the v0.2 gate in [tend-delivery.md](tend-delivery.md) section 8: join time, both ways syncing, push arriving, two weeks of use.
+- [ ] Record in [tend-delivery.md](tend-delivery.md) section 8: join time, both ways syncing, push arriving. The two weeks of use are counted on 0.4.0.
 
-## Part 2: shared items on 0.3.0
+## Part 2: shared items
 
-### 2.1 Set up (you, on the PC)
+### 2.1 Set up (you, on the PC), before Part 1
 
-- [ ] Part 1 has passed, 1.1 above all.
+- [x] 1.1 has passed.
 - [x] In the Supabase SQL editor, run `supabase/migrations/20261226000100_shared_push.sql`, then `supabase/migrations/20261227000100_own_reminders.sql`, once each and in that order. Done by 30 Dec 2026.
 - [x] Check they took. This should return `true` and `true` (it did, 30 Dec 2026):
 
@@ -71,12 +72,8 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
   ```
 
 - [ ] Deploy the invite page: `npx firebase-tools deploy --only hosting` from the repo root.
-- [ ] Move your phone (A) to the release key, while it is still on 0.2.0. Its app is signed with the debug key, so a release build will not install over it:
-  1. Account says **Up to date**. Save a backup, and copy it off the phone.
-  2. Uninstall Tend, then install `tend-0.2.0-arm64.apk` from the [0.2.0 release](https://github.com/Psychac/Tend/releases/tag/v0.2.0).
-  3. Sign in with the same email; your items come back from the server. If anything is missing, bring in the backup: it adds only what is not there.
-  4. Allow notifications again, and set Autostart, Floating notifications and Battery saver as in "Before you start". Put the widget back.
-- [ ] Build 0.3.0 with the release key ([tend-delivery.md](tend-delivery.md) section 10, steps 1 to 3). Install it on both phones over 0.2.0 **without uninstalling**, and do not publish it yet.
+- [x] Move your phone (A) to the release key. Done 30 Dec 2026, so release builds now install over it.
+- [ ] Build 0.4.0 with the release key ([tend-delivery.md](tend-delivery.md) section 10, steps 1 to 3). Install it on both phones the same day, over what they have, **without uninstalling**, and do not publish it yet.
 - [ ] Both phones still have all their items, and Account says **Up to date**.
 
 ### 2.2 Share an item
@@ -128,6 +125,6 @@ Close the app on A before Test 1's time, and leave it closed for all three rows.
 ## Afterwards
 
 - Record the results in [tend-build-log.md](tend-build-log.md): Part 1 under v0.2 step 22, Part 2 under v0.3 step 13.
-- If Part 2 passes, publish 0.3.0 (v0.3 step 14). If 2.3 fails, do not release: clearing reminders by push is part of the v0.3 gate.
+- If Part 2 passes, publish 0.4.0. If 2.3 fails, do not release: clearing reminders by push is part of the v0.3 gate.
 
 **Not covered here:** that private columns never reach the other phone's database file (tech spec 13, sync spike item 1). A release build does not let us open that file, and the app has no screen for notes yet, so this rests on the server tests.

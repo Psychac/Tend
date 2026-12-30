@@ -114,7 +114,7 @@ You invite Sam as a supporter. Sam gets no item of their own, no reminder and no
 
 ## 9. Steps
 
-After part one is built and has been on a phone, and after 0.3.0 has passed its trial, since this builds on Shared and Together as they are there.
+After part one is built and has been on a phone, and after 0.4.0 has passed its trial, since this builds on Shared and Together as they are there.
 
 1. **Standings:** the table, who may read it, the phone writing it, sync, and the two-phone tests. A migration.
 2. **We each do it:** the join screens, the page, Lately and milestones.
