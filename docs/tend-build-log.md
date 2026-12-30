@@ -868,5 +868,6 @@ UX spec 3.8 and 8. The owner decided: done tiles stay deep with white text (ligh
 - **The widget holds both sets of colours** from Android 12, so it should change with the phone by itself. Before that a widget can hold one, and changes when the app next updates it.
 - A person who picks Light on a dark phone sees a moment of dark as the app opens: Android draws that screen before the app runs.
 - Screens were looked at as test renders in dark: Today, its sheet, Everything, item pages, People, You, Settings, adding, the icon picker, the pickers for date and time, and Today at the largest text.
+- **The Android side is not compiled yet** (`TodayWidget.kt` and the colour resources): it was written on a PC with no Android SDK. Build it on the home PC first.
 - **To check on a phone:** outdoors and at night; switching while the app is open; the status and navigation bars; the widget in both, and whether it follows on HyperOS; the opening screen.
 - At 200% text the tab bar breaks "Everything" over two lines. That is its size, not the colours, and is not fixed here.

@@ -47,6 +47,8 @@ Future<void> _openChecklist(WidgetTester tester, FakeDevice device) async {
   await tapKey(tester, 'settings');
   final row = find.byKey(const ValueKey('reminder-checklist'));
   await tester.scrollUntilVisible(row, 200);
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
   await tester.tap(row);
   await tester.pumpAndSettle();
   expect(find.text('Make sure reminders arrive'), findsOneWidget);
