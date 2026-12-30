@@ -16,7 +16,7 @@ void main() {
   group('TX67 the look in one place', () {
     test('every palette key has a colour, and white text passes 4.5:1', () {
       for (final k in itemColours) {
-        final c = ItemPalette.of(k);
+        final c = ItemPalette.of(k).fill;
         expect(
           _contrast(c, const Color(0xFFFFFFFF)),
           greaterThanOrEqualTo(4.5),
@@ -28,12 +28,12 @@ void main() {
     test('every colour reads on its tint, and ink on a part-done day', () {
       for (final k in itemColours) {
         expect(
-          _contrast(ItemPalette.of(k), ItemPalette.tintOf(k)),
+          _contrast(ItemPalette.of(k).line, ItemPalette.of(k).tint),
           greaterThanOrEqualTo(4),
           reason: k,
         );
         expect(
-          _contrast(TendColors.light.ink, ItemPalette.partOf(k)),
+          _contrast(TendColors.light.ink, ItemPalette.of(k).part),
           greaterThanOrEqualTo(4.5),
           reason: k,
         );
@@ -70,7 +70,7 @@ void main() {
     });
 
     test('the tint is the colour at 10% on white', () {
-      final t = ItemPalette.tintOf('blue');
+      final t = ItemPalette.of('blue').tint;
       expect(t.a, 1.0);
       expect(t.computeLuminance(), greaterThan(0.8));
     });

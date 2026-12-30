@@ -160,7 +160,7 @@ class TogetherSection extends StatelessWidget {
               _WeekRow(
                 avatar: PersonAvatar(id: me, me: true, size: 26),
                 days: v.myDays,
-                colour: personColour(me, me: true),
+                colour: personLook(context, me, me: true).fill,
                 today: v.today,
                 label: 'You',
               ),
@@ -172,7 +172,7 @@ class TogetherSection extends StatelessWidget {
                   size: 26,
                 ),
                 days: v.theirDays,
-                colour: personColour(v.partnerId),
+                colour: personLook(context, v.partnerId).fill,
                 today: v.today,
                 label: partner,
               ),
@@ -270,7 +270,7 @@ class _WeekRow extends StatelessWidget {
                     weekdayLetter(d.isoWeekday),
                     style: t.label.copyWith(
                       color: days.contains(d)
-                          ? colors.onAccent
+                          ? colors.onItem
                           : colors.inkSecondary,
                     ),
                   ),
@@ -388,7 +388,7 @@ class CheerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final social = SocialScope.of(context);
     final colors = context.colors;
-    final hue = personColour(view.partnerId);
+    final look = personLook(context, view.partnerId);
     final partner = view.partnerName ?? 'them';
     final c = TendScope.of(context);
     final cheered = social.data.cheers.any(
@@ -423,14 +423,14 @@ class CheerButton extends StatelessWidget {
         height: Dim.button,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: cheered ? hue : colors.card,
+          color: cheered ? look.fill : colors.card,
           borderRadius: Corner.radius(Corner.md),
         ),
         child: LineIcon.ui(
           UiIcon.cheer,
           size: 26,
           strokeWidth: 2.2,
-          color: cheered ? colors.onAccent : hue,
+          color: cheered ? colors.onItem : look.line,
         ),
       ),
     );

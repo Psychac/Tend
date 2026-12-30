@@ -9,11 +9,11 @@ import '../kit/tokens.dart';
 /// Every item icon (AP1), in groups, with a search. Tapping one returns its
 /// key.
 class IconScreen extends StatefulWidget {
-  const IconScreen({super.key, required this.selected, required this.hue});
+  const IconScreen({super.key, required this.selected, required this.look});
 
   /// The key of the icon on show.
   final String selected;
-  final Color hue;
+  final ItemLook look;
 
   @override
   State<IconScreen> createState() => _IconScreenState();
@@ -94,7 +94,7 @@ class _IconScreenState extends State<IconScreen> {
                         IconChoice(
                           key: ValueKey('icon-${i.key}'),
                           icon: i,
-                          hue: widget.hue,
+                          look: widget.look,
                           size: Dim.iconSquareLarge,
                           resting: context.colors.card,
                           selected: i.key == widget.selected,
@@ -121,14 +121,14 @@ class IconChoice extends StatelessWidget {
   const IconChoice({
     super.key,
     required this.icon,
-    required this.hue,
+    required this.look,
     required this.selected,
     required this.onTap,
     required this.resting,
     this.size = Dim.iconSquare,
   });
   final ItemIcon icon;
-  final Color hue;
+  final ItemLook look;
   final bool selected;
   final VoidCallback onTap;
 
@@ -150,14 +150,14 @@ class IconChoice extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: selected ? hue : resting,
+          color: selected ? look.fill : resting,
           borderRadius: BorderRadius.circular(Corner.xs),
         ),
         alignment: Alignment.center,
         child: LineIcon(
           icon.key,
           size: size / 2,
-          color: selected ? colors.card : colors.inkSecondary,
+          color: selected ? colors.onItem : colors.inkSecondary,
         ),
       ),
     );

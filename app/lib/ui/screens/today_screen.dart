@@ -413,7 +413,7 @@ class _Tile extends StatelessWidget {
                 name: face == null ? null : social!.data.nameOf(face),
                 me: face != null && face == social!.me,
                 size: 26,
-                ring: row.isDone ? context.colors.card : null,
+                ring: row.isDone ? context.colors.onItem : null,
               ),
         semanticLabel: withOthers == null ? label : '$label. $withOthers',
         onTap: () => _tap(context),
@@ -911,7 +911,7 @@ class _AmountCardState extends State<AmountCard> {
     final unit = unitWord(widget.view);
     final total = _done + _add;
     final target = _target;
-    final hue = ItemPalette.of(widget.view.item.colour);
+    final look = context.itemLook(widget.view.item.colour);
     final toFill = target - _done;
     final max = amountLimit(context, widget.view);
     final tooMany = max != null && _add > max;
@@ -930,7 +930,7 @@ class _AmountCardState extends State<AmountCard> {
             const SizedBox(height: Space.x16),
             ProgressBar(
               value: total / target,
-              color: hue,
+              color: look.line,
               trackColor: colors.hairline,
               height: 6,
             ),

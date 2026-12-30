@@ -341,7 +341,7 @@ class _Verdict extends StatelessWidget {
                   ? LineIcon.ui(
                       UiIcon.tick,
                       size: 28,
-                      color: colors.card,
+                      color: colors.onInk,
                       strokeWidth: 3,
                     )
                   : Text('!', style: t.title2.copyWith(color: colors.warning)),

@@ -374,13 +374,13 @@ class FiveWeeks extends StatelessWidget {
   }
 }
 
-/// An item page's numbers side by side, the first on the item's [hue].
+/// An item page's numbers side by side, the first on the item's colour.
 class StatCards extends StatelessWidget {
-  const StatCards({super.key, required this.stats, required this.hue});
+  const StatCards({super.key, required this.stats, required this.look});
 
   /// Each number and what it is.
   final List<(String, String)> stats;
-  final Color hue;
+  final ItemLook look;
 
   @override
   Widget build(BuildContext context) {
@@ -397,7 +397,7 @@ class StatCards extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(Space.x12),
                 decoration: BoxDecoration(
-                  color: i == 0 ? hue : colors.card,
+                  color: i == 0 ? look.fill : colors.card,
                   borderRadius: Corner.radius(Corner.md),
                 ),
                 child: Semantics(
@@ -413,7 +413,7 @@ class StatCards extends StatelessWidget {
                         child: RollingText(
                           value,
                           style: t.numeralSmall.copyWith(
-                            color: i == 0 ? colors.card : colors.ink,
+                            color: i == 0 ? colors.onItem : colors.ink,
                           ),
                         ),
                       ),
@@ -422,7 +422,7 @@ class StatCards extends StatelessWidget {
                         label,
                         style: t.label.copyWith(
                           color: i == 0
-                              ? colors.card.withValues(alpha: 0.9)
+                              ? colors.onItem.withValues(alpha: 0.9)
                               : colors.inkSecondary,
                         ),
                       ),

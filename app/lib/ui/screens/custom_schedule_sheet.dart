@@ -676,7 +676,7 @@ class _Pill extends StatelessWidget {
           child: Text(
             label,
             style: context.type.chip.copyWith(
-              color: on ? colors.card : colors.ink,
+              color: on ? colors.onInk : colors.ink,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -751,7 +751,7 @@ class _MonthGrid extends StatelessWidget {
               label,
               style: context.type.footnote
                   .weight(FontWeight.w700)
-                  .copyWith(color: on ? colors.card : colors.ink),
+                  .copyWith(color: on ? colors.onInk : colors.ink),
             ),
           ),
         ),

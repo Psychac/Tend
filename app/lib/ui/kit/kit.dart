@@ -54,22 +54,22 @@ class IconSquare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = ItemPalette.of(colourKey);
+    final look = context.itemLook(colourKey);
     return AnimatedContainer(
       duration: reduceMotion(context) ? Duration.zero : Fade.fill,
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: filled
-            ? context.colors.card.withValues(alpha: 0.2)
-            : ItemPalette.tintOf(colourKey),
+            ? context.colors.onItem.withValues(alpha: 0.2)
+            : look.tint,
         borderRadius: Corner.radius(Corner.sm),
       ),
       alignment: Alignment.center,
       child: LineIcon(
         iconKey,
         size: size * 20 / 36,
-        color: filled ? context.colors.card : c,
+        color: filled ? context.colors.onItem : look.line,
       ),
     );
   }
@@ -171,9 +171,9 @@ class ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.type;
-    final hue = ItemPalette.of(colourKey);
+    final look = context.itemLook(colourKey);
     final fill = reduceMotion(context) ? Duration.zero : Fade.fill;
-    final fg = done ? c.card : c.ink;
+    final fg = done ? c.onItem : c.ink;
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -187,7 +187,7 @@ class ItemTile extends StatelessWidget {
         constraints: BoxConstraints(minHeight: minHeight),
         padding: const EdgeInsets.all(Space.x16),
         decoration: BoxDecoration(
-          color: done ? hue : c.card,
+          color: done ? look.fill : c.card,
           borderRadius: Corner.radius(Corner.lg),
         ),
         child: ExcludeSemantics(
@@ -206,7 +206,7 @@ class ItemTile extends StatelessWidget {
                     size: iconSize,
                     filled: done,
                   ),
-                  badge ?? TickMark(done: done, colour: hue),
+                  badge ?? TickMark(done: done, colour: look.fill),
                 ],
               ),
               Column(
@@ -223,9 +223,9 @@ class ItemTile extends StatelessWidget {
                     const SizedBox(height: Space.x8),
                     ProgressBar(
                       value: progress!,
-                      color: done ? c.card : hue,
+                      color: done ? c.onItem : look.line,
                       trackColor: done
-                          ? c.card.withValues(alpha: 0.3)
+                          ? c.onItem.withValues(alpha: 0.3)
                           : c.track,
                     ),
                   ],
@@ -235,7 +235,7 @@ class ItemTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.subhead.copyWith(
-                      color: done ? c.card.withValues(alpha: 0.9) : null,
+                      color: done ? c.onItem.withValues(alpha: 0.9) : null,
                     ),
                   ),
                 ],
@@ -269,8 +269,8 @@ class TickMark extends StatelessWidget {
         height: 24,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: done ? c.card : Colors.transparent,
-          border: Border.all(color: done ? c.card : c.control, width: 2),
+          color: done ? c.onItem : Colors.transparent,
+          border: Border.all(color: done ? c.onItem : c.control, width: 2),
         ),
         alignment: Alignment.center,
         child: done
@@ -383,7 +383,7 @@ class FoldedGroup extends StatelessWidget {
                 child: LineIcon.ui(
                   UiIcon.tick,
                   size: 14,
-                  color: c.card,
+                  color: c.onInk,
                   strokeWidth: 3.2,
                 ),
               ),

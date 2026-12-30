@@ -541,7 +541,7 @@ class _Stats extends StatelessWidget {
   Widget build(BuildContext context) {
     final month = monthPercent(view);
     return StatCards(
-      hue: ItemPalette.of(view.item.colour),
+      look: context.itemLook(view.item.colour),
       stats: [
         (
           '${view.streak.current}',
@@ -647,16 +647,15 @@ class _Calendar extends StatelessWidget {
     final partly = partlyDoneDays(view);
     final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
     final archived = isArchived(item.events);
-    final hue = ItemPalette.of(item.colour);
+    final look = context.itemLook(item.colour);
 
     return FiveWeeks(
       today: today,
       grid: grid,
       hint: 'Tap a day to fix or note it',
       keys: [
-        DayKey(fill: hue, label: 'Done'),
-        if (partly.isNotEmpty)
-          DayKey(fill: ItemPalette.partOf(item.colour), label: 'Partly done'),
+        DayKey(fill: look.fill, label: 'Done'),
+        if (partly.isNotEmpty) DayKey(fill: look.part, label: 'Partly done'),
         DayKey(fill: colors.hairline, label: 'Missed'),
         DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
       ],
@@ -675,24 +674,24 @@ class _Calendar extends StatelessWidget {
           day: day,
           said: isPartly ? 'partly done' : state.name,
           fill: isDone
-              ? hue
+              ? look.fill
               : isPartly
-              ? ItemPalette.partOf(item.colour)
+              ? look.part
               : missed
               ? colors.hairline
               : isToday || isPaused
               ? colors.card
               : Colors.transparent,
           ink: isDone
-              ? colors.card
+              ? colors.onItem
               : isPartly
               ? colors.ink
               : isToday
-              ? hue
+              ? look.line
               : state == DayState.coming
               ? colors.muted
               : colors.inkSecondary,
-          outline: isToday && !isDone ? hue : null,
+          outline: isToday && !isDone ? look.line : null,
           dashed: isPaused,
           noted: noted.contains(day),
           // Today's rest is what the button below is for.
@@ -726,7 +725,7 @@ class _StatusCard extends StatelessWidget {
     final colors = context.colors;
     final t = context.type;
     final today = view.today;
-    final hue = ItemPalette.of(view.item.colour);
+    final look = context.itemLook(view.item.colour);
     final last = view.lastDone == null
         ? null
         : 'last done ${formatDate(view.lastDone!, today)}';
@@ -739,7 +738,7 @@ class _StatusCard extends StatelessWidget {
       Color bg,
       bool filled,
     ) = doneToday && !view.isDue
-        ? (doneTitle ?? 'Done today', next, hue, true)
+        ? (doneTitle ?? 'Done today', next, look.fill, true)
         : view.isOverdue && view.overdueSince != null
         ? (
             'Waiting since ${formatDate(view.overdueSince!, today)}',
@@ -764,7 +763,9 @@ class _StatusCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: t.title2.copyWith(color: filled ? colors.card : colors.ink),
+            style: t.title2.copyWith(
+              color: filled ? colors.onItem : colors.ink,
+            ),
           ),
           if (line != null) ...[
             const SizedBox(height: Space.x4),
@@ -772,7 +773,7 @@ class _StatusCard extends StatelessWidget {
               line,
               style: t.intro.copyWith(
                 color: filled
-                    ? colors.card.withValues(alpha: 0.9)
+                    ? colors.onItem.withValues(alpha: 0.9)
                     : bg == colors.waitingTint
                     ? colors.warning
                     : colors.inkSecondary,
@@ -797,7 +798,7 @@ class _DoneBefore extends StatelessWidget {
     final colors = context.colors;
     final t = context.type;
     final today = c.today;
-    final hue = ItemPalette.of(item.colour);
+    final look = context.itemLook(item.colour);
     final days = c.reads.doneDays(item, days: null).toList()
       ..sort((a, b) => b.compareTo(a));
     final shown = days.take(5).toList();
@@ -852,13 +853,13 @@ class _DoneBefore extends StatelessWidget {
                     height: 24,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: hue,
+                      color: look.fill,
                     ),
                     alignment: Alignment.center,
                     child: LineIcon.ui(
                       UiIcon.tick,
                       size: 14,
-                      color: colors.card,
+                      color: colors.onItem,
                       strokeWidth: 3.2,
                     ),
                   ),
@@ -947,7 +948,7 @@ class _DoneButton extends StatelessWidget {
             : () => doneWithUndo(context, view),
       );
     }
-    final hue = ItemPalette.of(item.colour);
+    final look = context.itemLook(item.colour);
     final colors = context.colors;
     final isMine = doneEntry != null && !view.isDue;
     final isDone = isMine || (doneByOthers != null && !view.isDue);
@@ -963,6 +964,11 @@ class _DoneButton extends StatelessWidget {
         : habit
         ? 'Done for today'
         : 'Done';
+    final onButton = isDone
+        ? colors.onItem
+        : view.isDue
+        ? colors.onInk
+        : colors.inkSecondary;
     return Pressable(
       key: const ValueKey('item-done'),
       haptic: true,
@@ -991,7 +997,7 @@ class _DoneButton extends StatelessWidget {
         height: Dim.button,
         decoration: BoxDecoration(
           color: isDone
-              ? hue
+              ? look.fill
               : view.isDue
               ? colors.ink
               : colors.hairline,
@@ -1004,7 +1010,7 @@ class _DoneButton extends StatelessWidget {
               UiIcon.tick,
               size: 22,
               strokeWidth: 2.8,
-              color: isDone || view.isDue ? colors.card : colors.inkSecondary,
+              color: onButton,
             ),
             const SizedBox(width: Space.x8),
             // The button has one height, so large text shrinks to one line.
@@ -1013,11 +1019,7 @@ class _DoneButton extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   isDone || view.isDue ? label : 'Nothing due today',
-                  style: context.type.button.copyWith(
-                    color: isDone || view.isDue
-                        ? colors.card
-                        : colors.inkSecondary,
-                  ),
+                  style: context.type.button.copyWith(color: onButton),
                 ),
               ),
             ),

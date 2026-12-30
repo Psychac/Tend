@@ -198,7 +198,7 @@ void main() {
 
       await tester.pumpWidget(tile(true));
       await tester.pumpAndSettle();
-      expect(_tileBox(tester).color, ItemPalette.of('rose'));
+      expect(_tileBox(tester).color, ItemPalette.of('rose').fill);
       expect(find.text('Done'), findsOneWidget);
     });
 

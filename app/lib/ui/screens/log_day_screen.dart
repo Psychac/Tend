@@ -82,7 +82,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
         ? useDays(view).toSet()
         : c.reads.doneDays(item, days: null);
     final partly = partlyDoneDays(view);
-    final hue = ItemPalette.of(item.colour);
+    final look = context.itemLook(item.colour);
     final thisMonth = LocalDate(today.year, today.month, 1);
     final firstMonth = LocalDate(start.year, start.month, 1);
     final canNext = _month.isBefore(thisMonth);
@@ -167,7 +167,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                         today: today,
                         done: done,
                         partly: partly,
-                        hue: hue,
+                        look: look,
                       ),
                   ],
                 ),
@@ -177,14 +177,11 @@ class _LogDayScreenState extends State<LogDayScreen> {
                   runSpacing: Space.x4,
                   children: [
                     DayKey(
-                      fill: hue,
+                      fill: look.fill,
                       label: avoided ? 'Logged' : 'Already done',
                     ),
                     if (partly.isNotEmpty)
-                      DayKey(
-                        fill: ItemPalette.partOf(item.colour),
-                        label: 'Partly done',
-                      ),
+                      DayKey(fill: look.part, label: 'Partly done'),
                     DayKey(
                       fill: colors.hairline,
                       label: avoided ? 'Nothing logged' : 'Missed',
@@ -249,7 +246,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
     required LocalDate today,
     required Set<LocalDate> done,
     required Map<LocalDate, num> partly,
-    required Color hue,
+    required ItemLook look,
   }) {
     final colors = context.colors;
     final t = context.type;
@@ -268,14 +265,16 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final bg = picked
         ? colors.ink
         : isDone
-        ? hue
+        ? look.fill
         : isPartly
-        ? ItemPalette.partOf(item.colour)
+        ? look.part
         : off
         ? Colors.transparent
         : colors.hairline;
-    final fg = picked || isDone
-        ? colors.card
+    final fg = picked
+        ? colors.onInk
+        : isDone
+        ? colors.onItem
         : off && !isPartly
         ? colors.muted
         : colors.ink;
@@ -304,7 +303,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: Corner.radius(Corner.sm),
-            border: isToday ? Border.all(color: hue, width: 2) : null,
+            border: isToday ? Border.all(color: look.line, width: 2) : null,
           ),
           alignment: Alignment.center,
           child: Text(

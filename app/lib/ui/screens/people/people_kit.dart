@@ -19,14 +19,14 @@ String initialsOf(String? name) {
 
 /// A person's colour: the person themself is coral; others get one of the
 /// other item colours, the same every time for the same id.
-Color personColour(String? id, {bool me = false}) {
-  if (me) return ItemPalette.of('coral');
+ItemLook personLook(BuildContext context, String? id, {bool me = false}) {
+  if (me) return context.itemLook('coral');
   const others = ['blue', 'teal', 'violet', 'green', 'rose', 'amber'];
   final h = (id ?? '').codeUnits.fold<int>(
     7,
     (a, c) => (a * 31 + c) & 0x7fffffff,
   );
-  return ItemPalette.of(others[h % others.length]);
+  return context.itemLook(others[h % others.length]);
 }
 
 /// A round face with initials (PeopleTab.dc.html): ME for the person.
@@ -56,7 +56,7 @@ class PersonAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: personColour(id, me: me),
+        color: personLook(context, id, me: me).fill,
         shape: BoxShape.circle,
         border: ring == null ? null : Border.all(color: ring!, width: 2),
       ),
@@ -64,7 +64,7 @@ class PersonAvatar extends StatelessWidget {
         child: Text(
           me ? 'ME' : initialsOf(name),
           style: context.type.label.copyWith(
-            color: colors.card,
+            color: colors.onItem,
             fontWeight: FontWeight.w800,
             fontSize: size * 0.34,
           ),

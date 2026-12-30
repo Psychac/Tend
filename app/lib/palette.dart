@@ -26,22 +26,44 @@ abstract final class ItemPalette {
     'rosewood': Color(0xFFA8566A), // Rosewood
   };
 
-  /// The colour to draw for [key]; an unknown key draws as teal (AP3).
-  static Color of(String key) => _values[drawnColour(key)]!;
+  /// How [key] is drawn; an unknown key draws as teal (AP3).
+  static ItemLook of(String key) => _light[drawnColour(key)]!;
 
-  /// The 10% tint behind a not-done tile's icon, made opaque on a card.
-  static Color tintOf(String key) => Color.alphaBlend(
-    of(key).withValues(alpha: 0.10),
-    const Color(0xFFFFFFFF),
-  );
+  static final _light = {
+    for (final MapEntry(:key, value: c) in _values.entries)
+      key: ItemLook(
+        fill: c,
+        line: c,
+        tint: _over(c, 0.10, const Color(0xFFFFFFFF)),
+        part: _over(c, 0.30, const Color(0xFFFFFFFF)),
+      ),
+  };
 
-  /// A day partly done on a calendar: between [tintOf] and [of], light
-  /// enough for ink on it.
-  static Color partOf(String key) => Color.alphaBlend(
-    of(key).withValues(alpha: 0.30),
-    const Color(0xFFFFFFFF),
-  );
+  static Color _over(Color c, double alpha, Color below) =>
+      Color.alphaBlend(c.withValues(alpha: alpha), below);
 
   /// The keys in picker order.
   static List<String> get keys => itemColours;
+}
+
+/// An item colour's shades, by what they are for.
+class ItemLook {
+  const ItemLook({
+    required this.fill,
+    required this.line,
+    required this.tint,
+    required this.part,
+  });
+
+  /// A done tile or day, a bar, a face: white text and ticks go on it.
+  final Color fill;
+
+  /// An icon, a ring or text in the colour, on a card or on [tint].
+  final Color line;
+
+  /// Behind the icon of a tile that is not done; opaque.
+  final Color tint;
+
+  /// A day partly done on a calendar: ink goes on it.
+  final Color part;
 }

@@ -22,12 +22,12 @@ class WatchedStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hue = ItemPalette.of(view.item.colour);
+    final look = context.itemLook(view.item.colour);
     if (kindOf(view.version) == HabitKind.stop) {
       final s = stopCountOf(view);
       return StatCards(
         key: const ValueKey('watched-stats'),
-        hue: hue,
+        look: look,
         stats: [
           ('${s.days}', s.days == 1 ? 'day so far' : 'days so far'),
           ('${s.longest}', 'the longest'),
@@ -44,7 +44,7 @@ class WatchedStats extends StatelessWidget {
     final per = limitPeriodOf(view);
     return StatCards(
       key: const ValueKey('watched-stats'),
-      hue: hue,
+      look: look,
       stats: [
         // The same streak as any habit's, one miss forgiven (K4), so the same
         // words: "in a row" would not be true.
@@ -85,7 +85,7 @@ class WatchedCalendar extends StatelessWidget {
     final start = FiveWeeks.startOf(today, grid);
     final days = watchedDays(view, start, start.addDays(34));
     final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
-    final hue = ItemPalette.of(view.item.colour);
+    final look = context.itemLook(view.item.colour);
     final stop = kindOf(view.version) == HabitKind.stop;
     final first = view.item.firstStart;
 
@@ -97,7 +97,7 @@ class WatchedCalendar extends StatelessWidget {
         if (stop)
           DayKey(fill: colors.inkSecondary, label: 'Slipped')
         else ...[
-          DayKey(fill: hue, label: 'Kept'),
+          DayKey(fill: look.fill, label: 'Kept'),
           DayKey(fill: colors.inkSecondary, label: 'Over'),
           DayKey(fill: colors.hairline, label: 'Not known'),
           DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
@@ -108,15 +108,15 @@ class WatchedCalendar extends StatelessWidget {
         final isToday = day == today;
         final outside = day.isAfter(today) || day.isBefore(first);
         final (fill, ink) = switch (how) {
-          WatchedDay.kept => (hue, colors.card),
+          WatchedDay.kept => (look.fill, colors.onItem),
           WatchedDay.over ||
-          WatchedDay.slipped => (colors.inkSecondary, colors.card),
+          WatchedDay.slipped => (colors.inkSecondary, colors.onInk),
           WatchedDay.unknown => (colors.hairline, colors.inkSecondary),
           WatchedDay.paused => (colors.card, colors.inkSecondary),
           WatchedDay.plain => (
             isToday ? colors.card : Colors.transparent,
             isToday
-                ? hue
+                ? look.line
                 : outside
                 ? colors.muted
                 : colors.inkSecondary,
@@ -127,7 +127,7 @@ class WatchedCalendar extends StatelessWidget {
           said: watchedDayWord(how),
           fill: fill,
           ink: ink,
-          outline: isToday && how == WatchedDay.plain ? hue : null,
+          outline: isToday && how == WatchedDay.plain ? look.line : null,
           dashed: how == WatchedDay.paused,
           noted: noted.contains(day),
           onTap: archived || outside || how == WatchedDay.paused

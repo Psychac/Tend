@@ -178,7 +178,7 @@ class _TendButtonState extends State<TendButton> {
         ? (c.hairline, c.inkSecondary)
         : switch (tone) {
             TendButtonTone.primary => (c.accent, c.onAccent),
-            TendButtonTone.ink => (c.ink, c.card),
+            TendButtonTone.ink => (c.ink, c.onInk),
             TendButtonTone.secondary => (c.accentTint, c.accentText),
             TendButtonTone.quiet => (c.field, c.ink),
           };
@@ -249,7 +249,7 @@ class TendChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = selected ? c.card : c.ink;
+    final fg = selected ? c.onInk : c.ink;
     final bg = selected
         ? c.ink
         : (dashed || !onCard)

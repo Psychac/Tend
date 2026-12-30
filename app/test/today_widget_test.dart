@@ -30,8 +30,8 @@ void main() {
       final row = (todayWidgetData(c)['rows']! as List).single as Map;
       expect(row['name'], 'Walk');
       expect(row['icon'], 'walk');
-      expect(row['colour'], ItemPalette.of('blue').toARGB32());
-      expect(row['tint'], ItemPalette.tintOf('blue').toARGB32());
+      expect(row['colour'], ItemPalette.of('blue').fill.toARGB32());
+      expect(row['tint'], ItemPalette.of('blue').tint.toARGB32());
       expect(row['done'], isFalse);
       expect(row['meta'], isNotEmpty);
     });

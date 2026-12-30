@@ -145,7 +145,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
                         ? LineIcon.ui(
                             UiIcon.tick,
                             size: 16,
-                            color: colors.card,
+                            color: colors.onInk,
                             strokeWidth: 3,
                           )
                         : null,

@@ -12,11 +12,11 @@ ThemeData tendTheme({bool reduceMotion = false}) {
   final scheme = ColorScheme(
     brightness: Brightness.light,
     primary: c.ink, // main buttons are ink (UX 8)
-    onPrimary: c.card,
+    onPrimary: c.onInk,
     secondary: c.accent,
     onSecondary: c.onAccent,
     error: c.accentText,
-    onError: c.card,
+    onError: c.onInk,
     surface: c.paper,
     onSurface: c.ink,
     onSurfaceVariant: c.inkSecondary,
@@ -60,7 +60,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.ink,
       contentTextStyle: t.titleSmall?.copyWith(
-        color: c.card,
+        color: c.onInk,
         fontWeight: FontWeight.w700,
         fontVariations: const [FontVariation('wght', 700)],
       ),
@@ -124,7 +124,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
     ),
     dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.all(c.card),
+      thumbColor: WidgetStateProperty.all(c.onInk),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? c.on : c.hairline,
       ),
@@ -133,7 +133,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.ink,
-        foregroundColor: c.card,
+        foregroundColor: c.onInk,
         disabledBackgroundColor: c.hairline,
         disabledForegroundColor: c.inkSecondary,
         minimumSize: const Size.fromHeight(56),
@@ -154,7 +154,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
       backgroundColor: c.field,
       selectedColor: c.ink,
       labelStyle: t.labelLarge,
-      secondaryLabelStyle: t.labelLarge?.copyWith(color: c.card),
+      secondaryLabelStyle: t.labelLarge?.copyWith(color: c.onInk),
       side: BorderSide.none,
       shape: const StadiumBorder(),
       showCheckmark: false,

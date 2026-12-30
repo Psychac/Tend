@@ -61,10 +61,10 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
   /// tried, so it can be picked again.
   late String _ownIcon = drawnIcon(widget.icon());
 
-  Future<void> _allIcons(String icon, Color hue) async {
+  Future<void> _allIcons(String icon, ItemLook look) async {
     final picked = await Navigator.of(context).push(
       MaterialPageRoute<String>(
-        builder: (_) => IconScreen(selected: icon, hue: hue),
+        builder: (_) => IconScreen(selected: icon, look: look),
       ),
     );
     if (picked == null || !mounted) return;
@@ -85,7 +85,7 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
     final when = d.when;
     final colour = widget.colour(c);
     final icon = widget.icon();
-    final hue = ItemPalette.of(colour);
+    final look = context.itemLook(colour);
     final defaultGrace = d.defaultGrace;
     final grace = d.shownGrace;
     final graceOptions = {0, 1, 3, defaultGrace}.toList()..sort();
@@ -179,7 +179,7 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                             IconChoice(
                               key: ValueKey('icon-$key'),
                               icon: iconByKey(key),
-                              hue: hue,
+                              look: look,
                               resting: colors.paper,
                               selected: key == icon,
                               onTap: () => _set((d) => d.icon = key),
@@ -190,7 +190,7 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                       TendChip(
                         key: const ValueKey('all-icons'),
                         label: 'All icons',
-                        onTap: () => _allIcons(icon, hue),
+                        onTap: () => _allIcons(icon, look),
                       ),
                     ],
                   ),
@@ -507,7 +507,7 @@ class _ColourDot extends StatelessWidget {
             height: 28,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: ItemPalette.of(colourKey),
+              color: context.itemLook(colourKey).fill,
               border: Border.all(
                 color: selected ? colors.ink : colors.card,
                 width: 3,

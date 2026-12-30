@@ -52,8 +52,8 @@ Map<String, Object?> todayWidgetData(TendController c) {
                 ].join(' · '),
           'done': r.isDone,
           'icon': drawnIcon(r.view.item.icon),
-          'colour': ItemPalette.of(r.view.item.colour).toARGB32(),
-          'tint': ItemPalette.tintOf(r.view.item.colour).toARGB32(),
+          'colour': ItemPalette.of(r.view.item.colour).fill.toARGB32(),
+          'tint': ItemPalette.of(r.view.item.colour).tint.toARGB32(),
         },
     ],
     'more': ordered.length > todayWidgetRows

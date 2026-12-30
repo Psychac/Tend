@@ -47,6 +47,8 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.warning,
     required this.warningTint,
     required this.danger,
+    required this.onItem,
+    required this.onInk,
   });
 
   /// Screen background and tab bar.
@@ -128,13 +130,20 @@ class TendColors extends ThemeExtension<TendColors> {
   /// Archive and other actions that take something away.
   final Color danger;
 
+  /// Text and ticks on an item colour's fill: white in every look.
+  final Color onItem;
+
+  /// Text and ticks on [ink], and on the other text colours when they fill
+  /// something. Not [card], which is a surface.
+  final Color onInk;
+
   // Older names the current screens still use. The screens move to the
   // names above as they are rebuilt (delivery doc, rebuild step 4).
   Color get surface => field;
   Color get surfaceRaised => card;
   Color get inkTertiary => inkSecondary;
   Color get toast => ink;
-  Color get onToast => card;
+  Color get onToast => onInk;
   Color get toastAction => undo;
 
   static const light = TendColors(
@@ -165,6 +174,8 @@ class TendColors extends ThemeExtension<TendColors> {
     warning: Color(0xFF9A4A00),
     warningTint: Color(0xFFFFE9D6),
     danger: Color(0xFFB3261E),
+    onItem: Color(0xFFFFFFFF),
+    onInk: Color(0xFFFFFFFF),
   );
 
   @override
@@ -178,6 +189,9 @@ class TendColors extends ThemeExtension<TendColors> {
 extension TendTheme on BuildContext {
   TendColors get colors => Theme.of(this).extension<TendColors>()!;
   TendType get type => TendType.of(this);
+
+  /// How the item colour [key] is drawn here.
+  ItemLook itemLook(String key) => ItemPalette.of(key);
 }
 
 // ─────────────────────── Item colours and icons ───────────────────────

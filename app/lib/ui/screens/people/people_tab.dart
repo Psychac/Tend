@@ -302,12 +302,16 @@ class PairBar extends StatelessWidget {
               if (mine > 0)
                 Expanded(
                   flex: (mine * 1000).round(),
-                  child: ColoredBox(color: personColour(null, me: true)),
+                  child: ColoredBox(
+                    color: personLook(context, null, me: true).fill,
+                  ),
                 ),
               if (theirs > 0)
                 Expanded(
                   flex: (theirs * 1000).round(),
-                  child: ColoredBox(color: personColour(view.partnerId)),
+                  child: ColoredBox(
+                    color: personLook(context, view.partnerId).fill,
+                  ),
                 ),
               if (mine + theirs < 1)
                 Expanded(
