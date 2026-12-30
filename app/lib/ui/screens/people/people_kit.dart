@@ -149,6 +149,9 @@ String socialMessage(Object error) => switch (error) {
         'erase this phone’s data to sign in as someone else.',
   SignInError(failure: SignInFailure.noServer) =>
     'Sharing isn’t available in this version of Tend.',
+  SignInError(failure: SignInFailure.tooSoon, :final wait) =>
+    'A code was sent less than a minute ago. Use that one, or ask for '
+        'another in ${wait!.inSeconds} ${wait.inSeconds == 1 ? 'second' : 'seconds'}.',
   SignInError(failure: SignInFailure.refused) =>
     'Couldn’t send a code just now. Try again in a minute.',
   _ => 'That didn’t work. Try again later.',

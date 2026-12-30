@@ -26,13 +26,22 @@ enum SignInFailure {
   /// This build has no server (TX63).
   noServer,
 
+  /// A code went to this address moments ago; [SignInError.wait] says when
+  /// another can be asked for.
+  tooSoon,
+
   /// Anything else the server refused, such as too many codes.
   refused,
 }
 
 class SignInError implements Exception {
-  const SignInError(this.failure, [this.detail]);
+  const SignInError(this.failure, [this.detail]) : wait = null;
+  const SignInError.tooSoon(Duration this.wait, [this.detail])
+    : failure = SignInFailure.tooSoon;
   final SignInFailure failure;
+
+  /// How long until another code can be sent ([SignInFailure.tooSoon]).
+  final Duration? wait;
 
   /// For a diagnostic line; never shown as is.
   final String? detail;
@@ -60,6 +69,17 @@ Future<T> guardSignIn<T>(Future<T> Function() f, SignInFailure onAuth) async {
     );
   } on AuthException catch (e) {
     debugPrint('tend/account: refused ${e.statusCode} ${e.code}: ${e.message}');
+    // One code a minute per person. The seconds left are only in the
+    // message; the hourly limit has the same code and no seconds.
+    final seconds = e.code == 'over_email_send_rate_limit'
+        ? RegExp(r'after (\d+) second').firstMatch(e.message)?.group(1)
+        : null;
+    if (seconds != null) {
+      throw SignInError.tooSoon(
+        Duration(seconds: int.parse(seconds)),
+        e.message,
+      );
+    }
     throw SignInError(onAuth, e.message);
   } on SocketException catch (e) {
     throw SignInError(SignInFailure.offline, e.message);
@@ -233,6 +253,9 @@ class FakeAccountControls implements AccountControls {
   /// Emails codes were sent to, for tests.
   final sentTo = <String>[];
 
+  /// Set to refuse a new code, as the server does within a minute of one.
+  Duration? tooSoon;
+
   /// Set to make verifying fail as with another account's data (TX86).
   bool otherAccountHere = false;
 
@@ -247,6 +270,7 @@ class FakeAccountControls implements AccountControls {
   @override
   Future<void> sendCode(String email) async {
     if (fake.offline) throw const SignInError(SignInFailure.offline);
+    if (tooSoon case final wait?) throw SignInError.tooSoon(wait);
     sentTo.add(email.trim());
   }
 

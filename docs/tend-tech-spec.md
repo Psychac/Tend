@@ -343,7 +343,7 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 **Android specifics (verify in the stack spike)**
 
 - Exact reminder times need `SCHEDULE_EXACT_ALARM` (or `USE_EXACT_ALARM`); for the sideloaded APK this is acceptable, for a store build it needs review. Fall back to inexact windows if the permission is denied, and say so in the UI.
-- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app. On Xiaomi (HyperOS) that means **Autostart** on, **Battery saver: No restrictions**, and **Floating notifications** on for Tend: without Autostart no background task runs at all, and floating notifications start off.
+- A boot receiver re-plans after reboot. Battery-optimisation or OEM task-killers can still delay alarms; the first-run checklist explains how to exempt the app. On Xiaomi (HyperOS) that means **Autostart** on, **Battery saver: No restrictions**, and **Floating notifications** on for Tend: without Autostart no background task runs at all, and floating notifications start off. The checklist reads what the phone reports each time the app comes back: exact alarms, Android's battery flag (which HyperOS 3 sets for "No restrictions"), Autostart (Xiaomi's app op 10008, by reflection) and, on other phones, whether the reminders channel may pop up. HyperOS does not tell apps about Floating notifications, so that one is ticked by hand, as is anything a phone will not say.
 - Notification permission (Android 13+) is requested when the first reminder is set, not at launch.
 
 **Done action**
@@ -485,7 +485,7 @@ The rules are domain spec 12.4, tested as in section 12.
 ### 9.9 Accounts and the local-to-account move
 
 - Sign-in is not needed for solo use and is never asked at first launch. It starts at the first "+ Add someone" or when an invite is opened.
-- **Method (decided 7 Dec 2026): email one-time code**, avoiding deep-link dependence on a sideloaded APK.
+- **Method (decided 7 Dec 2026): email one-time code**, avoiding deep-link dependence on a sideloaded APK. The name, address and time of a code sent are kept on the phone until it is used, dropped, or an hour old, because Android may close Tend while the person is in their email (seen 30 Dec 2026): the next start opens on the code. A second code within a minute is refused by the server, and the screen says how long to wait.
 - [TX49] On first sign-in the local user id is **replaced by the account id** in one local transaction: every `user_id` and `created_by` on local rows is rewritten (the one allowed mutation of append-only rows, TX12), then sync is enabled. There must be no duplicates and no merging of two accounts. A second device signing in to an account that already has data simply pulls; its own local rows, if any, are uploaded by id so duplicates cannot occur.
 - **The move, step by step** (one local transaction from step 3 on):
   1. Verify the code; Supabase returns the session.

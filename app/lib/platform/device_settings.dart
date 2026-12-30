@@ -23,6 +23,8 @@ class DeviceInfo {
     this.manufacturer = '',
     this.ignoringBattery,
     this.exactAlarms,
+    this.autostart,
+    this.popsUp,
   });
 
   final String manufacturer;
@@ -30,6 +32,12 @@ class DeviceInfo {
   /// Null when the phone cannot say.
   final bool? ignoringBattery;
   final bool? exactAlarms;
+
+  /// Xiaomi's Autostart switch.
+  final bool? autostart;
+
+  /// Whether Android lets a reminder show over what is on screen.
+  final bool? popsUp;
 
   /// Xiaomi, Redmi and POCO phones run HyperOS (or MIUI), which needs
   /// Autostart and has its own battery saver.
@@ -46,10 +54,16 @@ class DeviceInfo {
 
   /// Whether [step] is known to be done without asking the person.
   bool? known(ChecklistStep step) => switch (step) {
-    // HyperOS's own battery saver is separate from Android's flag.
-    ChecklistStep.battery => isXiaomi ? null : ignoringBattery,
+    ChecklistStep.autostart => autostart,
+    // HyperOS sets Android's flag when its battery saver is on "No
+    // restrictions" (seen on HyperOS 3). Older MIUI may not, so there a
+    // flag that is off proves nothing.
+    ChecklistStep.battery =>
+      isXiaomi && ignoringBattery != true ? null : ignoringBattery,
+    // HyperOS keeps its Floating notifications switch to itself: only
+    // notifications being off altogether can be told.
+    ChecklistStep.notifications => isXiaomi && popsUp != false ? null : popsUp,
     ChecklistStep.exactAlarms => exactAlarms,
-    _ => null,
   };
 }
 
@@ -87,6 +101,8 @@ class PlatformDeviceSettings implements DeviceSettings {
         manufacturer: m['manufacturer'] as String? ?? '',
         ignoringBattery: m['ignoringBattery'] as bool?,
         exactAlarms: m['exactAlarms'] as bool?,
+        autostart: m['autostart'] as bool?,
+        popsUp: m['popsUp'] as bool?,
       );
     } on Exception {
       return const DeviceInfo();

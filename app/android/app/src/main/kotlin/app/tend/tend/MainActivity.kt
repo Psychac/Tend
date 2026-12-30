@@ -1,12 +1,15 @@
 package app.tend.tend
 
 import android.app.AlarmManager
+import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -36,7 +39,41 @@ class MainActivity : FlutterActivity() {
             "ignoringBattery" to power.isIgnoringBatteryOptimizations(packageName),
             "exactAlarms" to
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()),
+            "autostart" to autostart(),
+            "popsUp" to popsUp(),
         )
+    }
+
+    /// Xiaomi's Autostart switch, which it keeps as an app op of its own
+    /// (10008). Android has no public call for another maker's op, so this
+    /// goes by reflection; null when the phone will not say.
+    private fun autostart(): Boolean? = try {
+        val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = AppOpsManager::class.java
+            .getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            )
+            .invoke(ops, MIUI_OP_AUTO_START, Process.myUid(), packageName) as Int
+        when (mode) {
+            AppOpsManager.MODE_ALLOWED -> true
+            AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> false
+            else -> null
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /// Whether a reminder may show over what is on screen, by Android's own
+    /// settings: notifications allowed, and the channel still important
+    /// enough. Null before the first reminder has made the channel.
+    private fun popsUp(): Boolean? {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!manager.areNotificationsEnabled()) return false
+        val channel = manager.getNotificationChannel(REMINDERS_CHANNEL) ?: return null
+        return channel.importance >= NotificationManager.IMPORTANCE_HIGH
     }
 
     private fun open(step: String): Boolean {
@@ -95,5 +132,12 @@ class MainActivity : FlutterActivity() {
             }
         }
         return false
+    }
+
+    private companion object {
+        const val MIUI_OP_AUTO_START = 10008
+
+        // As `_channelId` in lib/platform/notifications.dart.
+        const val REMINDERS_CHANNEL = "reminders_v2"
     }
 }

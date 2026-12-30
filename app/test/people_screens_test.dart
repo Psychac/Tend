@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/data/store.dart';
@@ -9,6 +11,7 @@ import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
 import 'package:tend/ui/kit/tokens.dart';
+import 'package:tend/ui/screens/people/sign_in_screen.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 
@@ -35,6 +38,7 @@ class Rig {
     WidgetTester tester, {
     bool signedIn = true,
     DateTime Function()? clock,
+    SocialPrefs? prefs,
     Future<void> Function(Rig r)? setup,
   }) async {
     phoneSize(tester);
@@ -48,7 +52,7 @@ class Rig {
       source: fake,
       server: fake,
       sync: fake,
-      prefs: MemorySocialPrefs(),
+      prefs: prefs ?? MemorySocialPrefs(),
       controls: controls,
       uploadTries: 2,
       retryWait: Duration.zero,
@@ -963,6 +967,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Up to date'), findsOneWidget);
       expect(find.byKey(const ValueKey('sign-out')), findsOneWidget);
+    });
+
+    Future<void> askForCode(WidgetTester tester) async {
+      await openSettings(tester);
+      await tapKey(tester, 'sign-in');
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-name')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-in-email')),
+        'alex@example.com',
+      );
+      await tapKey(tester, 'send-code');
+    }
+
+    /// The app started again on the same phone, as `main` does it.
+    Future<Rig> restart(
+      WidgetTester tester,
+      SocialPrefs prefs, {
+      Duration later = Duration.zero,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      final r = await Rig.pump(
+        tester,
+        signedIn: false,
+        prefs: prefs,
+        clock: () => _t0.add(later),
+      );
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      unawaited(resumeSignIn(nav, r.social));
+      await tester.pumpAndSettle();
+      return r;
+    }
+
+    final codeField = find.byKey(const ValueKey('sign-in-code'));
+
+    testWidgets('Android closes Tend while the person is in their email: '
+        'it opens on the code again', (tester) async {
+      final prefs = MemorySocialPrefs();
+      await Rig.pump(tester, signedIn: false, prefs: prefs);
+      await askForCode(tester);
+
+      final r = await restart(tester, prefs, later: const Duration(minutes: 5));
+      expect(find.textContaining('alex@example.com'), findsOneWidget);
+      expect(r.controls.sentTo, isEmpty, reason: 'the first code still works');
+      await tester.enterText(codeField, '12345678');
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isTrue);
+      expect(prefs.pending, isNull);
+    });
+
+    testWidgets('a code that has run out is forgotten', (tester) async {
+      final prefs = MemorySocialPrefs();
+      await Rig.pump(tester, signedIn: false, prefs: prefs);
+      await askForCode(tester);
+      await restart(tester, prefs, later: const Duration(hours: 1));
+      expect(codeField, findsNothing);
+      expect(prefs.pending, isNull);
+    });
+
+    testWidgets('closed by the person: not opened at the next start, but '
+        'the code is still asked for', (tester) async {
+      final prefs = MemorySocialPrefs();
+      await Rig.pump(tester, signedIn: false, prefs: prefs);
+      await askForCode(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await restart(tester, prefs);
+      expect(codeField, findsNothing);
+      await openSettings(tester);
+      await tapKey(tester, 'sign-in');
+      expect(codeField, findsOneWidget);
+
+      await tapKey(tester, 'other-email');
+      expect(find.byKey(const ValueKey('sign-in-email')), findsOneWidget);
+      expect(prefs.pending, isNull);
+    });
+
+    testWidgets('asked again too soon: says how long, and takes the code '
+        'already sent', (tester) async {
+      final r = await Rig.pump(tester, signedIn: false);
+      r.controls.tooSoon = const Duration(seconds: 18);
+      await askForCode(tester);
+      expect(find.textContaining('in 18 seconds'), findsOneWidget);
+      await tester.enterText(codeField, '12345678');
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isTrue);
     });
 
     testWidgets('refused changes: keep them on this phone', (tester) async {
