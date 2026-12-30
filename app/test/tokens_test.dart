@@ -84,6 +84,71 @@ void main() {
       expect(_contrast(c.undo, c.ink), greaterThanOrEqualTo(4.5));
     });
 
+    for (final (name, c) in [
+      ('light', TendColors.light),
+      ('dark', TendColors.dark),
+    ]) {
+      final dark = name == 'dark';
+      test('$name: every text colour passes 4.5:1 where it is used', () {
+        final pairs = {
+          'ink on paper': (c.ink, c.paper),
+          'ink on card': (c.ink, c.card),
+          'ink on field': (c.ink, c.field),
+          'secondary on paper': (c.inkSecondary, c.paper),
+          'secondary on card': (c.inkSecondary, c.card),
+          'secondary on field': (c.inkSecondary, c.field),
+          'secondary on a missed day': (c.inkSecondary, c.hairline),
+          'accent text on paper': (c.accentText, c.paper),
+          'accent text on card': (c.accentText, c.card),
+          'accent text on its tint': (c.accentText, c.accentTint),
+          'on ink': (c.onInk, c.ink),
+          'undo on ink': (c.undo, c.ink),
+          'waiting on card': (c.waiting, c.card),
+          'warning on its tint': (c.warning, c.waitingTint),
+          'success on card': (c.success, c.card),
+          'danger on card': (c.danger, c.card),
+          'over a limit': (c.onInk, c.inkSecondary),
+        };
+        for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {
+          expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: what);
+        }
+        // The accent's label is large and bold.
+        expect(_contrast(c.onAccent, c.accent), greaterThanOrEqualTo(3));
+        expect(_contrast(c.accent, c.card), greaterThanOrEqualTo(3));
+      });
+
+      test('$name: every item colour reads in each of its jobs', () {
+        for (final k in itemColours) {
+          final look = ItemPalette.of(k, dark: dark);
+          expect(
+            _contrast(c.onItem, look.fill),
+            greaterThanOrEqualTo(4.5),
+            reason: k,
+          );
+          expect(
+            _contrast(look.line, look.tint),
+            greaterThanOrEqualTo(3.8),
+            reason: k,
+          );
+          expect(
+            _contrast(look.line, c.card),
+            greaterThanOrEqualTo(4.5),
+            reason: k,
+          );
+          expect(
+            _contrast(look.fill, c.card),
+            greaterThanOrEqualTo(2.5),
+            reason: k,
+          );
+          expect(
+            _contrast(c.ink, look.part),
+            greaterThanOrEqualTo(4.5),
+            reason: k,
+          );
+        }
+      });
+    }
+
     test('the theme uses Manrope and the paper background', () {
       final t = tendTheme();
       expect(t.textTheme.bodyLarge?.fontFamily, fontFamily);

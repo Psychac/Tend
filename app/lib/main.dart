@@ -10,6 +10,7 @@ import 'data/store.dart';
 import 'platform/config.dart';
 import 'platform/device_settings.dart';
 import 'platform/files.dart';
+import 'platform/look.dart';
 import 'platform/notifications.dart';
 import 'platform/today_widget.dart';
 import 'platform/top_up.dart';
@@ -66,6 +67,7 @@ Future<void> main() async {
   // Paint first; Today shows a skeleton if reading storage takes a moment.
   runApp(
     TendApp(
+      look: await LookSetting.load(),
       controller: controller,
       social: social,
       readZone: deviceTimezone,
@@ -196,8 +198,12 @@ class TendApp extends StatefulWidget {
     this.device = const PlatformDeviceSettings(),
     this.readZone,
     this.navigatorKey,
+    this.look,
   });
   final TendController controller;
+
+  /// Light or dark; as the phone is when null.
+  final LookSetting? look;
 
   /// The social side, for the People screens (3.9).
   final SocialModel? social;
@@ -215,6 +221,8 @@ class TendApp extends StatefulWidget {
 }
 
 class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
+  late final _look = widget.look ?? LookSetting();
+
   @override
   void initState() {
     super.initState();
@@ -264,12 +272,29 @@ class _TendAppState extends State<TendApp> with WidgetsBindingObserver {
       controller: widget.controller,
       files: widget.files,
       device: widget.device,
+      look: _look,
       child: _withSocial(
-        MaterialApp(
-          navigatorKey: widget.navigatorKey,
-          title: 'Tend',
-          theme: tendTheme(reduceMotion: _reduceMotion),
-          home: const Shell(),
+        ValueListenableBuilder(
+          valueListenable: _look,
+          builder: (context, look, _) => MaterialApp(
+            navigatorKey: widget.navigatorKey,
+            title: 'Tend',
+            theme: tendTheme(reduceMotion: _reduceMotion),
+            darkTheme: tendTheme(reduceMotion: _reduceMotion, dark: true),
+            themeMode: switch (look) {
+              Look.phone => ThemeMode.system,
+              Look.light => ThemeMode.light,
+              Look.dark => ThemeMode.dark,
+            },
+            // For the screens with no app bar, which would set these.
+            builder: (context, child) => AnnotatedRegion(
+              value: systemBars(
+                dark: Theme.of(context).brightness == Brightness.dark,
+              ),
+              child: child!,
+            ),
+            home: const Shell(),
+          ),
         ),
       ),
     );

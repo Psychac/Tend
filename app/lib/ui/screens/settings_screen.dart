@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../platform/look.dart';
 import '../../words/words.dart';
 import '../kit/kit.dart';
 import '../kit/primitives.dart';
@@ -85,6 +86,25 @@ class SettingsScreen extends StatelessWidget {
               style: t.subhead.copyWith(height: 1.45),
             ),
           ),
+          if (TendScope.lookOf(context) case final look?)
+            ValueListenableBuilder(
+              valueListenable: look,
+              builder: (context, chosen, _) => card(
+                'Look',
+                'Only on this phone.',
+                chips<String>(
+                  keyPrefix: 'look',
+                  values: [for (final l in Look.values) l.name],
+                  selected: chosen.name,
+                  label: (l) => switch (Look.values.byName(l)) {
+                    Look.phone => 'Same as phone',
+                    Look.light => 'Light',
+                    Look.dark => 'Dark',
+                  },
+                  onSelect: (l) => look.choose(Look.values.byName(l)),
+                ),
+              ),
+            ),
           card(
             'Week starts on',
             'For “3 times a week” and the week grids.',

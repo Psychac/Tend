@@ -211,7 +211,7 @@ Schedule sentences: "Every 2 weeks on Sunday · next: Sun 23 Nov", "3 times a we
 
 Nothing here is needed to start using the app.
 
-**Settings** (`SettingsScreen.dc.html`). One line on top: "Most people never need these. Changes apply from now on; past days keep how they were judged." Then each choice as a card with a one-line explanation and chips: **Week starts on** (Monday, Sunday, Saturday), **My day ends at** (Midnight, 2 am, 4 am), **One-off things show up** (on the day, 3 days before, a week before), and **Reminders** (a switch, and the time used for things with no set time). Other user-level settings in domain spec 4.6 stay hidden unless the spec says to show them (for example the E4 bounds).
+**Settings** (`SettingsScreen.dc.html`). One line on top: "Most people never need these. Changes apply from now on; past days keep how they were judged." Then each choice as a card with a one-line explanation and chips: **Look** (Same as phone, Light, Dark; kept on this phone, not synced; no design file), **Week starts on** (Monday, Sunday, Saturday), **My day ends at** (Midnight, 2 am, 4 am), **One-off things show up** (on the day, 3 days before, a week before), and **Reminders** (a switch, and the time used for things with no set time). Other user-level settings in domain spec 4.6 stay hidden unless the spec says to show them (for example the E4 bounds).
 
 **Bring in a backup** (`ImportScreen.dc.html`). One line: it adds what is new and changes nothing that is here. A large **Choose a backup file** button, or paste the text. After it: "Backup brought in", the date of the backup, and a plain report ("New things 2, Times done 57, Pauses 1. The rest was already here."), then **See Today**. A damaged, newer or non-Tend file gets a calm refusal: "That backup can't be read … Your data is exactly as it was."
 
@@ -336,50 +336,52 @@ The interface never shows these internal terms. **Proposed** wording; confirm in
 
 ## 8. Visual identity
 
-These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There is one light look; dark mode is being built from [tend-dark-mode.md](tend-dark-mode.md).
+These are the values `app/lib/ui/kit/tokens.dart` holds (tech spec TX67). Nothing else in the app uses raw colours or sizes. There are two looks, light and dark, with the same sizes and words.
+
+**Dark** is near-black, not black, so cards can be lighter than the page. White text goes on item colours in both looks. What sits on ink (a button, the Undo message) is white in light and near-black in dark, where ink itself is light. The home-screen widget follows the phone, whatever the app is set to.
 
 **Colour**
 
-| Token        | Value     | Use                                                        |
-| ------------ | --------- | ---------------------------------------------------------- |
-| paper        | `#F4F3EF` | screen background, tab bar                                 |
-| card         | `#FFFFFF` | tiles, cards, sheets                                       |
-| ink          | `#17181C` | text, main buttons, the Undo message                       |
-| secondary    | `#5F6068` | secondary text, inactive tabs, icons in lists              |
-| hairline     | `#E6E4DE` | dividers, empty ring and bars                              |
-| field        | `#F4F3EF` | chips, steppers and fields that sit on a card              |
-| accent       | `#D4462A` | the add button, the day ring, today in charts, key actions |
-| accent text  | `#B83C22` | highlighted words and links on light backgrounds           |
-| accent tint  | `#FFF1EC` | behind highlighted words; the waiting status card uses `#FFF1E2` |
-| undo action  | `#FFB59F` | "Undo" on the dark message                                 |
-| on           | `#18805A` | switches that are on                                       |
+| Token | Light | Dark | Use |
+| ------------ | --------- | ----- | ---------------------------------------------------------- |
+| paper | `#F4F3EF` | `#111215` | screen background, tab bar |
+| card | `#FFFFFF` | `#222329` | tiles, cards, sheets |
+| ink | `#17181C` | `#F1F0EC` | text, main buttons, the Undo message |
+| secondary | `#5F6068` | `#A9A8A3` | secondary text, inactive tabs, icons in lists |
+| hairline | `#E6E4DE` | `#3A3B43` | dividers, empty ring and bars |
+| field | `#F4F3EF` | `#2F3037` | chips, steppers and fields that sit on a card |
+| accent | `#D4462A` | `#D4462A` | the add button, the day ring, today in charts, key actions |
+| accent text | `#B83C22` | `#FF9A82` | highlighted words and links on light backgrounds |
+| accent tint | `#FFF1EC` | `#3A2420` | behind highlighted words; the waiting status card uses `#FFF1E2` |
+| undo action | `#FFB59F` | `#B83C22` | "Undo" on the dark message |
+| on | `#18805A` | `#5DBE93` | switches that are on |
 
 **Supporting colours**, used by the design files for small parts:
 
-| Token    | Value     | Use                                                       |
-| -------- | --------- | --------------------------------------------------------- |
-| row line | `#F1F0EC` | lines between rows inside a card or sheet                 |
-| control  | `#D9D7D0` | the sheet handle, the empty tick ring on a tile           |
-| track    | `#EDEBE5` | a progress track on a tile, the border of an unpicked option |
-| dashed   | `#C9C6BD` | dashed outlines ("Custom…", choose a file), an empty radio dot |
-| muted    | `#B8B6AE` | paused and unavailable marks                              |
-| warning  | `#9A4A00` | a gentle warning ("Check the number?")                    |
-| danger   | `#B3261E` | Archive and other actions that take something away        |
+| Token | Light | Dark | Use |
+| -------- | --------- | ----- | --------------------------------------------------------- |
+| row line | `#F1F0EC` | `#2F3037` | lines between rows inside a card or sheet |
+| control | `#D9D7D0` | `#55565E` | the sheet handle, the empty tick ring on a tile |
+| track | `#EDEBE5` | `#3F4049` | a progress track on a tile, the border of an unpicked option |
+| dashed | `#C9C6BD` | `#5F6068` | dashed outlines ("Custom…", choose a file), an empty radio dot |
+| muted | `#B8B6AE` | `#7D7E86` | paused and unavailable marks |
+| warning | `#9A4A00` | `#F0A868` | a gentle warning ("Check the number?") |
+| danger | `#B3261E` | `#FF8F85` | Archive and other actions that take something away |
 
-**Item colours** (domain spec AP1). Ten uncommon ones, named after old pigments, stones and leather. White text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it. The first seven keys are from an earlier palette and stay, since items store them. The design files still show that palette.
+**Item colours** (domain spec AP1). Ten uncommon ones, named after old pigments, stones and leather. White text on any of them passes 4.5:1. A tile that is not done uses the colour for its icon on a 10% tint; a done tile fills with it. Dark has two shades of each, since one deep enough for a done tile is too dark for an icon. The first seven keys are from an earlier palette and stay, since items store them. The design files still show that palette.
 
-| Key | Name | Value |
-| --- | ---- | ----- |
-| rose | Tyrian | `#97206F` |
-| blue | Lapis | `#2A3E9E` |
-| amber | Cognac | `#94481A` |
-| violet | Heliotrope | `#7E55B0` |
-| green | Malachite | `#0B663C` |
-| teal | Verdigris | `#17786F` |
-| coral | Oxblood | `#912435` |
-| prussian | Prussian | `#175B83` |
-| absinthe | Absinthe | `#69700F` |
-| rosewood | Rosewood | `#A8566A` |
+| Key | Name | Light | Dark: done tile | Dark: icon |
+| --- | ---- | ----- | --------------- | ---------- |
+| rose | Tyrian | `#97206F` | `#AC3782` | `#DB6FB4` |
+| blue | Lapis | `#2A3E9E` | `#455FC2` | `#8296EE` |
+| amber | Cognac | `#94481A` | `#9E5125` | `#DB8A55` |
+| violet | Heliotrope | `#7E55B0` | `#7E55B0` | `#B592E0` |
+| green | Malachite | `#0B663C` | `#217449` | `#4FAF80` |
+| teal | Verdigris | `#17786F` | `#17786F` | `#4DB8AB` |
+| coral | Oxblood | `#912435` | `#AF404D` | `#D9707A` |
+| prussian | Prussian | `#175B83` | `#2B6B94` | `#5FA3C7` |
+| absinthe | Absinthe | `#69700F` | `#69700F` | `#B4BA4A` |
+| rosewood | Rosewood | `#A8566A` | `#A8566A` | `#E0A0AC` |
 
 **Icons** (domain spec AP1): line icons, 2 px stroke, round caps, drawn on a 24 px grid. They are from [Tabler Icons](https://tabler.io/icons) (MIT licence), except `dot`, the fallback, so the item icons in the design files are older drawings of the same things. The set covers what people most often track, by habit apps' own published numbers, chore lists and hobby surveys (build log, 30 Dec 2026). Keys, by group in the picker:
 

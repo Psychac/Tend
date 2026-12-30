@@ -6,11 +6,11 @@ import 'tokens.dart';
 /// Builds ThemeData from the tokens. Material supplies behaviour (scrolling,
 /// text input, accessibility); this file supplies the look (UX spec 8).
 ///
-/// The look is light only: UX spec section 8 defines one set of colours.
-ThemeData tendTheme({bool reduceMotion = false}) {
-  const c = TendColors.light;
+/// Two looks, light and [dark], from the same code (UX spec section 8).
+ThemeData tendTheme({bool reduceMotion = false, bool dark = false}) {
+  final c = dark ? TendColors.dark : TendColors.light;
   final scheme = ColorScheme(
-    brightness: Brightness.light,
+    brightness: dark ? Brightness.dark : Brightness.light,
     primary: c.ink, // main buttons are ink (UX 8)
     onPrimary: c.onInk,
     secondary: c.accent,
@@ -40,7 +40,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
     scaffoldBackgroundColor: c.paper,
     canvasColor: c.paper,
     fontFamily: fontFamily,
-    extensions: const [c],
+    extensions: [c],
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     textTheme: t,
@@ -51,7 +51,7 @@ ThemeData tendTheme({bool reduceMotion = false}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: systemBars(dark: dark),
       titleTextStyle: t.titleMedium,
       iconTheme: IconThemeData(color: c.ink),
     ),
@@ -124,7 +124,9 @@ ThemeData tendTheme({bool reduceMotion = false}) {
     ),
     dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.all(c.onInk),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? c.onInk : c.thumb,
+      ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? c.on : c.hairline,
       ),
@@ -175,6 +177,19 @@ ThemeData tendTheme({bool reduceMotion = false}) {
             },
           )
         : null,
+  );
+}
+
+/// The phone's own bars over the paper: dark icons on light, light on dark.
+SystemUiOverlayStyle systemBars({required bool dark}) {
+  final icons = dark ? Brightness.light : Brightness.dark;
+  final paper = (dark ? TendColors.dark : TendColors.light).paper;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: paper,
+    systemNavigationBarIconBrightness: icons,
   );
 }
 

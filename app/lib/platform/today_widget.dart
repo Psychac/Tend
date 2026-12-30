@@ -54,6 +54,13 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'icon': drawnIcon(r.view.item.icon),
           'colour': ItemPalette.of(r.view.item.colour).fill.toARGB32(),
           'tint': ItemPalette.of(r.view.item.colour).tint.toARGB32(),
+          // The widget follows the phone's mode, so it gets both.
+          if (ItemPalette.of(r.view.item.colour, dark: true)
+              case final night) ...{
+            'colourNight': night.fill.toARGB32(),
+            'lineNight': night.line.toARGB32(),
+            'tintNight': night.tint.toARGB32(),
+          },
         },
     ],
     'more': ordered.length > todayWidgetRows

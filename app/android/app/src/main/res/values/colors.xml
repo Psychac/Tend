@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The light look's colours (TendColors in tokens.dart), for the launch
+     screen and the home-screen widget. -->
+<resources>
+    <color name="paper">#FFF4F3EF</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="ink">#FF17181C</color>
+    <color name="secondary">#FF5F6068</color>
+    <color name="control">#FFD9D7D0</color>
+    <color name="accent_text">#FFB83C22</color>
+</resources>

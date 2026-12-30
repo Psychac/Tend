@@ -857,3 +857,16 @@ Domain spec AP1, UX spec 8. The owner wanted uncommon, rich colours and chose al
 - Items from before colours still pick from the first seven, or they would have changed colour.
 - For some colour-blind people a few pairs look alike, as before; every item also has an icon and a name.
 - Not seen on a phone yet.
+
+### Dark mode: built (30 Dec 2026)
+
+UX spec 3.8 and 8. The owner decided: done tiles stay deep with white text (light ones look pastel), near-black rather than black, and now, not after the v0.3 trial.
+
+- **`card` did two jobs**, the white surface and the white text on a colour. The second is now `onItem` or `onInk`. An item colour is asked for from the theme (`context.itemLook`) as a fill, a line, a tint or a part. The light values did not change.
+- **The accent is the same in both looks.** A lighter one was planned, but it needed dark text, and white on the red-orange is Tend's look.
+- **The setting is per phone** and not in the synced settings: two phones can want different looks.
+- **The widget holds both sets of colours** from Android 12, so it should change with the phone by itself. Before that a widget can hold one, and changes when the app next updates it.
+- A person who picks Light on a dark phone sees a moment of dark as the app opens: Android draws that screen before the app runs.
+- Screens were looked at as test renders in dark: Today, its sheet, Everything, item pages, People, You, Settings, adding, the icon picker, the pickers for date and time, and Today at the largest text.
+- **To check on a phone:** outdoors and at night; switching while the app is open; the status and navigation bars; the widget in both, and whether it follows on HyperOS; the opening screen.
+- At 200% text the tab bar breaks "Everything" over two lines. That is its size, not the colours, and is not fixed here.

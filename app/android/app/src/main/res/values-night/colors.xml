@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark look's colours (TendColors in tokens.dart), for the launch
+     screen and the home-screen widget. -->
+<resources>
+    <color name="paper">#FF111215</color>
+    <color name="card">#FF222329</color>
+    <color name="ink">#FFF1F0EC</color>
+    <color name="secondary">#FFA9A8A3</color>
+    <color name="control">#FF55565E</color>
+    <color name="accent_text">#FFFF9A82</color>
+</resources>

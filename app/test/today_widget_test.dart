@@ -32,6 +32,10 @@ void main() {
       expect(row['icon'], 'walk');
       expect(row['colour'], ItemPalette.of('blue').fill.toARGB32());
       expect(row['tint'], ItemPalette.of('blue').tint.toARGB32());
+      final night = ItemPalette.of('blue', dark: true);
+      expect(row['colourNight'], night.fill.toARGB32());
+      expect(row['lineNight'], night.line.toARGB32());
+      expect(row['tintNight'], night.tint.toARGB32());
       expect(row['done'], isFalse);
       expect(row['meta'], isNotEmpty);
     });

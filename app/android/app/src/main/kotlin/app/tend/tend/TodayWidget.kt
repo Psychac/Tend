@@ -3,8 +3,10 @@ package app.tend.tend
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
@@ -60,17 +62,26 @@ class TodayWidget : HomeWidgetProvider() {
                 }
                 val row = rows!!.getJSONObject(i)
                 val done = row.optBoolean("done")
-                val hue = row.optInt("colour", Color.parseColor("#0F7385"))
+                // Each colour twice: for the phone's light and dark modes. Rows
+                // written before dark mode have only the first.
+                val hue = row.optInt("colour", Color.parseColor("#17786F"))
+                val hueNight = row.optInt("colourNight", hue)
+                val lineNight = row.optInt("lineNight", hue)
                 val tint = row.optInt("tint", Color.WHITE)
+                val tintNight = row.optInt("tintNight", tint)
                 v.setViewVisibility(rowIds[i], View.VISIBLE)
 
                 // The card: white, or the item's colour once done.
-                v.setInt(cardIds[i], "setColorFilter", if (done) hue else Color.WHITE)
+                v.paint(
+                    context, cardIds[i], "setColorFilter",
+                    if (done) hue else Color.WHITE,
+                    if (done) hueNight else CARD_NIGHT,
+                )
                 // The icon square: the 10% tint, or white at 20% over the colour.
-                v.setInt(
-                    squareIds[i],
-                    "setColorFilter",
+                v.paint(
+                    context, squareIds[i], "setColorFilter",
                     if (done) blend(Color.WHITE, 0.2f, hue) else tint,
+                    if (done) blend(Color.WHITE, 0.2f, hueNight) else tintNight,
                 )
                 val icon = context.resources.getIdentifier(
                     "widget_icon_${row.optString("icon")}",
@@ -78,12 +89,24 @@ class TodayWidget : HomeWidgetProvider() {
                     context.packageName,
                 )
                 if (icon != 0) v.setImageViewResource(iconIds[i], icon)
-                v.setInt(iconIds[i], "setColorFilter", if (done) Color.WHITE else hue)
+                v.paint(
+                    context, iconIds[i], "setColorFilter",
+                    if (done) Color.WHITE else hue,
+                    if (done) Color.WHITE else lineNight,
+                )
 
                 v.setTextViewText(nameIds[i], row.optString("name"))
-                v.setTextColor(nameIds[i], if (done) Color.WHITE else INK)
+                v.paint(
+                    context, nameIds[i], "setTextColor",
+                    if (done) Color.WHITE else INK,
+                    if (done) Color.WHITE else INK_NIGHT,
+                )
                 v.setTextViewText(metaIds[i], row.optString("meta"))
-                v.setTextColor(metaIds[i], if (done) Color.argb(230, 255, 255, 255) else SECONDARY)
+                v.paint(
+                    context, metaIds[i], "setTextColor",
+                    if (done) WHITE_90 else SECONDARY,
+                    if (done) WHITE_90 else SECONDARY_NIGHT,
+                )
 
                 // The ring: grey and empty, or a white disc with a tick.
                 v.setImageViewResource(
@@ -91,7 +114,7 @@ class TodayWidget : HomeWidgetProvider() {
                     if (done) R.drawable.widget_disc else R.drawable.widget_ring,
                 )
                 v.setViewVisibility(tickIds[i], if (done) View.VISIBLE else View.GONE)
-                v.setInt(tickIds[i], "setColorFilter", hue)
+                v.paint(context, tickIds[i], "setColorFilter", hue, hueNight)
 
                 val name = row.optString("name")
                 v.setContentDescription(rowIds[i], if (done) "$name, done" else "Mark done: $name")
@@ -126,6 +149,22 @@ class TodayWidget : HomeWidgetProvider() {
     private companion object {
         val INK = Color.parseColor("#17181C")
         val SECONDARY = Color.parseColor("#5F6068")
+        val INK_NIGHT = Color.parseColor("#F1F0EC")
+        val SECONDARY_NIGHT = Color.parseColor("#A9A8A3")
+        val CARD_NIGHT = Color.parseColor("#222329")
+        val WHITE_90 = Color.argb(230, 255, 255, 255)
+
+        /// Gives the view both colours, so the home screen changes with the
+        /// phone by itself. Before Android 12 a widget can hold only one: the
+        /// mode it is drawn in, until the app next updates it.
+        fun RemoteViews.paint(context: Context, id: Int, method: String, day: Int, night: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setColorInt(id, method, day, night)
+                return
+            }
+            val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            setInt(id, method, if (mode == Configuration.UI_MODE_NIGHT_YES) night else day)
+        }
 
         /// [top] at [alpha] over [bottom], made opaque.
         fun blend(top: Int, alpha: Float, bottom: Int): Int {

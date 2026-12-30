@@ -49,6 +49,7 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.danger,
     required this.onItem,
     required this.onInk,
+    required this.thumb,
   });
 
   /// Screen background and tab bar.
@@ -137,6 +138,9 @@ class TendColors extends ThemeExtension<TendColors> {
   /// something. Not [card], which is a surface.
   final Color onInk;
 
+  /// The knob of a switch that is off.
+  final Color thumb;
+
   // Older names the current screens still use. The screens move to the
   // names above as they are rebuilt (delivery doc, rebuild step 4).
   Color get surface => field;
@@ -176,6 +180,41 @@ class TendColors extends ThemeExtension<TendColors> {
     danger: Color(0xFFB3261E),
     onItem: Color(0xFFFFFFFF),
     onInk: Color(0xFFFFFFFF),
+    thumb: Color(0xFFFFFFFF),
+  );
+
+  /// Near-black, not black, so cards can be lighter than the page.
+  static const dark = TendColors(
+    paper: Color(0xFF111215),
+    card: ItemPalette.darkCard,
+    ink: Color(0xFFF1F0EC),
+    inkSecondary: Color(0xFFA9A8A3),
+    hairline: Color(0xFF3A3B43),
+    field: Color(0xFF2F3037),
+    accent: brandAccent,
+    onAccent: Color(0xFFFFFFFF),
+    accentText: Color(0xFFFF9A82),
+    accentTint: Color(0xFF3A2420),
+    accentTintOpen: Color(0xFF4F2D26),
+    waitingTint: Color(0xFF3A2C1C),
+    waiting: Color(0xFFE9A45A),
+    success: Color(0xFF5DBE93),
+    later: Color(0xFF8DB0F5),
+    undo: Color(0xFFB83C22), // on ink, which is light here
+    on: Color(0xFF5DBE93),
+    scrim: Color(0x99000000),
+    shadow: Color(0x66000000),
+    rowLine: Color(0xFF2F3037),
+    control: Color(0xFF55565E),
+    track: Color(0xFF3F4049),
+    dashed: Color(0xFF5F6068),
+    muted: Color(0xFF7D7E86),
+    warning: Color(0xFFF0A868),
+    warningTint: Color(0xFF3D2B18),
+    danger: Color(0xFFFF8F85),
+    onItem: Color(0xFFFFFFFF),
+    onInk: Color(0xFF17181C),
+    thumb: Color(0xFFA9A8A3),
   );
 
   @override
@@ -191,7 +230,8 @@ extension TendTheme on BuildContext {
   TendType get type => TendType.of(this);
 
   /// How the item colour [key] is drawn here.
-  ItemLook itemLook(String key) => ItemPalette.of(key);
+  ItemLook itemLook(String key) =>
+      ItemPalette.of(key, dark: Theme.of(this).brightness == Brightness.dark);
 }
 
 // ─────────────────────── Item colours and icons ───────────────────────

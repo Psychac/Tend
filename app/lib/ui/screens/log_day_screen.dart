@@ -204,7 +204,7 @@ class _LogDayScreenState extends State<LogDayScreen> {
                               'the tile on Today for that.'
                         : 'It counts for $pickedName. Today stays as it is.'
                   : picked == null
-                  ? '${partly.isEmpty ? 'Grey days were missed. Tap one to mark it done.' : 'Grey days were missed, light ones partly done. Tap one to log it.'} Today '
+                  ? '${partly.isEmpty ? 'Grey days were missed. Tap one to mark it done.' : 'Grey days were missed, fainter ones partly done. Tap one to log it.'} Today '
                         'and future days are not here; tap the tile on Today '
                         'for those.'
                   : 'It counts for $pickedName, the day it was due. Today '

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../platform/device_settings.dart';
 import '../platform/files.dart';
+import '../platform/look.dart';
 import '../state/controller.dart';
 
 /// Gives every screen the controller and rebuilds them when it changes.
@@ -11,6 +12,7 @@ class TendScope extends InheritedNotifier<TendController> {
     required TendController controller,
     this.files = const PickerFiles(),
     this.device = const PlatformDeviceSettings(),
+    this.look,
     required super.child,
   }) : super(notifier: controller);
 
@@ -19,6 +21,9 @@ class TendScope extends InheritedNotifier<TendController> {
 
   /// The phone's settings pages, for the reminder checklist.
   final DeviceSettings device;
+
+  /// Light or dark, for Settings.
+  final LookSetting? look;
 
   static TendController of(BuildContext context) => _scope(context).notifier!;
 
@@ -33,6 +38,8 @@ class TendScope extends InheritedNotifier<TendController> {
   /// The phone's settings pages. Read without depending, like [filesOf]:
   /// a test swaps it before the screen is built, never after.
   static DeviceSettings deviceOf(BuildContext context) => _find(context).device;
+
+  static LookSetting? lookOf(BuildContext context) => _find(context).look;
 
   static TendScope _scope(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<TendScope>();
@@ -50,7 +57,8 @@ class TendScope extends InheritedNotifier<TendController> {
   bool updateShouldNotify(TendScope oldWidget) =>
       super.updateShouldNotify(oldWidget) ||
       files != oldWidget.files ||
-      device != oldWidget.device;
+      device != oldWidget.device ||
+      look != oldWidget.look;
 }
 
 /// The person's clock choice, for wording times (QS12).

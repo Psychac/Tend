@@ -26,8 +26,37 @@ abstract final class ItemPalette {
     'rosewood': Color(0xFFA8566A), // Rosewood
   };
 
+  /// In dark mode one shade cannot do both jobs: deep enough for a done tile
+  /// is too dark for an icon. The fill, then the line.
+  static const _darkValues = {
+    'rose': (Color(0xFFAC3782), Color(0xFFDB6FB4)),
+    'blue': (Color(0xFF455FC2), Color(0xFF8296EE)),
+    'amber': (Color(0xFF9E5125), Color(0xFFDB8A55)),
+    'violet': (Color(0xFF7E55B0), Color(0xFFB592E0)),
+    'green': (Color(0xFF217449), Color(0xFF4FAF80)),
+    'teal': (Color(0xFF17786F), Color(0xFF4DB8AB)),
+    'coral': (Color(0xFFAF404D), Color(0xFFD9707A)),
+    'prussian': (Color(0xFF2B6B94), Color(0xFF5FA3C7)),
+    'absinthe': (Color(0xFF69700F), Color(0xFFB4BA4A)),
+    'rosewood': (Color(0xFFA8566A), Color(0xFFE0A0AC)),
+  };
+
+  /// The card in dark mode, which the tints are mixed with.
+  static const darkCard = Color(0xFF222329);
+
   /// How [key] is drawn; an unknown key draws as teal (AP3).
-  static ItemLook of(String key) => _light[drawnColour(key)]!;
+  static ItemLook of(String key, {bool dark = false}) =>
+      (dark ? _dark : _light)[drawnColour(key)]!;
+
+  static final _dark = {
+    for (final MapEntry(:key, value: (fill, line)) in _darkValues.entries)
+      key: ItemLook(
+        fill: fill,
+        line: line,
+        tint: _over(line, 0.16, darkCard),
+        part: _over(fill, 0.45, darkCard),
+      ),
+  };
 
   static final _light = {
     for (final MapEntry(:key, value: c) in _values.entries)
