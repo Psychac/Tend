@@ -21,9 +21,11 @@ What to try on two real phones before 0.3.0 is released. Everything here already
 
 **Must pass on each such phone before it gets 0.3.0.** 0.3.0 deletes the last copy of the old data.
 
-- [ ] Every item from before is in Everything, or in its Done and archived section.
-- [ ] Two or three items you know well show their old history on their calendars.
-- [ ] Their reminders are still set.
+**Passed 30 Dec 2026** on your phone (A). Your friend's phone (B) never ran 0.1.0, so it has nothing to check.
+
+- [x] Every item from before is in Everything, or in its Done and archived section.
+- [x] Two or three items you know well show their old history on their calendars.
+- [x] Their reminders are still set.
 
 ### 1.2 Doing it together
 
@@ -69,6 +71,11 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
   ```
 
 - [ ] Deploy the invite page: `npx firebase-tools deploy --only hosting` from the repo root.
+- [ ] Move your phone (A) to the release key, while it is still on 0.2.0. Its app is signed with the debug key, so a release build will not install over it:
+  1. Account says **Up to date**. Save a backup, and copy it off the phone.
+  2. Uninstall Tend, then install `tend-0.2.0-arm64.apk` from the [0.2.0 release](https://github.com/Psychac/Tend/releases/tag/v0.2.0).
+  3. Sign in with the same email; your items come back from the server. If anything is missing, bring in the backup: it adds only what is not there.
+  4. Allow notifications again, and set Autostart, Floating notifications and Battery saver as in "Before you start". Put the widget back.
 - [ ] Build 0.3.0 with the release key ([tend-delivery.md](tend-delivery.md) section 10, steps 1 to 3). Install it on both phones over 0.2.0 **without uninstalling**, and do not publish it yet.
 - [ ] Both phones still have all their items, and Account says **Up to date**.
 

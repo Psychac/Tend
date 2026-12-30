@@ -151,7 +151,7 @@ What it runs on: sync is Tend's own (outbox, `push` and `pull` in Supabase, no P
 **Still open** (none blocks v0.3 work):
 
 - Step 22, the two-phone sync spike (tech spec 13), including a done on one phone showing on the other with the app closed. Record each item in the build log.
-- Step 4 on the phones: check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
+- Step 4 on the phones: done 30 Dec 2026. The owner checked their phone; the friend's never ran 0.1.0. It was to check that each phone's 0.1.0 data arrived in full (items, entries, reminders) and that `tend.db` was renamed `tend.db.v01`.
 - Step 13, the 90-day removal retention job: done 28 Dec 2026, its migration run on the hosted project. The first nightly run succeeded on 29 Dec, 03:00 India time. Nothing is left.
 - On a phone with two accounts: People tab, invite by code, Together, a cheer and a partner's entry arriving as a notification, the hourly task's round, network back.
 - A transaction open at the horizon, which PGlite cannot test (step 22).
@@ -222,4 +222,4 @@ Making a release (no CI, by the owner's choice; done on the home PC):
 
 Builds signed with the debug key (everything before 0.1.0) cannot be updated to a release build: uninstall once, then bring in a backup.
 
-Test builds for the owner's phone, which has a debug-signed build, are signed with the debug key: `--android-project-arg=tendDebugKey=true`. Test reminders in a release build (`flutter run --release`): HyperOS kills a debug build's background process.
+Test builds for the owner's phone, which has a debug-signed build until it is moved to the release key ([tend-phone-checklist.md](tend-phone-checklist.md) 2.1), are signed with the debug key: `--android-project-arg=tendDebugKey=true`. Test reminders in a release build (`flutter run --release`): HyperOS kills a debug build's background process.
