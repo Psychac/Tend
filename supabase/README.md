@@ -16,8 +16,8 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261207000500_push_pull.sql` | `push` and `pull`, and how rows travel: JSON as text, instants as TX14 text |
 | `migrations/20261207000400_sync.sql` | Change tracking for sync: `sync_xid` on every synced table, `sync_removals` and its triggers, and the 90-day pruning with `sync_retention` (tech spec 9.4) |
 | `migrations/20261223000100_cheers_and_push.sql` | The `cheers` table and its rules (SO11, TX29a), cheers in `push` and `pull`, and the push trigger: `push_settings` and `queue_push`, through `pg_net` (TX45a) |
-| `migrations/20261226000100_shared_push.sql` | v0.3: a shared entry on a Shared item wakes its other members (TX45). **Not yet run on the hosted project**: run it in the SQL editor before 0.3.0 goes on the phones (v0.3 step 14). Harmless earlier, since no item is shared yet |
-| `migrations/20261227000100_own_reminders.sql` | v0.3: each person's reminders on a Shared item are their own, and joining copies the inviter's (TX90). **Not yet run on the hosted project**: run it after the one above, before anyone joins a shared item (v0.3 step 14). Safe with 0.2.0 phones |
+| `migrations/20261226000100_shared_push.sql` | v0.3: a shared entry on a Shared item wakes its other members (TX45). Run on the hosted project by 30 Dec 2026 |
+| `migrations/20261227000100_own_reminders.sql` | v0.3: each person's reminders on a Shared item are their own, and joining copies the inviter's (TX90). Run on the hosted project by 30 Dec 2026. Safe with 0.2.0 phones |
 | `migrations/20261228000100_removal_retention.sql` | The daily job, through `pg_cron`, that forgets removals older than 90 days (tech spec 9.4, v0.2 step 13). Run on the hosted project 28 Dec 2026; see "Removal retention" below. Independent of the app version |
 | `functions/push/index.ts` | The Edge Function that sends an FCM "sync now" message to one phone (TX45, TX45a) |
 
