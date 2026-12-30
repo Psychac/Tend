@@ -738,7 +738,7 @@ Group A of [tend-variations.md](tend-variations.md), steps 4 to 7. What was foun
 
 Group B of [tend-variations.md](tend-variations.md), steps 8 and 9. What was found or decided on the way:
 
-- **To run first:** `supabase/migrations/20261229000100_entry_line.sql`, before a version with lists goes on a phone. Without it the server drops which line was done. **Not run yet.**
+- **Migration:** `supabase/migrations/20261229000100_entry_line.sql`, which lets the server keep which line was done. Run on the hosted project by 30 Dec (owner).
 - **A list given to a weekly item shows this week** (VR8a). An edit normally starts with the next period, so the list would have seemed not to save.
 - **Next up reaches one that is still waiting.** Changed while an earlier one is overdue, that one takes the new line, since it is the one on show.
 - **A half-made list is not saved.** Done waits until two lines have a name, or an amount that differs.
@@ -831,5 +831,5 @@ Domain spec SO3 and SO3a, UX spec 3.9. Rules in `turns.dart` (domain); the card,
 - **Sam's turn stays on my Today** and counts among the things left, as in the design file. To be seen in use.
 - **Days ahead are planned as if each turn gets done.** If I miss mine on a habit, it is still mine tomorrow, and the phones know that once they plan again after midnight (the hourly top-up). A phone that runs no background work reminds the wrong one of us that morning. A chore does not have this: it stays late with the one whose turn it is.
 - **Giving the turn away does not wake the other phone**: only a done does. It learns within the hour, or when opened.
-- **To run:** `supabase/migrations/20261230000100_invite_turns.sql`, so the invite can say "You take turns". Until then its page leaves out who does it. **Not run yet.**
+- **Migration:** `supabase/migrations/20261230000100_invite_turns.sql`, so the invite can say "You take turns". Run on the hosted project 30 Dec (owner).
 - Not seen on a phone yet.

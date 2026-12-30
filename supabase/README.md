@@ -19,6 +19,8 @@ The server side of Tend: Postgres tables, rules and functions for Supabase.
 | `migrations/20261226000100_shared_push.sql` | v0.3: a shared entry on a Shared item wakes its other members (TX45). Run on the hosted project by 30 Dec 2026 |
 | `migrations/20261227000100_own_reminders.sql` | v0.3: each person's reminders on a Shared item are their own, and joining copies the inviter's (TX90). Run on the hosted project by 30 Dec 2026. Safe with 0.2.0 phones |
 | `migrations/20261228000100_removal_retention.sql` | The daily job, through `pg_cron`, that forgets removals older than 90 days (tech spec 9.4, v0.2 step 13). Run on the hosted project 28 Dec 2026; see "Removal retention" below. Independent of the app version |
+| `migrations/20261229000100_entry_line.sql` | v1.x: the server keeps which line of an alternating list an entry was for. Run on the hosted project by 30 Dec 2026 |
+| `migrations/20261230000100_invite_turns.sql` | v1.x: `invite_preview` also says whether the item is taken in turns (SO3). Run on the hosted project 30 Dec 2026 |
 | `functions/push/index.ts` | The Edge Function that sends an FCM "sync now" message to one phone (TX45, TX45a) |
 
 The migrations are plain SQL, run in file-name order. They use `auth.uid()`, which Supabase provides (hosted or self-hosted); nothing else is Supabase-only. Push uses `pg_net` where it exists and is skipped where it does not, so sync works without it. The retention job does the same with `pg_cron`.

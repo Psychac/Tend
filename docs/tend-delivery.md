@@ -198,13 +198,13 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 
 **Scope and order:** the v1.x row of section 4. Each feature is planned when its turn comes.
 
-**Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: `supabase/migrations/20261229000100_entry_line.sql` must be run before a version with it goes on a phone. Group C (times that differ) is **built** the same day, with no migration of its own. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
+**Now: items that vary**, by the design agreed 29 Dec 2026: [tend-variations.md](tend-variations.md). Its group A (weekday amounts and names) is **built**, 29 Dec 2026, with no server change and no migration; it has not been on a phone. Group B (lists that alternate) is **built** too, 29 Dec 2026: its migration, `supabase/migrations/20261229000100_entry_line.sql`, was run on the hosted project by 30 Dec 2026. Group C (times that differ) is **built** the same day, with no migration of its own. What was done is in [tend-build-log.md](tend-build-log.md) section 5.
 
 **Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. **Notes on a completion** (domain spec E12), third, are **built** the same day, also with no server change and no migration: the `note` column was there from v0.1. **Limits and things to stop** (domain spec AV1 to AV8), fourth, are **built** the same day, with no server change and no migration; they have not been on a phone. Left for later: cutting down step by step, which fits growing targets, an estimate of money saved, what to do instead when tempted, and the widget. Doing them with someone is planned in [tend-limits-shared.md](tend-limits-shared.md), which agreed 29 Dec 2026, and waits for part one to be used on a phone and for the v0.3 trial.
 
 **Growing targets** (DV4a), fifth, are **built** 29 Dec 2026, with no server change and no migration; they have not been on a phone. Weekly goals are offered a raise after 6 in a row, and an often-missed target is offered at what usually gets done (DV4c); both were decided and **built** the same day.
 
-**Take turns** (domain spec SO3, SO3a), sixth, is **built** 30 Dec 2026, before the v0.3 trial it was meant to wait for, by the owner's choice. `supabase/migrations/20261230000100_invite_turns.sql` lets an invite say that it is taken in turns; everything else works without it. It has not been on a phone.
+**Take turns** (domain spec SO3, SO3a), sixth, is **built** 30 Dec 2026, before the v0.3 trial it was meant to wait for, by the owner's choice. `supabase/migrations/20261230000100_invite_turns.sql` lets an invite say that it is taken in turns; it was run on the hosted project 30 Dec 2026. It has not been on a phone.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 
