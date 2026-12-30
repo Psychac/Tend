@@ -168,6 +168,48 @@ extension Acts on SimPhone {
       (await judged(itemId))
           .firstWhere((p) => p.occurrence.periodStart == d('2026-11-16'));
 
+  /// Whose turn [itemId] is, as this phone's screens show it (SO3).
+  Future<String?> turn(String itemId) async {
+    final data = await store.load();
+    final items = data.assembledItems;
+    final item = items.firstWhere((i) => i.id == itemId);
+    final judged = entriesToJudge(
+      items,
+      data.entries,
+      await store.othersEntries(),
+    );
+    return turnsOf(
+      buildItemView(
+        item,
+        entries: [
+          for (final e in judged)
+            if (e.itemId == itemId) e,
+        ],
+        today: occurredOnFor(world.now, 'UTC', const _Utc(), UserSettings()),
+      ),
+      await store.itemMembers(),
+    )?.now;
+  }
+
+  /// Makes it [first]'s turn on [itemId] (SO3a).
+  Future<void> giveTurn(String itemId, String? first) async {
+    final data = await store.load();
+    final ctx = WriteContext(
+      userId: await me(),
+      deviceId: await deviceId(),
+      deviceZone: 'UTC',
+      clock: FixedClock(world.now),
+      zones: const _Utc(),
+      newId: nid,
+    );
+    final version = startTurns(
+      ctx,
+      data.assembledItems.firstWhere((i) => i.id == itemId),
+      first: first,
+    ).require;
+    await edit((b) => with_(b, versions: [...b.versions, version]));
+  }
+
   Future<Item?> item(String id) async {
     for (final i in (await store.load()).items) {
       if (i.id == id) return i;
@@ -405,6 +447,42 @@ void main() {
         };
         expect(names, hasLength(1));
         if (exact) expect(names.single, 'from u1');
+      });
+
+      test('SO3 every phone agrees whose turn it is, and the turn given '
+          'last wins (SO3a)', () async {
+        final s = await People.start(faults, seed);
+        Future<Set<String?>> turns() async => {
+          for (final p in s.w.phones) await p.turn('s1'),
+        };
+        expect(await turns(), {null});
+
+        // Both say it at once, offline; u1 uploads last but said it first.
+        s.offline([s.a1, s.b]);
+        await s.a1.giveTurn('s1', 'u2');
+        s.w.advance(const Duration(minutes: 1));
+        await s.b.giveTurn('s1', 'u1');
+        s.offline([s.b], false);
+        await s.b.sync();
+        s.offline([s.a1], false);
+        await s.syncAndSettle();
+        expect(await turns(), {'u1'});
+
+        s.w.advance(const Duration(minutes: 1));
+        final day = occurredOnFor(
+          s.w.now,
+          'UTC',
+          const _Utc(),
+          UserSettings(),
+        ).toIso();
+        final mine = await s.a1.done('s1', day: day, complete: true);
+        await s.syncAndSettle();
+        expect(await turns(), {'u2'});
+
+        s.w.advance(const Duration(minutes: 1));
+        await s.a1.undo(mine);
+        await s.syncAndSettle();
+        expect(await turns(), {'u1'});
       });
 
       test('Together copies never conflict', () async {

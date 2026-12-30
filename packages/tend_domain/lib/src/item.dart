@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'appearance.dart';
 import 'core.dart';
+import 'entry.dart';
 import 'local_date.dart';
 import 'policy.dart';
 import 'presets.dart';
@@ -157,6 +158,48 @@ class Item {
   );
 }
 
+/// Where the turns of a Shared item start (SO3a): with [first], for what is
+/// done on [on] or later and recorded from [at]. A null [first] says that
+/// anyone does it again, from [at].
+class TurnStart {
+  const TurnStart({required this.first, required this.on, required this.at});
+
+  final String? first;
+  final LocalDate on;
+  final DateTime at;
+
+  /// Whether [e] was done under these turns. A day before them, filled in
+  /// late, does not pass on a turn that was just given to someone.
+  bool covers(Entry e) =>
+      !e.recordedAt.isBefore(at) && !e.occurredOn.isBefore(on);
+
+  /// An edit copies the start it had.
+  bool sameAs(TurnStart other) => other.first == first && other.at == at;
+
+  Map<String, Object?> toJson() => {
+    'first': first,
+    'on': on.toIso(),
+    'at': formatInstant(at),
+  };
+
+  /// Null for anything that cannot be read: then anyone does it.
+  static TurnStart? tryParse(Object? json) {
+    if (json case {'on': final String on, 'at': final String at}
+        when json['first'] is String?) {
+      try {
+        return TurnStart(
+          first: json['first'] as String?,
+          on: LocalDate.parse(on),
+          at: parseInstant(at),
+        );
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
 /// An immutable definition of an item from [effectiveFrom] (4.2). Editing
 /// appends a version; old ones never change (V1).
 class ItemVersion {
@@ -201,6 +244,13 @@ class ItemVersion {
     if (days != null) next[warnBeforeKey] = days;
     return next;
   }
+
+  /// The key of [turns] in [extra].
+  static const turnsKey = 'turns';
+
+  /// On a Shared item, where its turns start (SO3a), as far as this version
+  /// knows; `turnStartOf` gives the item's. Null when nothing was said.
+  TurnStart? get turns => TurnStart.tryParse(extra?[turnsKey]);
 
   final DateTime createdAt;
   final String createdBy;

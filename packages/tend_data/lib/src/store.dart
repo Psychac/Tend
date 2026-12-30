@@ -98,6 +98,10 @@ class TendDataStore {
   /// saved, exported or uploaded as the person's own.
   Future<List<Entry>> othersEntries() => readOthersEntries(db);
 
+  /// Who is and was on the Shared items, which whose turn it is goes by
+  /// (SO3). Received only, like [loadSocial].
+  Future<List<ItemMember>> itemMembers() => readItemMembers(db);
+
   /// Records a cheer the person sends (SO11) and queues it to upload, in
   /// one transaction. Only while signed in: a cheer goes to someone, so it
   /// means nothing on this phone alone. A repeat of the same cheer adds

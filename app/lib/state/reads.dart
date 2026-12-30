@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:tend_domain/tend_domain.dart';
+import 'package:tend_domain/tend_domain.dart' as domain show turnsOf;
+import 'package:tend_domain/tend_domain.dart' hide turnsOf;
 
 import 'view_cache.dart';
 
@@ -15,6 +16,9 @@ abstract interface class ReadSource {
   /// The person's entries plus other members' on shared items (SC1): what
   /// results are worked out from.
   List<Entry> get judgedEntries;
+
+  /// Who is and was on the Shared items (12.2), for whose turn it is (SO3).
+  List<ItemMember> get itemMembers;
 
   /// Who is asking and when, for reads that check a draft as a write would.
   WriteContext get writeContext;
@@ -141,6 +145,26 @@ class TendReads {
         if (isArchived(i.events)) viewFor(i),
     ]..sort((a, b) => compareNames(a.item.name, b.item.name)),
   );
+
+  /// Whose turn [view]'s item is (SO3); null when nobody takes turns on it.
+  /// Kept until what it is worked out from changes.
+  Turns? turnsOf(ItemView view) {
+    if (!takesTurns(view.item)) return null;
+    final members = _source.itemMembers;
+    final hit = _turns[view.item.id];
+    if (hit != null &&
+        identical(hit.$1, view.item) &&
+        identical(hit.$2, view.periods) &&
+        identical(hit.$3, members)) {
+      return hit.$4;
+    }
+    final turns = domain.turnsOf(view, members);
+    _turns[view.item.id] = (view.item, view.periods, members, turns);
+    return turns;
+  }
+
+  final _turns =
+      <String, (Item, List<EvaluatedPeriod>, List<ItemMember>, Turns?)>{};
 
   ItemView viewFor(Item item) => _viewOf(item, entriesOf(item));
 

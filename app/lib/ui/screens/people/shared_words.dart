@@ -11,7 +11,42 @@ String sharedWith(SharedView v) => v.others.length == 1
 
 /// A Shared tile's line on Today while there is nothing more to say than
 /// who it is shared with.
-String sharedTileLine(SharedView v) => 'With ${sharedWith(v)} · anyone';
+String sharedTileLine(SharedView v) =>
+    'With ${sharedWith(v)} · ${whoDoesIt(v.item)}';
+
+/// Who does a Shared item, in a word: "anyone" or "take turns".
+String whoDoesIt(Item item) => takesTurns(item) ? 'take turns' : 'anyone';
+
+/// Whose turn it is: "Your turn", "Sam’s turn".
+String turnWord(
+  String holder, {
+  required String me,
+  required SocialData social,
+}) => holder == me
+    ? 'Your turn'
+    : '${social.nameOf(holder) ?? 'Someone else'}’s turn';
+
+/// Who comes next, after Done: "Sam’s turn next."
+String nextTurnSentence(
+  Turns turns, {
+  required String me,
+  required SocialData social,
+}) => '${turnWord(turns.now, me: me, social: social)} next.';
+
+/// When [done] was done for someone else's turn, whose (SO3): "You did Sam’s
+/// turn", "Sam did your turn". Null when it was their own, or nobody's.
+String? tookTurnLine(
+  Entry done,
+  Turns? turns, {
+  required String me,
+  required SocialData social,
+}) {
+  final held = turns?.heldBy[done.id];
+  if (held == null || held == done.userId) return null;
+  final whose = turnWord(held, me: me, social: social);
+  return '${doerName(done.userId, me: me, social: social)} did '
+      '${held == me ? 'your turn' : whose}';
+}
 
 /// "Done for you both", or "Done for everyone" with more than two people.
 String doneForAll(SharedView v) =>
@@ -59,10 +94,15 @@ String? sharedState(
   required String me,
   required SocialData social,
   bool paused = false,
+  Turns? turns,
 }) {
   String who(String id) =>
       id == me ? 'you' : social.nameOf(id) ?? 'someone else';
   if (paused) return 'Paused';
+  if (turns != null && view.isDue) {
+    final whose = turnWord(turns.now, me: me, social: social);
+    return view.isOverdue ? '$whose, overdue' : whose;
+  }
   if (view.isOverdue) return 'Overdue';
   if (view.isDue) return 'To do';
   if (view.version.schedule.rule is AsNeeded) {

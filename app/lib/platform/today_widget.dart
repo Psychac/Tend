@@ -44,7 +44,12 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'line': ?r.view.current?.occurrence.lineId,
           'meta': r.isDone
               ? doneLine(r.view)
-              : statusLine(r.view, slot: r.slot, h24: c.settings.clock24),
+              : [
+                  // No names here: the widget does not know the people.
+                  if (c.reads.turnsOf(r.view) case final t?)
+                    t.now == c.userId ? 'Your turn' : 'Not your turn',
+                  statusLine(r.view, slot: r.slot, h24: c.settings.clock24),
+                ].join(' · '),
           'done': r.isDone,
           'icon': drawnIcon(r.view.item.icon),
           'colour': ItemPalette.of(r.view.item.colour).toARGB32(),

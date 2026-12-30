@@ -215,6 +215,11 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     }
   }
 
+  if ((version.extra?.containsKey(ItemVersion.turnsKey) ?? false) &&
+      version.turns == null) {
+    add('SO3a', 'Turns need who goes first and when they start');
+  }
+
   if (s.startOn != null && s.endOn != null && s.endOn!.isBefore(s.startOn!)) {
     add('6.1', 'The end date is before the start date');
   }

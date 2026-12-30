@@ -97,6 +97,12 @@ class SqliteStore implements TendStore {
   }
 
   @override
+  Future<List<ItemMember>> itemMembers() async {
+    if (_openFailure != null) return const [];
+    return _store.itemMembers();
+  }
+
+  @override
   Future<void> purgeItem(String itemId, {required String userId}) =>
       _store.purgeItem(itemId, userId: userId);
 

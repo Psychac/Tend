@@ -100,7 +100,7 @@ The app's outbox uploads local changes through `push`, one local transaction per
 | Function | Who | Does |
 | -------- | --- | ---- |
 | `create_invite(item_id, kind, goal)` | The item's creator | Makes a 7-day invite; for `together`, starts the pairing with the goal; sets the item's mode. Returns the token |
-| `invite_preview(token)` | Anyone with the token, signed in or not | State (`open`, `used`, `expired`, `own`, `unknown`), inviter's name, the item, its schedule and the goal |
+| `invite_preview(token)` | Anyone with the token, signed in or not | State (`open`, `used`, `expired`, `own`, `unknown`), inviter's name, the item, its schedule, the goal, and whether it is taken in turns |
 | `push(changes)` | Anyone signed in, as themselves (RLS applies) | Applies one local transaction's changes, all or none (tech spec 9.3). A refusal names its change in the hint, `change <n>` |
 | `pull(cursor, limit)` | Anyone signed in | The next page of what changed for them since `cursor` (null: everything), with the privacy rules applied (tech spec 9.4) |
 | `accept_invite(token, item_id)` | The invited person | Joins the pairing with their copy, or the Shared item |

@@ -104,7 +104,7 @@ Not in a phase yet: focus timers, routines and goals. They are in the domain spe
 | First Together habit                           | Any; not a code decision                         |
 | Days of use per stage                          | 2 weeks                                          |
 | Minimum version in v1                          | Not in v1 (domain spec MV5)                      |
-| Take turns                                     | Not in v1                                        |
+| Take turns                                     | Not in v1; built in v1.x                         |
 | Sign-in method                                 | Email one-time code (decided 7 Dec 2026)         |
 | Import data from the old Tend                  | Not in v1; start fresh, keep the old export      |
 | App name                                       | "Tend"                                           |
@@ -203,6 +203,8 @@ Branch `feat/tend-v1.x`, cut from `feat/tend-v0.3` on 28 Dec 2026, while the v0.
 **Small wins** (DV4), second in the order, are **built** 29 Dec 2026, with no server change and no migration. **Notes on a completion** (domain spec E12), third, are **built** the same day, also with no server change and no migration: the `note` column was there from v0.1. **Limits and things to stop** (domain spec AV1 to AV8), fourth, are **built** the same day, with no server change and no migration; they have not been on a phone. Left for later: cutting down step by step, which fits growing targets, an estimate of money saved, what to do instead when tempted, and the widget. Doing them with someone is planned in [tend-limits-shared.md](tend-limits-shared.md), which agreed 29 Dec 2026, and waits for part one to be used on a phone and for the v0.3 trial.
 
 **Growing targets** (DV4a), fifth, are **built** 29 Dec 2026, with no server change and no migration; they have not been on a phone. Weekly goals are offered a raise after 6 in a row, and an often-missed target is offered at what usually gets done (DV4c); both were decided and **built** the same day.
+
+**Take turns** (domain spec SO3, SO3a), sixth, is **built** 30 Dec 2026, before the v0.3 trial it was meant to wait for, by the owner's choice. `supabase/migrations/20261230000100_invite_turns.sql` lets an invite say that it is taken in turns; everything else works without it. It has not been on a phone.
 
 **On the phones:** nothing from this branch until 0.3.0 has passed its own trial (section 2). Which version carries it is decided then.
 

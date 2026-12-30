@@ -182,8 +182,8 @@ void main() {
       expect(find.byKey(const ValueKey('copy-invite')), findsOneWidget);
     });
 
-    testWidgets('SO5 One of us does it asks Who does it?, with only Anyone '
-        'to choose, and makes a shared invite', (tester) async {
+    testWidgets('SO5 One of us does it asks Who does it?, Both of us still '
+        'to come, and makes a shared invite', (tester) async {
       late Item bins;
       late Rig rig;
       rig = await Rig.pump(
@@ -199,10 +199,10 @@ void main() {
       expect(find.text('Who does it?'), findsOneWidget);
       expect(find.byKey(const ValueKey('goal-stepper')), findsNothing);
       expect(find.byKey(const ValueKey('who-anyone')), findsOneWidget);
-      expect(find.text('Coming later'), findsNWidgets(2));
-      // Take turns is shown but does nothing when tapped.
+      expect(find.text('Coming later'), findsOneWidget);
+      // Both of us is shown but does nothing when tapped.
       await tester.tap(
-        find.byKey(const ValueKey('who-turns')),
+        find.byKey(const ValueKey('who-both')),
         warnIfMissed: false,
       );
       await tester.pumpAndSettle();

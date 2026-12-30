@@ -11,10 +11,10 @@ import '../../scope.dart';
 import 'people_kit.dart';
 import 'shared_words.dart';
 
-/// The Shared parts of the item page (UX 3.9, SharedItem.dc.html), Anyone
-/// only (SO5): who it is shared with, who did it, and leaving or deleting it.
+/// The Shared parts of the item page (UX 3.9, SharedItem.dc.html): who it is
+/// shared with, whose turn it is, who did it, and leaving or deleting it.
 
-/// The "Shared with Sam · anyone" chip above a Shared item's name.
+/// The "Shared with Sam · take turns" chip above a Shared item's name.
 class SharedChip extends StatelessWidget {
   const SharedChip({super.key, required this.shared});
   final SharedView shared;
@@ -24,10 +24,280 @@ class SharedChip extends StatelessWidget {
     key: const ValueKey('shared-chip'),
     text: shared.waiting
         ? 'Waiting for them to join'
-        : 'Shared with ${sharedWith(shared)} · anyone',
+        : 'Shared with ${sharedWith(shared)} · ${whoDoesIt(shared.item)}',
     waiting: shared.waiting,
     id: shared.others.firstOrNull?.id,
     name: shared.others.firstOrNull?.displayName,
+  );
+}
+
+/// Whose turn it is (SO3): everyone on it, the one whose turn it is outlined,
+/// and a way to give the turn to someone else.
+class TurnsCard extends StatelessWidget {
+  const TurnsCard({super.key, required this.view, required this.turns});
+  final ItemView view;
+  final Turns turns;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final social = SocialScope.of(context);
+    final me = social.me;
+    final people = turns.people;
+    final others = [
+      for (final id in people)
+        if (id != turns.now) id,
+    ];
+    final last = whoDidIt(view).firstOrNull?.userId;
+    final two = people.length == 2;
+
+    String name(String id) => doerName(id, me: me, social: social.data);
+    String state(String id) {
+      if (id == turns.now) {
+        final whose = id == me ? 'Your turn' : 'Their turn';
+        return view.isDue ? whose : '$whose next';
+      }
+      if (id == last) return 'Did it last';
+      return id == turns.after(turns.now) ? 'Next' : 'After that';
+    }
+
+    return TendCard(
+      key: const ValueKey('turns-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) {
+              // Side by side while two names fit; one under the other with
+              // more people or large text.
+              final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+              final width = two && !large
+                  ? (box.maxWidth - Space.x12) / 2
+                  : box.maxWidth;
+              return Wrap(
+                spacing: Space.x12,
+                runSpacing: Space.x8,
+                children: [
+                  for (final id in people)
+                    SizedBox(
+                      width: width,
+                      child: _TurnTile(
+                        key: ValueKey('turn-$id'),
+                        id: id,
+                        me: id == me,
+                        name: name(id),
+                        state: state(id),
+                        on: id == turns.now,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: Space.x12),
+          Text(
+            two
+                ? 'Only the one whose turn it is gets the reminder. If the '
+                      'other does it instead, that counts, and the turn stays '
+                      'where it is.'
+                : 'Only the one whose turn it is gets the reminder. Anyone '
+                      'can still do it, and the next turn goes to whoever '
+                      'comes after them.',
+            style: t.subhead,
+          ),
+          Wrap(
+            spacing: Space.x16,
+            children: [
+              for (final id in others)
+                Pressable(
+                  key: ValueKey('give-turn-$id'),
+                  onTap: () => _give(context, id),
+                  dim: 0.4,
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      id == me
+                          ? 'Make it your turn'
+                          : 'Make it '
+                                '${turnWord(id, me: me, social: social.data)}',
+                      style: t.callout.copyWith(
+                        color: context.colors.accentText,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _give(BuildContext context, String id) async {
+    final social = SocialScope.read(context);
+    final undo = await TendScope.read(context).setTurns(view.item, first: id);
+    if (!context.mounted) return;
+    if (undo == null) {
+      showMessage(context, 'Couldn’t change that.');
+      return;
+    }
+    final whose = id == social.me
+        ? 'your turn'
+        : turnWord(id, me: social.me, social: social.data);
+    showUndo(context, 'It’s $whose now', undo);
+  }
+}
+
+/// One person on a [TurnsCard].
+class _TurnTile extends StatelessWidget {
+  const _TurnTile({
+    super.key,
+    required this.id,
+    required this.me,
+    required this.name,
+    required this.state,
+    required this.on,
+  });
+
+  final String id;
+  final bool me;
+  final String name;
+  final String state;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    return MergeSemantics(
+      child: AnimatedContainer(
+        duration: reduceMotion(context) ? Duration.zero : Fade.state,
+        padding: const EdgeInsets.all(Space.x12),
+        decoration: BoxDecoration(
+          color: on ? colors.accentTint : colors.field,
+          borderRadius: Corner.radius(Corner.md),
+          border: Border.all(
+            color: on ? colors.accent : colors.field,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            PersonAvatar(id: id, name: name, me: me, size: 36),
+            const SizedBox(width: Space.x8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.callout,
+                  ),
+                  Text(
+                    state,
+                    style: t.label.copyWith(
+                      color: on ? colors.accentText : colors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Anyone, or Take turns (UX 3.9): in Add someone, and on the item later.
+class WhoDoesItOptions extends StatelessWidget {
+  const WhoDoesItOptions({
+    super.key,
+    required this.turns,
+    required this.onPick,
+    this.canTakeTurns = true,
+    this.inviting = false,
+  });
+
+  final bool turns;
+  final ValueChanged<bool> onPick;
+
+  /// Not for a one-off: there is no next time to pass it on to.
+  final bool canTakeTurns;
+
+  /// Nobody has joined yet, so who goes first is said too.
+  final bool inviting;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      RadioCard(
+        key: const ValueKey('who-anyone'),
+        label: 'Anyone (usual)',
+        subtitle:
+            'Whoever gets to it. Reminders go to both of you, and '
+            'clear for both when one marks it done.',
+        selected: !turns,
+        onTap: () => onPick(false),
+      ),
+      if (canTakeTurns) ...[
+        const SizedBox(height: Space.x8),
+        RadioCard(
+          key: const ValueKey('who-turns'),
+          label: 'Take turns',
+          subtitle:
+              'It goes back and forth. Only the one whose turn it is gets '
+              'reminded.${inviting ? ' You go first.' : ''}',
+          selected: turns,
+          onTap: () => onPick(true),
+        ),
+      ],
+    ],
+  );
+}
+
+/// "Who does it?" on an item already shared: changes at once for everyone on
+/// it, with Undo.
+Future<void> changeWhoDoesIt(BuildContext context, SharedView shared) async {
+  final c = TendScope.read(context);
+  final social = SocialScope.read(context);
+  final item = shared.item;
+  final had = takesTurns(item);
+  final turns = await showTendSheet<bool>(
+    context,
+    builder: (sheet) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetHeader(title: 'Who does it?'),
+        const SizedBox(height: Space.x8),
+        WhoDoesItOptions(
+          turns: had,
+          onPick: (turns) => Navigator.of(sheet).pop(turns),
+        ),
+      ],
+    ),
+  );
+  if (turns == null || turns == had || !context.mounted) return;
+  final first = turns
+      ? firstTurn(c.reads.viewFor(item), c.itemMembers, me: social.me)
+      : null;
+  final undo = await c.setTurns(item, first: first);
+  if (!context.mounted) return;
+  if (undo == null) {
+    showMessage(context, 'Couldn’t change that.');
+    return;
+  }
+  showUndo(
+    context,
+    first == null
+        ? 'Anyone does it now'
+        : 'You take turns now. '
+              '${turnWord(first, me: social.me, social: social.data)} first.',
+    undo,
   );
 }
 
@@ -55,7 +325,12 @@ class WhoDidItCard extends StatelessWidget {
     final all = whoDidIt(view);
     final from = today.addDays(-(splitDays - 1));
     final recent = all.where((d) => !d.on.isBefore(from));
-    final shown = all.take(rows).toList();
+    final shown = timesDone(
+      view.version,
+      view.log,
+      view.periods,
+    ).reversed.take(rows).toList();
+    final turns = TendScope.of(context).reads.turnsOf(view);
     return TendCard(
       key: const ValueKey('who-did-it'),
       padding: EdgeInsets.zero,
@@ -90,7 +365,7 @@ class WhoDidItCard extends StatelessWidget {
               last: i == shown.length - 1,
               onTap: onTapMine == null || d.userId != me
                   ? null
-                  : () => onTapMine!(d.on),
+                  : () => onTapMine!(d.occurredOn),
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.x16,
                 vertical: Space.x12,
@@ -108,13 +383,20 @@ class WhoDidItCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(formatDate(d.on, today), style: t.callout),
-                        if (doneLineWord(view, d.on) case final word?)
+                        Text(formatDate(d.occurredOn, today), style: t.callout),
+                        if (doneLineWord(view, d.occurredOn) case final word?)
                           Text(word, style: t.subhead),
                       ],
                     ),
                   ),
-                  Text(_note(d, me, social.data), style: t.subhead),
+                  const SizedBox(width: Space.x8),
+                  Expanded(
+                    child: Text(
+                      _note(d, turns, me, social.data),
+                      textAlign: TextAlign.end,
+                      style: t.subhead,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -123,9 +405,11 @@ class WhoDidItCard extends StatelessWidget {
     );
   }
 
-  String _note(DoneBy d, String me, SocialData social) {
-    final who = doerName(d.userId, me: me, social: social);
-    return switch (daysLateOn(view, d.on)) {
+  String _note(Entry d, Turns? turns, String me, SocialData social) {
+    final who =
+        tookTurnLine(d, turns, me: me, social: social) ??
+        doerName(d.userId, me: me, social: social);
+    return switch (daysLateOn(view, d.occurredOn)) {
       null || 0 => who,
       1 => '$who, 1 day late',
       final late => '$who, $late days late',
@@ -145,7 +429,9 @@ class SharedNote extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.x4),
       child: Text(
-        'You each have your own reminder, until one of you does it. '
+        // The turns card says who is reminded.
+        '${takesTurns(shared.item) ? '' : 'You each have your own reminder, '
+                  'until one of you does it. '}'
         '$who $sees when you mark it done, never your notes on it.',
         key: const ValueKey('shared-note'),
         style: context.type.subhead,

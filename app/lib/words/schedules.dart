@@ -296,7 +296,18 @@ String reminderLine(
   bool h24 = false,
   String? name,
   (num, Measurement)? amount,
+  bool myTurn = false,
 }) {
+  if (myTurn) {
+    final line = reminderLine(
+      schedule,
+      clock: clock,
+      h24: h24,
+      name: name,
+      amount: amount,
+    );
+    return 'Your turn · $line';
+  }
   final own = [
     ?name,
     if (amount case (final value, final m)) amountWord(value, m),

@@ -349,6 +349,7 @@ class _SharedCard extends StatelessWidget {
                 me: social.me,
                 social: social.data,
                 paused: reads.isPaused(v.item),
+                turns: reads.turnsOf(view),
               );
               final people = v.waiting
                   ? 'Waiting for them to join'

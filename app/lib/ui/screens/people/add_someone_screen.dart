@@ -9,15 +9,15 @@ import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
 import 'people_kit.dart';
+import 'shared_section.dart';
 import 'sign_in_screen.dart';
 
 /// + Add someone (UX 3.9, AddSomeone.dc.html), from an item's page, in four
 /// steps: how to share it, then the goal ("We each do it") or who does it
 /// ("One of us does it"), sign in (skipped when signed in), and the invite.
 ///
-/// In v1 only Team up and Anyone can be chosen; Friendly race, Take turns and
-/// Both of us show as Coming later (delivery, decided 7 Dec; SO5). "One of us
-/// does it" can be chosen from v0.3 (v0.3 step 6).
+/// Team up, Anyone and Take turns can be chosen; Friendly race and Both of us
+/// show as Coming later (delivery, decided 7 Dec; SO5).
 class AddSomeoneScreen extends StatefulWidget {
   const AddSomeoneScreen({super.key, required this.item});
   final Item item;
@@ -35,6 +35,8 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
       ? InviteKind.shared
       : InviteKind.together;
   late int _goal = suggestedPairGoal(widget.item.versions.last).perMonth;
+  late final bool _canTakeTurns = canTakeTurns(widget.item.versions.last);
+  late bool _turns = _canTakeTurns && turnStartOf(widget.item)?.first != null;
   String? _token;
   bool _busy = false;
   bool _copied = false;
@@ -80,6 +82,7 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
         kind: _kind,
         // A goal is the pair's (SO8); a Shared item has none.
         goal: _kind == InviteKind.together ? PairGoal(_goal) : null,
+        turns: _turns,
       );
       if (mounted) {
         setState(() {
@@ -153,22 +156,11 @@ class _AddSomeoneScreenState extends State<AddSomeoneScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RadioCard(
-                key: const ValueKey('who-anyone'),
-                label: 'Anyone (usual)',
-                subtitle:
-                    'Whoever gets to it. Reminders go to both of you, and '
-                    'clear for both when one marks it done.',
-                selected: true,
-                onTap: () {},
-              ),
-              const SizedBox(height: Space.x8),
-              const _ComingLater(
-                child: _GreyOption(
-                  key: ValueKey('who-turns'),
-                  label: 'Take turns',
-                  sub: 'Reminders go to the one whose turn it is.',
-                ),
+              WhoDoesItOptions(
+                turns: _turns,
+                canTakeTurns: _canTakeTurns,
+                inviting: true,
+                onPick: (turns) => setState(() => _turns = turns),
               ),
               const SizedBox(height: Space.x8),
               const _ComingLater(

@@ -334,6 +334,9 @@ class _Tile extends StatelessWidget {
     final partner = together == null || together.waiting ? null : together;
     final sharing = social?.shared(item);
     final shared = sharing == null || sharing.waiting ? null : sharing;
+    final turns = shared == null
+        ? null
+        : TendScope.of(context).reads.turnsOf(view);
     final progress = progressOf(view, slot: row.slot);
     // What the other people have to do with it, or null on an item of one's
     // own. A shared item that is late or part done says that first.
@@ -342,11 +345,27 @@ class _Tile extends StatelessWidget {
         : shared == null
         ? null
         : row.isDone
-        ? sharedDoneLine(
-            shared,
-            creditOfEntry(view, row.doneEntry!),
-            me: social!.me,
-          )
+        ? tookTurnLine(
+                creditedEntry(view, row.doneEntry!),
+                turns,
+                me: social!.me,
+                social: social.data,
+              ) ??
+              sharedDoneLine(
+                shared,
+                creditOfEntry(view, row.doneEntry!),
+                me: social.me,
+              )
+        : turns != null
+        // Part done, there is no room for both: the face says it is mine,
+        // the bar how far it got.
+        ? progress != null && turns.now == social!.me
+              ? null
+              : [
+                  turnWord(turns.now, me: social!.me, social: social.data),
+                  if (row.isOverdue)
+                    statusLine(view, slot: row.slot, h24: context.clock24),
+                ].join(' · ')
         : row.isOverdue || progress != null
         ? null
         : sharedTileLine(shared);
@@ -354,7 +373,11 @@ class _Tile extends StatelessWidget {
         !row.isDone || TendScope.of(context).reads.doneToday(item) != null;
     final face =
         partner?.partnerId ??
-        (row.isDone && !mine ? row.doneEntry!.userId : shared?.others.first.id);
+        (row.isDone && !mine
+            ? row.doneEntry!.userId
+            : !row.isDone && turns != null
+            ? turns.now
+            : shared?.others.first.id);
     final label = row.isDone
         ? mine
               ? 'Undo ${item.name}'
@@ -388,6 +411,7 @@ class _Tile extends StatelessWidget {
             : PersonAvatar(
                 id: face,
                 name: face == null ? null : social!.data.nameOf(face),
+                me: face != null && face == social!.me,
                 size: 26,
                 ring: row.isDone ? context.colors.card : null,
               ),

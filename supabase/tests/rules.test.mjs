@@ -147,6 +147,25 @@ test('invite_preview: what the invited person sees, signed in or not', async () 
   assert.equal((await preview(u2)).state, 'used');
 });
 
+test('SO3a invite_preview says whether it is taken in turns, by the newest start', async () => {
+  const { db } = await world();
+  const token = await call(db, u1, `select create_invite($1, 'shared')`, [i1]);
+  const turns = async () => (await call(db, u1, 'select invite_preview($1)', [token])).turns;
+  const say = (n, first, at) => db.query(
+    `insert into item_versions (id, item_id, effective_from, schedule, tracks, policy, extra, created_at, created_by)
+     select $1, item_id, effective_from, schedule, tracks, policy, $2::jsonb, created_at, created_by
+     from item_versions where item_id = $3 limit 1`,
+    [uuid(`turns-${n}`), JSON.stringify({ turns: { first, on: '2026-12-01', at } }), i1]);
+  assert.equal(await turns(), false);
+  await say(1, u1, '2026-12-01T10:00:00.000Z');
+  assert.equal(await turns(), true);
+  await say(2, null, '2026-12-03T10:00:00.000Z');
+  assert.equal(await turns(), false);
+  // An edit from an older screen carries the older start.
+  await say(3, u1, '2026-12-01T10:00:00.000Z');
+  assert.equal(await turns(), false);
+});
+
 test('leave_item: members leave; the creator and strangers cannot (SO2, L3)', async () => {
   const { db } = await world();
   await refused(call(db, u1, 'select leave_item($1)', [s1]), '42501');

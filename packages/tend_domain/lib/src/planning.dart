@@ -15,9 +15,11 @@ import 'reminder.dart';
 import 'schedule.dart';
 import 'settings.dart';
 import 'slots.dart';
+import 'social.dart';
 import 'status.dart';
 import 'time.dart';
 import 'track.dart';
+import 'turns.dart';
 import 'upcoming.dart';
 
 // The reminder planner (10.1, tech spec TX39 to TX43). Pure: it says which
@@ -41,6 +43,7 @@ class PlannedNotification {
     this.lineId,
     this.amount,
     this.status,
+    this.myTurn = false,
   });
 
   /// Stable: the same reminder for the same occurrence and slot always has the
@@ -81,6 +84,10 @@ class PlannedNotification {
   /// reminder says (RM7); null for something to do. With one there is
   /// nothing to be done, so no Done and no snooze.
   final ItemStatus? status;
+
+  /// The item is taken in turns, and this one is the person's (SO3): the
+  /// others get none.
+  final bool myTurn;
 
   @override
   String toString() => 'Planned($key @ ${formatInstant(scheduledFor)})';
@@ -421,6 +428,9 @@ List<Reminder> remindersFor(
 ///   time, and a `dayBefore` reminder whose day has passed is dropped.
 /// - A limit or something to stop is never due: it has a reminder a day that
 ///   says how it stands (RM7, [_WatchedPlan]).
+/// - Of an item taken in turns, only what is [me]'s turn is reminded of
+///   (SO3), by [members]. Days ahead take for granted that each turn is done;
+///   a done, wherever it is made, plans again.
 ReminderPlan planReminders({
   required Iterable<Item> items,
   required Iterable<Entry> entries,
@@ -433,6 +443,8 @@ ReminderPlan planReminders({
   int maxCount = 48,
   int? maxPerItem,
   required ZoneResolver zones,
+  Iterable<ItemMember> members = const [],
+  String? me,
 }) {
   final s = settings ?? UserSettings();
   // Off in Settings: nothing is scheduled, and the next plan cancels what was.
@@ -454,10 +466,11 @@ ReminderPlan planReminders({
     final itemEntries = byItem[item.id] ?? const <Entry>[];
     final firstStart = item.firstStart;
     final log = EntryLog(itemEntries);
+    final today = occurredOnFor(now, item.timezone, zones, s);
     final periods = evaluateItem(
       item: item,
       entries: itemEntries,
-      today: occurredOnFor(now, item.timezone, zones, s),
+      today: today,
       from: firstStart,
       to: localDateInZone(limit, item.timezone, zones).addDays(1),
       settings: s,
@@ -486,8 +499,22 @@ ReminderPlan planReminders({
       }
       continue;
     }
+    final turns = turnsIn(
+      item,
+      log: log,
+      periods: periods,
+      today: today,
+      members: members,
+    )?.ahead(periods, today);
+    final mineToDo = turns == null
+        ? periods
+        : [
+            for (final p in periods)
+              if (turns[p.occurrence.key] == me) p,
+          ];
     final plan = _ItemPlan(
       item,
+      turns: turns != null,
       log: log,
       settings: s,
       zones: zones,
@@ -495,12 +522,12 @@ ReminderPlan planReminders({
       limit: limit,
     );
 
-    final byReminder = {for (final r in mine) r: plan.candidates(r, periods)};
+    final byReminder = {for (final r in mine) r: plan.candidates(r, mineToDo)};
     // A time none of the reminders names is reminded at too: a shared item's
     // that someone else changed (RM5), a day's or a line's own (VR10).
     for (final (r, covers) in _standIns(item, mine)) {
       byReminder[r] = [
-        for (final c in plan.candidates(r, periods))
+        for (final c in plan.candidates(r, mineToDo))
           if (covers(c.occurrence)) c,
       ];
     }
@@ -716,6 +743,7 @@ class _WatchedPlan {
 class _ItemPlan {
   _ItemPlan(
     this.item, {
+    required this.turns,
     required this.log,
     required this.settings,
     required this.zones,
@@ -729,6 +757,9 @@ class _ItemPlan {
        ];
 
   final Item item;
+
+  /// Whether it is taken in turns; what is planned is then the person's.
+  final bool turns;
   final EntryLog log;
   final UserSettings settings;
   final ZoneResolver zones;
@@ -861,6 +892,7 @@ class _ItemPlan {
             next.occurrence,
             versionsById[next.occurrence.versionId]!,
           ),
+          myTurn: turns,
         ),
   ];
 }

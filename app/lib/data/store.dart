@@ -13,6 +13,10 @@ abstract class TendStore {
   /// or exported as the person's own. A store with no sync has none.
   Future<List<Entry>> othersEntries() async => const [];
 
+  /// Who is and was on the Shared items, received by sync (12.2): whose turn
+  /// it is goes by it (SO3). A store with no sync has none.
+  Future<List<ItemMember>> itemMembers() async => const [];
+
   /// This phone's id, which every entry it writes carries, or null
   /// for a store that keeps none (the controller then makes one per run).
   Future<String?> deviceId() async => null;
@@ -53,6 +57,12 @@ class MemoryStore implements TendStore {
 
   @override
   Future<List<Entry>> othersEntries() async => others;
+
+  /// What [itemMembers] returns; a test sets it as sync would.
+  List<ItemMember> members = const [];
+
+  @override
+  Future<List<ItemMember>> itemMembers() async => members;
 
   @override
   Future<void> purgeItem(String itemId, {required String userId}) async =>

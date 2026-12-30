@@ -370,13 +370,20 @@ class SocialModel extends ChangeNotifier {
 
   /// An invite for [item] (UX 3.9, Add someone step 4). Uploads the item
   /// first, since the server only invites to items it has. Returns the
-  /// token for the link.
+  /// token for the link. With [turns], a Shared item is taken in turns.
   Future<String> invite(
     Item item, {
     InviteKind kind = InviteKind.together,
     PairGoal? goal,
+    bool turns = false,
   }) async {
     _requireAccount();
+    // Said before it is uploaded, so the invite can tell (SO3a). The one who
+    // invites goes first.
+    if (kind == InviteKind.shared &&
+        turns != (turnStartOf(item)?.first != null)) {
+      await controller.setTurns(item, first: turns ? me : null);
+    }
     await _upload(item.id);
     final token = await server.createInvite(item.id, kind, goal: goal);
     await _refresh();

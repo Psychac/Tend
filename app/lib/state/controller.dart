@@ -74,6 +74,7 @@ class TendController extends ChangeNotifier implements ReadSource {
   List<Item> _items = const [];
   List<Entry> _others = const [];
   List<Entry> _judged = const [];
+  List<ItemMember> _members = const [];
   UserSettings _settings = UserSettings();
 
   late final _writes = WriteQueue(store, onFailedChanged: notifyListeners);
@@ -102,6 +103,9 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// nothing is shared.
   @override
   List<Entry> get judgedEntries => _judged;
+
+  @override
+  List<ItemMember> get itemMembers => _members;
 
   @override
   UserSettings get settings => _settings;
@@ -173,6 +177,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       read = data;
       _deviceId = await store.deviceId() ?? _deviceId;
       _others = await store.othersEntries();
+      _members = await store.itemMembers();
       // What was on screen and not saved is replaced by what is stored.
       _writes.dropUnsaved();
       // U6: versions saved before behaviour was stored get it written in,
@@ -538,6 +543,28 @@ class TendController extends ChangeNotifier implements ReadSource {
     if (!r.ok) return false;
     await _append(versions: [r.require]);
     return true;
+  }
+
+  /// Makes it [first]'s turn on [item], or with null lets anyone do it
+  /// (SO3a). Returns what takes it back, or null if it was refused.
+  Future<Future<void> Function()?> setTurns(
+    Item item, {
+    required String? first,
+  }) async {
+    Future<bool> start(String? who) async {
+      final fresh = reads.itemById(item.id);
+      if (fresh == null) return false;
+      final r = startTurns(_ctx, fresh, first: who);
+      if (!r.ok) return false;
+      await _append(versions: [r.require]);
+      return true;
+    }
+
+    final fresh = reads.itemById(item.id);
+    if (fresh == null) return null;
+    final was =
+        reads.turnsOf(reads.viewFor(fresh))?.now ?? turnStartOf(fresh)?.first;
+    return await start(first) ? () => start(was) : null;
   }
 
   Future<void> archive(Item item) => _append(events: [archiveItem(_ctx, item)]);

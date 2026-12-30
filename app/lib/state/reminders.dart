@@ -98,6 +98,7 @@ Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
       now: controller.now,
       zones: controller.zones,
       userId: controller.userId,
+      members: controller.itemMembers,
     );
 
 /// Makes the OS match the plan (TX40). Plans the notifications for [data] at
@@ -120,6 +121,7 @@ Future<PlanDiff> reconcileReminders({
   List<Entry>? entries,
   UserSettings? settings,
   String userId = TendController.localUser,
+  List<ItemMember> members = const [],
 }) async {
   // A controller passes what it already holds (QS96); otherwise worked out.
   final s = settings ?? SettingRow.toSettings(userId, data.settings);
@@ -134,6 +136,9 @@ Future<PlanDiff> reconcileReminders({
     settings: s,
     now: now,
     zones: zones,
+    // On an item taken in turns, only this person's (SO3).
+    members: members,
+    me: userId,
   );
   // What each says, worded once: compared with what was recorded, so a
   // rename or a change of clock or snooze length reschedules it (QS34).
@@ -145,6 +150,7 @@ Future<PlanDiff> reconcileReminders({
       h24: s.clock24,
       name: p.name,
       amount: p.amount,
+      myTurn: p.myTurn,
     ),
   };
   final reminders = {for (final r in data.reminders) r.id: r};

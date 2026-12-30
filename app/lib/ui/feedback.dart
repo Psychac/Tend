@@ -91,12 +91,36 @@ String _doneMessage(BuildContext context, TendController c, ItemView view) {
               '${together.goal!.perMonth}.';
   }
   final after = c.reads.viewFor(view.item);
+  final turns = c.reads.turnsOf(after);
   if (after.isDue) {
-    return '${view.item.name}: ${statusLine(after, h24: c.settings.clock24)}';
+    final line =
+        '${view.item.name}: ${statusLine(after, h24: c.settings.clock24)}';
+    // "3 times a week" is passed on each time (SO3).
+    return turns == null || turns.now == c.reads.turnsOf(view)?.now
+        ? line
+        : andThen(
+            line,
+            nextTurnSentence(turns, me: social!.me, social: social.data),
+          );
   }
   // A Shared item: done for the others too (UX 3.1).
   final shared = social?.shared(view.item);
   if (shared != null && !shared.waiting) {
+    if (turns != null) {
+      final mine = c.reads.doneToday(after.item);
+      return andThen(
+        (mine == null
+                ? null
+                : tookTurnLine(
+                    mine,
+                    turns,
+                    me: social!.me,
+                    social: social.data,
+                  )) ??
+            'Done',
+        nextTurnSentence(turns, me: social!.me, social: social.data),
+      );
+    }
     return '${doneForAll(shared)}. ${sharedWith(shared)} will see it.';
   }
   return 'Done: ${view.item.name}';
@@ -125,13 +149,21 @@ Future<void> skipWithUndo(BuildContext context, ItemView view) async {
   final c = TendScope.read(context);
   final entry = await c.skip(view);
   if (entry == null || !context.mounted) return;
-  final shared = context
-      .getInheritedWidgetOfExactType<SocialScope>()
-      ?.notifier
-      ?.shared(view.item);
+  final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
+  final said = 'Skipped ${view.item.name}${forAll(social?.shared(view.item))}';
+  final turns = c.reads.turnsOf(c.reads.viewFor(view.item));
   showUndo(
     context,
-    'Skipped ${view.item.name}${forAll(shared)}',
+    // A skip keeps the turn (SO3).
+    turns == null || social == null
+        ? said
+        : andThen(
+            said,
+            turns.now == social.me
+                ? 'Still your turn.'
+                : 'Still '
+                      '${turnWord(turns.now, me: social.me, social: social.data)}.',
+          ),
     () => c.undo(entry),
   );
 }

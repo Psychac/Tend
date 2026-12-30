@@ -123,10 +123,20 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
               ),
             if (p.goal case final goal?)
               _Fact('Goal together', '${goal.perMonth} a month'),
-            if (shared) ...const [
-              _Fact('Who does it', 'Anyone'),
-              _Fact('Reminders', 'Both of you, until one is done'),
-            ] else
+            if (shared)
+              ...switch (p.turns) {
+                true => const [
+                  _Fact('Who does it', 'You take turns'),
+                  _Fact('Reminders', 'Only when it’s your turn'),
+                ],
+                false => const [
+                  _Fact('Who does it', 'Anyone'),
+                  _Fact('Reminders', 'Both of you, until one is done'),
+                ],
+                // The server does not say yet: nothing that may be wrong.
+                null => const [_Fact('Reminders', 'Your own, to change')],
+              }
+            else
               const _Fact('Your own copy', 'Your schedule, your reminders'),
             const _Fact('Needs', 'An account, to sync'),
             Padding(

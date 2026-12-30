@@ -33,6 +33,7 @@ class InvitePreview {
     this.schedule,
     this.tracks,
     this.goal,
+    this.turns,
   });
 
   static const unknown = InvitePreview(state: InviteState.unknown);
@@ -78,6 +79,7 @@ class InvitePreview {
       schedule: schedule,
       tracks: tracks,
       goal: PairGoal.fromJson(json['goal']),
+      turns: json['turns'] is bool ? json['turns'] as bool : null,
     );
   }
 
@@ -92,6 +94,10 @@ class InvitePreview {
   final Schedule? schedule;
   final List<Track>? tracks;
   final PairGoal? goal;
+
+  /// Whether a Shared item is taken in turns (SO3a). Null from a server that
+  /// does not say yet.
+  final bool? turns;
 
   /// Whether joining can be offered: open, and an item this app can copy.
   bool get canJoin =>

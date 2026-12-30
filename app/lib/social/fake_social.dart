@@ -90,7 +90,11 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
     calls.add('round');
     if (offline) return;
     notUploaded.clear();
-    if (store case final MemoryStore memory) memory.others = [..._entries];
+    if (store case final MemoryStore memory) {
+      memory
+        ..others = [..._entries]
+        ..members = [..._itemMembers];
+    }
     for (final id in _left) {
       await store!.purgeItem(id, userId: me);
     }
@@ -207,6 +211,7 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
       schedule: item?.versions.last.schedule,
       tracks: item?.versions.last.tracks,
       goal: i.goal,
+      turns: item == null ? null : turnStartOf(item)?.first != null,
     );
   }
 
@@ -418,14 +423,32 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   );
 
   /// [name] invites this phone's person to share [item] (12.2), with
-  /// [reminders] the ones [name] has on it. Returns the token.
+  /// [reminders] the ones [name] has on it. With [turns] it is taken in
+  /// turns, [name] first. Returns the token.
   String sharedInviteFrom(
     String name,
     Item item, {
     List<Reminder> reminders = const [],
+    bool turns = false,
   }) {
     final id = _personNamed(name);
-    final theirs = _copyOf(item, by: id, mode: ItemMode.shared);
+    var theirs = _copyOf(item, by: id, mode: ItemMode.shared);
+    if (turns) {
+      theirs = theirs.copyWith(
+        versions: [
+          for (final v in theirs.versions)
+            v.copyWith(
+              extra: {
+                ItemVersion.turnsKey: TurnStart(
+                  first: id,
+                  on: v.effectiveFrom,
+                  at: clock(),
+                ).toJson(),
+              },
+            ),
+        ],
+      );
+    }
     _itemMembers.add(_member(theirs.id, id, MemberRole.creator));
     final token = _id('invite');
     _invites[token] = _Invite(InviteKind.shared, theirs.id, id, null)

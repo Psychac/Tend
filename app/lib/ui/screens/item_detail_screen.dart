@@ -68,12 +68,23 @@ class ItemDetailScreen extends StatelessWidget {
     // Shared (v0.3): done by anyone is done for all.
     final sharing = social?.shared(item);
     final shared = sharing == null || sharing.waiting ? null : sharing;
+    final turns = shared == null || archived ? null : c.reads.turnsOf(v);
     final doneByAny = shared == null
         ? doneEntry
         : c.reads.doneTodayByAnyone(item);
     final sharedDone = shared == null || doneByAny == null
         ? null
-        : sharedDoneLine(shared, creditOfEntry(v, doneByAny), me: social!.me);
+        : tookTurnLine(
+                creditedEntry(v, doneByAny),
+                turns,
+                me: social!.me,
+                social: social.data,
+              ) ??
+              sharedDoneLine(
+                shared,
+                creditOfEntry(v, doneByAny),
+                me: social.me,
+              );
 
     return Scaffold(
       appBar: AppBar(
@@ -184,6 +195,10 @@ class ItemDetailScreen extends StatelessWidget {
                 const SizedBox(height: Space.x16),
               ],
               AddSomeoneEntry(item: item),
+              const SizedBox(height: Space.x16),
+            ],
+            if (turns != null) ...[
+              TurnsCard(view: v, turns: turns),
               const SizedBox(height: Space.x16),
             ],
             if (next != null && !archived) ...[
@@ -297,6 +312,13 @@ class ItemDetailScreen extends StatelessWidget {
                         view: v,
                         doneEntry: doneEntry,
                         doneByOthers: doneEntry == null ? sharedDone : null,
+                        nextTurn: turns == null
+                            ? null
+                            : turnWord(
+                                turns.now,
+                                me: social!.me,
+                                social: social.data,
+                              ),
                         habit: habit,
                       ),
                     ),
@@ -396,6 +418,8 @@ class _Menu extends StatelessWidget {
             await pauseFlow(context, item);
           case _MenuAction.resume:
             await c.resume(item);
+          case _MenuAction.whoDoesIt:
+            await changeWhoDoesIt(context, shared!);
           case _MenuAction.earlier:
             await logEarlier(context, view);
           case _MenuAction.export:
@@ -421,6 +445,8 @@ class _Menu extends StatelessWidget {
               ? entry(_MenuAction.resume, 'Resume')
               : entry(_MenuAction.pause, 'Pause'),
           entry(_MenuAction.earlier, 'Log another day'),
+          if (shared != null && canTakeTurns(view.version))
+            entry(_MenuAction.whoDoesIt, 'Who does it'),
         ],
         entry(_MenuAction.export, 'Export'),
         if (together != null || (shared != null && !creator))
@@ -445,6 +471,7 @@ enum _MenuAction {
   pause,
   resume,
   earlier,
+  whoDoesIt,
   export,
   archive,
   restore,
@@ -889,7 +916,11 @@ class _DoneButton extends StatelessWidget {
     required this.doneEntry,
     required this.habit,
     this.doneByOthers,
+    this.nextTurn,
   });
+
+  /// Whose turn it is, on an item taken in turns (SO3).
+  final String? nextTurn;
 
   final ItemView view;
   final Entry? doneEntry;
@@ -922,7 +953,9 @@ class _DoneButton extends StatelessWidget {
     final isDone = isMine || (doneByOthers != null && !view.isDue);
     final isCount = countsEachTap(view);
     final label = isMine
-        ? 'Done today · tap to undo'
+        ? nextTurn == null
+              ? 'Done today · tap to undo'
+              : 'Done · $nextTurn next · undo'
         : isDone
         ? doneByOthers!
         : isCount && view.isDue

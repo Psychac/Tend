@@ -125,7 +125,7 @@ Every item has exactly one mode. Personal and social items live side by side in 
 | Option           | Done when                                                                                                                                                                                     | Reminders go to                   |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Anyone (default) | The first person marks it done                                                                                                                                                                | Everyone                          |
-| Take turns       | Whoever's turn it is marks it done; the turn moves on. A skip keeps the turn with you. Someone else doing it on your turn counts, and the turn moves on from you                              | The person whose turn it is       |
+| Take turns       | Whoever's turn it is marks it done; the turn moves on. A skip keeps the turn with you. Someone else doing it on your turn counts, and the turn goes on from them                          | The person whose turn it is       |
 | Everyone         | Each member has done their part ("2 of 3 done"). If the window closes early, it is recorded as partly done, not failed. The group streak counts only full windows; a partial window pauses it | Those who haven't done their part |
 
 More options (hidden): always the same person, whoever did it least recently, random.
@@ -210,7 +210,7 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 | v1 audience                   | Owner and one friend; onboarding seamless for anyone                                                             | Decided                     |
 | v1 shape                      | Three stages: Solo, then Together, then Shared                                                                   | Decided                     |
 | Social modes                  | Shared (one item, many owners) and Together (linked copies)                                                      | Decided                     |
-| Shared reminders and rotation | Per item via "Who does it?" (Anyone, Take turns, Everyone)                                                       | Decided (Anyone only in v1) |
+| Shared reminders and rotation | Per item via "Who does it?" (Anyone, Take turns, Everyone)                                                       | Decided (Anyone in v1, Take turns in v1.x) |
 | Together schedules            | Each person keeps their own; pairing links people and goal                                                       | Provisional                 |
 | Leaving                       | History stays; sync stops; item becomes Just me                                                                  | Decided                     |
 | Habits                        | Basic habits and self-tracking, from a consolidated vision                                                       | Decided; vision not written |

@@ -820,3 +820,16 @@ Domain spec DV4a, DV4b (the raise half) and V3b, UX spec 3.4. Rules in `growing.
 - "Not now" and "Don't ask again" are kept apart for the two offers: turning down less is not turning down more.
 - At the largest text size, "100%" ran out of its box on the item page, and so did the words on the done button. Both fit now.
 - Not seen on a phone yet.
+
+### Take turns: built (30 Dec 2026)
+
+Domain spec SO3 and SO3a, UX spec 3.9. Rules in `turns.dart` (domain); the card, the options and the sheet in `shared_section.dart`. It was meant to wait for the v0.3 trial; the owner chose to start. What was found or decided while building:
+
+- **The documents and the design file disagreed** on what happens when Sam does my turn. The text said the turn moves on from me (so to Sam again), the design's own example left it with me. The design won: the turn goes to whoever comes after the one who did it last, so nobody does two in a row by being kind.
+- **Only the start is stored**, in the version's `extra`, like "due soon from". No new table or column, it syncs as it is, and an app from before v1.x treats the item as Anyone.
+- **The newest start counts over all versions**, not the version in effect. A weekly item's edit starts next week; whose turn it is has to change now.
+- **Sam's turn stays on my Today** and counts among the things left, as in the design file. To be seen in use.
+- **Days ahead are planned as if each turn gets done.** If I miss mine on a habit, it is still mine tomorrow, and the phones know that once they plan again after midnight (the hourly top-up). A phone that runs no background work reminds the wrong one of us that morning. A chore does not have this: it stays late with the one whose turn it is.
+- **Giving the turn away does not wake the other phone**: only a done does. It learns within the hour, or when opened.
+- **To run:** `supabase/migrations/20261230000100_invite_turns.sql`, so the invite can say "You take turns". Until then its page leaves out who does it. **Not run yet.**
+- Not seen on a phone yet.

@@ -85,7 +85,7 @@ On A, add these four, each every day. An item can be done only once a day, so ea
 
 | Do this | You should see | OK |
 | --- | --- | --- |
-| A opens Test 1, **+ Add someone**, **One of us does it**, **Anyone**, and sends the invite. | Take turns and Both of us are greyed, "Coming later" | ☐ |
+| A opens Test 1, **+ Add someone**, **One of us does it**, **Anyone**, and sends the invite. | Both of us is greyed, "Coming later" (before v1.x, Take turns too) | ☐ |
 | B: People, **Have an invite code?**, paste it, **Join**. | Test 1 appears on B, with the same reminder time | ☐ |
 | Do the same for Test 2 and Test 3. | All three are under Shared in People on both phones, and Mine only is not on B | ☐ |
 

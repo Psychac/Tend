@@ -3,11 +3,12 @@ import 'evaluate.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'local_date.dart';
+import 'measure.dart';
 import 'period.dart';
 import 'schedule.dart';
 
 // ---------------------------------------------------------------------------
-// Shared items ("one of us does it", 12.2), Anyone only (SO5)
+// Shared items ("one of us does it", 12.2). Whose turn it is: turns.dart.
 //
 // A shared item is judged on every member's effective entries together
 // (SC1): the caller passes them all to `evaluateItem`. A duplicate `complete`
@@ -79,35 +80,47 @@ typedef DoneBy = ({LocalDate on, String userId});
 /// Every time [view]'s shared item was done, newest first, with who did it
 /// (SY2): one per completed period, so a double completion is one line. An
 /// item with no schedule has one per entry that counts.
-List<DoneBy> whoDidIt(ItemView view) {
-  final all = <DoneBy>[
-    if (view.version.schedule.rule is AsNeeded)
-      for (final e in view.log.effective) ...[
-        if (countsAsDone(e)) (on: e.occurredOn, userId: e.userId),
-      ]
+List<DoneBy> whoDidIt(ItemView view) => [
+  for (final e in timesDone(view.version, view.log, view.periods).reversed)
+    (on: e.occurredOn, userId: e.userId),
+];
+
+/// The entries behind [whoDidIt], oldest first: the one credited with each
+/// completed period, or every one that counts when [version] has no schedule.
+List<Entry> timesDone(
+  ItemVersion version,
+  EntryLog log,
+  List<EvaluatedPeriod> periods,
+) {
+  final all = <Entry>[
+    if (version.schedule.rule is AsNeeded)
+      ...log.effective.where(countsAsDone)
     else
-      for (final p in view.periods)
-        if (p.credit case final e?) (on: e.occurredOn, userId: e.userId),
+      for (final p in periods) ?p.credit,
   ];
   // Kept in the order made within one day.
-  final order = {for (final (i, d) in all.indexed) i: d}.entries.toList()
+  final order = all.indexed.toList()
     ..sort((a, b) {
-      final c = b.value.on.compareTo(a.value.on);
-      return c != 0 ? c : b.key.compareTo(a.key);
+      final c = a.$2.occurredOn.compareTo(b.$2.occurredOn);
+      return c != 0 ? c : a.$1.compareTo(b.$1);
     });
-  return [for (final e in order) e.value];
+  return [for (final (_, e) in order) e];
 }
 
 /// Who gets the credit for what [done], an entry on [view]'s item, made done
 /// (SY2): the member credited with the period it counts for, or its writer
 /// when it belongs to no completed period (an item with no schedule).
-String creditOfEntry(ItemView view, Entry done) {
+String creditOfEntry(ItemView view, Entry done) =>
+    creditedEntry(view, done).userId;
+
+/// The entry [creditOfEntry] goes by.
+Entry creditedEntry(ItemView view, Entry done) {
   for (final p in view.periods) {
     final o = p.occurrence;
     final counts = done.forPeriod == null
         ? o.contains(done.occurredOn)
         : o.key == done.forPeriod;
-    if (counts && p.creditedTo != null) return p.creditedTo!;
+    if (counts && p.credit != null) return p.credit!;
   }
-  return done.userId;
+  return done;
 }

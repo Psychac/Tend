@@ -26,10 +26,7 @@ Future<SocialData> readSocial(SqlRunner r) async {
       for (final row in await tableRows(r, 'pairing_members'))
         PairingMember.fromRow(row),
     ],
-    itemMembers: [
-      for (final row in await tableRows(r, 'item_members'))
-        ItemMember.fromRow(row),
-    ],
+    itemMembers: await readItemMembers(r),
     partnerItems: [
       for (final row in await tableRows(r, 'partner_items'))
         partnerItemFromRows(row, versions[row['id']] ?? const []),
@@ -43,6 +40,11 @@ Future<SocialData> readSocial(SqlRunner r) async {
     ],
   );
 }
+
+/// Who is and was on the Shared items (12.2), as received.
+Future<List<ItemMember>> readItemMembers(SqlRunner r) async => [
+  for (final row in await tableRows(r, 'item_members')) ItemMember.fromRow(row),
+];
 
 /// Other people's shared entries, as received (TX71): on Together copies and
 /// on shared items. Never the person's own.
