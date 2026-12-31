@@ -376,22 +376,31 @@ bool isChosenReminder(ReminderRule rule) =>
 /// setting if that changes). The day before is at the item's first time, or
 /// at the default reminder time, both looked up when planning. A
 /// [ReminderChoice.time] is that time and nothing else.
+///
+/// One of [had], the item's reminders before an edit, that says the same is
+/// kept as it is: a new one would take what is showing off the phone, and
+/// today's repeats with it (RM6).
 List<Reminder> remindersFor(
   Item item,
   ItemVersion version,
   ReminderChoice choice, {
   required IdGenerator newId,
   required DateTime now,
+  Iterable<Reminder> had = const [],
 }) {
   if (!choice.on) return const [];
   final slots = version.schedule.slots;
-  Reminder make(ReminderRule rule) => Reminder(
-    id: newId(),
-    itemId: item.id,
-    rule: rule,
-    repeat: choice.repeat,
-    updatedAt: now,
-  );
+  Reminder make(ReminderRule rule) =>
+      had
+          .where((r) => r.rule == rule && r.repeat == choice.repeat)
+          .firstOrNull ??
+      Reminder(
+        id: newId(),
+        itemId: item.id,
+        rule: rule,
+        repeat: choice.repeat,
+        updatedAt: now,
+      );
   if (choice.time case final time?) return [make(AtTime(time))];
   // No time: planning follows the item's first time or the default (QS92).
   if (choice.lead.onDayBefore) return [make(const DayBefore())];
@@ -560,10 +569,11 @@ ReminderPlan planReminders({
 /// the occurrences it is for. Reminders name their times (`atSlot`), so
 /// without these they would go quiet:
 ///
-/// - on a shared item, when another member moves it, since reminders belong
-///   to one person and nobody rewrites them (RM5);
-/// - on a day or a line with times of its own (VR10), and at the default time
-///   where that is anytime.
+/// - on a shared item, when another member moves it or gives it times, since
+///   reminders belong to one person and nobody rewrites them (RM5);
+/// - on a day or a line with times of its own (VR10).
+///
+/// Where either is anytime, there is one at the default time instead.
 ///
 /// A stand-in keeps its reminder's id, lead and repeat. None when the person
 /// has no reminder at the item's times, so off stays off.
@@ -604,7 +614,7 @@ List<(Reminder, bool Function(Occurrence))> _standIns(
     snooze: from.snooze,
     updatedAt: from.updatedAt,
   );
-  bool varies(Occurrence o) => varying.contains(o.versionId);
+  bool varies(Occurrence o) => shared || varying.contains(o.versionId);
   final slots = {
     for (final v in item.versions) ...[
       ...v.schedule.slots,
@@ -620,11 +630,9 @@ List<(Reminder, bool Function(Occurrence))> _standIns(
       if (!named.contains(slot))
         (
           at(AtSlot(slot, offsetMinutes: offset)),
-          (o) =>
-              o.slots.contains(slot) &&
-              (varies(o) || (shared && atSlot != null)),
+          (o) => o.slots.contains(slot) && varies(o),
         ),
-    // An anytime day of an item that has times on others.
+    // Anytime, for a person whose reminders name times.
     if (atSlot != null)
       (at(RelativeToDue(offset)), (o) => o.slots.isEmpty && varies(o)),
   ];
@@ -805,6 +813,8 @@ class _ItemPlan {
         zones,
         today,
         catchUp: res.state == PeriodState.open,
+        // Its times may not be those the reminders were made for (RM5, VR10).
+        timesDiffer: item.mode == ItemMode.shared || v.schedule.variesTimes,
       );
       if (when == null) continue;
       final starts = _held(when.instants, _snoozedUntil(snoozes, o));
@@ -977,7 +987,8 @@ class _When {
   final String? clock;
 }
 
-/// When [rule] fires for [o], or null if the rule does not apply (v2 kinds).
+/// When [rule] fires for [o], or null if the rule does not apply (v2 kinds),
+/// or if with [timesDiffer] another one is for [o]'s times (see [_standIns]).
 _When? _timeFor(
   ReminderRule rule,
   Occurrence o,
@@ -987,6 +998,7 @@ _When? _timeFor(
   ZoneResolver zones,
   LocalDate today, {
   required bool catchUp,
+  required bool timesDiffer,
 }) {
   // The day a multi-day period is reminded on: its due day.
   final day = o.dueOn ?? o.periodStart;
@@ -1026,8 +1038,7 @@ _When? _timeFor(
     case AtTime():
       return build(day, rule.time);
     case AtSlot():
-      if (!o.slots.contains(rule.slot) &&
-          (o.slots.isNotEmpty || v.schedule.variesTimes)) {
+      if (!o.slots.contains(rule.slot) && (o.slots.isNotEmpty || timesDiffer)) {
         return null;
       }
       return build(
@@ -1037,8 +1048,8 @@ _When? _timeFor(
         offset: rule.offsetMinutes,
       );
     case RelativeToDue():
-      // Each of a day's own times has a reminder that names it (VR10).
-      if (v.schedule.variesTimes && o.slots.isNotEmpty) return null;
+      // Each of its times has a reminder that names it.
+      if (timesDiffer && o.slots.isNotEmpty) return null;
       return build(day, baseTime, offset: rule.offsetMinutes);
     case DayBefore():
       // A warning for the day before; once that day has passed it has

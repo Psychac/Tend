@@ -398,8 +398,16 @@ class TendController extends ChangeNotifier implements ReadSource {
   List<Reminder> _remindersFor(
     Item item,
     ItemVersion version,
-    ReminderChoice choice,
-  ) => remindersFor(item, version, choice, newId: () => _uuid.v4(), now: now);
+    ReminderChoice choice, {
+    Iterable<Reminder> had = const [],
+  }) => remindersFor(
+    item,
+    version,
+    choice,
+    newId: () => _uuid.v4(),
+    now: now,
+    had: had,
+  );
 
   /// Applies an edit from the edit screen. Presentational changes (the name)
   /// replace the item's row; a change to what it expects appends a new
@@ -461,7 +469,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     );
     // Reminders are made again when the person changed them, or when the
     // times they hang on changed. With no new choice, the old one carries
-    // over (10.1).
+    // over (10.1). Those that come out the same are kept (RM6).
     final was = reads.reminderChoiceFor(item);
     final choice =
         reminder ??
@@ -472,7 +480,12 @@ class TendController extends ChangeNotifier implements ReadSource {
         );
     final remake = version != null || choice != was;
     final newReminders = remake
-        ? _remindersFor(renamed, version ?? current, choice)
+        ? _remindersFor(
+            renamed,
+            version ?? current,
+            choice,
+            had: _data.reminders.where((r) => r.itemId == item.id),
+          )
         : const <Reminder>[];
 
     await _commit(

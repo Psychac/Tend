@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.20, 31 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.21, 31 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
@@ -772,7 +772,7 @@ Notification { reminderId, occurrenceKey, scheduledFor, state: scheduled | deliv
 - The add screen's choice (UX spec 3.5) makes these rules: with times of day, one `atSlot` per slot, at it or 15 or 60 minutes before (`offset`); anytime, one `relativeToDue` from `defaultReminderTime`; "the day before", one `dayBefore` with no time, planned at the first time of day or `defaultReminderTime` as they are when planning (QS92). "If I don't do it" is the `repeat`. A new item with a time is reminded at it; an anytime item is not, until asked.
 - **[RM2]** With `onlyIfUnmet`, a reminder is `suppressed` if the period is already `completed` or `skipped`.
 - **[RM3]** Notification actions: done, add progress, snooze, skip. They write ordinary entries. A snooze holds the reminder for the `snoozeMinutes` setting (default 60), and its button says so.
-- **[RM5]** **Reminders follow a shared item's times.** A reminder belongs to one person and names its time of day, and any member may change the item's times. On a shared item, a time the person's reminders do not name is reminded at too, with the lead, repeat and snooze of the reminder they have. Off stays off.
+- **[RM5]** **Reminders follow a shared item's times.** A reminder belongs to one person and names its time of day, and any member may change the item's times. On a shared item, a time the person's reminders do not name is reminded at too, with the lead, repeat and snooze of the reminder they have. So is each time given to one that was anytime; one made anytime has a single reminder, at `defaultReminderTime`. Off stays off.
 - **[RM6]** **A reminder that has appeared stays until what it is for is done.** It leaves the phone when its occurrence is done, skipped, paused, archived or over, or its time of day is done; changing something else never removes it. Its repeats keep coming until then. A reminder set after its time has passed starts at the next one, not with a repeat.
 - **[RM7]** **A limit or something to stop** is never due, so its reminder is one a day at a time of its own (an `atTime`, or `relativeToDue` for the default time), off until asked for. It says how the item will stand then if nothing more is logged: what is left, or the days so far. It has no actions, since there is nothing to do. It is silent over the limit, on the day of a slip, once "none" is said, on a day with no limit and in a pause. One that has appeared leaves the phone when the day ends or another use is logged.
 - **[RM4]** **An ignored or dismissed notification has no effect on results** (X6).
@@ -1088,6 +1088,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 
 ### 18.6 What each version changed
 
+- 3.21: a Shared item changed between anytime and set times is reminded of at the times it has now, RM5.
 - 3.20: a time of day before the day starts is after midnight, at the end of the day, T1a.
 - 3.19: on a Shared item a pause is for everyone, L2c, and weeks start as its maker's do, SC1a; a chore keeps when it was last done through an edit, CH1.
 - 3.18: ten colours, the icon set grows, and AP2 picks one from the words in a name.

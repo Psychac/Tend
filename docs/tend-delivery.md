@@ -136,7 +136,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 
 **Next, in order**
 
-1. The owner builds 0.4.1 on the home PC (its two migrations were run on the hosted project 31 Dec 2026): it has the 13 bugs to fix first, four more about reminders and the widget (RV14 to RV17), and pauses and week starts that agree on both phones. Both phones need it for those two.
+1. The owner builds 0.4.1 on the home PC (its two migrations were run on the hosted project 31 Dec 2026): it has the 13 bugs to fix first, six more about reminders and the widget (RV14 to RV19), and pauses and week starts that agree on both phones. Both phones need it for those two.
 2. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
 3. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
 4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
@@ -170,7 +170,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 - Reading at start is slow with heavy data: about 1.9 s before Today shows with 50,000 entries, against 1.5 s. Fix when someone has that much history: read recent entries first, or use `period_cache`.
 - A transaction open at the sync horizon, which PGlite cannot test (v0.2 step 22).
 
-Known bugs are in [tend-fix-list.md](tend-fix-list.md): the review of 31 Dec 2026 found 39 (RV items). The 13 to fix first, RV14 to RV17 and the 2 decided by the owner are done, for 0.4.1; 20 are open.
+Known bugs are in [tend-fix-list.md](tend-fix-list.md): the review of 31 Dec 2026 found 39 (RV items). The 13 to fix first, RV14 to RV19 and the 2 decided by the owner are done, for 0.4.1; 18 are open.
 
 ## 9. Making a release
 

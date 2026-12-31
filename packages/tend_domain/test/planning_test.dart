@@ -1102,8 +1102,28 @@ void main() {
       ]);
     });
 
+    test('RM5 anytime given times: mine comes at each, with its lead', () {
+      expect(planned(['08:00', '20:00'], const [RelativeToDue(-15)]), [
+        '2026-11-16T07:45:00.000Z 08:00 r0',
+        '2026-11-16T19:45:00.000Z 20:00 r0',
+      ]);
+    });
+
+    test('RM5 made anytime: mine comes once, at the default time', () {
+      expect(planned(const [], const [AtSlot('08:00'), AtSlot('20:00')]), [
+        '2026-11-16T09:00:00.000Z null r0',
+      ]);
+    });
+
+    test('RM5 anytime and left so: once, at the default time', () {
+      expect(planned(const [], const [RelativeToDue(0)]), [
+        '2026-11-16T09:00:00.000Z null r0',
+      ]);
+    });
+
     test('RM5 off stays off, and an item of one\'s own is untouched', () {
       expect(planned(['09:00'], const []), isEmpty);
+      expect(planned(const [], const []), isEmpty);
       expect(
         planned(['09:00'], const [AtSlot('08:00')], mode: ItemMode.justMe),
         isEmpty,

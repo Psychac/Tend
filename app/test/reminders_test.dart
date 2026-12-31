@@ -425,6 +425,100 @@ void main() {
     });
   });
 
+  group('editing an item whose reminder is showing (RM6)', () {
+    const again = ReminderRepeat(everyMinutes: 30, times: 2);
+    const days = Weekdays({1, 2, 3, 4, 5, 6, 7});
+    late DateTime clock;
+    late TendController c;
+    late FakePort port;
+    late Item item;
+
+    /// 08:05: the 08:00 reminder has appeared, and repeats at 08:30 and 09:00.
+    Future<void> showing() async {
+      clock = _t0;
+      (c, _) = await setUp(() => clock);
+      port = FakePort();
+      item = (await c.addItem(
+        name: 'Meds',
+        schedule: const Schedule(days, slots: ['08:00']),
+        reminder: const ReminderChoice(repeat: again),
+      ))!;
+      await replan(c, port);
+      clock = DateTime.utc(2026, 11, 17, 8, 5);
+    }
+
+    /// What is on the phone for today, the one showing included.
+    List<DateTime> today() => [
+      for (final n in port.scheduled.values)
+        if (n.occurrenceKey == LocalDate(2026, 11, 17)) n.scheduledFor,
+    ]..sort();
+
+    final all = [
+      DateTime.utc(2026, 11, 17, 8),
+      DateTime.utc(2026, 11, 17, 8, 30),
+      DateTime.utc(2026, 11, 17, 9),
+    ];
+
+    test('RM6 a change to something else keeps it and its repeats', () async {
+      await showing();
+      final rows = c.data.reminders;
+      await c.updateItem(
+        item,
+        name: 'Meds',
+        schedule: const Schedule(days, slots: ['08:00']),
+        tracks: [
+          const Track(
+            id: 'main',
+            measurement: Measurement(MeasureType.count),
+            target: Target(Comparator.atLeast, 2),
+            inputMethod: InputMethod.increment,
+          ),
+        ],
+      );
+      expect(c.data.versions, hasLength(2), reason: 'a new version');
+      await replan(c, port);
+      expect(today(), all);
+      expect(c.data.reminders.single.id, rows.single.id);
+      expect(c.data.reminders.single.updatedAt, rows.single.updatedAt);
+    });
+
+    test('RM6 a time added keeps the one that was there', () async {
+      await showing();
+      await c.updateItem(
+        item,
+        name: 'Meds',
+        schedule: const Schedule(days, slots: ['08:00', '20:00']),
+      );
+      await replan(c, port);
+      expect(today(), containsAll(all));
+      expect(today(), contains(DateTime.utc(2026, 11, 17, 20)));
+    });
+
+    test('RM6 turning the reminder off still takes it away', () async {
+      await showing();
+      await c.updateItem(
+        item,
+        name: 'Meds',
+        schedule: const Schedule(days, slots: ['08:00']),
+        reminder: ReminderChoice.off,
+      );
+      await replan(c, port);
+      expect(port.scheduled, isEmpty);
+    });
+
+    test('RM6 another repeat replaces it', () async {
+      await showing();
+      const hourly = ReminderRepeat(everyMinutes: 60, times: 1);
+      await c.updateItem(
+        item,
+        name: 'Meds',
+        schedule: const Schedule(days, slots: ['08:00']),
+        reminder: const ReminderChoice(repeat: hourly),
+      );
+      expect(c.data.reminders.single.repeat, hourly);
+    });
+  });
+
   group('In 1 hour (RM3)', () {
     test('holds the reminder that just fired for an hour', () async {
       // 08:01: the 08:00 reminder has just fired.

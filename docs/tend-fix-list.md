@@ -6,14 +6,12 @@ The spec is the authority. Where code and spec disagree, the code changes. Where
 
 ## Open
 
-Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. RV1 to RV13, the ones to fix first, RV14 to RV17, and RV38 and RV39, the owner's decisions, are done (build log section 7). Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
+Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. RV1 to RV13, the ones to fix first, RV14 to RV19, and RV38 and RV39, the owner's decisions, are done (build log section 7). Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
 
 ### Then
 
 | ID | What is wrong | Where | Fix | Checked |
 | --- | --- | --- | --- | --- |
-| RV18 | Editing anything that makes a new version removes the reminder showing and today's repeats (RM6) | `controller.dart` `updateItem` | Keep the reminder rows when they would be the same | Ran (planner) |
-| RV19 | A shared item changed between anytime and set times: the other person is reminded at the first time only, or at the old ones (RM5) | `planning.dart` `_standIns`, `_timeFor` | Treat a shared item as one whose times vary | Ran |
 | RV20 | A list with an older one still waiting shows the wrong Next up and coming lines after today's is done, and an edit can save it (VR5, VR8) | `list_walk.dart` `take` | Forget the waiting line when a later period is done | Ran |
 | RV21 | An old backup restored before signing in overwrites newer data on the server, and makes a shared item just-me for both (SO1, TX49). Any member can also send a new `mode` | `account_move.dart`, `items_before_update` | **Migration:** only the sharing functions change `mode`. Pull before the first upload | Ran (server) |
 | RV22 | List lines pulled by a phone still on 0.2.0 stay missing after it updates, so the two phones can show different lines (VR7). Avoided by not using lists until both have 0.4.0 | `ddl.dart` `applySchema` | Start the pull from the beginning when a synced table gains a column | Ran |
