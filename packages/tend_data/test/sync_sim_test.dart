@@ -862,6 +862,49 @@ void main() {
     });
   }
 
+  test('SO10 after a pair ends, either copy can be used for another', () async {
+    final w = World();
+    final a = await w.phone('u1');
+    final b = await w.phone('u2');
+    w.server
+      ..setProfile('u1', 'Asha')
+      ..setProfile('u2', 'Sam');
+    await a.create('t1');
+    await b.create('tb1');
+    await w.settle();
+    Future<TogetherView?> view(SimPhone p, String itemId) async => togetherView(
+      me: p.uid,
+      item: (await p.store.load()).items.singleWhere((i) => i.id == itemId),
+      entries: const [],
+      social: await p.store.loadSocial(),
+      today: d('2026-11-16'),
+    );
+
+    w.server.acceptInvite(
+      'u2',
+      w.server.createInvite('u1', 't1', 'together'),
+      itemId: 'tb1',
+    );
+    await w.settle();
+    final first = (await view(a, 't1'))!.pairing.id;
+    w.server.leavePairing('u2', first);
+    await w.settle();
+    expect(await view(a, 't1'), isNull);
+
+    // Sam asks this time.
+    w.server.acceptInvite(
+      'u1',
+      w.server.createInvite('u2', 'tb1', 'together'),
+      itemId: 't1',
+    );
+    await w.settle();
+    for (final (p, id) in [(a, 't1'), (b, 'tb1')]) {
+      final v = (await view(p, id))!;
+      expect(v.pairing.id, isNot(first));
+      expect(v.waiting, isFalse);
+    }
+  });
+
   test('SO7 SO8 a pairing reaches both phones as a Together item', () async {
     final w = World();
     final a = await w.phone('u1');

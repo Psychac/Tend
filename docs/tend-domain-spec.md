@@ -675,7 +675,7 @@ A maintenance item: **state-based** (how long since it was last done), not perio
 extra { interval: (n, unit), warnBefore (days), seasonal?, lastDone (derived) }
 ```
 
-- **[CH1]** `dueOn = lastDoneOn + interval` (or `startOn` if never done). A chore never closes a period and never becomes `failed`.
+- **[CH1]** `dueOn = lastDoneOn + interval` (or `startOn` if never done). For a chore that is counted, measured or timed, `lastDoneOn` is the day its target was reached. An edit never forgets when it was last done: the new version takes over the waiting period, and a shorter interval makes it due no earlier than the day of the edit, unless it was already due. A chore never closes a period and never becomes `failed`.
 - **[CH2]** Status is derived from today: `ok`, then `dueSoon` (within the version's `warnBefore`, else the `dueSoonDays` setting, default 7), then `due` (today), then `overdue` (N days). Overdue grows without limit; severity (S4a) rises with how late it is but never produces a failure.
 - **[CH3]** A **maintenance record** is an ordinary entry (`complete`) with optional structured metadata: `performedBy?`, `durationSeconds?`, `cost?`, `note`. Metadata never affects evaluation.
 - **[CH4]** `skip` means "not needed this time": the next due is computed from the skip date. `postpone(until)` is an occurrence override (6.5). Neither is a miss.
@@ -889,7 +889,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 - **[SO7]** Two items, one per person, each with its own schedule, entries and versions, linked by a pairing. The pairing links people and the goal, **not** schedules.
 - **[SO8]** **Collaborate** (default): a shared goal ("24 sessions between us this month") derived from both members' entries, with cheers and nudges.
 - **[SO9]** **Compete** (opt-in): rounds that reset weekly, scored on each person's **completion rate against their own target**, not raw totals. Targets lock at round start, which V2 already guarantees.
-- **[SO10]** **Leaving** turns each copy into a `just_me` item; everyone keeps their history and sync stops.
+- **[SO10]** **Leaving** turns each copy into a `just_me` item; everyone keeps their history and sync stops. Either copy can then be used for Together again, one pair at a time.
 - **[SO11]** **A cheer** is a message from one member of a pairing to another: `Cheer { id, pairingId, fromUserId, toUserId, sentAt }`. It is its own record, never an entry, so it never changes a result, a streak or the pair's total. Both members see it (in recent activity), it starts a push to the receiver, and there is no reply or count of cheers. Leaving a pairing (SO10) keeps past cheers but no new ones can be sent.
 
 ### 12.4 Merging and conflict rules
@@ -916,7 +916,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 
 - **[XP1]** Export is available at any time and contains **sources only**: items with all versions, events and settings, entries, overrides, pauses, meters, timer sessions, sub-items, presets used, and user settings. Derived values are never exported (X1).
 - **[XP2]** The file carries a `formatVersion`. It is valid with zero items.
-- **[XP3]** Import is idempotent: an entry already present (same `id` or `idempotencyKey`) is skipped. The one merge is a pause already present: if the file has an earlier end for it, that end is taken (L4: the earliest end wins); a later or missing end changes nothing.
+- **[XP3]** Import is idempotent: an entry already present (same `id` or `idempotencyKey`) is skipped. The one merge is a pause already present: if the file has an earlier end for it, that end is taken (L4: the earliest end wins); a later or missing end changes nothing. What is added belongs to the person importing it.
 - **[XP4]** Files from the previous model are not supported; nothing from it has shipped. A converter may be offered later if it proves useful.
 
 ---

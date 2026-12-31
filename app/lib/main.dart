@@ -78,6 +78,7 @@ Future<void> main() async {
   await controller.load();
   await social.load();
   unawaited(resumeSignIn(_navigator.currentState, social));
+  unawaited(social.finishSignIn());
   controller.startClock();
   // Push (TX45): a nudge to sync, and the token kept on the profile.
   final push = await AppPush.start(config, sync);
@@ -178,7 +179,7 @@ Future<void> _startReminders(TendController controller) async {
     await handleResponseInApp(controller, launch, openItem: openItem);
   }
   // The OS's reminders and the home-screen widget, kept in step (QS82).
-  ControllerWatcher(controller, () => replan(controller, port)).start();
+  ControllerWatcher(controller, replanner(controller, port)).start();
   ControllerWatcher(
     controller,
     () => publishTodayWidget(controller),

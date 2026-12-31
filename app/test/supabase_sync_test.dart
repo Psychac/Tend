@@ -14,24 +14,24 @@ import 'package:tend_data/tend_data.dart';
 /// the wire is what the server expects.
 
 const _url = 'https://abcd.supabase.co';
-const _uid = '00000000-0000-0000-0000-0000000000a1';
+const testUid = '00000000-0000-0000-0000-0000000000a1';
 
 /// An access token that runs out at [expires].
 String _token(DateTime expires) {
   String part(Map<String, Object> m) =>
       base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   return '${part({'alg': 'HS256'})}.'
-      '${part({'sub': _uid, 'role': 'authenticated', 'exp': expires.millisecondsSinceEpoch ~/ 1000})}'
+      '${part({'sub': testUid, 'role': 'authenticated', 'exp': expires.millisecondsSinceEpoch ~/ 1000})}'
       '.signature';
 }
 
-Map<String, Object?> _session(DateTime expires, {String refresh = 'r1'}) => {
+Map<String, Object?> sessionJson(DateTime expires, {String refresh = 'r1'}) => {
   'access_token': _token(expires),
   'token_type': 'bearer',
   'expires_in': 3600,
   'refresh_token': refresh,
   'user': {
-    'id': _uid,
+    'id': testUid,
     'aud': 'authenticated',
     'app_metadata': <String, Object?>{},
     'user_metadata': <String, Object?>{},
@@ -72,7 +72,7 @@ http.Response _json(Object? body, [int status = 200]) => http.Response(
 /// A session store holding a session that runs out [left] from now.
 MemorySessionStore _keptFor(Duration left) =>
     MemorySessionStore()
-      ..value = jsonEncode(_session(DateTime.now().add(left)));
+      ..value = jsonEncode(sessionJson(DateTime.now().add(left)));
 
 final _throwsTransient = throwsA(
   isA<SyncError>().having((e) => e.kind, 'kind', SyncErrorKind.transient),
@@ -231,20 +231,19 @@ void main() {
     });
 
     test(
-      'a right code signs in, keeps the session and sets the name',
+      'a right code signs in and keeps the session; then the name is set',
       () async {
         final sessions = MemorySessionStore();
         api.routes['POST /auth/v1/verify'] = (_) =>
-            _json(_session(DateTime.now().add(const Duration(hours: 1))));
+            _json(sessionJson(DateTime.now().add(const Duration(hours: 1))));
         api.routes['PATCH /rest/v1/profiles'] = (_) => _json([]);
         api.routes['POST /rest/v1/profiles'] = (_) => http.Response('', 201);
 
-        final id = await Account(
-          client,
-          sessions,
-        ).verifyCode('asha@example.com', '123456', displayName: ' Asha ');
+        final account = Account(client, sessions);
+        final id = await account.verifyCode('asha@example.com', '123456');
+        await account.setDisplayName(' Asha ');
 
-        expect(id, _uid);
+        expect(id, testUid);
         expect(
           jsonDecode(api.to('/auth/v1/verify').single.body),
           allOf(
@@ -253,11 +252,11 @@ void main() {
             containsPair('type', 'email'),
           ),
         );
-        expect(sessions.value, contains(_uid));
-        expect(await Account(client, sessions).signedInAs(), _uid);
+        expect(sessions.value, contains(testUid));
+        expect(await Account(client, sessions).signedInAs(), testUid);
         // No profile yet: the update found none, so it is inserted.
         expect(jsonDecode(api.to('/rest/v1/profiles').last.body), {
-          'id': _uid,
+          'id': testUid,
           'display_name': 'Asha',
         });
         expect(
@@ -274,10 +273,7 @@ void main() {
         'msg': 'Token has expired or is invalid',
       }, 403);
       await expectLater(
-        Account(
-          client,
-          sessions,
-        ).verifyCode('a@b.c', '000000', displayName: 'A'),
+        Account(client, sessions).verifyCode('a@b.c', '000000'),
         throwsA(isA<AuthException>()),
       );
       expect(sessions.value, isNull);
@@ -287,13 +283,16 @@ void main() {
       final sessions = _keptFor(const Duration(hours: 1));
       await Account(client, sessions).ready();
       expect(api.requests, isEmpty);
-      expect(client.auth.currentUser?.id, _uid);
+      expect(client.auth.currentUser?.id, testUid);
     });
 
     test('ready: a session about to run out is refreshed and kept', () async {
       final sessions = _keptFor(const Duration(minutes: 2));
       api.routes['POST /auth/v1/token'] = (_) => _json(
-        _session(DateTime.now().add(const Duration(hours: 1)), refresh: 'r2'),
+        sessionJson(
+          DateTime.now().add(const Duration(hours: 1)),
+          refresh: 'r2',
+        ),
       );
       await Account(client, sessions).ready();
       final sent = api.to('/auth/v1/token').single;
@@ -307,7 +306,7 @@ void main() {
 
     test('ready: with no network the session is kept for next time', () async {
       final kept = jsonEncode(
-        _session(DateTime.now().add(const Duration(minutes: 2))),
+        sessionJson(DateTime.now().add(const Duration(minutes: 2))),
       );
       final sessions = MemorySessionStore()..value = kept;
       final offline = SupabaseClient(

@@ -6,6 +6,10 @@ import 'table_writes.dart';
 /// What the OS was last told to schedule (TX40). The plan is diffed against
 /// this, never against the OS itself.
 
+/// The table of them. Its rows outlive their item, and an erase: they go
+/// when the reminders they stand for are cancelled.
+const scheduledTable = 'scheduled_notifications';
+
 /// The recorded notifications, soonest first.
 Future<List<ScheduledNotification>> readScheduledNotifications(
   SqlRunner r,

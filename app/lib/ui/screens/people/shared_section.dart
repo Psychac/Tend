@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../../social/app_social.dart';
 import '../../../words/words.dart';
+import '../../close_route.dart';
 import '../../feedback.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
@@ -489,7 +490,7 @@ Future<bool> _ask(
 /// A member leaves (SO2): asks first, then the item goes from this phone.
 Future<void> leaveShared(BuildContext context, SharedView shared) async {
   final social = SocialScope.read(context);
-  final nav = Navigator.of(context);
+  final close = closerOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final name = shared.item.name;
   final sure = await _ask(
@@ -503,9 +504,10 @@ Future<void> leaveShared(BuildContext context, SharedView shared) async {
     yes: 'Leave',
   );
   if (!sure || !context.mounted) return;
+  messenger.say('Leaving “$name”…');
   try {
     await social.leaveShared(shared.item);
-    nav.pop();
+    close();
     messenger.say('You left “$name”.');
   } on Object catch (e) {
     messenger.say(socialMessage(e));
@@ -520,7 +522,7 @@ String deleteLabel(SharedView shared) =>
 /// the history with it and cannot be undone.
 Future<void> deleteShared(BuildContext context, SharedView shared) async {
   final c = TendScope.read(context);
-  final nav = Navigator.of(context);
+  final close = closerOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final name = shared.item.name;
   final sure = await _ask(
@@ -536,7 +538,7 @@ Future<void> deleteShared(BuildContext context, SharedView shared) async {
   if (!sure || !context.mounted) return;
   try {
     await c.purge(shared.item);
-    nav.pop();
+    close();
     messenger.say('Deleted “$name”.');
   } on Object {
     messenger.say('Couldn’t delete it. Try again.');

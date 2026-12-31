@@ -4,6 +4,7 @@ import 'package:tend_domain/tend_domain.dart';
 import '../../../social/app_social.dart';
 import '../../../social/social_server.dart';
 import '../../../words/words.dart';
+import '../../close_route.dart';
 import '../../feedback.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
@@ -51,9 +52,9 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
   }
 
   Future<void> _notNow() async {
-    final nav = Navigator.of(context);
+    final close = closerOf(context);
     await SocialScope.read(context).notNow(widget.token);
-    nav.pop();
+    close();
   }
 
   void _seeToday() {

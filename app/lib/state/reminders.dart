@@ -87,19 +87,36 @@ class ReminderPayload {
 
 /// [reconcileReminders] for what [controller] holds now: its data, items,
 /// settings and clock. Every caller with a controller uses this (QS81).
-Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
-    reconcileReminders(
-      store: controller.store,
-      port: port,
-      data: controller.data,
-      entries: controller.judgedEntries,
-      items: controller.items,
-      settings: controller.settings,
-      now: controller.now,
-      zones: controller.zones,
-      userId: controller.userId,
-      members: controller.itemMembers,
-    );
+Future<PlanDiff> replan(
+  TendController controller,
+  ReminderPort port, {
+  bool afresh = false,
+}) => reconcileReminders(
+  store: controller.store,
+  port: port,
+  data: controller.data,
+  entries: controller.judgedEntries,
+  items: controller.items,
+  settings: controller.settings,
+  now: controller.now,
+  zones: controller.zones,
+  userId: controller.userId,
+  members: controller.itemMembers,
+  afresh: afresh,
+);
+
+/// [replan] for as long as the app is open: every reminder set again the
+/// first time (Android may have dropped them), then only what changes.
+Future<void> Function() replanner(
+  TendController controller,
+  ReminderPort port,
+) {
+  var afresh = true;
+  return () async {
+    await replan(controller, port, afresh: afresh);
+    afresh = false;
+  };
+}
 
 /// Makes the OS match the plan (TX40). Plans the notifications for [data] at
 /// [now], compares them with what was last scheduled (the store's record,
@@ -107,6 +124,10 @@ Future<PlanDiff> replan(TendController controller, ReminderPort port) =>
 /// difference, so callers can see what changed. [entries], when given, are
 /// what results are worked out from (the controller's `judgedEntries`);
 /// otherwise the person's own.
+///
+/// Android can drop what it was given without a word: a force stop does, and
+/// a restore to a new phone brings the record without the alarms. So with
+/// [afresh] every planned reminder is set again, recorded or not.
 ///
 /// Safe to run again at any time: a notification is replaced by id, and the
 /// record is written after the OS has been told, so a run cut short is put
@@ -122,6 +143,7 @@ Future<PlanDiff> reconcileReminders({
   UserSettings? settings,
   String userId = TendController.localUser,
   List<ItemMember> members = const [],
+  bool afresh = false,
 }) async {
   // A controller passes what it already holds (QS96); otherwise worked out.
   final s = settings ?? SettingRow.toSettings(userId, data.settings);
@@ -166,8 +188,13 @@ Future<PlanDiff> reconcileReminders({
   var allowed = true;
   if (diff.toSchedule.isNotEmpty) allowed = await port.ensurePermission();
   // Without permission nothing is scheduled and nothing is recorded, so the
-  // next run tries again once the person has allowed it.
-  final toSchedule = allowed ? diff.toSchedule : const <PlannedNotification>[];
+  // next run tries again once the person has allowed it. Setting known ones
+  // again never asks for it.
+  final toSchedule = !allowed
+      ? const <PlannedNotification>[]
+      : afresh
+      ? plan.notifications
+      : diff.toSchedule;
 
   for (final c in diff.toCancel) {
     await port.cancel(c.id);

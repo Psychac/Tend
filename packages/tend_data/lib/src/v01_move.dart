@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'database.dart';
 import 'local_state.dart';
+import 'scheduled_notifications.dart';
 import 'schema.dart';
 import 'schema_types.dart';
 import 'violation.dart';
@@ -111,8 +112,11 @@ Future<V01Move> moveFromV01(
           if (columns.contains(k)) k,
       ];
       // The device's own keys from v0.1 (its device id, the data version)
-      // replace the ones this new file was given.
-      final verb = table == 'local_state' ? 'INSERT OR REPLACE' : 'INSERT';
+      // replace the ones this new file was given. The record of reminders
+      // may have rows an erase kept, for Android still holds those too.
+      final verb = table == 'local_state' || table == scheduledTable
+          ? 'INSERT OR REPLACE'
+          : 'INSERT';
       try {
         await tx.execute(
           '$verb INTO "$table" (${keys.map((k) => '"$k"').join(', ')}) '
@@ -137,9 +141,10 @@ Future<V01Move> moveFromV01(
       }
       continue;
     }
-    final n = (await tx.getAll('SELECT COUNT(*) AS n FROM "$table"'))
-        .single['n'];
-    if (n != list.length) {
+    final n =
+        (await tx.getAll('SELECT COUNT(*) AS n FROM "$table"')).single['n']!
+            as int;
+    if (table == scheduledTable ? n < list.length : n != list.length) {
       throw StorageViolation(
         'TX87',
         '$table has $n rows after the move, v0.1 had ${list.length}.',

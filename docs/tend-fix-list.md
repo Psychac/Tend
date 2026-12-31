@@ -1,30 +1,12 @@
 # Tend fix list
 
-Open bugs, gaps and code-quality items in what is built. Each says what is wrong, where, and how to fix it. An item is done when it is fixed **and** has a test named after its rule; it then moves to [tend-build-log.md](tend-build-log.md) (section 3: the v0.1 review; section 4: SH1 and SH3; section 6: the three quality sweeps, QS items).
+Open bugs, gaps and code-quality items in what is built. Each says what is wrong, where, and how to fix it. An item is done when it is fixed **and** has a test named after its rule; it then moves to [tend-build-log.md](tend-build-log.md) (section 3: the v0.1 review; section 4: SH1 and SH3; section 6: the three quality sweeps, QS items; section 7: the review of 31 Dec 2026, RV items).
 
 The spec is the authority. Where code and spec disagree, the code changes. Where two docs disagree, ask the owner.
 
 ## Open
 
-Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
-
-### Fix first
-
-| ID | What is wrong | Where | Fix | Checked |
-| --- | --- | --- | --- | --- |
-| RV1 | A chore ("from when I last did it") becomes due today after any edit of its schedule or settings, even one done last week; an overdue one gets a second open period (CH1, S6, V3). `updateItem` passes no `completions`, and `_afterCompletion` starts a new version at its first day | `controller.dart`, `occurrences.dart` | Pass the completions, and count a new version's first due date from the last completion before it | Ran |
-| RV2 | A chore that is counted, measured or timed never comes due again once done: only `complete`, `skip`, `cancel` and `fail` anchor the next date, and Done writes `add` (CH1, E2) | `evaluate.dart` `chainDates` | Anchor also on the day the target was reached | Ran |
-| RV3 | Done pressed twice on the widget, or on a reminder and its repeat, counts for another time of day: 08:00 twice completes the day and drops the 20:00 reminder (E8, TX32). `notificationDoneKey` exists and is never called | `write.dart`, `controller.dart` `markDone` | Refuse a time of day that is already done, or use a key (with the user in it). Done, Undo, Done again must work | Ran (result), read (cause) |
-| RV4 | The Undo message does not appear when a save takes longer than about a frame: the change removes the tile whose context it needs. Done, Skip, Pause, "None", target cards | `feedback.dart`, `today_screen.dart`, `pause_sheet.dart`, `target_card.dart`, `line_picker.dart` | Take the messenger before the await, as `_archive` does. Test with a slow store | Ran |
-| RV5 | A tap made while the app reloads (on resume, after a sync) goes back to not done on screen, though it is saved; a second tap on a counted item adds one more (QS67) | `controller.dart` `load` | Check that nothing changed after the last await, not before three more | Ran |
-| RV6 | Undo after "Take back" on a past day logs the use or slip on today, so a count of days restarts | `controller.dart` `redo`, `watched_page.dart` | Write it on the day it was | Ran |
-| RV7 | Reminders of an item deleted for both, left, or erased keep coming for up to 7 days: the record of what is scheduled is deleted with the item, so nothing cancels them (TX40) | `item_rows.dart`, `account_move.dart` `eraseAll` | Keep `scheduled_notifications` out of the delete; cancel first when erasing | Read |
-| RV8 | Alarms Android has dropped are never set again, as the plan is compared only with Tend's own record: after a force stop, or a restore to a new phone. A reboot repairs the first (TX41). Check on HyperOS whether swiping Tend away does it | `reminders.dart` `reconcileReminders` | Set every planned reminder again at each app start | Read |
-| RV9 | A backup brought in while signed in never syncs: its rows keep the owner in the file, so the server refuses them (TX49, XP3) | `controller.dart` `importText` | Make the added rows the person's own | Ran |
-| RV10 | At first sign-in, one item that belongs to someone else (from an old backup) stops everything from uploading (TX49, TX85) | `account_move.dart` | Queue one transaction per item | Ran |
-| RV11 | Sign-in cut off just after the code is accepted looks signed in, but never syncs. Signing out and in again repairs it (tech spec 9.9) | `account.dart` `verifyCode`, `account_controls.dart` `verify` | At start, finish the move if there is a session and no `account_id`; a failed name must not stop it | Read |
-| RV12 | Closing the sign-in screen while it signs in, or Back while leaving a shared item, closes one screen too many and can leave the app blank | `sign_in_screen.dart`, `shared_section.dart` | Pop only a screen that is still on top; no closing while busy | Read |
-| RV13 | Once a pair ends, or an unanswered invite is stopped, neither copy can be used for Together again: `unique (item_id)` counts ended rows (SO10) | `pairing_members` | **Migration:** unique only while `left_at` is null. The fake server must do the same | Ran |
+Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. RV1 to RV13, the ones to fix first, are fixed (build log section 7). Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
 
 ### Then
 

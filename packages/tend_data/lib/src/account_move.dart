@@ -6,6 +6,7 @@ import 'local_state.dart';
 import 'opening.dart';
 import 'outbox.dart';
 import 'reads.dart';
+import 'scheduled_notifications.dart';
 import 'schema.dart';
 import 'table_writes.dart';
 import 'violation.dart';
@@ -15,7 +16,9 @@ import 'violation.dart';
 
 /// Makes the data in [tx] [accountId]'s; see `TendDataStore.moveToAccount`
 /// for the three cases. [openOutbox] is called once the account is
-/// recorded, so every row is queued to upload.
+/// recorded, so every row is queued to upload: first what belongs to no item,
+/// then each item on its own, so one the server refuses (an old backup can
+/// hold someone else's) keeps back nothing but itself (TX49, TX85).
 Future<AccountMove> moveToAccount(
   SqlRunner tx,
   String accountId, {
@@ -41,19 +44,29 @@ Future<AccountMove> moveToAccount(
   await tx.execute('DELETE FROM period_cache');
 
   await writeLocalState(tx, accountIdKey, accountId);
-  final out = (await openOutbox(tx))!;
   final all = await readBackup(tx);
+  // By item, null for none; within one, parents first.
+  final queued = <String?, List<(String, Map<String, Object?>)>>{null: []};
+  void queue(String table, Map<String, Object?> row) =>
+      (queued[OutboxWriter.itemOf(table, row)] ??= []).add((table, row));
   for (final t in backupTables) {
     final rows = t.name == 'entries' ? namedFirst(all.entries) : t.of(all);
     for (final r in rows) {
-      await out.put(t.name, t.toRow(r));
+      queue(t.name, t.toRow(r));
     }
     if (t.name == 'items') {
       for (final i in all.items) {
         for (final tag in i.tags) {
-          await out.put('item_tags', itemTagRow(i.id, tag));
+          queue('item_tags', itemTagRow(i.id, tag));
         }
       }
+    }
+  }
+  for (final rows in queued.values) {
+    if (rows.isEmpty) continue;
+    final out = (await openOutbox(tx))!;
+    for (final (table, row) in rows) {
+      await out.put(table, row);
     }
   }
   return AccountMove.moved;
@@ -94,10 +107,12 @@ List<Entry> namedFirst(List<Entry> entries) {
 }
 
 /// Erases every table in [tx], its account included, keeping only the
-/// device id and data version: the way out of TX86, after an export.
+/// device id and data version: the way out of TX86, after an export. The
+/// record of what is scheduled goes with the next plan, which cancels it all
+/// (TX40).
 Future<void> eraseAll(SqlRunner tx) async {
   for (final t in tendSchema.tables) {
-    if (t.name == 'local_state') continue;
+    if (t.name == 'local_state' || t.name == scheduledTable) continue;
     await tx.execute('DELETE FROM ${t.name}');
   }
   await tx.execute('DELETE FROM local_state WHERE id NOT IN (?, ?)', [

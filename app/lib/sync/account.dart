@@ -86,14 +86,11 @@ class Account {
   Future<void> sendCode(String email) =>
       client.auth.signInWithOtp(email: email.trim(), shouldCreateUser: true);
 
-  /// Signs in with the [code] sent to [email], keeps the session, and sets
-  /// the person's name, which others see (9.9, steps 1 and 2). Returns the
-  /// account id. Throws [AuthException] for a wrong or expired code.
-  Future<String> verifyCode(
-    String email,
-    String code, {
-    required String displayName,
-  }) async {
+  /// Signs in with the [code] sent to [email] and keeps the session (9.9,
+  /// step 1). Returns the account id. Throws [AuthException] for a wrong or
+  /// expired code. A code works once, so nothing that can fail comes after
+  /// it here: the name is set by [setDisplayName].
+  Future<String> verifyCode(String email, String code) async {
     final response = await client.auth.verifyOTP(
       type: OtpType.email,
       email: email.trim(),
@@ -104,11 +101,11 @@ class Account {
       throw const AuthException('Signing in gave no session.');
     }
     await _keep(session);
-    await setDisplayName(displayName);
     return session.user.id;
   }
 
-  /// Creates or renames the person's profile. Through two calls rather than
+  /// Creates or renames the person's profile, whose name others see (9.9,
+  /// step 2). Needs a fresh session ([ready]). Through two calls rather than
   /// an upsert: the API may insert `id` but never update it.
   Future<void> setDisplayName(String displayName) async {
     final id = client.auth.currentUser?.id;

@@ -317,7 +317,7 @@ The server holds the same tables with Postgres types, plus membership and pairin
 
 - [TX30] Repository interfaces (defined in `tend_domain`): `ItemRepository`, `EntryRepository` (append, watch, effective log), `SettingsRepository`, `PauseRepository`, `ReminderRepository`. Implementations use the small `TendDatabase` interface, over `sqlite_async` on the phone and plain SQLite in tests.
 - [TX31] **Writes are transactions.** A use case that writes more than one row (for example "undo" is one `void` entry; "edit schedule" is one new version; "purge" is many deletes) is one SQLite transaction.
-- [TX32] Writes are idempotent by `idempotency_key`. The key for a notification Done is derived from the notification id and the occurrence key, so a double tap or a retry writes one entry.
+- [TX32] Writes are idempotent by `idempotency_key`. A Done from a reminder or the widget names its occurrence and time of day, and is refused when that is already done, so a double tap, a retry, or the reminder and its repeat count once. After an Undo it counts again.
 - [TX33] Watch queries return **raw rows**; mapping to domain objects happens once, in the repository, so no screen touches JSON columns.
 - [TX34] The database is opened from the UI isolate and from background isolates (notification actions, WorkManager). Concurrent access relies on SQLite's locking; writes are short and retried on `SQLITE_BUSY` with bounded backoff.
 
@@ -335,8 +335,8 @@ Behaviour is domain spec section 10.1; this section is how it is made reliable o
 **Planner and executor**
 
 - [TX39] `tend_domain.planning` is pure: `planReminders(items, entries, settings, now, horizon) -> List<PlannedNotification>`. Each has a stable **notification key** (item, occurrence, slot) and a deterministic numeric id derived from it.
-- [TX40] An adapter **reconciles** the plan with the OS: it diffs against `scheduled_notifications` and schedules, updates or cancels only what changed. The OS is never the source of truth.
-- [TX41] **Rolling horizon.** Schedule every occurrence of each item within 7 days, and at most 48 notifications in total (nearest first), staying under Android's per-app alarm limits. A periodic WorkManager task and every app open top the horizon up. Planning days ahead, not only the next occurrence, is what keeps reminders coming on phones that will not start the app in the background (decided 5 Dec 2026, after HyperOS blocked the top-up task while Autostart was off).
+- [TX40] An adapter **reconciles** the plan with the OS: it diffs against `scheduled_notifications` and schedules, updates or cancels only what changed. The OS is never the source of truth. The record outlives its item, and an erase (TX86): its rows go when their reminders are cancelled.
+- [TX41] **Rolling horizon.** Schedule every occurrence of each item within 7 days, and at most 48 notifications in total (nearest first), staying under Android's per-app alarm limits. A periodic WorkManager task and every app open top the horizon up. Each app start also sets every planned reminder again, recorded or not, since Android drops alarms without saying so (a force stop, a restore to a new phone). Planning days ahead, not only the next occurrence, is what keeps reminders coming on phones that will not start the app in the background (decided 5 Dec 2026, after HyperOS blocked the top-up task while Autostart was off).
 - [TX42] Re-plan after any change to definitions, entries, pauses, overrides or settings, after a device reboot, and after a time-zone or time change.
 - [TX43] Suppression: with `onlyIfUnmet`, a planned notification for a completed or skipped occurrence is cancelled at the next plan (RM2). One that has already appeared is taken off the phone the same way, and otherwise stays, with its repeats still planned (RM6). An ignored or dismissed notification never writes an entry (RM4).
 
@@ -489,14 +489,16 @@ The rules are domain spec 12.4, tested as in section 12.
 - [TX49] On first sign-in the local user id is **replaced by the account id** in one local transaction: every `user_id` and `created_by` on local rows is rewritten (the one allowed mutation of append-only rows, TX12), then sync is enabled. There must be no duplicates and no merging of two accounts. A second device signing in to an account that already has data simply pulls; its own local rows, if any, are uploaded by id so duplicates cannot occur.
 - **The move, step by step** (one local transaction from step 3 on):
   1. Verify the code; Supabase returns the session.
-  2. Create or update `profiles` (display name) through the API.
+  2. Create or update `profiles` (display name) through the API, once step 3 is done. If that fails, sign-in goes on, and the name is sent at a later start.
   3. Rewrite `user_id` and `created_by` on every local row, and `settings` ids (`<user_id>:<key>`), to the account id; should two rows of one setting result (a restored backup), the newest stays. Drop `period_cache` (TX13). Set `local_state.account_id`.
-  4. Write one outbox `put` for every synced row, as one local transaction (sent in parts of 500, TX46), parents first: categories, tags, items, item tags, versions, events, overrides, pauses, reminders, settings, then entries by `recorded_at` with every entry after the entry it voids or supersedes.
+  4. Write one outbox `put` for every synced row. First, as one transaction, what belongs to no item: categories, tags, pauses of everything, settings. Then one transaction for each item, so one the server refuses (TX85) keeps back only itself (each sent in parts of 500, TX46), parents first: the item, its tags, versions, events, overrides, pauses, reminders, then entries by `recorded_at` with every entry after the entry it voids or supersedes.
   5. Start a sync round (9.6).
 
   Steps 3 and 4 are `TendDataStore.moveToAccount`; it answers `moved`, or `alreadyThis` (and changes nothing) when the phone already holds this account. From the move on, the app writes as the account id, not `local`.
 
-- [TX86] **One phone, one account.** Signing out stops sync and keeps the data and any unsent changes; signing back in to the same account carries on. Signing in to a **different** account while the phone holds another account's data is refused (`moveToAccount` throws `TX86` and writes nothing), with a way out: export, then erase this phone's data (`TendDataStore.erase`, which keeps only the device id and data version; unsent changes are lost, so the app asks first). Two accounts are never merged.
+  A code works once, so a sign-in that Android cuts off after step 1 is finished at the next start: a kept session with no `account_id` goes on from step 3.
+
+- [TX86] **One phone, one account.** Signing out stops sync and keeps the data and any unsent changes; signing back in to the same account carries on. Signing in to a **different** account while the phone holds another account's data is refused (`moveToAccount` throws `TX86` and writes nothing), with a way out: export, then erase this phone's data (`TendDataStore.erase`, which keeps only the device id, the data version and the record of scheduled reminders, by which they are cancelled; unsent changes are lost, so the app asks first). Two accounts are never merged.
 - Auth tokens live in secure storage, never in the database or logs. The app uses the pure-Dart `supabase` client with automatic refresh turned off, and keeps the session itself as one JSON value in `flutter_secure_storage` (`Account`, `app/lib/sync/account.dart`). Background isolates read the same session; only the holder of the sync lease (TX84) refreshes it, so two isolates never spend the same refresh token: the engine's `beforeRound` hook runs `Account.ready()` inside the lease, which refreshes a session ending within 5 minutes and keeps the new one before the round starts. A failure there is the round's failure (offline, retried as TX85). A refresh the server refuses (the session was ended elsewhere) forgets the kept session, so the person is asked to sign in again; no network keeps it for next time.
 
 ### 9.10 Invites and other server calls (Assumed)
@@ -513,7 +515,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 - [TX50] Export is JSON with a `formatVersion`, containing **sources only** (domain XP1): items with all versions, entries, events, pauses, overrides, sub-items, meters, sessions, reminders, categories, tags, settings and the preset ids used. Derived values and caches are never exported.
 - [TX51] It is valid with zero items, written with stable key order so exports diff cleanly, and has an integrity block (counts and a hash) so a truncated file is detected.
-- [TX52] Import is idempotent: rows whose `id` or `idempotency_key` already exist are skipped, except that a pause already present takes the file's end when it is earlier (L4); the report says how many were added and skipped, and how many pauses ended sooner (XP3). Unknown `formatVersion` is rejected with a clear message; older versions are converted only if a converter exists (XP4).
+- [TX52] Import is idempotent: rows whose `id` or `idempotency_key` already exist are skipped, except that a pause already present takes the file's end when it is earlier (L4); the report says how many were added and skipped, and how many pauses ended sooner (XP3). Every row brought in becomes the person's own, whoever the file names, since the server takes only a person's own rows. Unknown `formatVersion` is rejected with a clear message; older versions are converted only if a converter exists (XP4).
 - Export is also the manual backup, and it can be restored on a fresh install.
 
 ## 11. Security and privacy

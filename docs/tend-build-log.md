@@ -1085,3 +1085,23 @@ A third review of the three packages after QS21 to QS61, by the same measure. It
 | QS106 | Wording in screens three ways (QS41 incomplete): "N days before" (settings, the add screen's "1 days before"), two words for one due date, the custom sheet labels periods by `p.name` | `daysBeforeWord(n)` and one date word in `words/`; `quotaPeriodWord` **Done:** words/calendar.dart has daysBeforeWord(n) (no more '1 days before') and dueByWord(date); settings, More options, the schedule sentence and the add screen's due row ('Due by Tue 24 Nov') use them, and the custom sheet uses plainDate instead of its own copy. The custom sheet labels periods with quotaPeriodWord, as does the quota sentence. Test 'QS106 …' in words_test, with a source guard. | S | Fixed |
 | QS107 | Raw `spacing: 6`/`14`/`runSpacing: 4` in five places; the token test checks only `EdgeInsets`, `SizedBox` and radii | Snap to `Space` and add Wrap/Grid spacing to the test **Done:** The five raw gaps snap to Space (6 to x8, 4 to x4, 14 to x12): the day grid, the custom sheet's day pills, the two calendar keys and the colour row. design_tokens_test has a QS107 check for spacing, runSpacing and grid spacings. | S | Fixed |
 | QS108 | Stringly typed actions (`'edit'`, `'pause'`) in Today's sheet and item detail's menu, with edit/open copied in both; the add-someone `_step` uses 1 to 4; `typed` duplicates `hasName`; `TendScope.deviceOf` depends where `filesOf` reads | An action enum and `openEditor`; a step enum; drop `typed`; `deviceOf` reads **Done:** Today's sheet and the item menu switch on _SheetAction/_MenuAction; openEditor and openItem push the editor and the item page from one place; add someone's steps are a _Step enum; typed is gone (hasName); deviceOf reads like filesOf. typed_actions_test | S | Fixed |
+
+## 7. Review of v0.3 and v1.x (31 Dec 2026)
+
+A review of the code in 0.4.0 found 39 things (RV items). What is still open is in [tend-fix-list.md](tend-fix-list.md). Those fixed ship in 0.4.1, each with a test.
+
+| ID | What was wrong | Fixed |
+| --- | --- | --- |
+| RV1 | A chore ("from when I last did it") came due today after any edit, even one done last week; an overdue one got a second open period (CH1, S6, V3) | An edit takes over the waiting period from its own due day. The chain is worked out in one walk over the versions (`chore_chain.dart`) |
+| RV2 | A chore that is counted, measured or timed never came due again once done (CH1, E2) | The day the target was reached anchors the next date |
+| RV3 | Done pressed twice on the widget, or on a reminder and its repeat, counted for another time of day (E8, TX32) | A Done from either is refused when its period or time of day is already done. Done, Undo, Done again works |
+| RV4 | Undo was not offered when a save took longer than about a frame | The messenger is taken before the save |
+| RV5 | A tap made while the app read its data again went back to not done on screen (QS67) | The check that nothing changed comes after the last read |
+| RV6 | Undo after "Take back" on a past day wrote the entry on today | It is written on the day it was, with its amount and note |
+| RV7 | Reminders of an item deleted, left or erased kept coming for up to 7 days (TX40) | The record of what is scheduled outlives the item, and the next plan cancels by it |
+| RV8 | Alarms Android had dropped were never set again (TX41) | Each app start sets every planned reminder again |
+| RV9 | A backup brought in while signed in never synced (TX49, XP3) | Its rows become the person's own, settings too |
+| RV10 | At first sign-in, one item that belongs to someone else stopped everything from uploading (TX49, TX85) | What belongs to no item goes up first, then each item on its own |
+| RV11 | Sign-in cut off just after the code was accepted looked signed in, but never synced (tech spec 9.9) | The next start finishes it. A name the server did not take no longer stops it, and is sent at a later start |
+| RV12 | Closing the sign-in screen while it signed in, or Back while leaving a shared item, closed one screen too many | The work closes only its own screen, if it is still open (`close_route.dart`). Leaving says so while it runs. The sign-in screen can still be closed, so a slow network never traps anyone on it |
+| RV13 | Once a pair ended, or an unanswered invite was stopped, neither copy could be used for Together again (SO10) | **Migration:** `supabase/migrations/20261231000100_pair_again.sql`, one pair at a time per copy instead of one ever. To be run on the hosted project (owner) |

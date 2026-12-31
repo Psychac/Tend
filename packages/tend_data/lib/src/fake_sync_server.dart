@@ -548,6 +548,10 @@ class FakeSyncServer {
   ];
 
   void _addPairingMember(String pairingId, String uid, String itemId, int xid) {
+    // As the server's index does: one that has not ended per copy (SO10).
+    if (_activePairingOf(itemId) != null) {
+      _refuse('23505', 'this copy is already in a pairing', 0);
+    }
     _put('pairing_members', {
       'id': '$pairingId:$uid',
       'pairing_id': pairingId,

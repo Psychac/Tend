@@ -296,8 +296,11 @@ class SocialModel extends ChangeNotifier {
   Future<void> _readSignIn() async {
     final kept = await prefs.signIn();
     _pendingSignIn ??= kept;
-    // Neither the name nor the address stays longer than it is of use.
-    if (kept != null && pendingSignIn == null) await _setPending(null);
+    // Neither the name nor the address stays longer than it is of use. Once
+    // signed in it is of use to [finishSignIn].
+    if (kept != null && !signedIn && pendingSignIn == null) {
+      await _setPending(null);
+    }
   }
 
   /// The sign-in waiting for its code, or null: none, or the code has run
@@ -360,18 +363,45 @@ class SocialModel extends ChangeNotifier {
     String code, {
     required String displayName,
   }) async {
-    await controls.verify(
+    final name = displayName.trim();
+    final named = await controls.verify(
       email.trim(),
       code.trim(),
-      displayName: displayName.trim(),
+      displayName: name,
     );
-    await _setPending(null);
+    await _setPending(
+      named
+          ? null
+          : PendingSignIn(
+              name: name,
+              email: email.trim(),
+              sentAt: controller.now,
+              reopen: false,
+            ),
+    );
+    await load();
+  }
+
+  /// At start, after [load]: finishes a sign-in that was cut off after its
+  /// code was accepted, or whose name has not reached the server (9.9). What
+  /// cannot be done now is tried at the next start.
+  Future<void> finishSignIn() async {
+    if (!signedIn) return;
+    try {
+      final done = await controls.finishSignIn(
+        displayName: _pendingSignIn?.name,
+      );
+      if (done && _pendingSignIn != null) await _setPending(null);
+    } on Object catch (e) {
+      debugPrint('tend/account: sign-in not finished: ${e.runtimeType}');
+    }
     await load();
   }
 
   /// Signs out: sync stops, and the data and unsent changes stay (TX86).
   Future<void> signOut() async {
     await controls.signOut();
+    await _setPending(null);
     await load();
   }
 

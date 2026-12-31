@@ -444,6 +444,38 @@ void main() {
       );
     });
 
+    test('TX49 XP3 with an owner every row becomes theirs, and nothing else '
+        'changes', () {
+      final file = viaText(exported());
+      final plain = importData(file).toAdd;
+      final mine = importData(file, owner: 'me').toAdd;
+      List<Map<String, Object?>> rows(TendBackup b) => [
+        for (final r in b.categories) r.toRow(),
+        for (final r in b.tags) r.toRow(),
+        for (final r in b.items) {...r.toRow(), 'tags': r.tags},
+        for (final r in b.versions) r.toRow(),
+        for (final r in b.events) r.toRow(),
+        for (final r in b.entries) r.toRow(),
+        for (final r in b.pauses) r.toRow(),
+        for (final r in b.overrides) r.toRow(),
+        for (final r in b.reminders) r.toRow(),
+        for (final r in b.settings) r.toRow(),
+      ];
+      expect(rows(mine), [
+        for (final r in rows(plain))
+          {
+            ...r,
+            if (r.containsKey('created_by')) 'created_by': 'me',
+            if (r.containsKey('user_id')) 'user_id': 'me',
+            if (r.containsKey('key') && r.containsKey('value'))
+              'id': 'me:${r['key']}',
+          },
+      ]);
+      // Again: nothing is new.
+      final again = importData(file, existing: mine, owner: 'me');
+      expect(again.toAdd.isEmpty, isTrue);
+    });
+
     test('reminders keep their rule, repeat, snooze and onlyIfUnmet', () {
       final r = importData(viaText(exported())).toAdd.reminders.single;
       expect(r.rule, const AtSlot('morning'));

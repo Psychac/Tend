@@ -1072,6 +1072,15 @@ void main() {
           scheduledFor: DateTime.utc(2026, 12, 6, hour),
         );
 
+    test('a purge keeps the record, so its reminders are cancelled', () async {
+      final (_, s) = await open();
+      await s.save(base());
+      await s.recordScheduled(add: [sn('k1')]);
+      final r = await s.purgeItem('i1', userId: 'u1');
+      expect(await s.scheduledNotifications(), hasLength(1));
+      expect(r.removed.keys, isNot(contains('scheduled_notifications')));
+    });
+
     test('starts empty and remembers what was scheduled', () async {
       final (_, s) = await open();
       expect(await s.scheduledNotifications(), isEmpty);

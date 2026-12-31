@@ -110,7 +110,9 @@ Future<SyncResult> syncOnce(
 /// app's lifecycle, the network and local writes (9.6). FCM nudges (TX45)
 /// come later.
 class AppSync {
-  AppSync._(this.account, this.engine, this.scheduler);
+  /// The parts, not started: [start] makes them and starts them.
+  @visibleForTesting
+  AppSync(this.account, this.engine, this.scheduler);
 
   final Account account;
   final SyncEngine engine;
@@ -136,7 +138,7 @@ class AppSync {
       },
       trace: trace,
     );
-    final sync = AppSync._(account, engine, scheduler);
+    final sync = AppSync(account, engine, scheduler);
     watched.onWrite = scheduler.wrote;
     sync._lifecycle = AppLifecycleListener(
       onResume: scheduler.resumed,

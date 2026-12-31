@@ -127,6 +127,28 @@ test('accept_invite: Together needs the person\'s own copy, uploaded first', asy
   await refused(call(db, u3, 'select accept_invite($1, $2)', [token, t3]), '23514');
 });
 
+test('SO10 after a pair ends, either copy can be used for Together again', async () => {
+  const { db, pairing } = await world();
+  await call(db, u3, 'select leave_pairing($1)', [pairing]);
+  const token = await call(db, u3, `select create_invite($1, 'together')`, [t3]);
+  const { pairing_id: next } =
+    await call(db, u1, 'select accept_invite($1, $2)', [token, t1]);
+  assert.notEqual(next, pairing);
+  // Still one pair at a time.
+  await refused(db.query(
+    `insert into pairing_members (pairing_id, user_id, item_id) values ($1, $2, $3)`,
+    [uuid('third'), u4, t1]), '23505');
+});
+
+test('SO10 an unanswered invite stopped, the item can be used again', async () => {
+  const { db } = await world();
+  await call(db, u1, `select create_invite($1, 'together')`, [i1]);
+  const [{ pairing_id: waiting }] = await rows(db,
+    'select pairing_id from pairing_members where item_id = $1', [i1]);
+  await call(db, u1, 'select leave_pairing($1)', [waiting]);
+  assert.ok(await call(db, u1, `select create_invite($1, 'together')`, [i1]));
+});
+
 test('invite_preview: what the invited person sees, signed in or not', async () => {
   const { db } = await world();
   const token = await call(db, u1, `select create_invite($1, 'shared')`, [i1]);

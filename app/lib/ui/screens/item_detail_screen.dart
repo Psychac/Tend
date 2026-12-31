@@ -3,6 +3,7 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../social/app_social.dart';
 import '../../words/words.dart';
+import '../close_route.dart';
 import '../feedback.dart';
 import '../kit/dates.dart';
 import '../kit/kit.dart';
@@ -380,9 +381,9 @@ class _Menu extends StatelessWidget {
   Future<void> _archive(BuildContext context) async {
     final c = TendScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
-    final nav = Navigator.of(context);
+    final close = closerOf(context);
     await c.archive(item);
-    nav.pop();
+    close();
     messenger.sayUndo(
       c.settings,
       'Archived ${item.name}${forAll(shared)}',

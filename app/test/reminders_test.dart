@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tend/data/sqlite_store.dart';
 import 'package:tend/data/store.dart';
 import 'package:tend/platform/notifications.dart';
 import 'package:tend/platform/zones.dart';
@@ -95,6 +96,67 @@ void main() {
           f.path,
     ];
     expect(callers, isEmpty);
+  });
+
+  group('what Android has dropped, or still holds (TX40, TX41)', () {
+    test(
+      'TX41 at app start every reminder is set again, then only changes',
+      () async {
+        final (c, _) = await setUp();
+        await addMorningItem(c);
+        await replan(c, FakePort());
+
+        // A force stop: Android forgot them, Tend's record did not.
+        final port = FakePort();
+        final plan = replanner(c, port);
+        await plan();
+        expect(times(port), week());
+        expect(port.asked, 0, reason: 'nothing new, so nothing to ask for');
+
+        port.scheduled.clear();
+        await plan();
+        expect(port.scheduled, isEmpty);
+      },
+    );
+
+    test(
+      'TX41 not allowed: nothing is set, and it is asked for once',
+      () async {
+        final (c, _) = await setUp();
+        await addMorningItem(c);
+        final port = FakePort(allowed: false);
+        await replanner(c, port)();
+        expect(port.scheduled, isEmpty);
+        expect(port.asked, 1);
+      },
+    );
+
+    for (final erase in [false, true]) {
+      test('TX40 ${erase ? 'erasing the phone' : 'deleting an item'} cancels '
+          'its reminders', () async {
+        final dir = await Directory.systemTemp.createTemp('tend_rem_');
+        final store = await SqliteStore.open(folder: dir.path);
+        addTearDown(() async {
+          await store.close();
+          await dir.delete(recursive: true);
+        });
+        final c = await make(store: store, clock: () => _t0);
+        final item = await addMorningItem(c);
+        final port = FakePort();
+        await replan(c, port);
+        expect(port.scheduled, isNotEmpty);
+
+        if (erase) {
+          await store.erase();
+          await c.load();
+        } else {
+          await c.purge(item);
+        }
+        await replan(c, port);
+        expect(port.scheduled, isEmpty);
+        expect(await store.scheduled(), isEmpty);
+      });
+    }
   });
 
   group('reconciling reminders with the OS (TX40, TX42)', () {

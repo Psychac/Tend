@@ -125,7 +125,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 
 ## 7. Where we are
 
-**Tend 0.4.0** (build 4, tag `v0.4.0`, [GitHub release](https://github.com/Psychac/Tend/releases/tag/v0.4.0)) was published 31 Dec 2026, before the two-phone checklist, by the owner's choice, so that the friend can download it. Both phones go to it straight from 0.2.0. All migrations are on the hosted project and the invite page is deployed.
+**Tend 0.4.0** (build 4, tag `v0.4.0`, [GitHub release](https://github.com/Psychac/Tend/releases/tag/v0.4.0)) was published 31 Dec 2026, before the two-phone checklist, by the owner's choice, so that the friend can download it. Both phones go to it straight from 0.2.0. All its migrations are on the hosted project and the invite page is deployed.
 
 | Version | Released | What | Record in [tend-build-log.md](tend-build-log.md) |
 | --- | --- | --- | --- |
@@ -136,10 +136,11 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 
 **Next, in order**
 
-1. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
-2. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
-3. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
-4. One trial of 2 weeks covers v0.2, v0.3 and v1.x together, by section 2 and the stop rule. If it fails, there is more to look through for the cause.
+1. The owner runs `supabase/migrations/20261231000100_pair_again.sql` on the hosted project (RV13; safe at any time), then builds 0.4.1 on the home PC: it has the 13 bugs to fix first.
+2. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
+3. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
+4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
+5. One trial of 2 weeks covers v0.2, v0.3 and v1.x together, by section 2 and the stop rule. If it fails, there is more to look through for the cause.
 
 **What it runs on:** Tend's own sync (outbox, `push` and `pull` in Supabase), `sqlite_async` on the phone, sign-in by emailed code, push by FCM from a Supabase Edge Function, and the invite page on Firebase Hosting (https://tend-6035a.web.app). One Supabase project serves development and the trial (decided 23 Dec 2026); `app/env/dev.json` is the env file for releases too.
 
@@ -160,6 +161,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 - Dark mode: outdoors and at night, switching while open, the system bars, the opening screen, and the widget in both looks on HyperOS.
 - The widget: place it, and press Done with the app closed. The Settings Reminders switch.
 - A second phone maker (stack spike item 4, tech spec 13).
+- Whether swiping Tend away on HyperOS drops its reminders until it is next opened (RV8).
 - Two accounts on one phone; the hourly task's round; the network coming back.
 
 **Open, on any PC**
@@ -168,7 +170,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 - Reading at start is slow with heavy data: about 1.9 s before Today shows with 50,000 entries, against 1.5 s. Fix when someone has that much history: read recent entries first, or use `period_cache`.
 - A transaction open at the sync horizon, which PGlite cannot test (v0.2 step 22).
 
-Known bugs are in [tend-fix-list.md](tend-fix-list.md): the review of 31 Dec 2026 found 39 (RV items), to fix in 0.4.1.
+Known bugs are in [tend-fix-list.md](tend-fix-list.md): the review of 31 Dec 2026 found 39 (RV items). The 13 to fix first are fixed, for 0.4.1; 26 are open.
 
 ## 9. Making a release
 

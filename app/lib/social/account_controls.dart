@@ -100,12 +100,15 @@ abstract class AccountControls {
   Future<void> sendCode(String email);
 
   /// Checks [code], moves this phone's data to the account (TX49) and makes
-  /// the app write as it. Returns the account id.
-  Future<String> verify(
-    String email,
-    String code, {
-    required String displayName,
-  });
+  /// the app write as it. Returns whether [displayName] reached the server:
+  /// signing in does not fail for want of it, and [finishSignIn] sends it
+  /// later.
+  Future<bool> verify(String email, String code, {required String displayName});
+
+  /// Finishes, at start, a sign-in that Android cut off after the code was
+  /// accepted: the data is moved to the account, and [displayName], if still
+  /// waiting, is sent. Returns whether nothing is left to finish.
+  Future<bool> finishSignIn({String? displayName});
 
   /// Stops sync; the data and any unsent changes stay (TX86).
   Future<void> signOut();
@@ -152,15 +155,39 @@ class AppAccountControls implements AccountControls {
       _guard(() => app.account.sendCode(email), SignInFailure.refused);
 
   @override
-  Future<String> verify(
+  Future<bool> verify(
     String email,
     String code, {
     required String displayName,
   }) async {
     final id = await _guard(
-      () => app.account.verifyCode(email, code, displayName: displayName),
+      () => app.account.verifyCode(email, code),
       SignInFailure.wrongCode,
     );
+    await _moveTo(id);
+    // Before the round, so the others see the name with what it brings.
+    final named = await _sendName(displayName);
+    await app.scheduler.roundNow('signed in');
+    unawaited(onSignedIn?.call());
+    return named;
+  }
+
+  @override
+  Future<bool> finishSignIn({String? displayName}) async {
+    final id = await app.account.signedInAs();
+    if (id == null) return true;
+    final cutOff = await store.account() != id;
+    if (!cutOff && displayName == null) return true;
+    if (cutOff) await _moveTo(id);
+    // The round loads the session the name is sent with.
+    await app.scheduler.roundNow('sign-in finished');
+    if (cutOff) unawaited(onSignedIn?.call());
+    return displayName == null || await _sendName(displayName);
+  }
+
+  /// Makes this phone's data [id]'s, and the app write as them. Signs out
+  /// again when another account's data is here (TX86).
+  Future<void> _moveTo(String id) async {
     try {
       await store.moveToAccount(id);
     } on StorageViolation catch (e) {
@@ -169,9 +196,16 @@ class AppAccountControls implements AccountControls {
       throw SignInError(SignInFailure.otherAccount, e.message);
     }
     await controller.useAccount(id);
-    await app.scheduler.roundNow('signed in');
-    unawaited(onSignedIn?.call());
-    return id;
+  }
+
+  Future<bool> _sendName(String name) async {
+    try {
+      await app.account.setDisplayName(name);
+      return true;
+    } on Object catch (e) {
+      debugPrint('tend/account: the name waits: ${e.runtimeType}');
+      return false;
+    }
   }
 
   @override
@@ -221,11 +255,13 @@ class NoServerAccountControls implements AccountControls {
   @override
   Future<void> sendCode(String email) => throw _no;
   @override
-  Future<String> verify(
+  Future<bool> verify(
     String email,
     String code, {
     required String displayName,
   }) => throw _no;
+  @override
+  Future<bool> finishSignIn({String? displayName}) async => true;
   @override
   Future<void> signOut() async {}
   @override
@@ -274,12 +310,31 @@ class FakeAccountControls implements AccountControls {
     sentTo.add(email.trim());
   }
 
+  /// Holds [verify] up until it completes, as a slow network does.
+  Completer<void>? hold;
+
+  /// Set while the server cannot take the person's name.
+  bool nameFails = false;
+
+  /// Names the server has taken, for tests.
+  final names = <String>[];
+
+  bool _name(String name) {
+    if (!nameFails) names.add(name);
+    return !nameFails;
+  }
+
   @override
-  Future<String> verify(
+  Future<bool> finishSignIn({String? displayName}) async =>
+      displayName == null || !fake.signedIn || _name(displayName);
+
+  @override
+  Future<bool> verify(
     String email,
     String code, {
     required String displayName,
   }) async {
+    await hold?.future;
     if (fake.offline) throw const SignInError(SignInFailure.offline);
     if (code == wrongCode || !RegExp(r'^\d{6,10}$').hasMatch(code)) {
       throw const SignInError(SignInFailure.wrongCode);
@@ -289,7 +344,7 @@ class FakeAccountControls implements AccountControls {
     }
     fake.signedIn = true;
     _statuses.add(status);
-    return fake.me;
+    return _name(displayName);
   }
 
   @override

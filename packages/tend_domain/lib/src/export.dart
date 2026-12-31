@@ -97,6 +97,43 @@ class TendBackup {
     return copyWith(versions: next);
   }
 
+  /// This data with every row [person]'s own, whoever it named. A setting's
+  /// id follows its person.
+  TendBackup ownedBy(String person) {
+    List<T> own<T>(
+      List<T> rows,
+      Map<String, Object?> Function(T) toRow,
+      T Function(Map<String, Object?>) fromRow,
+      String column,
+    ) => [
+      for (final r in rows) fromRow({...toRow(r), column: person}),
+    ];
+    return copyWith(
+      categories: own(
+        categories,
+        (c) => c.toRow(),
+        Category.fromRow,
+        'created_by',
+      ),
+      tags: own(tags, (t) => t.toRow(), Tag.fromRow, 'created_by'),
+      items: [
+        for (final i in items)
+          Item.fromRow({...i.toRow(), 'created_by': person}, tags: i.tags),
+      ],
+      versions: [for (final v in versions) v.copyWith(createdBy: person)],
+      events: own(events, (e) => e.toRow(), ItemEvent.fromRow, 'user_id'),
+      entries: [for (final e in entries) e.copyWith(userId: person)],
+      pauses: own(pauses, (p) => p.toRow(), Pause.fromRow, 'created_by'),
+      overrides: own(
+        overrides,
+        (o) => o.toRow(),
+        OccurrenceOverride.fromRow,
+        'created_by',
+      ),
+      settings: own(settings, (s) => s.toRow(), SettingRow.fromRow, 'user_id'),
+    );
+  }
+
   /// This data with the named tables replaced and every other table kept.
   TendBackup copyWith({
     List<Category>? categories,
@@ -587,12 +624,18 @@ TendBackup readExportData(Map<String, Object?> data) {
 /// pause: if the file has an earlier end for a pause already here, that end
 /// is taken, since the earliest end wins (L4). A file row for the same pause
 /// id on a different item or start is not the same pause and is ignored.
+///
+/// With [owner], every row becomes theirs: a file made before signing in, or
+/// under another account, still names who made it, and the server takes only
+/// a person's own rows (TX49).
 ImportResult importData(
   Object? json, {
   TendBackup existing = const TendBackup(),
+  String? owner,
 }) {
   final data = _checkIntegrity(_checkHeader(json));
-  final file = readExportData(data);
+  final read = readExportData(data);
+  final file = owner == null ? read : read.ownedBy(owner);
   _checkOwnership(file, existing);
   _checkVersions(file);
   return _merge(file, existing);

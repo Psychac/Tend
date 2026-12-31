@@ -107,26 +107,32 @@ void main() {
       expect(back.items.single.tags, ['t1']);
     });
 
-    test('every row is queued, parents first, in one transaction', () async {
+    test('every row is queued, parents first: what no item owns, then each '
+        'item on its own (TX49, TX85)', () async {
       final (_, s) = await moved();
 
       final out = await s.outbox();
-      expect({for (final c in out) c.txId}, hasLength(1));
+      expect({for (final c in out) c.txId}, hasLength(2));
+      expect({
+        for (final c in out)
+          if (c.itemId == 'i1') c.txId,
+      }, hasLength(1));
       expect({for (final c in out) c.op}, {OutboxOp.put});
       expect(
         [for (final c in out) '${c.table}/${c.rowId}'],
         [
           'categories/c1',
           'tags/t1',
+          // A pause of everything belongs to no item.
+          'pauses/p1',
+          for (final c in out)
+            if (c.table == 'settings') 'settings/${c.rowId}',
           'items/i1',
           'item_tags/i1:t1',
           'item_versions/v-i1',
           'item_events/ev1',
           'occurrence_overrides/o1',
-          'pauses/p1',
           'reminders/r1',
-          for (final c in out)
-            if (c.table == 'settings') 'settings/${c.rowId}',
           // Recording order is e3, e1, e2; e2 moves up before e3, which voids it.
           'entries/e2',
           'entries/e3',
@@ -142,6 +148,48 @@ void main() {
         );
       }
       expect(out.first.data!['created_by'], acct);
+    });
+
+    test('an item the server refuses keeps back only itself (TX85)', () async {
+      final server = FakeSyncServer();
+      // i1 is someone else's there: this phone has it from an old backup.
+      final (otherDb, other) = await open();
+      await other.moveToAccount('other');
+      await other.save(
+        TendBackup(
+          items: [item('i1', createdBy: 'other')],
+          versions: [version('i1').copyWith(createdBy: 'other')],
+        ),
+      );
+      final theirs = SyncEngine(otherDb, server.as('other'), owner: 'o');
+      await theirs.sync();
+
+      final (db, s) = await open();
+      await s.save(
+        TendBackup(
+          items: [
+            item('i1', createdBy: who),
+            item('i2', createdBy: who),
+          ],
+          versions: [version('i1'), version('i2')],
+          entries: [entry('e1', 'i1'), entry('e2', 'i2', sec: 1)],
+        ),
+      );
+      await s.moveToAccount(acct);
+      final mine = SyncEngine(db, server.as(acct), owner: 'm');
+      for (var i = 0; i < 3; i++) {
+        await mine.sync();
+      }
+
+      final left = await s.outbox();
+      expect({for (final c in left) c.itemId}, {'i1'});
+      expect({for (final c in left) c.state}, {OutboxState.quarantined});
+      final (freshDb, fresh) = await open();
+      await fresh.moveToAccount(acct);
+      await SyncEngine(freshDb, server.as(acct), owner: 'f').sync();
+      final there = await fresh.load();
+      expect([for (final i in there.items) i.id], ['i2']);
+      expect([for (final e in there.entries) e.id], ['e2']);
     });
 
     test('nothing to move: signed in, with nothing queued', () async {
@@ -213,6 +261,19 @@ void main() {
       () async {
         final (db, s) = await moved();
         await writeLocalState(s.db, 'sync_cursor', '{"from":"9"}');
+        await s.recordScheduled(
+          add: [
+            ScheduledNotification(
+              key: 'k1',
+              id: 1,
+              reminderId: 'r1',
+              itemId: 'i1',
+              occurrenceKey: d('2026-11-17'),
+              scheduledFor: t0,
+              content: 'x',
+            ),
+          ],
+        );
         final device = await s.deviceId();
 
         await s.erase();
@@ -224,6 +285,11 @@ void main() {
         expect(await s.localState('schema_version'), '$dataVersion');
         for (final t in tendSchema.tables) {
           if (t.name == 'local_state') continue;
+          // Android still holds it: the next plan cancels it (TX40).
+          if (t.name == 'scheduled_notifications') {
+            expect(await s.scheduledNotifications(), hasLength(1));
+            continue;
+          }
           expect(await count(db, t.name), 0, reason: t.name);
         }
 

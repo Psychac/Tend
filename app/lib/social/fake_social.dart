@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:tend_domain/tend_domain.dart';
 
 import '../data/store.dart';
@@ -85,9 +87,13 @@ class FakeSocial implements SocialServer, SocialSource, SocialSync {
   @override
   Future<String?> account() async => signedIn ? me : null;
 
+  /// Holds a [round] up until it completes, as a slow network does.
+  Completer<void>? hold;
+
   @override
   Future<void> round() async {
     calls.add('round');
+    await hold?.future;
     if (offline) return;
     notUploaded.clear();
     if (store case final MemoryStore memory) {

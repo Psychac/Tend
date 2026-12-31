@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'scheduled_notifications.dart';
 import 'schema.dart';
 
 /// Deletes the item [itemId] and every row that belongs to it: each table
@@ -9,6 +10,10 @@ import 'schema.dart';
 /// sync forgetting an item (TX76, TX80), so a table added to the schema is
 /// covered by both. Returns how many rows went from each table; tables with
 /// none are left out.
+///
+/// What the phone was told to schedule stays ([scheduledTable]): it is the
+/// only record of reminders Android still holds, and the next plan cancels
+/// them by it (TX40).
 Future<Map<String, int>> deleteItemRows(SqlRunner tx, String itemId) async {
   final removed = <String, int>{};
   Future<void> wipe(String table, String column) async {
@@ -24,7 +29,7 @@ Future<Map<String, int>> deleteItemRows(SqlRunner tx, String itemId) async {
 
   for (final t in tendSchema.tables) {
     // The outbox is not the item's data; its rows go below, uncounted.
-    if (t.name == 'sync_outbox') continue;
+    if (t.name == 'sync_outbox' || t.name == scheduledTable) continue;
     if (t.columns.any((c) => c.name == 'item_id')) {
       await wipe(t.name, 'item_id');
     }

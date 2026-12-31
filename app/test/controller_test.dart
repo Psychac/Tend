@@ -13,6 +13,7 @@ import 'package:tend_domain/tend_domain.dart';
 import 'support/fixtures.dart';
 
 void main() {
+  _importOwnerTests();
   test(
     'QS57 derived lists and the preview are reused until a change',
     () async {
@@ -949,6 +950,28 @@ class _CountingStore extends MemoryStore {
     if (fail) throw StateError('disk full');
     await super.appendEntries(entries, next);
   }
+}
+
+void _importOwnerTests() {
+  test('TX49 XP3 a backup brought in while signed in is the person\'s own, '
+      'settings too', () async {
+    final before = await make();
+    final item = await before.addFromPreset(presets.first);
+    await before.markDone(before.reads.viewFor(item));
+    final file = before.reads.exportJson();
+
+    final c = await make();
+    await c.useAccount('acct');
+    await c.importText(file);
+    expect(c.data.items.single.createdBy, 'acct');
+    expect(c.data.versions.map((v) => v.createdBy).toSet(), {'acct'});
+    expect(c.data.entries.single.userId, 'acct');
+    expect(
+      c.data.settings.map((s) => s.userId).toSet(),
+      anyOf({'acct'}, isEmpty),
+    );
+    expect((await c.importText(file)).added.values.toSet(), {0});
+  });
 }
 
 void _writePathTests() {

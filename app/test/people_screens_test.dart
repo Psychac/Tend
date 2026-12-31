@@ -12,6 +12,8 @@ import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
 import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend/ui/screens/people/sign_in_screen.dart';
+import 'package:tend/ui/screens/settings_screen.dart';
+import 'package:tend/ui/shell.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 
@@ -613,6 +615,25 @@ void main() {
       expect(find.text('You left “${item.name}”.'), findsOneWidget);
     });
 
+    testWidgets('SO2 leaving takes a while: it says so, and Back meanwhile '
+        'closes only this page', (tester) async {
+      final (rig, item) = await sams(tester);
+      final hold = rig.fake.hold = Completer<void>();
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-leave');
+      await tapKey(tester, 'leave-confirm');
+      expect(find.text('Leaving “${item.name}”…'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(rig.controller.reads.itemById(item.id), isNull);
+      expect(find.text('You left “${item.name}”.'), findsOneWidget);
+      // The app is still there, on the page it was opened from.
+      expect(find.byType(Shell), findsOneWidget);
+    });
+
     testWidgets('SO2 leaving offline says so and changes nothing', (
       tester,
     ) async {
@@ -1016,6 +1037,44 @@ void main() {
       await tester.enterText(codeField, '12345678');
       await tapKey(tester, 'verify-code');
       expect(r.social.signedIn, isTrue);
+      expect(prefs.pending, isNull);
+    });
+
+    testWidgets('closed while it signs in: only that screen closes', (
+      tester,
+    ) async {
+      final r = await Rig.pump(tester, signedIn: false);
+      await askForCode(tester);
+      final hold = r.controls.hold = Completer<void>();
+      await tester.enterText(codeField, '12345678');
+      await tapKey(tester, 'verify-code');
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(r.social.signedIn, isTrue);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('the name not taken: signed in, and sent at the next start', (
+      tester,
+    ) async {
+      final prefs = MemorySocialPrefs();
+      final r = await Rig.pump(tester, signedIn: false, prefs: prefs);
+      r.controls.nameFails = true;
+      await askForCode(tester);
+      await tester.enterText(codeField, '12345678');
+      await tapKey(tester, 'verify-code');
+      expect(r.social.signedIn, isTrue);
+      expect(prefs.pending?.name, 'Alex');
+
+      await tester.pumpWidget(const SizedBox());
+      final next = await Rig.pump(tester, prefs: prefs);
+      expect(next.social.pendingSignIn, isNull, reason: 'no code to ask for');
+      await next.social.finishSignIn();
+      expect(next.controls.names, ['Alex']);
       expect(prefs.pending, isNull);
     });
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../social/account_controls.dart';
 import '../../../social/app_social.dart';
 import '../../../social/social_model.dart';
+import '../../close_route.dart';
 import '../../kit/kit.dart';
 import '../../kit/primitives.dart';
 import '../../kit/tokens.dart';
@@ -159,10 +160,10 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _verify() => _run(() async {
-    final nav = Navigator.of(context);
+    final close = closerOf(context);
     await SocialScope.read(context)
         .signIn(_email.text, _code.text, displayName: _name.text);
-    nav.pop(true);
+    close(true);
   });
 
   @override

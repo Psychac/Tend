@@ -869,7 +869,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     } on FormatException {
       throw const FormatException('That is not a Tend export file.');
     }
-    final result = importData(json, existing: _data);
+    final result = importData(json, existing: _data, owner: _userId);
     final add = result.toAdd;
     if (!add.isEmpty || result.endedPauses.isNotEmpty) {
       await _commit(_data.merge(add, endedPauses: result.endedPauses));
