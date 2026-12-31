@@ -726,7 +726,6 @@ WriteResult<ItemVersion> editVersion(
   Policy? policy,
   Map<String, Object?>? extra,
   LocalDate? effectiveFrom,
-  List<LocalDate> completions = const [],
 }) {
   final today = ctx.todayFor(item.timezone);
   final current = editedVersion(item, today);
@@ -742,7 +741,6 @@ WriteResult<ItemVersion> editVersion(
                 current,
                 today,
                 weeks: ctx.settings.weekGrid,
-                completions: completions,
                 next: schedule,
               )),
     // V4: a unit or type change is a new track, never a silent conversion.

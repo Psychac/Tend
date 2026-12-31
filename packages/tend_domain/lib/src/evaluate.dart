@@ -72,6 +72,7 @@ List<EvaluatedPeriod> evaluateItem({
     to: to,
     overrides: overrides,
     completions: chainDates(folded.effective),
+    effective: folded.effective,
     weeks: s.weekGrid,
   );
 

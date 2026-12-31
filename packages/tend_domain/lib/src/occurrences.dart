@@ -1,3 +1,4 @@
+import 'chore_chain.dart';
 import 'entry.dart';
 import 'item.dart';
 import 'limits.dart';
@@ -199,7 +200,9 @@ List<LocalDate> completionDatesOf(Iterable<Entry> entries) => ({
 ///
 /// [completions] are the dates that anchor an `AfterCompletion` chain
 /// (`chainDates` in evaluate.dart: completions, and skips, cancels and
-/// fails, CH4, S6).
+/// fails, CH4, S6). [effective], the entries that count, say when a counted
+/// chore reached its target. The chain runs on over versions that follow each
+/// other ([choreChain]), so an edit keeps the date it was last done.
 /// [weeks] says where weeks fell over time (4.5, T2); weeks start on Monday
 /// when it is not given.
 List<Occurrence> occurrences({
@@ -209,6 +212,7 @@ List<Occurrence> occurrences({
   required LocalDate to,
   List<OccurrenceOverride> overrides = const [],
   List<LocalDate> completions = const [],
+  Iterable<Entry> effective = const [],
   WeekGrid? weeks,
 }) {
   final grid = weeks ?? WeekGrid.monday;
@@ -250,14 +254,33 @@ List<Occurrence> occurrences({
   }
 
   final out = <Occurrence>[];
+  var chain = const <ChoreLink>[];
   for (var i = 0; i < spans.length; i++) {
     final v = spans[i];
+    final chore = _isChore(v);
+    if (chore && (i == 0 || !_isChore(spans[i - 1]))) {
+      chain = choreChain(
+        [
+          for (final next in spans.skip(i).takeWhile(_isChore))
+            (next, _firstDay(next)),
+        ],
+        to: to,
+        anchors: completions,
+        effective: effective,
+      );
+    }
     final until = i + 1 < spans.length
         ? spans[i + 1].effectiveFrom.addDays(-1)
         : null;
-    for (var o in _generate(v, genFrom, to, completions, grid)) {
-      if (o.periodStart.isBefore(v.effectiveFrom)) continue;
-      if (until != null && o.periodStart.isAfter(until)) continue;
+    for (var o in _generate(v, genFrom, to, chain, grid)) {
+      // A chore's next version takes over what was already waiting, so only
+      // the last of a chain ends where another schedule begins.
+      if (!chore && o.periodStart.isBefore(v.effectiveFrom)) continue;
+      if (until != null &&
+          o.periodStart.isAfter(until) &&
+          !(chore && _isChore(spans[i + 1]))) {
+        continue;
+      }
       final override = latestOverride[o.periodStart];
       if (override != null) {
         if (override.action == OverrideAction.exclude) continue;
@@ -269,6 +292,12 @@ List<Occurrence> occurrences({
   out.sort((a, b) => a.periodStart.compareTo(b.periodStart));
   return out;
 }
+
+bool _isChore(ItemVersion v) => v.schedule.rule is AfterCompletion;
+
+/// The first day [v] can ask for anything.
+LocalDate _firstDay(ItemVersion v) =>
+    _max(v.schedule.startOn ?? v.effectiveFrom, v.effectiveFrom);
 
 bool _overlaps(Occurrence o, LocalDate from, LocalDate to) =>
     !o.periodStart.isAfter(to) &&
@@ -313,15 +342,16 @@ LocalDate defaultEffectiveFrom(
   ItemVersion current,
   LocalDate today, {
   WeekGrid? weeks,
-  List<LocalDate> completions = const [],
   Schedule? next,
 }) {
+  // A chore has no period to wait for the end of: an edit applies today, and
+  // what is next due counts from the last time (CH1).
   final grid = weeks ?? WeekGrid.monday;
   final here = _generate(
     current,
     today,
     today,
-    completions,
+    const [],
     grid,
   ).where((o) => o.contains(today)).toList();
   var from = today;
@@ -343,7 +373,7 @@ LocalDate defaultEffectiveFrom(
     effectiveFrom: from.addDays(-400),
     schedule: next!,
   );
-  for (final o in _generate(probe, from, from, completions, grid)) {
+  for (final o in _generate(probe, from, from, const [], grid)) {
     if (!o.contains(from) || !o.periodStart.isBefore(from)) continue;
     final end = o.periodEnd;
     if (end != null) return end.addDays(1);
@@ -360,11 +390,11 @@ List<Occurrence> _generate(
   ItemVersion v,
   LocalDate from,
   LocalDate asked,
-  List<LocalDate> completions,
+  List<ChoreLink> chain,
   WeekGrid weeks,
 ) {
   final s = v.schedule;
-  final lower = _max(s.startOn ?? v.effectiveFrom, v.effectiveFrom);
+  final lower = _firstDay(v);
   final endOn = s.endOn;
   // No period starts after the schedule ends, so nothing past it is scanned
   // (QS58).
@@ -440,8 +470,12 @@ List<Occurrence> _generate(
       ];
     case final PeriodQuota r:
       result = _quota(r, v, from, to, weeks, lower, build);
-    case final AfterCompletion r:
-      result = _afterCompletion(r, lower, to, completions, build);
+    case AfterCompletion():
+      result = [
+        for (final link in chain)
+          if (link.version.id == v.id && !link.start.isAfter(to))
+            build(link.start, link.end, link.start),
+      ];
     case final OneTime r:
       result = [build(lower, r.dueOn, r.dueOn, daily: false)];
     case AsNeeded():
@@ -454,7 +488,7 @@ List<Occurrence> _generate(
 
   return [
     for (final o in result)
-      if (!o.periodStart.isBefore(lower) &&
+      if ((_isChore(v) || !o.periodStart.isBefore(lower)) &&
           (endOn == null || !o.periodStart.isAfter(endOn)) &&
           !excluded.contains(o.periodStart))
         o,
@@ -559,40 +593,6 @@ List<Occurrence> _quota(
         : start.lastOfMonth;
     out.add(build(start, end, end, daily: false)); // S3: due at period end
     start = end.addDays(1);
-  }
-  return out;
-}
-
-List<Occurrence> _afterCompletion(
-  AfterCompletion r,
-  LocalDate lower,
-  LocalDate to,
-  List<LocalDate> completions,
-  _Build build,
-) {
-  if (r.n < 1) return const [];
-  final out = <Occurrence>[];
-  var due = lower;
-  final done = [...completions]..sort();
-  // One walk along the sorted completions (QS58): [i] only moves forward.
-  var i = 0;
-  while (!due.isAfter(to)) {
-    while (i < done.length && done[i].isBefore(due)) {
-      i++;
-    }
-    if (i == done.length) {
-      out.add(build(due, null, due)); // open-ended until done
-      break;
-    }
-    // CH1: the next due counts from the last time it was done. Doing it
-    // again before that day restarts the interval from then (S6).
-    var next = _step(done[i], r.n, r.unit, 1);
-    while (i + 1 < done.length && done[i + 1].isBefore(next)) {
-      i++;
-      next = _step(done[i], r.n, r.unit, 1);
-    }
-    out.add(build(due, next.addDays(-1), due));
-    due = next;
   }
   return out;
 }
