@@ -1,10 +1,10 @@
-# Tend server (v0.2 and later)
+# Tend server
 
 The server side of Tend: Postgres tables, rules and functions for Supabase.
 
-> **18 Dec 2026: no PowerSync.** Sync is Tend's own `push` and `pull` functions (tech spec section 9); there is nothing else to host. The design is in [tech spec](../docs/tend-tech-spec.md) sections 5 and 9; the status is in [delivery](../docs/tend-delivery.md) section 8 and the build record in the [build log](../docs/tend-build-log.md) section 2.
->
-> **These files have run on the dev project (21 Dec 2026, delivery step 20)**, so they are now fixed: every schema change from here is a new migration file, never an edit to these.
+Sync is Tend's own `push` and `pull` functions; there is nothing else to host. The design is in the [tech spec](../docs/tend-tech-spec.md), sections 5 and 9, and the status in [delivery](../docs/tend-delivery.md).
+
+**Every migration here has run on the hosted project, so none is ever edited.** A schema change is a new migration file.
 
 ## Files
 
@@ -110,6 +110,6 @@ The app's outbox uploads local changes through `push`, one local transaction per
 | `leave_item(item_id)` | A Shared member | Leaves; the creator purges instead (L3) |
 | `purge_item(item_id)` | The creator | Deletes the item and all its rows (L3, TX23) |
 
-## Not tested yet
+## How it is tested
 
-The migrations and functions run in PGlite here (`npm test`, and in `tool/check.sh`). On 21 Dec 2026 all five applied without errors on the hosted dev project (pasted into the SQL editor in file-name order). Whether Supabase's own roles, `auth` schema and grants behave as `db.mjs` imitates is checked only once the app signs in and syncs against it (build log section 2, phone checks).
+The migrations and functions run in PGlite (`npm test`, and in `tool/check.sh`), where `tests/db.mjs` stands in for Supabase's own roles and `auth` schema. New migrations are pasted into the hosted project's SQL editor in file-name order. What only two real phones can show is in the [phone checklist](../docs/tend-phone-checklist.md).

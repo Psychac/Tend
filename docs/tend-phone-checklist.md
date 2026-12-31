@@ -5,6 +5,7 @@ What to try on two real phones, now that 0.4.0 is out (published 31 Dec 2026, be
 - **Install first:** both phones go straight from 0.2.0 to 0.4.0 (decided 30 Dec 2026). Do 2.1 before anything else.
 - **Part 1** checks syncing and doing things together (v0.2 steps 4 and 22).
 - **Part 2** checks shared items (v0.3 step 13). Do it once Part 1 passes.
+- **Part 3** checks that items that vary make sense to someone new (v1.x step 11).
 
 **You** have phone A and **your friend** has phone B. Do each part on a call or side by side: about 30 minutes for Part 1 and two hours for Part 2 (over an hour of it waiting for reminders), plus the one-week check. Tick what works. For anything else, write down the time and what each phone showed.
 
@@ -123,9 +124,17 @@ Close the app on A before Test 1's time, and leave it closed for all three rows.
 | A does the same for Test 2, and deletes or archives the rest. | Nothing from the test is left on Today | ☐ |
 | B marks an item you do **together** as done, with A's app closed. | A still gets "(B's name) did (item)" | ☐ |
 
+## Part 3: items that vary
+
+Your friend does these on phone B, **with no help from you**. If they get stuck, the design changes.
+
+- [ ] Set up a run of 5 km a day, with 10 km on Saturday.
+- [ ] Take Sunday off.
+- [ ] Set up a clean that alternates between a deep clean and a quick clean.
+
 ## Afterwards
 
-- Record the results in [tend-build-log.md](tend-build-log.md): Part 1 under v0.2 step 22, Part 2 under v0.3 step 13.
+- Record the results in [tend-build-log.md](tend-build-log.md): Part 1 under v0.2 step 22, Part 2 under v0.3 step 13, Part 3 under v1.x.
 - 0.4.0 is already published. If 2.3 fails, fix it first, in 0.4.1: clearing reminders by push is part of the v0.3 gate.
 
 **Not covered here:** that private columns never reach the other phone's database file (tech spec 13, sync spike item 1). A release build does not let us open that file, and the app has no screen for notes yet, so this rests on the server tests.

@@ -13,7 +13,7 @@ import '../scope.dart';
 import 'list_panel.dart';
 import 'own_time.dart';
 
-/// "Does it change?" (docs/tend-variations.md, section 2): the same every
+/// "Does it change?" (UX spec 3.5): the same every
 /// time, by weekday, with the week to say which days differ and how, or
 /// alternating between the lines of a list. Only what fits the schedule shows.
 /// Changes go straight to the add screen's draft.

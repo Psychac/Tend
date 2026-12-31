@@ -9,7 +9,7 @@ What people see and do: principles, navigation, screens, plain-words copy, the v
 
 Items marked **ASSUMED** are defaults the owner has not confirmed; build them as written and keep them easy to change.
 
-Items marked **(after v1)** are specified here but not built in v1; the list is section 3 of [tend-delivery.md](tend-delivery.md).
+Items marked **(after v1)** are specified here but not built; the full list is section 3 of [tend-delivery.md](tend-delivery.md).
 
 **Version 2, 5 December 2026:** the redesign. The owner chose the "tiles" look (look A, refined) on 4 Dec 2026 and approved all screens on 5 Dec 2026. Version 1 (paper, moss green, serif titles, list rows) is replaced.
 
@@ -63,12 +63,12 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - **Long-press a tile** opens the actions sheet (3.2).
 - **Paused items** leave Today; a quiet line at the bottom reads "Paused: Gym · Resume".
 - **Limits and things to stop** have their own group at the bottom, "Keeping an eye on" (3.10). It is not in the header's count or the ring.
-- **Shared and Together tiles** (v0.2) show the other person's initials where the tick would be, and the Undo message says what happened ("done for you both", "Sam will see it") (`TodaySocial.dc.html`).
-  - **Shared, in v0.3 (27 Dec 2026):** the line is "With Sam · anyone" while it is due, or the usual status when it is late or part done ("Since Tue", "3 of 8 glasses"). Done, it is "Done for you both" or "Done by Sam", whoever gets the credit (SY2). The message after Done is "Done for you both. Sam will see it." Tapping a tile only Sam did undoes nothing and says "Only Sam can undo this."; if both did it, undoing yours says "Still done: Sam did it too". Until someone joins, and after everyone else leaves, it is an ordinary tile.
+- **Shared and Together tiles** show the other person's initials where the tick would be, and the Undo message says what happened ("done for you both", "Sam will see it") (`TodaySocial.dc.html`).
+  - **Shared:** the line is "With Sam · anyone" while it is due, or the usual status when it is late or part done ("Since Tue", "3 of 8 glasses"). Done, it is "Done for you both" or "Done by Sam", whoever gets the credit (SY2). The message after Done is "Done for you both. Sam will see it." Tapping a tile only Sam did undoes nothing and says "Only Sam can undo this."; if both did it, undoing yours says "Still done: Sam did it too". Until someone joins, and after everyone else leaves, it is an ordinary tile.
 
 ### 3.2 Today: actions and other states
 
-**Actions sheet** (`TodayActions.dc.html`), from a long-press. A bottom sheet with the item's icon, name and schedule. For count, amount and duration items the amount entry sits on top: a big number with − and +, shortcuts ("+2", "+5", "Fill to 8"), a progress bar, and Save. A number over the E4 bound shows a calm line asking to check it. Below are, in order: **Skip today**, **I did it on another day**, **Pause**, **Edit**, **Open**. On items with a minimum (after v1) the sheet also offers **Just the minimum**. An item that alternates also offers **I did a different one** (v1.x, VR7), first in the list.
+**Actions sheet** (`TodayActions.dc.html`), from a long-press. A bottom sheet with the item's icon, name and schedule. For count, amount and duration items the amount entry sits on top: a big number with − and +, shortcuts ("+2", "+5", "Fill to 8"), a progress bar, and Save. A number over the E4 bound shows a calm line asking to check it. Below are, in order: **Skip today**, **I did it on another day**, **Pause**, **Edit**, **Open**. On items with a minimum (after v1) the sheet also offers **Just the minimum**. An item that alternates also offers **I did a different one** (VR7), first in the list.
 
 **A note** (domain spec E12). The actions sheet offers "Done, with a note" while the item is due, and "Add a note" or "Change the note" once it is done today; a counted item has it once something is logged. It opens a small sheet: the item, the day, a text field and Save. Closing the sheet any other way also keeps what was typed, and the message "Note saved" has Undo, so a stray tap loses nothing. An item kept with someone says "Only you see your notes." The message after an ordinary Done does not offer a note: most Dones need none.
 
@@ -132,7 +132,7 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 - **Colour and icon** (domain spec AP1): ten colour dots and the most used icons, with a live preview. If the item's icon is not one of those, it comes first. **All icons** opens the whole set on its own screen, in groups, with a search that knows other words for each ("dentist" finds the tooth); a tap picks one and goes back (no design file).
 - **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
-- **Does it change?** (v1.x; [tend-variations.md](tend-variations.md); domain spec G3 to G3b and VR1 to VR10; no design file): a row that reads "Same every time", or what differs. Not on a one-off or "Just log". It opens its own screen: **Same every time**, **By weekday** (daily and picked-weekday schedules only) or **It alternates**. By weekday shows the week, each day with its number, a tick, or "off". The panel under it changes the other days, or the tapped day: its amount, its name, **Same as other days** and **Take Saturday off**. Tapping an "off" day brings it back. The summary reads "5 km, 10 on Sat · Long run on Sat", or "5 to 10 km, varies by day" when more than two days differ. Today, reminders and the widget show that day's name and number, and Coming up shows each date's. **It alternates** has 2 to 12 lines to name, move and take away, **Next up**, and **After a missed one** where one can be missed. A day, and a line except on "N times a week", can also have its own **Time**, picked on the When in the day screen without its reminder part.
+- **Does it change?** (domain spec G3 to G3b and VR1 to VR10; no design file): a row that reads "Same every time", or what differs. Not on a one-off or "Just log". It opens its own screen: **Same every time**, **By weekday** (daily and picked-weekday schedules only) or **It alternates**. By weekday shows the week, each day with its number, a tick, or "off". The panel under it changes the other days, or the tapped day: its amount, its name, **Same as other days** and **Take Saturday off**. Tapping an "off" day brings it back. The summary reads "5 km, 10 on Sat · Long run on Sat", or "5 to 10 km, varies by day" when more than two days differ. Today, reminders and the widget show that day's name and number, and Coming up shows each date's. **It alternates** has 2 to 12 lines to name, move and take away, **Next up**, and **After a missed one** where one can be missed: **Same one again** (the default) or **Carry on** ("The dates decide, like bin days"). On something only ticked, each line needs a name. A day, and a line except on "N times a week", can also have its own **Time**, picked on the When in the day screen without its reminder part.
 - **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
 - **Give me extra days:** none, 1 or 3 (grace).
 - **While paused** ("Waits for me", the default, or "Keeps its deadline"; domain spec L2b), shown only when the item waits until done.
@@ -141,9 +141,9 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 
 Every detail screen ends with one button that returns to the sentence.
 
-**Growing a target** (v1.x; domain spec DV4a; no design file). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" ("6 weeks in a row" for a weekly goal) with the new target ("5 km → 6 km", or one line per day when it varies). It is under the three numbers. **Go up** accepts, with Undo. **Adjust** opens a sheet with a stepper for each amount, filled in, and **Don't ask again for this one**. **Not now** puts it away until as many more in a row, with Undo. On a shared item it says who else it changes for. Settings has **Offer to go up**: Never, or after 14, 21 or 30 in a row; something weekly is always after 6. It is never a notification and never blocks logging.
+**Growing a target** (domain spec DV4a; no design file). After a good stretch the item page shows one quiet card: "21 in a row. Go up a little?" ("6 weeks in a row" for a weekly goal) with the new target ("5 km → 6 km", or one line per day when it varies). It is under the three numbers. **Go up** accepts, with Undo. **Adjust** opens a sheet with a stepper for each amount, filled in, and **Don't ask again for this one**. **Not now** puts it away until as many more in a row, with Undo. On a shared item it says who else it changes for. Settings has **Offer to go up**: Never, or after 14, 21 or 30 in a row; something weekly is always after 6. It is never a notification and never blocks logging.
 
-**An easier target** (v1.x; domain spec DV4c; no design file). The same card, in the same place, when an amount often falls short: "Make this a little easier?", "8 glasses → 6 glasses" and "It’s about what usually gets done." **Make it easier** accepts, with Undo ("From today: 6 glasses"); **Adjust** and **Not now** are as above. The words never say missed, failed or behind. Settings has **Offer to make it easier**: Never, or after 3 of 5. Only one of the two cards ever shows.
+**An easier target** (domain spec DV4c; no design file). The same card, in the same place, when an amount often falls short: "Make this a little easier?", "8 glasses → 6 glasses" and "It’s about what usually gets done." **Make it easier** accepts, with Undo ("From today: 6 glasses"); **Adjust** and **Not now** are as above. The words never say missed, failed or behind. Settings has **Offer to make it easier**: Never, or after 3 of 5. Only one of the two cards ever shows.
 
 **A change that waits to start**, a raise or an edit of a week's target, is said under the schedule: "From tomorrow: 6 km".
 
@@ -194,10 +194,10 @@ The rule is domain spec DV3. In plain words:
 | Count                            | "3 of 8 glasses" and a progress bar                |
 | Times in a period                | "1 of 3 this week"                                 |
 | Rating (after v1)                | Today's rating and a trend                         |
-| To avoid (after v1)              | Days since the last slip                           |
+| To stop | "12 days" since the last slip (3.10) |
 | No schedule                      | "Last: 4 days ago"                                 |
-| Together (v0.2)                  | "14 of 24 with Sam"; the pair's progress           |
-| Shared (v0.3)                    | "Sam's turn", "Done by Sam"; who did it            |
+| Together                  | "14 of 24 with Sam"; the pair's progress           |
+| Shared                    | "Sam's turn", "Done by Sam"; who did it            |
 
 Schedule sentences: "Every 2 weeks on Sunday · next: Sun 23 Nov", "3 times a week · 2 of 3 done this week".
 
@@ -215,24 +215,23 @@ Nothing here is needed to start using the app.
 
 **Bring in a backup** (`ImportScreen.dc.html`). One line: it adds what is new and changes nothing that is here. A large **Choose a backup file** button, or paste the text. After it: "Backup brought in", the date of the backup, and a plain report ("New things 2, Times done 57, Pauses 1. The rest was already here."), then **See Today**. A damaged, newer or non-Tend file gets a calm refusal: "That backup can't be read … Your data is exactly as it was."
 
-### 3.9 People (v0.2 and later)
+### 3.9 People
 
 The user-facing wording when adding someone is **"We each do it"** (Together) and **"One of us does it"** (Shared). The words Together and Shared may appear in the People tab and on the item once set up, never during creation. "Who does it?" for shared items appears only after choosing it and defaults to Anyone.
 
 **People tab** (`PeopleTab.dc.html`): invites waiting for an answer (with **Not now**, which tells the other person nothing, and **Look**), **Doing it together** items with a two-colour progress bar, **Shared** items ("one of us does it") with who they are shared with and their state, a short **Lately** list ("Sam went to the gym"), and **Your people** with **Invite**. The tab shows a dot when something new arrives.
 
-- **A Shared item's state (v0.3, Anyone only):** "To do", "Overdue", "Paused", or "Done by Sam" / "Done by you" until it is next due; if nobody did it last time, "Next: Wed". An item with no schedule says "Done by Sam" on the day and "Last: Sam" after. With Take turns (v1.x) it says "Your turn" or "Sam's turn" while it is due, with ", overdue" when late. "1 of 2" comes with Both of us. Archived items, and one-offs finished before today, are not listed.
+- **A Shared item's state:** "To do", "Overdue", "Paused", or "Done by Sam" / "Done by you" until it is next due; if nobody did it last time, "Next: Wed". An item with no schedule says "Done by Sam" on the day and "Last: Sam" after. With Take turns it says "Your turn" or "Sam's turn" while it is due, with ", overdue" when late. "1 of 2" comes with Both of us. Archived items, and one-offs finished before today, are not listed.
 
 **+ Add someone** (`AddSomeone.dc.html`), from the item page, in four steps with a step indicator:
 
 1. **How do you want to share it?** "We each do it" or "One of us does it", each with a one-line description and examples.
 2. For "We each do it": the **monthly goal** for the pair (a stepper, suggested from both schedules; "changes start next month"), and **How to play it**: **Team up** (default; one shared total, cheers) or **Friendly race** (weekly rounds scored on how well each keeps their own target). For "One of us does it": **Who does it?** **Anyone** (usual), **Take turns**, **Both of us**, each with what it means for reminders.
-   - **In v1 (decided 7 Dec 2026):** only **Team up** and **Anyone** can be chosen. **Friendly race**, **Take turns** and **Both of us** stay visible with their description, greyed, with a small **Coming later** label; tapping one does nothing and selects nothing (delivery section 3).
+   - **Team up**, **Anyone** and **Take turns** can be chosen. **Friendly race** and **Both of us** stay visible with their description, greyed, with a small **Coming later** label; tapping one does nothing (delivery section 3). There is no goal for "One of us does it".
 3. **Sign in to share** (skipped if signed in), with one line that the person's other things stay on the phone and private.
 4. **Invite them:** a link that works for 7 days, with "Only what you share here is visible to them", and **Share the invite**.
-   - **In v0.2 (decided 20 Dec 2026):** "One of us does it" (Shared) shows greyed with **Coming later**, since Shared arrives in v0.3. Sign-in is by **email code** only: the design file's "Continue with Google" is dropped. There is no invite web page yet (step 21), so step 4 shows the invite **code** and **Copy the invite** copies a short message with it; the other person enters the code from the People tab's **Have an invite code?**.
-   - **In v0.3 (decided 26 Dec 2026):** "One of us does it" can be chosen. Its step 2 is **Who does it?** with **Anyone** selected and **Take turns** and **Both of us** greyed as Coming later; there is no goal. The invite reads "Invite someone to share …" and the copied message "Share “…” with me on Tend". The invite page names both ways, since it cannot tell which an invite is.
-   - **In v1.x (30 Dec 2026):** **Take turns** can be chosen too ("It goes back and forth. Only the one whose turn it is gets reminded. You go first."). It is not offered on a one-off. The person invited sees "You take turns" and "Only when it's your turn".
+   - Sign-in is by **email code** only; the design file's "Continue with Google" is dropped. **Copy the invite** copies a short message with the link: "Do “…” with me on Tend" or "Share “…” with me on Tend". The link opens the invite page, which names both ways, since it cannot tell which an invite is. A code can also be typed in at **Have an invite code?** on the People tab.
+   - **Take turns** says "It goes back and forth. Only the one whose turn it is gets reminded. You go first." It is not offered on a one-off. The person invited sees "You take turns" and "Only when it's your turn".
 
 **Together item** (`TogetherItem.dc.html`): a "Together with Sam" label, each person's schedule, the pair's total against the goal ("14 of 24 sessions") with a two-colour bar, each person's count, the days left, a pace line ("Ahead of pace"), this week side by side, and a note that the other person sees counts and the total, never notes. At the bottom a **Cheer** button (sends a push) beside the main button ("I went today").
 
@@ -241,8 +240,8 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 **Shared item** (`SharedItem.dc.html`): a "Shared with Sam · take turns" label, whose turn it is (the person's card is outlined in the accent), what happens to reminders, a **Who did it** history with the split ("You 2 · Sam 3"), and **Done**, which says whose turn is next. Any member can mark done and it is done for everyone. Reminders go to all members (or the person whose turn it is) and clear by push when one marks done.
 
-- **In v0.3 (27 Dec 2026), Anyone only:** the chip reads "Shared with Sam · anyone". **Who did it** shows the split over the last 3 months ("You 2 · Sam 3") and the last 5 times with who did each and how late; it takes the place of **Done before** on a chore. When only Sam did it today, the main button reads "Done by Sam" and does nothing (SY3).
-- **With Take turns (v1.x, 30 Dec 2026):** a card under the name shows everyone on it, the one whose turn it is outlined ("Your turn", "Their turn next" once done), the others "Did it last" or "Next", one line on reminders, and **Make it Sam's turn**, which works at once and has Undo. After Done: "Done. Sam's turn next.", and the button reads "Done · Sam's turn next · undo". A turn someone else did is named: "You did Sam's turn", "Sam did your turn". A skip says "Still your turn." **Who does it** in the ⋯ menu changes between Anyone and Take turns; whoever did not do it last goes first.
+- **With Anyone:** the chip reads "Shared with Sam · anyone". **Who did it** shows the split over the last 3 months ("You 2 · Sam 3") and the last 5 times with who did each and how late; it takes the place of **Done before** on a chore. When only Sam did it today, the main button reads "Done by Sam" and does nothing (SY3).
+- **With Take turns:** a card under the name shows everyone on it, the one whose turn it is outlined ("Your turn", "Their turn next" once done), the others "Did it last" or "Next", one line on reminders, and **Make it Sam's turn**, which works at once and has Undo. After Done: "Done. Sam's turn next.", and the button reads "Done · Sam's turn next · undo". A turn someone else did is named: "You did Sam's turn", "Sam did your turn". A skip says "Still your turn." **Who does it** in the ⋯ menu changes between Anyone and Take turns; whoever did not do it last goes first.
 - **On Today**, a tile taken in turns says "Your turn" or "Sam's turn" and shows that person's face. Sam's turn stays on my Today and can be done by me. The widget says "Your turn" or "Not your turn", since it knows no names. A reminder starts with "Your turn".
 - The ⋯ menu: **Archive for both**; **Delete for both** for the person who made it (asks first, removes the history on both phones, no undo, L3); **Leave** for the other (asks first; it goes from their phone, and the times they did it stay in the history, SO2). Skipping says "Skipped … for both".
 - Either may edit. The edit screen says the change reaches the other person too, except the reminder.
@@ -250,9 +249,9 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 **Invite, the other person's view** (`InviteAccept.dc.html`): who is inviting, the item, what "one of you does it" or "we each do it" means, a short list (how often, who does it, reminders, needs an account), that only completions are visible, then **Join** or **Not now**. After joining: both faces, "You and Priya share it now", and **See Today**.
 
-- **In v0.3 (27 Dec 2026), a Shared invite:** facts are How often, Who does it (Anyone), Reminders (Both of you, until one is done) and Needs. After joining, the line says the item shows on Today **when it is due** (it keeps the inviter's days, so it may not be due today) and that changing your reminder does not change theirs. The waiting card on the People tab says "one of us does it".
+- **A Shared invite:** facts are How often, Who does it (Anyone, or You take turns), Reminders (Both of you, until one is done; or only when it's your turn) and Needs. After joining, the line says the item shows on Today **when it is due** (it keeps the inviter's days, so it may not be due today) and that changing your reminder does not change theirs. The waiting card on the People tab says "one of us does it".
 
-### 3.10 Limits and things to stop (v1.x; no design file)
+### 3.10 Limits and things to stop (no design file)
 
 Domain spec 7.3, AV1 to AV8 and RM7. Something to do is finished; these are not, so nothing here fills, folds or counts as left. The words stay calm: no red, no praise and no blame.
 

@@ -8,7 +8,7 @@ The target technical design for Tend: constraints, stack, architecture, data mod
 
 Rules in this document have IDs (`[TX1]`) so they can be tested and cited. Domain rule IDs (`[E3]`, `[SY2]`) are cited, not restated. Decisions carry a status: **Decided**, **Assumed** (build it, keep it easy to change) or **Open**. All decisions are listed in section 15.
 
-Last updated: 18 Dec 2026. What changed when is in git history and [tend-build-log.md](tend-build-log.md).
+What changed when is in git history and [tend-build-log.md](tend-build-log.md).
 
 ---
 
@@ -548,7 +548,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 - Widget tests for each screen's states (empty, loading, error, offline, done) and for plain-words rules (no internal terms shown).
 - **Manual checklist per stage:** add from a preset in under 10 seconds; done in one tap from Today and from the notification with the app killed; undo toast; airplane mode and everything solo works; export opens as valid JSON.
 
-**Performance tests:** benchmarks for Today recompute with 300 items and 50,000 entries, run in CI on a fixture database, failing on a regression beyond a set margin (budgets in section 1).
+**Performance tests:** benchmarks for Today recompute with 300 items and 50,000 entries, run on a fixture database as part of `tool/check.sh`, failing on a regression beyond a set margin (budgets in section 1).
 
 **Checks that must pass:** `dart format --set-exit-if-changed`, `dart analyze`, `dart test`, `flutter analyze`, `flutter test`, and the rule-ID coverage script.
 
@@ -557,7 +557,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 **Stack spike, before v0.1 is declared done**
 
 1. The domain package passes its tests and runs inside the app on a phone.
-2. PowerSync works local-only on a phone; schema, watch queries and background-isolate access (TX34) behave.
+2. PowerSync works local-only on a phone (v0.1 only; v0.2 replaced it, TX87); schema, watch queries and background-isolate access (TX34) behave.
 3. A reminder fires with the app killed, and its Done button appends an entry (TX44).
 4. Exact-alarm behaviour, reboot re-plan and the 48-notification horizon (TX41) are confirmed on at least two OEMs.
 5. Budgets in section 1 are measured on a mid-range phone, and TX9's threshold is set.
@@ -576,8 +576,8 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 
 ## 14. Build, environments and release
 
-- [TX63] **Environments:** Supabase projects (for now one, serving both `dev` and `prod`: decided 23 Dec 2026, delivery 8), selected by a `--dart-define-from-file` env file (`app/env/<name>.json`, ignored by git; `app/env/example.json` shows the shape: `TEND_ENV`, `TEND_SUPABASE_URL`, `TEND_SUPABASE_ANON_KEY`, and the optional `TEND_INVITE_SITE`, where invite links point, an https address that defaults to the Firebase Hosting site: QS94). All server addresses and keys live in one `TendConfig` value read at startup (self-hosting groundwork); every isolate reads the same build-time values. Without an env file the build has no server and is solo only. A wrong file stops the app at launch: half a config, an address that is not a project address over https (http only for this computer, never in prod), or a secret key.
-- [TX64] The Flutter and Dart SDK versions are pinned in the repo and in CI; a pre-push hook (`.githooks/pre-push`, installed with `sh tool/install_hooks.sh`) makes sure every branch being pushed has passed every check from section 12 (`tool/check.sh`). The checks run side by side, except the speed test, which measures time. Code that has passed is noted in the clone by its git tree, so pushing it again does not run them again; any change does. Several branches go in one push. One that has not passed and is not checked out is refused, since only the code in the working folder can be tested.
+- [TX63] **Environments:** Supabase projects (for now one, serving both `dev` and `prod`: decided 23 Dec 2026), selected by a `--dart-define-from-file` env file (`app/env/<name>.json`, ignored by git; `app/env/example.json` shows the shape: `TEND_ENV`, `TEND_SUPABASE_URL`, `TEND_SUPABASE_ANON_KEY`, and the optional `TEND_INVITE_SITE`, where invite links point, an https address that defaults to the Firebase Hosting site: QS94). All server addresses and keys live in one `TendConfig` value read at startup (self-hosting groundwork); every isolate reads the same build-time values. Without an env file the build has no server and is solo only. A wrong file stops the app at launch: half a config, an address that is not a project address over https (http only for this computer, never in prod), or a secret key.
+- [TX64] The Flutter and Dart SDK versions are pinned in the repo. There is no CI, by the owner's choice: a pre-push hook (`.githooks/pre-push`, installed with `sh tool/install_hooks.sh`) makes sure every branch being pushed has passed every check from section 12 (`tool/check.sh`). The checks run side by side, except the speed test, which measures time. Code that has passed is noted in the clone by its git tree, so pushing it again does not run them again; any change does. Several branches go in one push. One that has not passed and is not checked out is refused, since only the code in the working folder can be tested.
 - [TX65] Release: `flutter build apk --release`, signed with a keystore kept outside the repo; the version name follows the stage (`0.1.0`, `0.2.0`, ...) with an incrementing build number. Each release is a tagged commit.
 - [TX66] Distribution is a signed APK plus a static page (download, one-page install guide, invite code). App stores, iOS and PC come later; store builds need the exact-alarm and backup policies revisited.
 
@@ -605,7 +605,7 @@ An invite is a row in `invites`. The owner shares a link to a static page with t
 | 13  | State management: Riverpod                                                                       | Assumed                                                                                                                                                                                                                                                                                   |
 | 14  | Cloud auto-backup disabled for the database                                                      | Assumed                                                                                                                                                                                                                                                                                   |
 | 15  | No analytics SDKs in v1                                                                          | Decided                                                                                                                                                                                                                                                                                   |
-| 16  | `dev` and `prod` Supabase projects, config by env file                                           | Assumed                                                                                                                                                                                                                                                                                   |
+| 16 | One Supabase project for both `dev` and `prod`, config by env file (TX63) | Decided 23 Dec 2026 |
 | 17  | **Minimum Android version**                                                                      | **Decided 5 Dec 2026: Android 8.0 (API 26).** Notification channels, where reminder importance and floating notifications live, start there; Flutter needs 24, WorkManager 23. Exact alarms (31) and the notification permission (33) are asked for only where they exist.                |
 | 18  | **Evaluation isolate threshold** (TX9)                                                           | Open: set from spike measurements                                                                                                                                                                                                                                                         |
 | 19  | **Server-side validation depth** (how much of the domain rules the server re-checks beyond TX26) | Open: start with TX26 only                                                                                                                                                                                                                                                                |

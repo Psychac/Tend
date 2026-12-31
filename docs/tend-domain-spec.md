@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.18, 30 December 2026 (3.18: ten colours, the icon set grows, and AP2 picks one from the words in a name. 3.17: Take turns, SO3 made exact and SO3a. 3.16: an easier target, DV4c, and a raise sooner for what comes round weekly, DV4b. 3.15: growing targets, DV4a, and V3b. 3.14: AV8, RM7 and the small wins of limits and things to stop, DV4. 3.13: limits and things to stop, AV4 to AV7. 3.12: SY6 ties broken by entry id, not device. 3.11: SY2 credit is whoever first made a period met; folding honours SY3. 3.10: a cheer is its own record, never an entry, SO11. 3.9: DV1a, done today stays on Today. 3.8: every item has a colour and an icon the person picks, AP1 to AP3. 3.7: one entry's amount has an upper bound per measurement type, a setting, E4. 3.6: a skipped one-off is finished and moves to Done, DV2. 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b. 3.4: the person chooses what a miss does, and a version stores it, U3 and U6. 3.2 lets a pause end early: L4, XP3. 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur). This is the authority on what Tend computes and why. The Dart implementation in the repository predates it and is rebuilt to match; progress is tracked in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.18, 30 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
@@ -94,7 +94,7 @@ Four layers, each depending only on those above it.
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Items, versions, entries, scheduling, evaluation, profiles (sections 4 to 8) | Specified                                                              |
 | Timers, reminders, calendar, views, analytics, privacy, export (9 to 11, 13) | Specified                                                              |
-| Social (12)                                                                  | Specified; its sync rules are validated in the sync spike before v0.2  |
+| Social (12) | Specified. Built: Anyone, Take turns, collaborate. Not built: Everyone, compete |
 | Minimum version (5.5)                                                        | Specified; ships in v2 (MV5)                                           |
 | Usage, trigger and any-of schedules (6.2)                                    | Specified; usage schedules reach the UI at v2; `Condition` is reserved |
 | Engagement (14)                                                              | Extension; not scheduled                                               |
@@ -486,7 +486,7 @@ Target   { ..., lineValues?: { lineId: value } }
 Entry    { ..., lineId? }
 ```
 
-An item can differ from one time to the next, by weekday or by a list that alternates. How much it asks for is on the target (`dayOverrides`, G3; `lineValues`, G3c); what it is called is here. When in the day it is due is here too (VR9). The design is in [tend-variations.md](tend-variations.md).
+An item can differ from one time to the next, by weekday or by a list that alternates. How much it asks for is on the target (`dayOverrides`, G3; `lineValues`, G3c); what it is called is here. When in the day it is due is here too (VR9).
 
 **By weekday**
 
@@ -881,7 +881,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 - **[SO3a]** **What is stored is only where the turns start**: `extra.turns = { first, on, at }` on the item's version. The newest `at` over **all** versions counts, not the version in effect, so a change works at once and an edit made from an older screen cannot undo it. `first: null` means anyone does it again. Only what is done on `on` or later and recorded from `at` moves the turn on. The person who invites goes first; later, any member can give the turn to anyone, or change between Anyone and Take turns. Such a version starts with the one it was made from, so no day is judged differently.
 - **[SO4]** For `everyone`, the occurrence has one expectation per member. If the period closes with some done, it is `partial`, not `failed`. The **group streak** counts full periods only, and a partial period pauses it (`partialPolicy` is forced to `neutral`).
 - **Reminders on a shared item are per person** (decided 26 Dec 2026): a member who joins starts with a copy of the inviter's, and from then on each person's are their own to change or turn off.
-- **[SO5]** The first shared release (v0.3) builds only `anyone`; `takeTurns` comes with v1.x. `everyone` is specified so the model does not change.
+- **[SO5]** Built: `anyone` and `takeTurns`. `everyone` is specified so the model does not change.
 - **[SO6]** Fairness over time is a derived view: completions per member over a window.
 
 ### 12.3 Together: each person has a copy ("we each do it")
@@ -1011,7 +1011,9 @@ ActivityEvent { entryId, itemId, kind, periodResult?, backfilled, occurredOn }
 
 ## 18. Decision log
 
-Decisions made while building this model, in the order they were settled. All are confirmed unless noted. Each is a setting where it can be one (X8).
+Decisions made while building this model, in the order they were settled. All are confirmed unless noted.
+
+**Standing rule from the owner:** anything that can reasonably be configurable should be (X8).
 
 ### 18.1 Questions from the research
 
@@ -1072,7 +1074,34 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | 35  | A small clock tolerance (default 5 minutes) is allowed for future dates                                                  | E7       |
 | 36  | A cheer is its own record, never an entry, and never changes a result (6 Dec 2026)                                       | SO11     |
 
-**Standing rule from the owner:** anything that can reasonably be configurable should be (X8).
+### 18.5 Decided for variations (29 Dec 2026)
+
+| # | Decision | Rules |
+| --- | --- | --- |
+| 38 | After a missed one the same line stays up; a list can carry on by date instead (bins) | VR5, VR6 |
+| 39 | On "N times a week" a list moves on with each session, not each week | VR5 |
+| 40 | After doing a different line, the next is the one after what was done | VR5, VR7 |
+| 41 | A weekday can have a name of its own | VR1 |
+
+### 18.6 What each version changed
+
+- 3.18: ten colours, the icon set grows, and AP2 picks one from the words in a name.
+- 3.17: Take turns, SO3 made exact and SO3a.
+- 3.16: an easier target, DV4c, and a raise sooner for what comes round weekly, DV4b.
+- 3.15: growing targets, DV4a, and V3b.
+- 3.14: AV8, RM7 and the small wins of limits and things to stop, DV4.
+- 3.13: limits and things to stop, AV4 to AV7.
+- 3.12: SY6 ties broken by entry id, not device.
+- 3.11: SY2 credit is whoever first made a period met; folding honours SY3.
+- 3.10: a cheer is its own record, never an entry, SO11.
+- 3.9: DV1a, done today stays on Today.
+- 3.8: every item has a colour and an icon the person picks, AP1 to AP3.
+- 3.7: one entry's amount has an upper bound per measurement type, a setting, E4.
+- 3.6: a skipped one-off is finished and moves to Done, DV2.
+- 3.5: anything that waits to be done comes back after a pause, whatever its schedule, L2a; the person chooses whether paused days count as late, L2b.
+- 3.4: the person chooses what a miss does, and a version stores it, U3 and U6.
+- 3.3, from the v0.1 review: a week start change stretches the current week, T2a; an edit starts on the new schedule's own period boundary, V3a; a one-off due in a pause comes back after it, L2a; U2 judges calendar kinds by how often they recur.
+- 3.2: a pause can end early, L4 and XP3.
 
 ---
 
@@ -1092,12 +1121,12 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Minimum version in v1                             | Not in v1; ships in v2 (MV5)                                                                          |
 | `Condition` schedules                             | Reserved (6.2); to be designed when needed                                                            |
-| Social edge cases                                 | Take-turns rotation, compete scoring and merge rules (12) are validated in the sync spike before v0.2 |
+| Social not built yet | Everyone (SO4) and compete scoring (SO9) wait for a real use |
 | Engagement economy                                | Extension; the evaluation must happen before any design is built (14)                                 |
 | Suggestion thresholds and profile switch defaults | Defaults in 4.6 are starting values; tune from real use (DV4b, U2)                                    |
 | Goal hierarchies                                  | Reserved (PG6)                                                                                        |
 | Strict per-slot rules beyond 6.4                  | Reserved                                                                                              |
-| Variations                                        | Built 29 Dec 2026: rules VR1 to VR10, design in [tend-variations.md](tend-variations.md)               |
+| Variations beyond VR1 to VR10 | Not designed: weekdays and a list on one item; whole weeks that alternate; "the first weekend of the month" (a separate monthly item does this); reminders on for some days and off for others; steps that differ; a pick by date, season or person |
 
 ---
 

@@ -1,5 +1,5 @@
 // "It alternates": a list from the add screen through to Today, reminders,
-// Everything and the item page (docs/tend-variations.md).
+// Everything and the item page (UX spec 3.5).
 
 import 'dart:async';
 

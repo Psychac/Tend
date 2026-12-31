@@ -173,9 +173,8 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 - **Never miss twice:** a streak survives one missed window and ends on the second. Skips are neutral. A strict streak is opt-in.
 - Minimum version (two-minute rule): v2. Only for at-least targets. It counts fully for the streak and at half weight for strength (configurable).
 - Small wins: first full week, 10th time, best streak beaten. Said in the message after Done, on the item page and under This week; never a pop-up.
-- Targets can differ by weekday, for habits with a plan: run 5 km on Monday, 6 on Tuesday, 10 on Saturday. The same target every day stays the default. Planned for v1.x (domain spec G3 to G3b).
-- Difficulty suggestions: raise an easy target, or shrink an often-missed one.
-- Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. When a target often falls short, Tend offers what usually gets done instead. Built for v1.x (domain spec DV4a, DV4c).
+- Targets can differ by weekday, for habits with a plan: run 5 km on Monday, 6 on Tuesday, 10 on Saturday. The same target every day stays the default (domain spec G3 to G3b). Names and times can differ too, and a list can alternate (VR1 to VR10).
+- Start small and build up: after a good stretch Tend offers a slightly higher target, and the person accepts, adjusts or ignores it. It never rises by itself. When a target often falls short, Tend offers what usually gets done instead. (Domain spec DV4a, DV4c.)
 - Logging feels rewarding.
 
 **Candidate features:**
@@ -195,7 +194,7 @@ Habits are ordinary items. The consolidated habit vision is still to be written.
 
 ## 10. v1 (MVP) summary
 
-v1 is for the owner and one friend, on Android, as an APK. It ships in three stages: v0.1 Solo, v0.2 Together, v0.3 Shared. The stages, bets, success criteria, stop rule and build order are in [tend-delivery.md](tend-delivery.md).
+v1 is for the owner and one friend, on Android, as an APK. It was built in three stages: v0.1 Solo, v0.2 Together, v0.3 Shared; the first v1.x features came with the third. The stages, bets, success criteria, stop rule and build order are in [tend-delivery.md](tend-delivery.md).
 
 ## 11. Roadmap after v1
 
@@ -248,15 +247,14 @@ The order is indicative; trial results decide it. The roadmap table is in [tend-
 - [ ] Rank the four goals for when they conflict.
 - [ ] Name: keep Tend or find a better one.
 - [ ] Write the consolidated habit vision.
-- [ ] Is there a real shared chore or bill for v0.3? Which habit goes first for v0.2?
+- [ ] Is there a real shared chore or bill to try Shared on? Which habit goes first for Together?
 - [ ] Days of use per stage (2 weeks proposed).
 
 **Architecture:**
 
-- [ ] Validate the sync design in the sync spike. The data model, occurrences and Together pairing are specified in `tend-domain-spec.md`.
+- [ ] Validate the sync design on two phones ([checklist](tend-phone-checklist.md)). The data model, occurrences and Together pairing are specified in `tend-domain-spec.md`.
 - [x] Backend: Supabase only, own sync (18 Dec 2026). Free-tier limits still checked in the sync spike.
-- [ ] Sign-in method for v0.2 (email code vs Google).
-- [ ] Push transport (Firebase Cloud Messaging proposed).
+- [x] Sign-in: emailed code (7 Dec 2026). Push: Firebase Cloud Messaging (21 Dec 2026).
 
 **Migration:**
 

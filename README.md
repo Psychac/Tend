@@ -2,10 +2,11 @@
 
 Tend remembers everything recurring in your life (chores, maintenance, life admin and habits), so you
 don't have to. You tell it once, it works out what is due, and marking something done takes one tap.
-Later, you can share an item or keep a habit going together with a friend.
+You can also share an item, or keep a habit going together with a friend.
 
-**Current direction (17 Nov 2026):** a phone-first **Flutter** app, Android first. It is being built in
-three stages: v0.1 Solo (offline, no account), v0.2 Together, v0.3 Shared.
+It is a phone-first **Flutter** app, Android first. It works offline with no account; signing in turns on sync and
+sharing. The newest release is on [GitHub](https://github.com/Psychac/Tend/releases/latest), and where the project
+stands is in [docs/tend-delivery.md](docs/tend-delivery.md).
 
 ## Documents
 
@@ -22,9 +23,13 @@ Start at [docs/README.md](docs/README.md).
 ## Where things are
 
 ```
-app/                     The Flutter app (Today, Everything, You, add and edit)
+app/                     The Flutter app (Today, Everything, People, You, add and edit)
 packages/tend_domain/    Pure-Dart domain: schedules, windows, outcomes, streaks, presets, export
 packages/tend_data/      Local storage: schema, schema step and store, on SQLite (sqlite_async on the phone)
+supabase/                The server: migrations, rules, push and pull, and their tests
+site/                    The invite web page (Firebase Hosting)
+sync-vectors/            Shared JSON cases for sync, run on the fake server and the real one (TX89)
+tool/                    The checks, the push hook and the v0.1 test data
 reference-vectors/       Shared JSON test cases for the rules; any implementation must pass them (TX61)
 ```
 
@@ -46,7 +51,7 @@ cd app && flutter run -d web-server --web-port 8080   # then open http://localho
 
 Use `-d web-server` rather than `-d chrome` if your browser policy blocks Flutter's debugging launch.
 
-**Server (from v0.2).** Without an env file the app is solo only, as before. To sign in and sync, copy
+**Server.** Without an env file the app is solo only. To sign in and sync, copy
 `app/env/example.json` to `app/env/dev.json` (or `prod.json`), fill in the Supabase project address and its
 anon (publishable) key, and pass it to every run and build:
 
@@ -56,5 +61,5 @@ cd app && flutter run --dart-define-from-file=env/dev.json
 
 Files in `app/env/` other than the example are ignored by git. Never put the service-role (secret) key in
 one: the app refuses to start with it (tech spec TX56).
-Android-only parts (notifications, file storage, the widget) need the Android SDK and are tracked in
-`docs/tend-delivery.md`.
+Android-only parts (notifications, file storage, the widget) need the Android SDK. Making a
+release is in [docs/tend-delivery.md](docs/tend-delivery.md) section 9.

@@ -8,7 +8,7 @@ import '../kit/tokens.dart';
 import 'line_picker.dart';
 import 'own_time.dart';
 
-/// "It alternates" (docs/tend-variations.md, section 2): the lines in order,
+/// "It alternates" (UX spec 3.5): the lines in order,
 /// what is next up, and what happens after a missed one.
 class ListPanel extends StatelessWidget {
   const ListPanel({super.key, required this.draft});

@@ -1,5 +1,5 @@
 // Times of day that differ by weekday or by line, from the screen to
-// reminders and Today (docs/tend-variations.md, group C).
+// reminders and Today (domain spec VR9, VR10).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

@@ -8,7 +8,7 @@ import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
 
-// Picking one line of a list that alternates (docs/tend-variations.md): for
+// Picking one line of a list that alternates (domain spec VR7, VR8): for
 // "Next up", and for "I did a different one".
 
 /// Asks which of [lines] it is; null when the person backs out. [track] gives

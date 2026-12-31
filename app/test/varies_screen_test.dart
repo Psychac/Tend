@@ -1,5 +1,5 @@
 // "Does it change?": weekday amounts and names, from the add screen through
-// to Today, Everything and the item page (docs/tend-variations.md).
+// to Today, Everything and the item page (UX spec 3.5).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
