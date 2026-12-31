@@ -164,10 +164,17 @@ class TendController extends ChangeNotifier implements ReadSource {
       // A change made while the read was under way is not in it: read again,
       // after that change's write (QS67). Changes on every try: keep the
       // screen as it is; the next load catches up.
+      // Everything is read before that is asked, so no tap falls in between
+      // (RV5).
       TendBackup? data;
+      var others = _others;
+      var members = _members;
       for (var tries = 0; tries < 3 && data == null; tries++) {
         final before = _data;
         final got = await _writes.read();
+        _deviceId = await store.deviceId() ?? _deviceId;
+        others = await store.othersEntries();
+        members = await store.itemMembers();
         if (identical(_data, before)) data = got;
       }
       if (data == null) {
@@ -175,9 +182,8 @@ class TendController extends ChangeNotifier implements ReadSource {
         return;
       }
       read = data;
-      _deviceId = await store.deviceId() ?? _deviceId;
-      _others = await store.othersEntries();
-      _members = await store.itemMembers();
+      _others = others;
+      _members = members;
       // What was on screen and not saved is replaced by what is stored.
       _writes.dropUnsaved();
       // U6: versions saved before behaviour was stored get it written in,
@@ -597,6 +603,10 @@ class TendController extends ChangeNotifier implements ReadSource {
   ///
   /// [lineId] is the line of the item's list that was done, when it may not be
   /// the one that is up (VR7).
+  ///
+  /// With [once], as for a button on a reminder or the widget, nothing is
+  /// written for a time of day, or a day, that is done already (E8, TX32):
+  /// those can be pressed again before they are taken away.
   Future<Entry?> markDone(
     ItemView view, {
     String? slot,
@@ -604,6 +614,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     LocalDate? occurrence,
     String? lineId,
     String? note,
+    bool once = false,
   }) async {
     view = _fresh(view);
     Occurrence? named;
@@ -617,6 +628,7 @@ class TendController extends ChangeNotifier implements ReadSource {
       }
     }
     final o = named ?? view.current?.occurrence;
+    if (once && !reads.isToDo(view, o, slot: slot)) return null;
     // E8: a double tap is one tap. A second tap on the same row within
     // [doubleTapWindow] writes nothing; a deliberate second "+1" a moment
     // later still counts.
@@ -673,28 +685,40 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// It counts for the period that date falls in, not for today's, so a daily
   /// item's missed yesterday becomes done and today is untouched. Returns the
   /// entry so the caller can offer undo, or null if nothing could be written
-  /// (a future date, or a date before the item started).
+  /// (a future date, or a date before the item started). [occurrence] names
+  /// another period than the one [date] is in.
   Future<Entry?> markDoneOn(
     ItemView view,
     LocalDate date, {
     num? amount,
+    String? slot,
+    LocalDate? occurrence,
+    String? lineId,
+    String? note,
   }) async {
     final isAsNeeded = view.version.schedule.rule is AsNeeded;
-    Occurrence? occurrence;
+    Occurrence? on;
     for (final p in view.periods) {
-      if (p.occurrence.contains(date)) occurrence = p.occurrence;
+      if (occurrence == null
+          ? p.occurrence.contains(date)
+          : p.occurrence.key == occurrence) {
+        on = p.occurrence;
+      }
     }
-    if (occurrence == null && !isAsNeeded) return null;
+    if (on == null && !isAsNeeded) return null;
     final r = domain.markDone(
       _ctx,
       view,
       itemEntries: reads.entriesOf(view.item),
-      occurrence: occurrence,
+      occurrence: on,
+      slot: slot,
+      lineId: lineId,
+      note: note,
       // A day ticked once per time is done whole, however many it has (VR9).
       amount:
           amount ??
           (ticksPerTime(view.version)
-              ? occurrence?.targetFor(mainTrack(view.version)!)?.value
+              ? on?.targetFor(mainTrack(view.version)!)?.value
               : null),
       onDate: date,
     );
@@ -771,13 +795,25 @@ class TendController extends ChangeNotifier implements ReadSource {
     if (r.ok) await _append(entries: [r.require]);
   }
 
-  /// Does again what [undone] was before [undo] took it back today: its time
-  /// of day, amount, line and note.
+  /// Does again what [undone] was before [undo] took it back: on the day it
+  /// was for (RV6), with its time of day, amount, line and note.
   Future<Entry?> redo(Entry undone) async {
     final item = reads.itemById(undone.itemId);
     if (item == null) return null;
+    final view = reads.viewFor(item);
+    if (undone.occurredOn != today) {
+      return markDoneOn(
+        view,
+        undone.occurredOn,
+        slot: undone.slot,
+        amount: undone.amount,
+        occurrence: undone.forPeriod,
+        lineId: undone.lineId,
+        note: undone.note,
+      );
+    }
     return markDone(
-      reads.viewFor(item),
+      view,
       slot: undone.slot,
       amount: undone.amount,
       lineId: undone.lineId,

@@ -28,18 +28,18 @@ class TargetCard extends StatelessWidget {
 
   Future<void> _change(BuildContext context, Track to) async {
     final c = TendScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
     final undo = await c.changeTarget(
       view.item,
       to: to,
       startsOn: offer.startsOn,
     );
-    if (!context.mounted) return;
     if (undo == null) {
-      showMessage(context, 'Couldn’t change that.');
+      messenger.say('Couldn’t change that.');
       return;
     }
-    showUndo(
-      context,
+    messenger.sayUndo(
+      c.settings,
       changedLine(to, view.version.schedule, offer.startsOn, view.today),
       undo,
     );
@@ -47,10 +47,10 @@ class TargetCard extends StatelessWidget {
 
   Future<void> _notNow(BuildContext context, {bool never = false}) async {
     final c = TendScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
     final undo = await c.notNow(view.item, easier: _easier, never: never);
-    if (!context.mounted) return;
-    showUndo(
-      context,
+    messenger.sayUndo(
+      c.settings,
       never ? 'It won’t ask again for ${view.item.name}' : 'It stays as it is',
       undo,
     );

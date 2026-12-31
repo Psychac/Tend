@@ -16,6 +16,7 @@ Future<void> editNote(BuildContext context, Item item, LocalDate day) async {
   final c = TendScope.read(context);
   final entry = noteEntryOn(c.reads.viewFor(item), day, c.userId);
   if (entry == null) return;
+  final messenger = ScaffoldMessenger.of(context);
   final was = entry.note ?? '';
   var now = was;
   await showTendSheet<void>(
@@ -30,13 +31,12 @@ Future<void> editNote(BuildContext context, Item item, LocalDate day) async {
   );
   if (now.trim() == was) return;
   final saved = await c.setNote(item, day, now);
-  if (!context.mounted) return;
   if (!saved) {
-    showMessage(context, 'Couldn’t save the note.');
+    messenger.say('Couldn’t save the note.');
     return;
   }
-  showUndo(
-    context,
+  messenger.sayUndo(
+    c.settings,
     now.trim().isEmpty ? 'Note removed' : 'Note saved',
     () => c.setNote(item, day, was),
   );

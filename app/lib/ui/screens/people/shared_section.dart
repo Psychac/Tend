@@ -285,14 +285,14 @@ Future<void> changeWhoDoesIt(BuildContext context, SharedView shared) async {
   final first = turns
       ? firstTurn(c.reads.viewFor(item), c.itemMembers, me: social.me)
       : null;
+  final messenger = ScaffoldMessenger.of(context);
   final undo = await c.setTurns(item, first: first);
-  if (!context.mounted) return;
   if (undo == null) {
-    showMessage(context, 'Couldn’t change that.');
+    messenger.say('Couldn’t change that.');
     return;
   }
-  showUndo(
-    context,
+  messenger.sayUndo(
+    c.settings,
     first == null
         ? 'Anyone does it now'
         : 'You take turns now. '

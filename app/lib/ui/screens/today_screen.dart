@@ -297,16 +297,20 @@ class _Tile extends StatelessWidget {
         showMessage(context, 'Only $who can undo this.');
         return;
       }
+      final messenger = ScaffoldMessenger.of(context);
+      final names = context
+          .getInheritedWidgetOfExactType<SocialScope>()
+          ?.notifier
+          ?.data;
       await c.undo(undone);
-      if (!context.mounted) return;
       final left = c.reads.todayTiles
           .where((r) => r.isDone && r.view.item.id == item.id)
           .firstOrNull
           ?.doneEntry;
       final message = left != null && left.userId != c.userId
-          ? 'Still done: ${_nameOf(context, left.userId)} did it too'
+          ? 'Still done: ${_nameIn(names, left.userId)} did it too'
           : '${item.name} not done';
-      showUndo(context, message, () async {
+      messenger.sayUndo(c.settings, message, () async {
         // In the slot it had (QS31). A done row has no slot of its own; the
         // entry has.
         await c.redo(undone);
@@ -317,13 +321,13 @@ class _Tile extends StatelessWidget {
   }
 
   /// The member with [id], for a message.
-  String _nameOf(BuildContext context, String id) =>
-      context
-          .getInheritedWidgetOfExactType<SocialScope>()
-          ?.notifier
-          ?.data
-          .nameOf(id) ??
-      'the person who did it';
+  String _nameOf(BuildContext context, String id) => _nameIn(
+    context.getInheritedWidgetOfExactType<SocialScope>()?.notifier?.data,
+    id,
+  );
+
+  String _nameIn(SocialData? data, String id) =>
+      data?.nameOf(id) ?? 'the person who did it';
 
   @override
   Widget build(BuildContext context) {
@@ -444,10 +448,10 @@ class _PausedLine extends StatelessWidget {
         Pressable(
           onTap: () async {
             final resumed = [...items];
+            final messenger = ScaffoldMessenger.of(context);
             final ends = await c.resumeAll(resumed);
-            if (!context.mounted) return;
-            showUndo(
-              context,
+            messenger.sayUndo(
+              c.settings,
               resumed.length == 1
                   ? '${resumed.single.name} is back on Today'
                   : '${resumed.length} things are back on Today',
@@ -806,9 +810,13 @@ Future<void> showActions(
     case _SheetAction.none:
       await sayNoneWithUndo(page, view, now!.occurrence.key);
     case _SheetAction.takeBack:
+      final messenger = ScaffoldMessenger.of(page);
       await c.undo(lastUse!);
-      if (!page.mounted) return;
-      showUndo(page, 'Took back the last one', () => c.redo(lastUse));
+      messenger.sayUndo(
+        c.settings,
+        'Took back the last one',
+        () => c.redo(lastUse),
+      );
     case _SheetAction.different:
       await didDifferentOne(context, view, slot: slot);
     case _SheetAction.note:

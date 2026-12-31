@@ -22,10 +22,11 @@ class LimitQuestions extends StatelessWidget {
     final day = limitQuestionOf(view)!.occurrence.periodEnd!;
     final amount = await askAmount(context, view);
     if (amount == null || amount <= 0 || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final entry = await c.markDoneOn(view, day, amount: amount);
-    if (entry == null || !context.mounted) return;
-    showUndo(
-      context,
+    if (entry == null) return;
+    messenger.sayUndo(
+      c.settings,
       'Logged ${view.item.name} for ${formatDate(day, c.today)}',
       () => c.undo(entry),
     );

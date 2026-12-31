@@ -64,21 +64,21 @@ Future<void> didDifferentOne(
     track: track,
   );
   if (line == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
   final entry = await c.markDone(
     view,
     slot: slot,
     lineId: line,
     amount: leftForLine(view, line),
   );
-  if (!context.mounted) return;
   if (entry == null) {
-    showMessage(context, 'That couldn’t be saved.');
+    messenger.say('That couldn’t be saved.');
     return;
   }
   final after = c.reads.viewFor(view.item);
   final next = nextLineOf(after);
-  showUndo(
-    context,
+  messenger.sayUndo(
+    c.settings,
     withWin(
       c,
       view,

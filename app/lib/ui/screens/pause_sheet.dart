@@ -23,10 +23,10 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   final backOn = result.backOn;
   // The sheet offers the day it is back; the pause ends the day before,
   // since a pause covers its last day (QS29).
+  final messenger = ScaffoldMessenger.of(context);
   await c.pause(item, until: backOn?.addDays(-1));
-  if (!context.mounted) return;
-  showUndo(
-    context,
+  messenger.sayUndo(
+    c.settings,
     backOn == null
         ? '${item.name} paused'
         : '${item.name} paused until ${formatDate(backOn, today)}',

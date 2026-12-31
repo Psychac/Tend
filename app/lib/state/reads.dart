@@ -246,6 +246,23 @@ class TendReads {
     ], _today);
   }
 
+  /// Whether there is anything left to do of [o], one of [view]'s: of its
+  /// time of day [slot] when it has one. A limit always takes one more.
+  bool isToDo(ItemView view, Occurrence? o, {String? slot}) {
+    if (o == null || isAvoided(view.item)) return true;
+    final p = view.periods.where((p) => p.occurrence.key == o.key).lastOrNull;
+    if (p == null) return true;
+    if (p.result.state == PeriodState.completed) return false;
+    if (slot == null || !p.occurrence.slots.contains(slot)) return true;
+    final open = openSlotsOf(
+      view.item,
+      profileOf(view.item, view.version),
+      p,
+      EntryLog(entriesOf(view.item)),
+    );
+    return open.isEmpty || open.contains(slot);
+  }
+
   /// The entry that makes [item] done today, whoever wrote it.
   Entry? doneTodayByAnyone(Item item) =>
       isAvoided(item) ? null : doneTodayEntry(entriesOf(item), _today);

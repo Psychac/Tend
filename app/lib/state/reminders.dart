@@ -200,6 +200,7 @@ Future<bool> recordDone(
     slot: payload.slot,
     occurrence: payload.occurrence, // the one it reminded of (QS32)
     lineId: payload.lineId,
+    once: true, // its repeat may have been pressed as well
   );
   return entry != null;
 }

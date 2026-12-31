@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import '../social/app_social.dart';
+import '../social/social_model.dart';
 import '../state/controller.dart';
 import '../words/words.dart';
 import 'scope.dart';
@@ -51,19 +52,25 @@ void showUndo(
 
 /// One tap done. Count items add one; on a limit or something to stop it is
 /// a use or a slip (AV5). Shows the undo toast.
+///
+/// Here and wherever a change is followed by a message, what the message
+/// needs is taken from [context] first: the change itself often removes the
+/// tile that was tapped, before a slow save is over (RV4).
 Future<void> doneWithUndo(
   BuildContext context,
   ItemView view, {
   String? slot,
 }) async {
   final c = TendScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
   final entry = await c.markDone(view, slot: slot);
-  if (entry == null || !context.mounted) return;
-  showUndo(
-    context,
+  if (entry == null) return;
+  messenger.sayUndo(
+    c.settings,
     isAvoided(view.item)
         ? usedLine(view, c.reads.viewFor(view.item))
-        : withWin(c, view, _doneMessage(context, c, view)),
+        : withWin(c, view, _doneMessage(social, c, view)),
     () => c.undo(entry),
   );
 }
@@ -79,9 +86,8 @@ String withWin(TendController c, ItemView before, String message) {
   );
 }
 
-String _doneMessage(BuildContext context, TendController c, ItemView view) {
+String _doneMessage(SocialModel? social, TendController c, ItemView view) {
   // A Together item: the partner sees the new total (UX 3.1).
-  final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
   final together = social?.together(view.item);
   if (together != null && !together.waiting) {
     final who = together.partnerName ?? 'They';
@@ -136,10 +142,11 @@ Future<void> sayNoneWithUndo(
   LocalDate? on,
 }) async {
   final c = TendScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
   final entry = await c.sayNone(view, occurrence);
-  if (entry == null || !context.mounted) return;
-  showUndo(
-    context,
+  if (entry == null) return;
+  messenger.sayUndo(
+    c.settings,
     saidNoneLine(view, past: past, on: on),
     () => c.undo(entry),
   );
@@ -147,13 +154,14 @@ Future<void> sayNoneWithUndo(
 
 Future<void> skipWithUndo(BuildContext context, ItemView view) async {
   final c = TendScope.read(context);
-  final entry = await c.skip(view);
-  if (entry == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
   final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
+  final entry = await c.skip(view);
+  if (entry == null) return;
   final said = 'Skipped ${view.item.name}${forAll(social?.shared(view.item))}';
   final turns = c.reads.turnsOf(c.reads.viewFor(view.item));
-  showUndo(
-    context,
+  messenger.sayUndo(
+    c.settings,
     // A skip keeps the turn (SO3).
     turns == null || social == null
         ? said

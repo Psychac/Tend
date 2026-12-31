@@ -624,14 +624,15 @@ class _Calendar extends StatelessWidget {
       amount = await askAmount(context, view, left: left);
       if (amount == null || amount <= 0 || !context.mounted) return;
     }
-    final entry = await c.markDoneOn(view, day, amount: amount);
     if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final entry = await c.markDoneOn(view, day, amount: amount);
     if (entry == null) {
-      showMessage(context, notLoggableText(c.reads.whyNotLoggable(view, day)));
+      messenger.say(notLoggableText(c.reads.whyNotLoggable(view, day)));
       return;
     }
-    showUndo(
-      context,
+    messenger.sayUndo(
+      c.settings,
       withWin(c, view, 'Logged ${item.name} for ${formatDate(day, c.today)}'),
       () => c.undo(entry),
     );
@@ -979,11 +980,12 @@ class _DoneButton extends StatelessWidget {
           : () async {
               if (isMine) {
                 final undone = doneEntry!;
+                final messenger = ScaffoldMessenger.of(context);
                 await c.undo(undone);
                 // The note went with it, so the way back is offered.
-                if (undone.note != null && context.mounted) {
-                  showUndo(
-                    context,
+                if (undone.note != null) {
+                  messenger.sayUndo(
+                    c.settings,
                     '${item.name} not done',
                     () => c.redo(undone),
                   );

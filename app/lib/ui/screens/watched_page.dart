@@ -219,26 +219,27 @@ Future<void> _openDay(
     case _DayAction.some:
       final amount = stop ? null : await askAmount(context, view);
       if (!context.mounted || (!stop && (amount ?? 0) <= 0)) return;
+      final messenger = ScaffoldMessenger.of(context);
       final entry = await c.markDoneOn(view, day, amount: amount);
-      if (!context.mounted) return;
       if (entry == null) {
-        showMessage(
-          context,
-          notLoggableText(c.reads.whyNotLoggable(view, day)),
-        );
+        messenger.say(notLoggableText(c.reads.whyNotLoggable(view, day)));
         return;
       }
-      showUndo(
-        context,
+      messenger.sayUndo(
+        c.settings,
         'Logged ${view.item.name} for ${formatDate(day, c.today)}',
         () => c.undo(entry),
       );
     case _DayAction.none:
       await sayNoneWithUndo(context, view, period!.occurrence.key, on: day);
     case _DayAction.takeBack:
+      final messenger = ScaffoldMessenger.of(context);
       await c.undo(last!);
-      if (!context.mounted) return;
-      showUndo(context, 'Took back the last one', () => c.redo(last));
+      messenger.sayUndo(
+        c.settings,
+        'Took back the last one',
+        () => c.redo(last),
+      );
     case _DayAction.note:
       await editNote(context, view.item, day);
   }

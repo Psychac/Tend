@@ -107,6 +107,8 @@ Future<void> onTodayWidgetTap(Uri? uri) async {
       controller.reads.viewFor(item),
       slot: slot,
       lineId: uri.queryParameters['line'], // the one it showed (VR7)
+      // A row looks undone until this is over, so it is easily tapped twice.
+      once: true,
     );
     trace(entry == null ? 'nothing written' : 'entry written');
     await replanAndRepublish(controller);
