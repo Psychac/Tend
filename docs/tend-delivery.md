@@ -136,7 +136,7 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 
 **Next, in order**
 
-1. The owner runs `supabase/migrations/20261231000100_pair_again.sql`, then `20261231000200_shared_pause_and_week.sql`, on the hosted project (safe at any time), then builds 0.4.1 on the home PC: it has the 13 bugs to fix first, and pauses and week starts that agree on both phones. Both phones need it for those two.
+1. The owner builds 0.4.1 on the home PC (its two migrations were run on the hosted project 31 Dec 2026): it has the 13 bugs to fix first, and pauses and week starts that agree on both phones. Both phones need it for those two.
 2. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
 3. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
 4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
