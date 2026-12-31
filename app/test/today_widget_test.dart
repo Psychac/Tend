@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tend/platform/today_widget.dart';
+import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/tokens.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -72,11 +75,86 @@ void main() {
       expect(row['icon'], drawnIcon('nope'));
     });
 
-    test('the Done link names the item and slot', () {
-      final link = doneLink('abc', 'evening');
+    test('the Done link names the item, slot, line and occurrence', () {
+      final link = doneLink('abc', slot: 'evening');
       expect(link.toString(), 'tend://done?item=abc&slot=evening');
-      expect(doneLink('abc', null).queryParameters, {'item': 'abc'});
-      expect(doneLink('abc', null, 'l1').queryParameters['line'], 'l1');
+      expect(doneLink('abc').queryParameters, {'item': 'abc'});
+      final whole = doneLink('abc', slot: 's', line: 'l1', on: d('2026-11-17'));
+      expect(whole.queryParameters['line'], 'l1');
+      expect(whole.queryParameters['on'], '2026-11-17');
+
+      // The widget makes the link itself, in Kotlin.
+      final kotlin = File(
+        'android/app/src/main/kotlin/app/tend/tend/TodayWidget.kt',
+      ).readAsStringSync();
+      expect({
+        for (final m in RegExp(
+          r'appendQueryParameter\("(\w+)", row\.optString\("(\w+)"\)\)',
+        ).allMatches(kotlin))
+          if (m.group(1) == m.group(2)) m.group(1),
+      }, whole.queryParameters.keys.toSet());
+    });
+  });
+
+  group('Done on a widget not redrawn since yesterday (VR7)', () {
+    var clock = t0;
+    setUp(() => clock = t0);
+
+    /// The link of the only row, as the widget would make it.
+    Uri linkShown(TendController c) {
+      final row = (todayWidgetData(c)['rows']! as List).single as Map;
+      return doneLink(
+        row['item'] as String,
+        slot: row['slot'] as String?,
+        line: row['line'] as String?,
+        on: d(row['on'] as String),
+      );
+    }
+
+    test('VR7 a day that is over writes nothing, and the list stays', () async {
+      final c = await make(clock: () => clock);
+      final item = (await c.addItem(
+        name: 'Gym',
+        schedule: Schedule(
+          Every(1, EveryUnit.day, d('2026-11-17')),
+          variations: Variations.list(const [
+            VariationLine('push', 'Push'),
+            VariationLine('pull', 'Pull'),
+          ], start: ListStart(d('2026-11-17'), 'push')),
+        ),
+      ))!;
+      final yesterdays = linkShown(c);
+      clock = t0.add(const Duration(days: 1));
+      final next = nextLineOf(c.reads.viewFor(item));
+
+      expect(await recordWidgetDone(c, yesterdays), isFalse);
+      expect(c.data.entries, isEmpty);
+      expect(nextLineOf(c.reads.viewFor(item)), next);
+
+      // Redrawn, it works again, and only once.
+      final todays = linkShown(c);
+      expect(await recordWidgetDone(c, todays), isTrue);
+      expect(await recordWidgetDone(c, todays), isFalse);
+      expect(c.data.entries.single.occurredOn, d('2026-11-18'));
+    });
+
+    test('VR7 what is still open from before is done as usual', () async {
+      final c = await make(clock: () => clock);
+      await c.addItem(
+        name: 'Swim',
+        schedule: const Schedule(PeriodQuota(QuotaPeriod.week)),
+      );
+      final yesterdays = linkShown(c);
+      clock = t0.add(const Duration(days: 1)); // the same week
+      expect(await recordWidgetDone(c, yesterdays), isTrue);
+      expect(c.data.entries.single.occurredOn, d('2026-11-18'));
+    });
+
+    test('a row drawn by an older version still records', () async {
+      final c = await make(clock: () => clock);
+      final item = (await c.addItem(name: 'Read', schedule: _daily()))!;
+      expect(await recordWidgetDone(c, doneLink(item.id)), isTrue);
+      expect(await recordWidgetDone(c, doneLink('gone')), isFalse);
     });
   });
 }

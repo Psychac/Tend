@@ -749,7 +749,7 @@ class _ItemPlan {
     required this.zones,
     required this.now,
     required this.limit,
-  }) : localToday = localDateInZone(now, item.timezone, zones),
+  }) : today = occurredOnFor(now, item.timezone, zones, settings),
        versionsById = {for (final v in item.versions) v.id: v},
        snoozes = [
          for (final e in log.effective)
@@ -767,7 +767,9 @@ class _ItemPlan {
 
   /// The end of the planning horizon.
   final DateTime limit;
-  final LocalDate localToday;
+
+  /// The tracking date of [now] (T1).
+  final LocalDate today;
   final Map<String, ItemVersion> versionsById;
 
   /// The item's snooze entries with a time, in fold order (RM3).
@@ -801,7 +803,7 @@ class _ItemPlan {
         settings,
         item.timezone,
         zones,
-        localToday,
+        today,
         catchUp: res.state == PeriodState.open,
       );
       if (when == null) continue;
@@ -983,7 +985,7 @@ _When? _timeFor(
   UserSettings s,
   String zone,
   ZoneResolver zones,
-  LocalDate localToday, {
+  LocalDate today, {
   required bool catchUp,
 }) {
   // The day a multi-day period is reminded on: its due day.
@@ -992,7 +994,14 @@ _When? _timeFor(
       ? slotClock(o.slots.first, s)
       : s.defaultReminderTime;
 
-  DateTime at(LocalDate d, String time) => localToInstant(d, time, zone, zones);
+  // A time before the day starts comes after midnight, at the end of the day
+  // [d], so on the next date (T1a).
+  DateTime at(LocalDate d, String time) => localToInstant(
+    minutesOfClock(time) < s.dayStartHour * 60 ? d.addDays(1) : d,
+    time,
+    zone,
+    zones,
+  );
 
   // [offset] is the reminder's lead ("an hour before" is -60). It is part
   // of the instant before the day is chosen, so a catch-up never lands in
@@ -1004,9 +1013,9 @@ _When? _timeFor(
         fire(d),
         // Overdue and still unmet: it comes round again each day. The days
         // before still matter for repeats and snoozes that run on.
-        if (catchUp && d.isBefore(localToday))
+        if (catchUp && d.isBefore(today))
           for (var n = -1; n <= 1; n++)
-            if (localToday.addDays(n).isAfter(d)) fire(localToday.addDays(n)),
+            if (today.addDays(n).isAfter(d)) fire(today.addDays(n)),
       ],
       slot,
       time,

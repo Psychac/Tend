@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.19, 31 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.20, 31 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
@@ -198,6 +198,7 @@ active ──archive──> archived ──restore──> active
 | `weekStart`    | Monday  | First day of a week period                                                    |
 
 - **[T1]** `occurredOn` (the tracking date) of an instant is `date(localTime(instant, item.timezone) − dayStartHour)`. It is computed **once, at write time**, and stored on the entry.
+- **[T1a]** A time of day before `dayStartHour` comes at the **end** of the tracking day, after midnight. Example: with a day that starts at 4 am, Monday's 00:30 is 00:30 on Tuesday's date.
 - **[T2]** Changing `dayStartHour`, `weekStart` or a zone affects only future entries and future period boundaries. Stored `occurredOn` values are never re-bucketed.
 - **[T2a]** A change of `weekStart` is stored with the date it takes effect. The week in progress keeps its start and is stretched until the day before the first week on the new start (8 to 13 days, same target); past weeks never move. Example: Monday to Sunday on Wednesday 25 Nov: the week of Monday 23 Nov runs to Saturday 5 Dec, then weeks start on Sunday 6 Dec. Changing again before it takes effect replaces the pending change.
 - **[T3]** A period closes at the next day start after its last day, plus grace (P1).
@@ -1087,6 +1088,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 
 ### 18.6 What each version changed
 
+- 3.20: a time of day before the day starts is after midnight, at the end of the day, T1a.
 - 3.19: on a Shared item a pause is for everyone, L2c, and weeks start as its maker's do, SC1a; a chore keeps when it was last done through an edit, CH1.
 - 3.18: ten colours, the icon set grows, and AP2 picks one from the words in a name.
 - 3.17: Take turns, SO3 made exact and SO3a.

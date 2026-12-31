@@ -10,6 +10,7 @@ import 'data/store.dart';
 import 'platform/config.dart';
 import 'platform/device_settings.dart';
 import 'platform/files.dart';
+import 'platform/isolates.dart';
 import 'platform/look.dart';
 import 'platform/notifications.dart';
 import 'platform/today_widget.dart';
@@ -91,6 +92,12 @@ Future<void> main() async {
     await _demoInvite(social, fake);
   }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    // A reminder's button is handled outside the app even while it is open,
+    // so its screens are told (TX44).
+    hearBackgroundJobs(() {
+      unawaited(controller.resumed());
+      unawaited(social.load());
+    });
     await _startReminders(controller);
   }
 }

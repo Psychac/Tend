@@ -201,10 +201,9 @@ Future<void> handleResponseInApp(
   }
 }
 
-/// Done or "In 1 hour" pressed with the app not running (TX44). Android
-/// starts a background isolate for this; it opens the database itself,
-/// writes the same entry the screens would, plans again, and closes the
-/// database.
+/// Done or "In 1 hour" pressed (TX44). Android runs this in a background
+/// isolate, even with the app open; it opens the database itself, writes the
+/// same entry the screens would, plans again, and closes the database.
 @pragma('vm:entry-point')
 Future<void> onBackgroundNotificationResponse(
   NotificationResponse response,
@@ -215,11 +214,25 @@ Future<void> onBackgroundNotificationResponse(
   if (payload == null) return;
 
   await runInBackground('reminder-$action', (controller, _, trace) async {
-    final wrote = action == doneActionId
-        ? await recordDone(controller, payload)
-        : await recordSnooze(controller, payload);
-    trace(wrote ? 'entry written' : 'nothing written');
-    await replanAndRepublish(controller);
+    await recordPress(controller, action!, payload, trace: trace);
     trace('planned again');
   });
 }
+
+/// Writes what the button [action] means and plans again, as one job.
+Future<void> recordPress(
+  TendController controller,
+  String action,
+  ReminderPayload payload, {
+  ReminderPort? port,
+  void Function(String step)? trace,
+}) => replanAndRepublish(
+  controller,
+  port: port,
+  write: () async {
+    final wrote = action == doneActionId
+        ? await recordDone(controller, payload)
+        : await recordSnooze(controller, payload);
+    trace?.call(wrote ? 'entry written' : 'nothing written');
+  },
+);

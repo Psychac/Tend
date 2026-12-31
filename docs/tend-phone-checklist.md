@@ -50,7 +50,18 @@ Use an item you both do ("We each do it"), or set one up: open the item on A, **
 
 - [ ] **One week:** leave a spare phone signed in as one of you offline for 7 days while you both keep using Tend, then connect it. Its totals match. With no spare phone, skip this and note that only the simulated version has run.
 
-### 1.4 Before Part 2
+### 1.4 Reminder buttons and the widget
+
+On either phone, with Tend's widget on the home screen. New in 0.4.1.
+
+| Do this | You should see | OK |
+| --- | --- | --- |
+| Set two things for the same time, each reminding again after a while. When both appear, tap **Done** on one and **In 1 hour** on the other straight after. | Neither reminds again before the hour is up; then only the second does | ☐ |
+| With Tend open on Today, pull the notifications down and tap **Done** on a reminder. | It is done on Today within a few seconds, without leaving the app | ☐ |
+| Tap a due tile on the widget. | The tile fills, and Today shows it done | ☐ |
+| After midnight, before opening Tend: if the widget still shows yesterday's date, tap a due tile that comes every day. | The widget changes to today, and nothing is marked done | ☐ |
+
+### 1.5 Before Part 2
 
 - [ ] Record in [tend-delivery.md](tend-delivery.md) section 8: join time, both ways syncing, push arriving. The two weeks of use are counted on 0.4.0.
 

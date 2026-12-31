@@ -16,24 +16,19 @@ const _topUpUniqueName = 'tend-reminder-top-up';
 
 /// Syncs, then plans again and puts the difference on the OS, with the app
 /// closed (9.6: the periodic task is also a sync trigger).
-Future<void> topUpReminders() => runInBackground('top-up', (
-  controller,
-  store,
-  trace,
-) async {
-  final config = TendConfig.fromEnvironment();
-  if (config.hasServer) {
-    final result = await syncOnce(config, store, label: 'top-up', trace: trace);
-    // What was pulled is planned too.
-    if (result.pulled > 0) await controller.load();
-  }
-  // The widget moves to the new day even if the app is not opened.
-  final diff = await replanAndRepublish(controller);
-  trace(
-    'scheduled ${diff.toSchedule.length}, '
-    'cancelled ${diff.toCancel.length}, unchanged ${diff.unchanged}',
-  );
-});
+Future<void> topUpReminders() =>
+    runInBackground('top-up', (controller, store, trace) async {
+      final config = TendConfig.fromEnvironment();
+      if (config.hasServer) {
+        await syncOnce(config, store, label: 'top-up', trace: trace);
+      }
+      // What was pulled is planned too. The widget moves to the new day even if the app is not opened.
+      final diff = await replanAndRepublish(controller);
+      trace(
+        'scheduled ${diff.toSchedule.length}, '
+        'cancelled ${diff.toCancel.length}, unchanged ${diff.unchanged}',
+      );
+    });
 
 /// What WorkManager starts in the background (its entry point).
 @pragma('vm:entry-point')

@@ -159,7 +159,6 @@ Future<void> pushRound(
 
   final result = await sync();
   if (result.pulled == 0) return;
-  await controller.load();
 
   final diff = await replanAndRepublish(controller, port: port);
   trace('cancelled ${diff.toCancel.length} reminders');

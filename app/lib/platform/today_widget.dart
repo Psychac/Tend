@@ -42,6 +42,7 @@ Map<String, Object?> todayWidgetData(TendController c) {
           'name': r.view.item.name,
           if (r.slot != null) 'slot': r.slot,
           'line': ?r.view.current?.occurrence.lineId,
+          'on': ?r.view.current?.occurrence.key.toIso(),
           'meta': r.isDone
               ? doneLine(r.view)
               : [
@@ -72,11 +73,17 @@ Map<String, Object?> todayWidgetData(TendController c) {
   };
 }
 
-/// The link a row's Done button sends to [onTodayWidgetTap].
-Uri doneLink(String itemId, String? slot, [String? line]) => Uri(
+/// The link a row's Done button sends to [onTodayWidgetTap], as
+/// `TodayWidget.kt` makes it from the row: [on] is the occurrence it showed.
+Uri doneLink(String itemId, {String? slot, String? line, LocalDate? on}) => Uri(
   scheme: 'tend',
   host: 'done',
-  queryParameters: {'item': itemId, 'slot': ?slot, 'line': ?line},
+  queryParameters: {
+    'item': itemId,
+    'slot': ?slot,
+    'line': ?line,
+    'on': ?on?.toIso(),
+  },
 );
 
 /// Hands the widget its rows and asks Android to redraw it. Never throws:
@@ -97,20 +104,45 @@ Future<void> publishTodayWidget(TendController c) async {
 @pragma('vm:entry-point')
 Future<void> onTodayWidgetTap(Uri? uri) async {
   if (uri == null || uri.host != 'done') return;
-  final itemId = uri.queryParameters['item'];
-  if (itemId == null) return;
-  final slot = uri.queryParameters['slot'];
-  await runInBackground('widget-done', (controller, _, trace) async {
-    final item = controller.reads.itemById(itemId);
-    if (item == null) return trace('item gone');
-    final entry = await controller.markDone(
-      controller.reads.viewFor(item),
-      slot: slot,
-      lineId: uri.queryParameters['line'], // the one it showed (VR7)
-      // A row looks undone until this is over, so it is easily tapped twice.
-      once: true,
-    );
-    trace(entry == null ? 'nothing written' : 'entry written');
-    await replanAndRepublish(controller);
-  });
+  await runInBackground(
+    'widget-done',
+    (controller, _, trace) => replanAndRepublish(
+      controller,
+      write: () async {
+        final wrote = await recordWidgetDone(controller, uri);
+        trace(wrote ? 'entry written' : 'nothing written');
+      },
+    ),
+  );
+}
+
+/// Records the Done of a row's [link] (see [doneLink]). Returns false if
+/// nothing was written: the item is gone or done already, or the widget had
+/// not been redrawn since an earlier day and what it showed is over (VR7).
+Future<bool> recordWidgetDone(TendController controller, Uri link) async {
+  final asked = link.queryParameters;
+  final item = controller.reads.itemById(asked['item'] ?? '');
+  if (item == null) return false;
+  final view = controller.reads.viewFor(item);
+  // Without one, the row is from a version that did not say.
+  final on = switch (asked['on']) {
+    final iso? => LocalDate.parse(iso),
+    null => null,
+  };
+  if (on != null &&
+      view.current?.occurrence.key != on &&
+      !view.periods.any(
+        (p) => p.occurrence.key == on && p.result.state == PeriodState.open,
+      )) {
+    return false;
+  }
+  final entry = await controller.markDone(
+    view,
+    slot: asked['slot'],
+    occurrence: on,
+    lineId: asked['line'], // the one it showed (VR7)
+    // A row looks undone until this is over, so it is easily tapped twice.
+    once: true,
+  );
+  return entry != null;
 }

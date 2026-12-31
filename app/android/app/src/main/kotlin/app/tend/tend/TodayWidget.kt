@@ -125,6 +125,7 @@ class TodayWidget : HomeWidgetProvider() {
                         .appendQueryParameter("item", row.optString("item"))
                     if (row.has("slot")) link.appendQueryParameter("slot", row.optString("slot"))
                     if (row.has("line")) link.appendQueryParameter("line", row.optString("line"))
+                    if (row.has("on")) link.appendQueryParameter("on", row.optString("on"))
                     v.setOnClickPendingIntent(
                         rowIds[i],
                         HomeWidgetBackgroundIntent.getBroadcast(context, link.build()),

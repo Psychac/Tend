@@ -989,6 +989,85 @@ void main() {
     });
   });
 
+  group('T1a a time after midnight, when the day ends later', () {
+    // The day of Monday 16 Nov ends at 4 am on Tuesday.
+    final late = UserSettings(dayStartHour: 4);
+    final it = itemOn(daily('2026-11-01', const ['00:30']));
+    final r = reminder(it, const AtSlot('00:30'));
+
+    test('T1a is planned for the next date, at the end of its day', () {
+      final next = plan([it], [r], settings: late).single;
+      expect(iso(next), '2026-11-17T00:30:00.000Z');
+      expect(next.occurrenceKey, d(mon));
+      // By then it is still Monday, so Done is for Monday.
+      expect(occurredOnFor(next.scheduledFor, 'UTC', zones, late), d(mon));
+    });
+
+    test('T1a RM2 doing it that evening stops it', () {
+      final next = plan(
+        [it],
+        [r],
+        settings: late,
+        entries: [en(EntryOp.complete, itemId: it.id, on: mon)],
+      ).single;
+      expect(iso(next), '2026-11-18T00:30:00.000Z');
+      expect(next.occurrenceKey, d(tue));
+    });
+
+    test('T1a a lead is counted from there', () {
+      final early = reminder(it, const AtSlot('00:30', offsetMinutes: -60));
+      expect(
+        iso(plan([it], [early], settings: late).single),
+        '2026-11-16T23:30:00.000Z',
+      );
+    });
+
+    test('T1a the default time and the day before follow it too', () {
+      final s = UserSettings(dayStartHour: 4, defaultReminderTime: '01:00');
+      expect(
+        lands(daily(), const RelativeToDue(0), settings: s),
+        '2026-11-17T01:00:00.000Z',
+      );
+      // Due Wednesday: the day before is Tuesday, which ends on Wednesday.
+      expect(
+        lands(const Schedule(Weekdays({3})), const DayBefore(), settings: s),
+        '2026-11-18T01:00:00.000Z',
+      );
+    });
+
+    test('T1a from the hour the day starts, times are on the day itself', () {
+      for (final time in ['04:00', '23:30']) {
+        final item = itemOn(daily('2026-11-01', [time]));
+        final next = plan(
+          [item],
+          [reminder(item, AtSlot(time))],
+          settings: late,
+          at: DateTime.utc(2026, 11, 16, 3, 59),
+        );
+        // At 03:59 it is still Sunday, whose 04:00 and 23:30 are past.
+        expect(iso(next.single), '2026-11-16T$time:00.000Z');
+        expect(next.single.occurrenceKey, d(mon));
+      }
+    });
+
+    test('T1a after midnight, yesterday is not yet overdue', () {
+      final item = itemOn(daily('2026-11-01', const ['23:00']));
+      final next = plan(
+        [item],
+        [reminder(item, const AtSlot('23:00'))],
+        settings: late,
+        at: DateTime.utc(2026, 11, 17, 1),
+        maxPerItem: null,
+      );
+      // Monday's 23:00 has gone; the next is Tuesday's, once.
+      expect(next.first.occurrenceKey, d(tue));
+      expect(
+        next.where((p) => iso(p) == '2026-11-17T23:00:00.000Z'),
+        hasLength(1),
+      );
+    });
+  });
+
   group('RM5 a shared item\'s times changed by someone else', () {
     Schedule at(List<String> slots) =>
         Schedule(Every(1, EveryUnit.day, d(mon)), slots: slots);
