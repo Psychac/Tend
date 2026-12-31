@@ -1,6 +1,6 @@
 # Tend domain specification
 
-**Status:** current. Version 3.18, 30 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
+**Status:** current. Version 3.19, 31 December 2026; what each version changed is in 18.6. This is the authority on what Tend computes and why. The code follows it; what is built and what is not is in [tend-delivery.md](tend-delivery.md).
 
 Built from [reference/habit-apps-research.md](reference/habit-apps-research.md), the source of truth for the model, and aligned with [tend-product.md](tend-product.md).
 
@@ -184,6 +184,7 @@ active ──archive──> archived ──restore──> active
 - **[L2]** A **pause** is a range `{from, to?}` on one item or on all items (vacation). An open-ended pause has no `to`. A period whose **last day** falls in a pause and that is not otherwise met is `skipped(reason: pause)`. Entries made during a pause are accepted and count.
 - **[L2a]** A period with no fixed last day (a chore not yet done), and anything with `onMiss: overdue` past its last day (a one-off, a recurring task), is judged by today instead: a pause hides it only while the pause lasts, and once the pause ends it is due or overdue again. A thing that is never failed (TK2, CH1) is never lost to a pause. What decides this is the version's stored `onMiss` (U6), not the kind of schedule: something set to fail on a miss keeps L2, so a pause over its last day skips it. Example: "Monthly expense report" due on the 15th, waits until done, paused 10 to 20 Nov: hidden until 20 Nov, overdue from 21 Nov.
 - **[L2b]** **Paused days and lateness.** For something overdue, `pauseLateness` (stored on the version, under More options as **"While paused"**) says whether days inside a pause count as days late (S4a): `waits` (default, "Waits for me") leaves them out; `keepsDeadline` ("Keeps its deadline") counts every day from the real due date. Either way the pause hides it while it lasts (L2a). It applies to any pause, including one that starts after the item is already overdue. Example: a one-off due 8 Nov, pause 6 to 9 Nov, today 12 Nov: `waits` is 3 days late, `keepsDeadline` 4 days. Paying rent is a natural `keepsDeadline`.
+- **[L2c]** **On a Shared item a pause is for everyone on it**, as a skip and an archive are, whoever paused it, and anyone on it can resume it (L4). Nobody is reminded and nobody's turn is missed meanwhile. A pause of all items, and one on a Together copy, stays the person's own.
 - **[L3]** **Purge** is separate from archive, needs explicit confirmation, and is the only way history is destroyed. On a shared item only its creator may purge; other members leave instead (12.2).
 - **[L4]** A pause's end **only moves earlier**. Resuming sets the end to the day before resuming, whether the pause was open-ended or dated (paused until 10 Dec, resumed on 2 Dec: the end becomes 1 Dec). An end is never moved later or removed; to pause for longer, add a new pause. When two devices end the same pause on different days, the **earliest end wins**, so any sync order gives the same result. Ending a pause that has not started yet makes its end fall before its start, so it covers no days; the row stays, showing it was planned and called off.
 - **[L5]** Goals have status events too: `achieved`, `abandoned`, `paused`, `resumed` (PG5). Events are append-only and carry a date and the user who recorded them.
@@ -895,6 +896,7 @@ Hidden options: `alwaysSame(member)`, `leastRecent`, `random`.
 ### 12.4 Merging and conflict rules
 
 - **[SC1]** For a shared item a period is met when any member's effective entries meet it. Duplicate completions of the same occurrence are all kept and counted once.
+- **[SC1a]** A Shared item's weeks start as they do for **whoever made it**, changes included (T2a), so everyone agrees on what is done. Someone else's own **Week starts on** still orders their screens and judges their own items.
 - **[SY1]** Entries are a grow-only set (E5, E8). Merging devices cannot lose or duplicate an entry.
 - **[SY2]** Two members completing the same occurrence offline: both entries stay; it counts once, **credited to the earlier `recordedAt`**. In general a completed period is credited to the member whose entry, in SY6 order, first made it met: on a counted item, the one who reached the target. A void only retracts the same member's entry when entries are folded, too (SY3).
 - **[SY3]** A `void` may only retract an entry written by the **same user**.
@@ -1085,6 +1087,7 @@ These were found while writing [tend-tech-spec.md](tend-tech-spec.md) and are ap
 
 ### 18.6 What each version changed
 
+- 3.19: on a Shared item a pause is for everyone, L2c, and weeks start as its maker's do, SC1a; a chore keeps when it was last done through an edit, CH1.
 - 3.18: ten colours, the icon set grows, and AP2 picks one from the words in a name.
 - 3.17: Take turns, SO3 made exact and SO3a.
 - 3.16: an easier target, DV4c, and a raise sooner for what comes round weekly, DV4b.

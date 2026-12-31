@@ -119,6 +119,8 @@ Close the app on A before Test 1's time, and leave it closed for all three rows.
 | Do this | You should see | OK |
 | --- | --- | --- |
 | B edits Test 1 and moves it to 10 minutes from now. Close the app on A. | A is reminded at the new time | ☐ |
+| B moves Test 1 to 10 minutes from now again, then pauses it (**Until I resume**). A's app is closed. | The sheet on B says it is paused for A too. A gets no reminder, and A's app shows it paused | ☐ |
+| A resumes it. | Within a minute it is back on B | ☐ |
 | B opens Test 3's ⋯ menu and chooses **Leave**. | It goes from B and stays on A with its history | ☐ |
 | A opens Test 1's ⋯ menu and chooses **Delete for both**. | It goes from both phones | ☐ |
 | A does the same for Test 2, and deletes or archives the rest. | Nothing from the test is left on Today | ☐ |

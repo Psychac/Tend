@@ -3,7 +3,8 @@
 // caller) and every other API call. See fixtures.mjs for who is who.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { as, refused, uuid } from './db.mjs';
+import { readFileSync } from 'node:fs';
+import { as, refused, rows, uuid } from './db.mjs';
 import {
   call, entry, i1, item, push, read, s1, t1, t3, u1, u2, u3, u4, version, world,
 } from './fixtures.mjs';
@@ -179,7 +180,31 @@ test('partner_items: the other copy without notes; nothing for strangers', async
 
 // ---- The person's own rows ---------------------------------------------------
 
-test('pauses: the person\'s own, never deleted, never on an item they cannot edit', async () => {
+test('L2c SC1a what was there before the migrations reaches the others; twice is safe', async () => {
+  const { db } = await world();
+  await push(db, u1, [
+    { table: 'pauses', id: uuid('p1'), op: 'put', data: { item_id: s1,
+      from_date: '2026-12-05', to_date: null, created_at: '2026-12-01T08:00:00.000Z',
+      created_by: u1 } },
+    { table: 'settings', id: `${u1}:weekStart`, op: 'put', data: { user_id: u1,
+      key: 'weekStart', value: '7', updated_at: '2026-12-01T08:00:00.000Z' } },
+  ]);
+  const got = async (cursor) => {
+    const page = await call(db, u2, 'select pull($1)', [cursor]);
+    return { cursor: page.cursor,
+      ids: page.changes.map((c) => c.row?.id).filter(Boolean).sort() };
+  };
+  const { cursor } = await got(null);
+  assert.deepEqual((await got(cursor)).ids, []);
+  for (const f of ['20261231000100_pair_again', '20261231000200_shared_pause_and_week']) {
+    const sql = readFileSync(new URL(`../migrations/${f}.sql`, import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
+  }
+  assert.deepEqual((await got(cursor)).ids, [uuid('p1'), `${u1}:weekStart`].sort());
+});
+
+test('L2c pauses: on an item everyone\'s on it, of everything one\'s own; never deleted', async () => {
   const { db } = await world();
   const pause = (id, by, itemId) => ({
     table: 'pauses', id: uuid(id), op: 'put',
@@ -188,7 +213,24 @@ test('pauses: the person\'s own, never deleted, never on an item they cannot edi
   });
   await push(db, u2, [pause('p2', u2, s1), pause('p2-all', u2, null)]);
   assert.equal((await ids(db, u2, 'pauses')).length, 2);
-  assert.deepEqual(await ids(db, u1, 'pauses'), []);
+  assert.deepEqual(await ids(db, u1, 'pauses'), [uuid('p2')]);
+  assert.deepEqual(await ids(db, u4, 'pauses'), []);
+  // The other member ends it, and changes nothing else.
+  await push(db, u1, [{ table: 'pauses', id: uuid('p2'), op: 'patch',
+    data: { to_date: '2026-12-08', created_by: u1 } }]);
+  assert.deepEqual(
+    await rows(db, `select to_date::text, created_by from pauses where id = $1`, [uuid('p2')]),
+    [{ to_date: '2026-12-08', created_by: u2 }]);
+  // Someone who is not on it changes nothing.
+  await push(db, u4, [{ table: 'pauses', id: uuid('p2'), op: 'patch',
+    data: { to_date: '2026-12-06' } }]);
+  // A Together partner is sent none: the copies are apart.
+  await push(db, u1, [pause('p1-t', u1, t1)]);
+  assert.deepEqual(await ids(db, u3, 'pauses'), []);
+  assert.deepEqual(
+    (await rows(db, `select to_date::text from pauses where id = $1`, [uuid('p2')]))[0].to_date,
+    '2026-12-08');
+  await refused(push(db, u1, [pause('p5', u2, s1)]), '42501');
   await refused(push(db, u3, [pause('p3', u3, t1)]), '42501');
   await refused(push(db, u4, [pause('p4', u1, null)]), '42501');
   await refused(push(db, u2, [{ table: 'pauses', id: uuid('p2'), op: 'delete', data: null }]),

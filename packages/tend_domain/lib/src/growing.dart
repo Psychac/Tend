@@ -127,7 +127,7 @@ ShrinkOffer? shrinkOfferOf(ItemView view, UserSettings settings) {
     startsOn: defaultEffectiveFrom(
       v,
       view.today,
-      weeks: settings.weekGrid,
+      weeks: settings.weeksOf(view.item),
       next: v.schedule,
     ),
   );

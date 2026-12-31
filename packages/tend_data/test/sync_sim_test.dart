@@ -862,6 +862,101 @@ void main() {
     });
   }
 
+  test('L2c a pause on a Shared item reaches everyone on it, and any of them '
+      'ends it', () async {
+    final w = World();
+    final a = await w.phone('u1');
+    final b = await w.phone('u2');
+    await a.create('s1');
+    await a.create('i1');
+    Pause on(String id, String? item, String by) => Pause(
+      id: id,
+      itemId: item,
+      from: d('2026-11-16'),
+      createdAt: t0,
+      createdBy: by,
+    );
+    // From before it was shared, so what came then agrees too.
+    await a.setPauses((_) => [on('old', 's1', 'u1').close(d('2026-11-16'))]);
+    await w.settle();
+    w.server.acceptInvite('u2', w.server.createInvite('u1', 's1', 'shared'));
+    await w.settle();
+    expect(await b.ids('pauses'), ['old']);
+
+    await b.setPauses((ps) => [...ps, on('p1', 's1', 'u2')]);
+    await a.setPauses((ps) => [...ps, on('mine', 'i1', 'u1')]);
+    await b.setPauses((ps) => [...ps, on('all', null, 'u2')]);
+    await w.settle();
+    // One on an item of one's own, or of everything, stays one's own.
+    expect(await a.ids('pauses'), ['mine', 'old', 'p1']);
+    expect(await b.ids('pauses'), ['all', 'old', 'p1']);
+
+    await a.setPauses(
+      (ps) => [for (final p in ps) p.id == 'p1' ? p.close(d('2026-11-18')) : p],
+    );
+    await w.settle();
+    for (final p in [a, b]) {
+      final row = (await p.rows('pauses')).singleWhere((r) => r['id'] == 'p1');
+      expect((row['to_date'], row['created_by']), ('2026-11-18', 'u2'));
+      expect(await p.store.outbox(), isEmpty);
+    }
+  });
+
+  test('SC1a a member is sent the creator\'s week start, and no other '
+      'setting', () async {
+    final w = World();
+    final a = await w.phone('u1');
+    final b = await w.phone('u2');
+    Future<void> set(SimPhone p, UserSettings s) async => p.edit(
+      (x) => x.copyWith(
+        settings: [
+          for (final r in x.settings)
+            if (r.userId != p.uid) r,
+          ...SettingRow.of(p.uid, s, w.now),
+        ],
+      ),
+    );
+    Future<UserSettings> held(SimPhone p) async =>
+        SettingRow.toSettings(p.uid, (await p.store.load()).settings);
+
+    final sunday = UserSettings(dayStartHour: 4)
+        .withWeekStart(DateTime.sunday, d('2026-10-01'));
+    await set(a, sunday);
+    await set(b, UserSettings(clock24: true));
+    await a.create('s1');
+    await w.settle();
+    expect((await held(b)).others, isEmpty);
+
+    w.server.acceptInvite('u2', w.server.createInvite('u1', 's1', 'shared'));
+    await w.settle();
+    Future<int> weekOn(SimPhone p) async {
+      final item = (await p.store.load()).items.singleWhere(
+        (i) => i.id == 's1',
+      );
+      return (await held(p)).weeksOf(item).weekStartOn(d('2027-01-06'));
+    }
+
+    expect((await held(b)).weekStart, DateTime.monday);
+    expect(await weekOn(b), DateTime.sunday);
+    expect(
+      {
+        for (final r in await b.rows('settings'))
+          if (r['user_id'] == 'u1') r['key'],
+      },
+      {'weekStart', 'weekStartChanges'},
+    );
+    // The creator is told nothing of the member's.
+    expect((await held(a)).others, isEmpty);
+
+    // Changed later, and the member's own change sends nothing of it back.
+    await set(a, sunday.withWeekStart(DateTime.saturday, d('2026-12-01')));
+    await set(b, (await held(b)).copyWith(snoozeMinutes: 5));
+    await w.settle();
+    expect(await weekOn(b), DateTime.saturday);
+    expect(await weekOn(a), DateTime.saturday);
+    expect(await b.store.outbox(), isEmpty);
+  });
+
   test('SO10 after a pair ends, either copy can be used for another', () async {
     final w = World();
     final a = await w.phone('u1');

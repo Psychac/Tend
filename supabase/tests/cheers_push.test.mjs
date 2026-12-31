@@ -168,6 +168,23 @@ test('TX45 SC1 a shared entry on a Shared item wakes its other members, never th
   assert.deepEqual((await sent(db)).map((s) => s.to), [phoneOf[u2], phoneOf[u1]]);
 });
 
+test('TX45 L2c a pause on a Shared item, and its end, wake the other members', async () => {
+  const { db } = await world();
+  await withPush(db);
+  const to = async () => (await sent(db)).map((s) => s.to);
+  const pause = (id, itemId, by) => ({ table: 'pauses', id: uuid(id), op: 'put',
+    data: { item_id: itemId, from_date: '2026-12-05', to_date: null,
+            created_at: '2026-12-01T08:00:00.000Z', created_by: by } });
+  const end = (id, on) => ({ table: 'pauses', id: uuid(id), op: 'patch', data: { to_date: on } });
+  await push(db, u2, [pause('p1', s1, u2), pause('p-all', null, u2)]);
+  assert.deepEqual(await to(), [phoneOf[u1]]);
+  await push(db, u1, [end('p1', '2026-12-08')]);
+  assert.deepEqual(await to(), [phoneOf[u1], phoneOf[u2]]);
+  // A later end is ignored (L4), so it wakes no one; nor does one's own item.
+  await push(db, u1, [end('p1', '2026-12-20'), pause('p2', t1, u1)]);
+  assert.deepEqual(await to(), [phoneOf[u1], phoneOf[u2]]);
+});
+
 test('TX45 a member who left a Shared item is woken no more', async () => {
   const { db } = await world();
   await withPush(db);

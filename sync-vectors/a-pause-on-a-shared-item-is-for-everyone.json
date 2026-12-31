@@ -1,0 +1,176 @@
+{
+  "title": "A pause on a Shared item reaches everyone on it, and any of them may end it",
+  "rules": [
+    "L2c",
+    "TX29",
+    "TX80"
+  ],
+  "profiles": {
+    "u1": "Asha",
+    "u2": "Ben",
+    "u3": "Chen"
+  },
+  "steps": [
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "items",
+          "id": "@i1",
+          "op": "put",
+          "data": {
+            "$template": "item",
+            "created_by": "@u1"
+          }
+        },
+        {
+          "table": "item_versions",
+          "id": "@v1",
+          "op": "put",
+          "data": {
+            "$template": "version",
+            "item_id": "@i1",
+            "created_by": "@u1"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "call": "create_invite",
+      "args": {
+        "item_id": "@i1",
+        "kind": "shared"
+      },
+      "save": "token"
+    },
+    {
+      "as": "@u2",
+      "call": "accept_invite",
+      "args": {
+        "token": "$token"
+      }
+    },
+    {
+      "as": "@u1",
+      "pull": "start"
+    },
+    {
+      "as": "@u2",
+      "pull": "start"
+    },
+    {
+      "as": "@u3",
+      "pull": "start"
+    },
+    {
+      "as": "@u2",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "put",
+          "data": {
+            "$template": "pause",
+            "item_id": "@i1",
+            "created_by": "@u2"
+          }
+        },
+        {
+          "table": "pauses",
+          "id": "@p2",
+          "op": "put",
+          "data": {
+            "$template": "pause",
+            "item_id": null,
+            "created_by": "@u2"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "pull": "last",
+      "expect": {
+        "rows": {
+          "pauses": [
+            {
+              "id": "@p1",
+              "item_id": "@i1",
+              "to_date": null,
+              "created_by": "@u2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "as": "@u3",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": "2026-12-06"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p3",
+          "op": "put",
+          "data": {
+            "$template": "pause",
+            "item_id": "@i1",
+            "created_by": "@u2"
+          }
+        }
+      ],
+      "refused": "42501",
+      "change": 0
+    },
+    {
+      "as": "@u1",
+      "push": [
+        {
+          "table": "pauses",
+          "id": "@p1",
+          "op": "patch",
+          "data": {
+            "to_date": "2026-12-10"
+          }
+        }
+      ]
+    },
+    {
+      "as": "@u2",
+      "pull": "last",
+      "expect": {
+        "rows": {
+          "pauses": [
+            {
+              "id": "@p1",
+              "to_date": "2026-12-10",
+              "created_by": "@u2"
+            },
+            {
+              "id": "@p2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "as": "@u3",
+      "pull": "last",
+      "expect": {
+        "rows": {}
+      }
+    }
+  ]
+}

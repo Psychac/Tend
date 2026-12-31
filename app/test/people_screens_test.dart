@@ -585,6 +585,17 @@ void main() {
       expect(find.text('Done by Sam'), findsWidgets);
     });
 
+    testWidgets('L2c a pause says it is for both', (tester) async {
+      final (rig, item, _) = await mine(tester);
+      await tapKey(tester, 'item-menu');
+      await tapKey(tester, 'menu-pause');
+      expect(find.textContaining('paused for Sam too'), findsOneWidget);
+      await tapKey(tester, 'pause-open');
+      await tapKey(tester, 'pause-confirm');
+      expect(find.text('${item.name} paused for both'), findsOneWidget);
+      expect(rig.controller.reads.isPaused(item), isTrue);
+    });
+
     testWidgets('L3 the creator deletes it for both, after being asked', (
       tester,
     ) async {

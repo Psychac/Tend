@@ -361,6 +361,7 @@ class ItemEvent {
 
 /// A pause covers [from] to [to] inclusive; a null [to] is open-ended (L2).
 /// A null [itemId] pauses every item (vacation). [to] only moves earlier (L4).
+/// On a Shared item it is for everyone on it, whoever [createdBy] is (L2c).
 class Pause {
   const Pause({
     required this.id,

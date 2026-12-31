@@ -6,7 +6,7 @@ The spec is the authority. Where code and spec disagree, the code changes. Where
 
 ## Open
 
-Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. RV1 to RV13, the ones to fix first, are fixed (build log section 7). Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
+Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are older. **Ran** means it was reproduced with a script or test; **Read** means it was found by reading the code and still needs a failing test first. RV1 to RV13, the ones to fix first, and RV38 and RV39, the owner's decisions, are done (build log section 7). Fixes ship in 0.4.1. One marked **Migration** needs a new file in `supabase/migrations`, run on the hosted project.
 
 ### Then
 
@@ -41,13 +41,6 @@ Found 31 Dec 2026, in a review of the v0.3 and v1.x code in 0.4.0. Some are olde
 | RV35 | Opening the reminder screen and leaving it untouched turns the reminder off for a time picked later | `add_item_screen.dart` | Keep a choice only if something was touched | Ran |
 | RV36 | Moving one specific time past another deletes one | `when_in_day_screen.dart` | Step over a time already taken | Read |
 | RV37 | "Counting from 3 Dec" does not say the year | `words/limits.dart` | Add the year when it is not this one | Read |
-
-### Decided 31 Dec 2026, to build
-
-| ID | What happens now | Decision (owner) |
-| --- | --- | --- |
-| RV38 | A pause on a Shared item reaches only the phone that paused it. The other person sees it missed, and if it was the paused person's turn nobody is reminded | A pause is for both, as Skip and Archive are. **Migration:** members receive each other's pauses on the item. The rule goes in the domain spec when it is built |
-| RV39 | Two people with different "Week starts on" settings can disagree on whether a shared weekly item is done (SC1) | A shared item follows the week start of whoever made it. The rule goes in the domain spec when it is built |
 
 ## Waiting, by the owner's decision
 

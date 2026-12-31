@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'core.dart';
+import 'item.dart';
 import 'local_date.dart';
 import 'slots.dart';
 import 'week_grid.dart';
@@ -108,7 +109,8 @@ class UserSettings {
 
   /// Settings from stored [values], every key in [fields] present. Throws
   /// [ArgumentError] for a value a field's check refuses.
-  UserSettings._checked(Map<String, Object?> values) : _values = values {
+  UserSettings._checked(Map<String, Object?> values, [this.others = const {}])
+    : _values = values {
     for (final f in fields) {
       final why = f.check?.call(values[f.key]);
       if (why != null) throw ArgumentError.value(values[f.key], f.key, why);
@@ -121,6 +123,15 @@ class UserSettings {
   }
 
   final Map<String, Object?> _values;
+
+  /// What is known of other people's settings, by person: the week start of
+  /// whoever made an item shared with this one (SC1a). Never stored as this
+  /// person's own.
+  final Map<String, UserSettings> others;
+
+  /// Where weeks fall for [item] (SC1a): as whoever made it has them, so
+  /// everyone on a Shared item agrees on what is done.
+  WeekGrid weeksOf(Item item) => (others[item.createdBy] ?? this).weekGrid;
 
   // The defaults (4.6), written once: the constructor and [fields] use them.
   static const defaultDayStartHour = 0;
@@ -386,15 +397,17 @@ class UserSettings {
       ..._values,
       'weekStart': next,
       'weekStartChanges': [for (final c in grid.changes) c.toJson()],
-    });
+    }, others);
   }
 
   /// Builds settings from stored key and value pairs. Missing keys take their
   /// defaults; unknown keys are ignored, so a newer app's settings still load.
-  factory UserSettings.fromKeyValues(Map<String, Object?> values) =>
-      UserSettings._checked({
-        for (final f in fields) f.key: values[f.key] ?? f.defaultValue,
-      });
+  factory UserSettings.fromKeyValues(
+    Map<String, Object?> values, [
+    Map<String, UserSettings> others = const {},
+  ]) => UserSettings._checked({
+    for (final f in fields) f.key: values[f.key] ?? f.defaultValue,
+  }, others);
 
   /// Every setting as a key and a JSON-able value. A null [homeTimezone] and
   /// an empty [weekStartChanges], [raiseNotNow] or [shrinkNotNow] are left
@@ -462,15 +475,19 @@ class UserSettings {
     if (raiseNotNow != null) 'raiseNotNow': _isoDays(raiseNotNow),
     'suggestShrinkAfter': ?suggestShrinkAfter,
     if (shrinkNotNow != null) 'shrinkNotNow': _isoDays(shrinkNotNow),
-  });
+  }, others);
+
+  String get _identity => jsonEncode([
+    toKeyValues(),
+    {for (final e in others.entries) e.key: e.value.toKeyValues()},
+  ]);
 
   @override
   bool operator ==(Object other) =>
-      other is UserSettings &&
-      jsonEncode(toKeyValues()) == jsonEncode(other.toKeyValues());
+      other is UserSettings && _identity == other._identity;
 
   @override
-  int get hashCode => jsonEncode(toKeyValues()).hashCode;
+  int get hashCode => _identity.hashCode;
 }
 
 /// One stored setting: a user, a key and a JSON value (4.6). The row id is
@@ -522,10 +539,24 @@ class SettingRow {
       ),
   ];
 
-  /// Settings built from the rows of [userId]; others are ignored.
-  static UserSettings toSettings(String userId, Iterable<SettingRow> rows) =>
-      UserSettings.fromKeyValues({
-        for (final r in rows)
-          if (r.userId == userId) r.key: r.value,
-      });
+  /// What a member of a Shared item is told of its creator's settings (SC1a).
+  static const sharedKeys = {'weekStart', 'weekStartChanges'};
+
+  /// Settings built from the rows of [userId]. Of anyone else's only
+  /// [sharedKeys] count, as [UserSettings.others].
+  static UserSettings toSettings(String userId, Iterable<SettingRow> rows) {
+    final own = <String, Object?>{};
+    final others = <String, Map<String, Object?>>{};
+    for (final r in rows) {
+      if (r.userId == userId) {
+        own[r.key] = r.value;
+      } else if (sharedKeys.contains(r.key)) {
+        (others[r.userId] ??= {})[r.key] = r.value;
+      }
+    }
+    return UserSettings.fromKeyValues(own, {
+      for (final MapEntry(:key, :value) in others.entries)
+        key: UserSettings.fromKeyValues(value),
+    });
+  }
 }

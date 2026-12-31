@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
+import '../../social/app_social.dart';
 import '../../words/words.dart';
 import '../feedback.dart';
 import '../kit/dates.dart';
@@ -8,15 +9,20 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import 'people/shared_words.dart';
 
 /// Pause (UX 3.2, PauseSheet.dc.html): until a day or until the person
 /// resumes. No confirmation screen: it pauses and offers Undo. Either kind
 /// can be ended early with Resume (L4: an end only moves earlier).
 Future<void> pauseFlow(BuildContext context, Item item) async {
   final c = TendScope.read(context);
+  final shared = context
+      .getInheritedWidgetOfExactType<SocialScope>()
+      ?.notifier
+      ?.shared(item);
   final result = await showTendSheet<_PauseChoice>(
     context,
-    builder: (_) => _PauseSheet(item: item, today: c.today),
+    builder: (_) => _PauseSheet(item: item, today: c.today, shared: shared),
   );
   if (result == null || !context.mounted) return;
   final today = c.today;
@@ -28,8 +34,9 @@ Future<void> pauseFlow(BuildContext context, Item item) async {
   messenger.sayUndo(
     c.settings,
     backOn == null
-        ? '${item.name} paused'
-        : '${item.name} paused until ${formatDate(backOn, today)}',
+        ? '${item.name} paused${forAll(shared)}'
+        : '${item.name} paused${forAll(shared)} until '
+              '${formatDate(backOn, today)}',
     () => c.resume(item),
   );
 }
@@ -42,9 +49,16 @@ class _PauseChoice {
 }
 
 class _PauseSheet extends StatefulWidget {
-  const _PauseSheet({required this.item, required this.today});
+  const _PauseSheet({
+    required this.item,
+    required this.today,
+    required this.shared,
+  });
   final Item item;
   final LocalDate today;
+
+  /// Who else it is paused for (L2c); null on an item of one's own.
+  final SharedView? shared;
 
   @override
   State<_PauseSheet> createState() => _PauseSheetState();
@@ -92,6 +106,15 @@ class _PauseSheetState extends State<_PauseSheet> {
           'counts as missed. Your streak waits.',
           style: t.intro,
         ),
+        if (widget.shared case final shared? when !shared.waiting) ...[
+          const SizedBox(height: Space.x8),
+          Text(
+            key: const ValueKey('pause-shared'),
+            'It is paused for ${sharedWith(shared)} too. Any of you can '
+            'resume it.',
+            style: t.intro,
+          ),
+        ],
         const SizedBox(height: Space.x16),
         RadioCard(
           key: const ValueKey('pause-until'),

@@ -953,6 +953,30 @@ class _CountingStore extends MemoryStore {
 }
 
 void _importOwnerTests() {
+  test('SC1a XP1 a backup leaves out the week start of who shared an item '
+      'with me', () async {
+    final store = MemoryStore();
+    final c = await make(store: store);
+    await c.saveSettings(c.settings.copyWith(snoozeMinutes: 5));
+    await store.save(
+      c.data.copyWith(
+        settings: [
+          ...c.data.settings,
+          SettingRow(
+            userId: 'sam',
+            key: 'weekStart',
+            value: DateTime.sunday,
+            updatedAt: t0,
+          ),
+        ],
+      ),
+    );
+    await c.load();
+    expect(c.settings.others.keys, ['sam']);
+    final file = importData(jsonDecode(c.reads.exportJson())).toAdd;
+    expect({for (final r in file.settings) r.userId}, {c.userId});
+  });
+
   test('TX49 XP3 a backup brought in while signed in is the person\'s own, '
       'settings too', () async {
     final before = await make();

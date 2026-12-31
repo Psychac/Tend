@@ -384,8 +384,19 @@ class TendReads {
 
   // ---- Export (XP1) -----------------------------------------------------
 
-  /// All data as export JSON (XP1).
-  String exportJson() => _encode(_data);
+  /// All data as export JSON (XP1). Of the settings held only the person's
+  /// own: another's week start (SC1a) is not theirs to keep.
+  String exportJson() {
+    final me = _source.writeContext.userId;
+    return _encode(
+      _data.copyWith(
+        settings: [
+          for (final r in _data.settings)
+            if (r.userId == me) r,
+        ],
+      ),
+    );
+  }
 
   /// One item's export (UX 3.2): the item with its versions, events,
   /// history, pauses, moved dates, reminders, and its category and tags.

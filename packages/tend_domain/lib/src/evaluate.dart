@@ -73,7 +73,7 @@ List<EvaluatedPeriod> evaluateItem({
     overrides: overrides,
     completions: chainDates(folded.effective),
     effective: folded.effective,
-    weeks: s.weekGrid,
+    weeks: s.weeksOf(item),
   );
 
   final profiles = <String, ProfileInfo>{};

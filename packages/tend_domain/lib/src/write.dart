@@ -740,7 +740,7 @@ WriteResult<ItemVersion> editVersion(
             : defaultEffectiveFrom(
                 current,
                 today,
-                weeks: ctx.settings.weekGrid,
+                weeks: ctx.settings.weeksOf(item),
                 next: schedule,
               )),
     // V4: a unit or type change is a new track, never a silent conversion.

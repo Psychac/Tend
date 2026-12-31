@@ -146,6 +146,28 @@ void main() {
     expect(today, ['Meds']);
   });
 
+  test('L2c TX45 Sam pausing a Shared item stops my reminders, and I can '
+      'resume it for both', () async {
+    final bins = await shareBins();
+    final sam = await sams.start();
+    await sam.pause(sam.reads.itemById(bins.id)!);
+    await sams.engine.sync();
+    await mine.push();
+    expect(times(mine.port), isEmpty);
+    expect(mine.shown, isEmpty);
+
+    final c = await mine.start();
+    expect(c.reads.isPaused(c.reads.itemById(bins.id)!), isTrue);
+    await c.resume(c.reads.itemById(bins.id)!);
+    await mine.engine.sync();
+    await replan(await mine.start(), mine.port);
+    expect(times(mine.port), week());
+    await sams.push();
+    final after = await sams.start();
+    expect(after.reads.isPaused(after.reads.itemById(bins.id)!), isFalse);
+    expect(times(sams.port), week());
+  });
+
   test('Sam undoing it brings my reminder back', () async {
     final bins = await shareBins();
     final (c, e) = await samDoes(bins);

@@ -85,7 +85,7 @@ List<Occurrence> _upcomingOccurrences(
           to: today.addDays(days),
           completions: completions,
           effective: effective,
-          weeks: s.weekGrid,
+          weeks: s.weeksOf(item),
         ),
       );
       if (soon.length >= count) return soon.take(count).toList();
@@ -109,7 +109,7 @@ List<Occurrence> _upcomingOccurrences(
         overrides: overrides.toList(),
         completions: projected,
         effective: effective,
-        weeks: s.weekGrid,
+        weeks: s.weeksOf(item),
       );
       out
         ..clear()

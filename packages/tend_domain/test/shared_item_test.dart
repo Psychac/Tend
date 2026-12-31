@@ -43,6 +43,77 @@ void main() {
     recordedAt: t0.add(Duration(seconds: sec)),
   );
 
+  group('SC1a a Shared item\'s weeks start as its creator\'s do', () {
+    final it = shared(weekly, tracks: [count(3)]);
+    final asked = UserSettings()
+        .copyWith(dayStartHour: 4)
+        .withWeekStart(DateTime.sunday, d('2026-10-01'));
+    final rows = [
+      ...SettingRow.of(it.createdBy, asked, t0),
+      ...SettingRow.of('sam', UserSettings(clock24: true), t0),
+    ];
+    final makers = SettingRow.toSettings(it.createdBy, rows);
+    final sams = SettingRow.toSettings('sam', rows);
+
+    List<(LocalDate, PeriodState)> weeks(UserSettings s) => [
+      for (final p in evaluateItem(
+        item: it,
+        // Sunday 15, Monday 16 and Tuesday 17: one week from Sunday, two
+        // from Monday.
+        entries: [
+          for (final day in ['2026-11-15', '2026-11-16', '2026-11-17'])
+            by('u1', EntryOp.add, on: day, amount: 1),
+        ],
+        today: d('2026-11-18'),
+        from: d('2026-11-15'),
+        to: d('2026-11-18'),
+        settings: s,
+      ))
+        (p.occurrence.periodStart, p.result.state),
+    ];
+
+    test('SC1a both people judge the same weeks', () {
+      expect(weeks(sams), weeks(makers));
+      expect(weeks(sams).last, (d('2026-11-15'), PeriodState.completed));
+      expect(weeks(UserSettings()).last.$2, isNot(PeriodState.completed));
+    });
+
+    test('SC1a the next dates and an edit follow it too', () {
+      final edit = [
+        for (final s in [sams, makers])
+          editVersion(
+            WriteContext(
+              userId: 'sam',
+              deviceId: 'd',
+              deviceZone: 'UTC',
+              clock: FixedClock(DateTime.utc(2026, 11, 18, 9)),
+              zones: const FakeZones(),
+              newId: () => 'v2',
+              settings: s.copyWith(dayStartHour: 0),
+            ),
+            it,
+            schedule: weekly,
+            tracks: [count(2)],
+          ).require.effectiveFrom,
+      ];
+      expect(edit, [d('2026-11-22'), d('2026-11-22')]);
+    });
+
+    test('SC1a nothing else of the creator\'s settings counts, and it is not '
+        'stored as one\'s own', () {
+      expect(sams.dayStartHour, 0);
+      expect(sams.weekStart, DateTime.monday);
+      expect(sams.others[it.createdBy]!.dayStartHour, 0);
+      expect(UserSettings.fromKeyValues(sams.toKeyValues()).others, isEmpty);
+      final changed = sams
+          .copyWith(snoozeMinutes: 5)
+          .withWeekStart(DateTime.saturday, d('2026-11-18'));
+      expect(changed.weeksOf(it).weekStartOn(d('2026-11-18')), DateTime.sunday);
+      expect(changed == changed.copyWith(), isTrue);
+      expect(sams == UserSettings(clock24: true), isFalse);
+    });
+  });
+
   group('SC1 a shared item is met by any member', () {
     test('SC1 the other member\'s done meets my shared item', () {
       final out = judge(shared(daily()), [by('u2', EntryOp.complete)]);

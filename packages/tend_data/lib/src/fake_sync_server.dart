@@ -1,4 +1,4 @@
-import 'package:tend_domain/tend_domain.dart' show formatInstant;
+import 'package:tend_domain/tend_domain.dart' show SettingRow, formatInstant;
 
 import 'outbox.dart';
 import 'schema.dart';
@@ -226,9 +226,11 @@ class FakeSyncServer {
   bool _owns(String uid, String table, Map<String, Object?> row) =>
       switch (table) {
         'items' => _canWrite(uid, row['id']),
+        // On an item, everyone's who may write it (L2c).
         'pauses' =>
-          row['created_by'] == uid &&
-              (row['item_id'] == null || _canWrite(uid, row['item_id'])),
+          row['item_id'] == null
+              ? row['created_by'] == uid
+              : _canWrite(uid, row['item_id']),
         'settings' => row['user_id'] == uid,
         'categories' || 'tags' => row['created_by'] == uid,
         // Each person's reminders are their own (TX90).
@@ -276,9 +278,11 @@ class FakeSyncServer {
           _update(c.table, was.data, row, xid, i);
           return;
         }
-        final allowed = c.table == 'items'
-            ? row['created_by'] == uid
-            : _owns(uid, c.table, row);
+        final allowed = switch (c.table) {
+          'items' => row['created_by'] == uid,
+          'pauses' => row['created_by'] == uid && _owns(uid, c.table, row),
+          _ => _owns(uid, c.table, row),
+        };
         if (!allowed) {
           _refuse('42501', 'new row violates row-level security', i);
         }
@@ -669,7 +673,7 @@ class FakeSyncServer {
   Set<String> _readers(String table, Map<String, Object?> row) =>
       switch (table) {
         'settings' => {row['user_id'] as String},
-        'categories' || 'tags' || 'pauses' => {row['created_by'] as String},
+        'categories' || 'tags' => {row['created_by'] as String},
         _ => {
           for (final a in _all('item_access'))
             if (a.data['item_id'] == row['item_id'] &&
@@ -802,16 +806,35 @@ class FakeSyncServer {
       }
     }
     for (final r in _all('pauses')) {
-      if (r.data['created_by'] != uid) continue;
       final item = r.data['item_id'];
       if (item == null) {
-        yield _Out('pauses', r.data, r.xid, null);
+        if (r.data['created_by'] == uid) {
+          yield _Out('pauses', r.data, r.xid, null);
+        }
       } else if (own(item)) {
         yield _Out('pauses', r.data, r.xid, access[item]!.xid);
       }
     }
+    // The person's own, and the week start of whoever made an item they are
+    // a member of (SC1a).
+    final makers = <Object?, int>{};
+    for (final a in access.values) {
+      if (a.data['access'] != 'member') continue;
+      final maker = _get(
+        'items',
+        a.data['item_id'] as String,
+      )?.data['created_by'];
+      final since = makers[maker];
+      if (since == null || a.xid > since) makers[maker] = a.xid;
+    }
     for (final r in _all('settings')) {
-      if (r.data['user_id'] == uid) yield _Out('settings', r.data, r.xid, null);
+      final user = r.data['user_id'];
+      if (user == uid) {
+        yield _Out('settings', r.data, r.xid, null);
+      } else if (makers[user] case final since?
+          when SettingRow.sharedKeys.contains(r.data['key'])) {
+        yield _Out('settings', r.data, r.xid, since);
+      }
     }
     for (final table in const ['categories', 'tags']) {
       for (final r in _all(table)) {
