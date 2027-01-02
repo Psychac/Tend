@@ -138,33 +138,137 @@
    "title": "Add · empty",
    "is_interactive": true
   },
-  "AddAsked.dc.html": {
+  "AddReady.dc.html": {
    "x": 470,
    "y": 4380,
    "w": 390,
    "h": 844,
-   "title": "Add · it asks",
+   "title": "Add · ready",
    "is_interactive": true
   },
-  "AddReady.dc.html": {
+  "AddNumber.dc.html": {
    "x": 940,
    "y": 4380,
    "w": 390,
+   "h": 930,
+   "title": "Add · every 15 days",
+   "is_interactive": true
+  },
+  "AddTime.dc.html": {
+   "x": 1410,
+   "y": 4380,
+   "w": 390,
+   "h": 1010,
+   "title": "Add · exact times",
+   "is_interactive": true
+  },
+  "AddMonth.dc.html": {
+   "x": 1880,
+   "y": 4380,
+   "w": 390,
+   "h": 1030,
+   "title": "Add · days of the month",
+   "is_interactive": true
+  },
+  "AddWhen.dc.html": {
+   "x": 2350,
+   "y": 4380,
+   "w": 390,
+   "h": 960,
+   "title": "Add · a phrase, tapped",
+   "is_interactive": true
+  },
+  "AddAsked.dc.html": {
+   "x": 2820,
+   "y": 4380,
+   "w": 390,
    "h": 844,
-   "title": "Add · read back",
+   "title": "Add · the one question",
+   "is_interactive": true
+  },
+  "AddLook.dc.html": {
+   "x": 3290,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · icon and colour",
+   "is_interactive": true
+  },
+  "AddAll.dc.html": {
+   "x": 3760,
+   "y": 4380,
+   "w": 390,
+   "h": 1000,
+   "title": "Add · all settings",
+   "is_interactive": true
+  },
+  "AddVary.dc.html": {
+   "x": 4230,
+   "y": 4380,
+   "w": 390,
+   "h": 1360,
+   "title": "All settings · different days",
+   "is_interactive": true
+  },
+  "AddMiss.dc.html": {
+   "x": 4700,
+   "y": 4380,
+   "w": 390,
+   "h": 1480,
+   "title": "All settings · if you miss it",
+   "is_interactive": true
+  },
+  "AddTuned.dc.html": {
+   "x": 5170,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · after changing a lot",
+   "is_interactive": true
+  },
+  "AddSaid.dc.html": {
+   "x": 5640,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · said all at once",
+   "is_interactive": true
+  },
+  "AddEnds.dc.html": {
+   "x": 6110,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · for a while",
+   "is_interactive": true
+  },
+  "AddSame.dc.html": {
+   "x": 6580,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · already there",
+   "is_interactive": true
+  },
+  "AddLimit.dc.html": {
+   "x": 7050,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · a limit",
    "is_interactive": true
   },
   "People.dc.html": {
-   "x": 1410,
-   "y": 4380,
+   "x": 0,
+   "y": 6840,
    "w": 390,
    "h": 844,
    "title": "People",
    "is_interactive": true
   },
   "Widget.dc.html": {
-   "x": 1880,
-   "y": 4380,
+   "x": 470,
+   "y": 6840,
    "w": 390,
    "h": 844,
    "title": "Widget and reminder",
@@ -172,39 +276,31 @@
   },
   "FirstRun.dc.html": {
    "x": 0,
-   "y": 6204,
+   "y": 8664,
    "w": 390,
    "h": 844,
    "title": "First run",
    "is_interactive": true
   },
-  "Schedule.dc.html": {
-   "x": 470,
-   "y": 6204,
-   "w": 390,
-   "h": 844,
-   "title": "Add · something else",
-   "is_interactive": true
-  },
   "MoreSheet.dc.html": {
-   "x": 940,
-   "y": 6204,
+   "x": 470,
+   "y": 8664,
    "w": 390,
    "h": 844,
    "title": "A habit · the three dots",
    "is_interactive": true
   },
   "PauseSheet.dc.html": {
-   "x": 1410,
-   "y": 6204,
+   "x": 940,
+   "y": 8664,
    "w": 390,
    "h": 844,
    "title": "Pause",
    "is_interactive": true
   },
   "LogDay.dc.html": {
-   "x": 1880,
-   "y": 6204,
+   "x": 1410,
+   "y": 8664,
    "w": 390,
    "h": 844,
    "title": "I did it another day",
@@ -212,7 +308,7 @@
   },
   "PeopleEmpty.dc.html": {
    "x": 0,
-   "y": 8028,
+   "y": 10488,
    "w": 390,
    "h": 844,
    "title": "People · before you share",
@@ -220,7 +316,7 @@
   },
   "ShareHow.dc.html": {
    "x": 470,
-   "y": 8028,
+   "y": 10488,
    "w": 390,
    "h": 844,
    "title": "Do it with someone",
@@ -228,7 +324,7 @@
   },
   "ShareSignIn.dc.html": {
    "x": 940,
-   "y": 8028,
+   "y": 10488,
    "w": 390,
    "h": 844,
    "title": "Sign in, once",
@@ -236,7 +332,7 @@
   },
   "Invite.dc.html": {
    "x": 1410,
-   "y": 8028,
+   "y": 10488,
    "w": 390,
    "h": 844,
    "title": "Send the invite",
@@ -244,7 +340,7 @@
   },
   "InviteAccept.dc.html": {
    "x": 1880,
-   "y": 8028,
+   "y": 10488,
    "w": 390,
    "h": 844,
    "title": "The invite, on their phone",
@@ -268,12 +364,24 @@
   "LookingBack.dc.html",
   "Buttons.dc.html",
   "Add.dc.html",
-  "AddAsked.dc.html",
   "AddReady.dc.html",
+  "AddNumber.dc.html",
+  "AddTime.dc.html",
+  "AddMonth.dc.html",
+  "AddWhen.dc.html",
+  "AddAsked.dc.html",
+  "AddLook.dc.html",
+  "AddAll.dc.html",
+  "AddVary.dc.html",
+  "AddMiss.dc.html",
+  "AddTuned.dc.html",
+  "AddSaid.dc.html",
+  "AddEnds.dc.html",
+  "AddSame.dc.html",
+  "AddLimit.dc.html",
   "People.dc.html",
   "Widget.dc.html",
   "FirstRun.dc.html",
-  "Schedule.dc.html",
   "MoreSheet.dc.html",
   "PauseSheet.dc.html",
   "LogDay.dc.html",
@@ -421,107 +529,210 @@
   "t2": {
    "x": 0,
    "y": 4080,
-   "text": "Adding, sharing and outside the app",
+   "text": "Adding, and setting it up your way",
    "kind": "title1",
-   "maxW": 2270
+   "maxW": 7440
   },
   "nAdd": {
    "x": 0,
    "y": 5284,
    "w": 390,
-   "text": "The field is the whole screen [Practice]\nSuggestions are names only. Each one fills in its own schedule.",
-   "size": "s",
-   "fill": "green"
-  },
-  "nAddAsked": {
-   "x": 470,
-   "y": 5284,
-   "w": 390,
-   "text": "Never guess [Practice]\nNow, “Call the dentist” becomes “every day, anytime”. Here nothing is chosen until you choose, and the button says what is missing.",
+   "text": "One field and a few ideas [Practice]\nThe ideas also show what you can type, like “Gym 3 times a week”.",
    "size": "s",
    "fill": "green"
   },
   "nAddReady": {
-   "x": 940,
+   "x": 470,
    "y": 5284,
    "w": 390,
-   "text": "What does it come after? [Research]\nHabits tied to an event became more automatic than ones that leaned on reminders. Needs a small new field. Stawarz 2015.\n\nReads as a sentence [Practice]\nKept from your current design, because it works.",
+   "text": "One sentence instead of a list [Your ask]\nIt says the whole setup in plain words, so there is one thing to read and one button to press.\n\nEach underlined phrase can be tapped [Practice]\nThe sentence is the summary and the controls.",
    "size": "s",
    "fill": "green"
   },
-  "nPeople": {
+  "nAddNumber": {
+   "x": 940,
+   "y": 5370,
+   "w": 390,
+   "text": "Every number can be typed [Your ask]\nTap 15 and type. The − and + are only for nudging by one.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddTime": {
    "x": 1410,
+   "y": 5450,
+   "w": 390,
+   "text": "Type a time the way you say it [Practice]\n710, 7:10 and 7.10pm all work, and you can add as many as you need. “After…” takes your own words.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddMonth": {
+   "x": 1880,
+   "y": 5470,
+   "w": 390,
+   "text": "Any dates, or “second Tuesday” [Practice]\nTap as many days as you like.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddWhen": {
+   "x": 2350,
+   "y": 5400,
+   "w": 390,
+   "text": "Only that answer opens [Practice]\nOne set of choices at a time. Common days are one tap; any other is on the calendar.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddAsked": {
+   "x": 2820,
    "y": 5284,
+   "w": 390,
+   "text": "Never guess [Practice]\nWhen Tend can’t tell how often, it asks. Four common answers first, the other four behind “More…”.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddLook": {
+   "x": 3290,
+   "y": 5284,
+   "w": 390,
+   "text": "Tap the icon to change the icon [Practice]\nIt lives on the thing itself, beside the name.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddAll": {
+   "x": 3760,
+   "y": 5440,
+   "w": 390,
+   "text": "Everything, one tap away [Your ask]\nThe full list only appears when you ask for it. Every setting is here, including the ones the sentence already shows.\n\nGrey is untouched, plum is yours [Practice]\n\n“Change” on an item opens this page.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddVary": {
+   "x": 4230,
+   "y": 5800,
+   "w": 390,
+   "text": "Full control, no smaller [Your ask]\nType straight into each day. Leave one empty for a day off.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddMiss": {
+   "x": 4700,
+   "y": 5920,
+   "w": 390,
+   "text": "The rules, in one place [Practice]\nWhether it waits, extra days, showing it early and pauses.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddTuned": {
+   "x": 5170,
+   "y": 5284,
+   "w": 390,
+   "text": "The sentence grows only with what you change [Bet]\nSo nothing you set is hidden, and someone who sets nothing never sees it.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddSaid": {
+   "x": 5640,
+   "y": 5284,
+   "w": 390,
+   "text": "Say it your way [Your ask]\nOnly the words Tend understood leave the name, and it tells you what the name will be. “Use all my words” puts them back.\n\nThe last thing you did wins [Practice]\nType a new schedule after changing it by hand, and the new one counts.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddEnds": {
+   "x": 6110,
+   "y": 5284,
+   "w": 390,
+   "text": "“Ends” is new here [Practice]\nA course of medicine shouldn’t need you to remember to delete it. Tend’s engine could already do this; no screen offered it.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddSame": {
+   "x": 6580,
+   "y": 5284,
+   "w": 390,
+   "text": "No accidental doubles [Practice]\nIt tells you, and lets you open the one you have. You can still add it.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddLimit": {
+   "x": 7050,
+   "y": 5284,
+   "w": 390,
+   "text": "Same shape for a limit [Practice]\nTyping “max 2 coffees a day” is enough.",
+   "size": "s",
+   "fill": "green"
+  },
+  "t3": {
+   "x": 0,
+   "y": 6540,
+   "text": "Sharing and outside the app",
+   "kind": "title1",
+   "maxW": 860
+  },
+  "nPeople": {
+   "x": 0,
+   "y": 7744,
    "w": 390,
    "text": "The title answers “whose job is it?” [Practice]\nThat is the message this screen exists to prevent.\n\nA streak you build as a pair [Your pick]\nIf only one of you makes it, the streak pauses. Nobody can ruin it for the other.\n\nA friendly race [Bet]\nIt starts level each month, so whoever is behind gets another chance. A broken streak is never announced.",
    "size": "s",
    "fill": "green"
   },
   "nWidget": {
-   "x": 1880,
-   "y": 5284,
+   "x": 470,
+   "y": 7744,
    "w": 390,
    "text": "The best visit is none [Practice]\nSame colours, circle and words as Today. Shown twice: part done, and settled.\n\nThe reminder uses your own cue [Research]\n“After dinner”, not 19:00. Stawarz 2015.",
    "size": "s",
    "fill": "green"
   },
-  "t3": {
+  "t4": {
    "x": 0,
-   "y": 5904,
+   "y": 8364,
    "text": "Starting, and changing your mind",
    "kind": "title1",
-   "maxW": 2270
+   "maxW": 1800
   },
   "nFirstRun": {
    "x": 0,
-   "y": 7108,
+   "y": 9568,
    "w": 390,
    "text": "It asks about your head, not your habits [Practice]\nPick a few and go. Each one brings its own schedule, so there is nothing to set up.\n\n“Life admin” is here because that is what people forget.",
    "size": "s",
    "fill": "green"
   },
-  "nSchedule": {
-   "x": 470,
-   "y": 7108,
-   "w": 390,
-   "text": "The sentence changes as you choose [Practice]\nRead it instead of decoding a form.\n\nThe one hard question comes with examples [Practice]\nHaircuts move with you; rent doesn’t.",
-   "size": "s",
-   "fill": "green"
-  },
   "nMoreSheet": {
-   "x": 940,
-   "y": 7108,
+   "x": 470,
+   "y": 9568,
    "w": 390,
    "text": "Rare things, one place [Practice]\nEach row says what happens, so nothing needs “are you sure?”.",
    "size": "s",
    "fill": "green"
   },
   "nPauseSheet": {
-   "x": 1410,
-   "y": 7108,
+   "x": 940,
+   "y": 9568,
    "w": 390,
    "text": "Pausing is a plan, not a failure [Practice]\nThe button says exactly when it comes back.",
    "size": "s",
    "fill": "green"
   },
   "nLogDay": {
-   "x": 1880,
-   "y": 7108,
+   "x": 1410,
+   "y": 9568,
    "w": 390,
    "text": "Only days with a gap can be tapped [Practice]\nDashed rings are the open ones. The button repeats the date, so a wrong tap is caught before it saves.",
    "size": "s",
    "fill": "green"
   },
-  "t4": {
+  "t5": {
    "x": 0,
-   "y": 7728,
+   "y": 10188,
    "text": "Sharing",
    "kind": "title1",
    "maxW": 2270
   },
   "nPeopleEmpty": {
    "x": 0,
-   "y": 8932,
+   "y": 11392,
    "w": 390,
    "text": "Always there, never pushy [Practice]\nFour tabs always, so the + stays in the middle. When empty it says what sharing is for.",
    "size": "s",
@@ -529,7 +740,7 @@
   },
   "nShareHow": {
    "x": 470,
-   "y": 8932,
+   "y": 11392,
    "w": 390,
    "text": "One question, then its one follow-up [Practice]\nFour steps became three. Options that don’t exist yet are left out, not shown greyed.",
    "size": "s",
@@ -537,7 +748,7 @@
   },
   "nShareSignIn": {
    "x": 940,
-   "y": 8932,
+   "y": 11392,
    "w": 390,
    "text": "Asked only when sharing needs it [Practice]\nIt says why, and what stays on the phone. Skipped if you are signed in.",
    "size": "s",
@@ -545,7 +756,7 @@
   },
   "nInvite": {
    "x": 1410,
-   "y": 8932,
+   "y": 11392,
    "w": 390,
    "text": "What they see, and what they won’t [Practice]\nSaid before sending, because people share more easily when the limits are clear.",
    "size": "s",
@@ -553,7 +764,7 @@
   },
   "nInviteAccept": {
    "x": 1880,
-   "y": 8932,
+   "y": 11392,
    "w": 390,
    "text": "“Not now” tells Priya nothing [Practice]\nSaying no has to be free, or saying yes means little.",
    "size": "s",
