@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today, partly done</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scroll::-webkit-scrollbar{display:none}
+.fill{transition:background-color .45s ease, color .45s ease}
+.grow{transition:width .45s cubic-bezier(.3,1.1,.5,1)}
+@media (prefers-reduced-motion: reduce){.fill,.grow{transition:none}}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#F6F2F1;color:#2B1A29;font-family:Manrope, system-ui, sans-serif">
+<div class="scroll" style="flex:1;min-height:0;overflow-y:auto">
+<div class="fill" style="flex:none;position:relative;background:{{headBg}};color:{{headFg}};padding:40px 20px 24px"><div style="font-size:15px;font-weight:600">Thursday 10 December</div><h1 style="margin:5px 0 6px;font-size:31px;line-height:1.1;font-weight:800;letter-spacing:-.025em">{{head}}</h1><div style="font-size:15px;font-weight:600;margin-bottom:16px">{{sub}}</div><div aria-hidden="true" style="height:8px;border-radius:4px;background:{{track}};overflow:hidden"><div class="grow" style="width:{{pct}};height:100%;border-radius:4px;background:{{fillc}}"></div></div></div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">{{g.name}}</h2></div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<div style="position:relative;display:flex;align-items:stretch;min-height:62px;background:#FFFFFF">
+<span style="position:absolute;left:66px;right:0;top:0;height:{{it.lineH}};background:#E7DEDF"></span>
+<a href="{{it.h}}" style="flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:9px 0 9px 20px;text-decoration:none;color:inherit">
+<span style="flex:none;width:33px;height:33px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:{{it.kb}};opacity:{{it.op}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{it.k}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg></span>
+<span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:{{it.wt}};line-height:1.25;color:{{it.col}}">{{it.n}}</span><span style="font-size:13.5px;font-weight:600;line-height:1.35;color:#6B5868">{{it.line}}</span></span></a>
+<sc-if value="{{it.can}}" hint-placeholder-val="{{ true }}"><button onClick="{{it.tap}}" aria-label="{{it.label}}" style="border:0;background:none;padding:0;width:72px;display:flex;align-items:center;justify-content:center;cursor:pointer">
+<sc-if value="{{it.isDone}}" hint-placeholder-val="{{ false }}"><span style="width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#5A2A52"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
+<sc-if value="{{it.isOpen}}" hint-placeholder-val="{{ true }}"><span style="width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #94818F"></span></sc-if>
+<sc-if value="{{it.isPlus}}" hint-placeholder-val="{{ false }}"><span style="width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #94818F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B1A29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"></path></svg></span></sc-if>
+<sc-if value="{{it.isPart}}" hint-placeholder-val="{{ false }}"><span style="width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:conic-gradient(#5A2A52 {{it.pct}}, #E7DEDF 0)"><span style="width:26px;height:26px;border-radius:50%;background:#FFFFFF;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2B1A29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"></path></svg></span></span></sc-if>
+</button></sc-if></div>
+</sc-for></div>
+</sc-for>
+<a href="Everything.dc.html" style="display:block;padding:20px;text-decoration:none;color:#6B5868;font-size:15px;font-weight:600;line-height:1.4"><strong style="display:block;font-weight:800;color:#2B1A29">7 other things are taken care of</strong>Next is Change bedsheets, on Saturday</a>
+</div>
+<nav style="flex:none;display:flex;align-items:center;gap:4px;background:#FFFFFF;border-top:1px solid #E7DEDF;padding:8px 10px 20px"><a href="Main.dc.html" aria-current="page" style="flex:1;min-width:0;height:52px;border-radius:26px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11.5px;font-weight:800;color:#2B1A29"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M8.5 12.5l2.5 2.5 4.5-5"></path></svg>Today</a><a href="Everything.dc.html"  style="flex:1;min-width:0;height:52px;border-radius:26px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11.5px;font-weight:700;color:#6B5868"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14 M5 12h14 M5 17h9"></path></svg>Everything</a><a href="Add.dc.html" aria-label="Add something" style="flex:none;width:54px;height:54px;border-radius:27px;background:#5A2A52;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"></path></svg></a><a href="People.dc.html"  style="flex:1;min-width:0;height:52px;border-radius:26px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11.5px;font-weight:700;color:#6B5868"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5 M15.5 5.5a3.5 3.5 0 0 1 0 7 M17.5 14.8c1.7.6 3 2 3.5 4.2"></path></svg>People</a><a href="You.dc.html"  style="flex:1;min-width:0;height:52px;border-radius:26px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11.5px;font-weight:700;color:#6B5868"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"></path></svg>You</a></nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const START = [
+ {
+  "id": "vit",
+  "g": "Now",
+  "n": "Vitamins",
+  "l": "After breakfast",
+  "x": "12 days going",
+  "h": "#",
+  "icon": "M4.5 12.5l8 -8a4.94 4.94 0 0 1 7 7l-8 8a4.94 4.94 0 0 1 -7 -7 M8.5 8.5l7 7",
+  "k": "#97206F",
+  "kb": "#97206F1F",
+  "done": true
+ },
+ {
+  "id": "pla",
+  "g": "Now",
+  "n": "Water plants",
+  "l": "Waiting since Sunday",
+  "x": "Back on Sunday",
+  "h": "Chore.dc.html",
+  "icon": "M7 15h10v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-4 M12 9a6 6 0 0 0 -6 -6h-3v2a6 6 0 0 0 6 6h3 M12 11a6 6 0 0 1 6 -6h3v1a6 6 0 0 1 -6 6h-3 M12 15l0 -6",
+  "k": "#17786F",
+  "kb": "#17786F1F",
+  "done": true
+ },
+ {
+  "id": "wat",
+  "g": "Now",
+  "n": "Drink water",
+  "of": 8,
+  "v": 2,
+  "x": "Back tomorrow",
+  "h": "#",
+  "icon": "M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546",
+  "k": "#2A3E9E",
+  "kb": "#2A3E9E1F",
+  "done": false
+ },
+ {
+  "id": "bin",
+  "g": "Later today",
+  "n": "Take out the trash",
+  "l": "After dinner · your turn",
+  "x": "Sam’s turn on Monday",
+  "h": "ItemSheet.dc.html",
+  "icon": "M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3",
+  "k": "#17786F",
+  "kb": "#17786F1F",
+  "done": false
+ },
+ {
+  "id": "rea",
+  "g": "Later today",
+  "n": "Read",
+  "l": "In bed",
+  "x": "35 days going",
+  "h": "Habit.dc.html",
+  "icon": "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0 M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0 M3 6l0 13 M12 6l0 13 M21 6l0 13",
+  "k": "#0B663C",
+  "kb": "#0B663C1F",
+  "done": false
+ },
+ {
+  "id": "gym",
+  "g": "Any day this week",
+  "n": "Go to the gym",
+  "l": "2 more by Sunday",
+  "x": "1 more by Sunday",
+  "h": "#",
+  "icon": "M2 12h1 M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2 M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1 M9 12h6 M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1 M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2 M22 12h-1",
+  "k": "#7E55B0",
+  "kb": "#7E55B01F",
+  "done": false
+ },
+ {
+  "id": "cof",
+  "g": "Keeping an eye on",
+  "n": "Coffee",
+  "lim": 2,
+  "v": 1,
+  "h": "#",
+  "icon": "M3 14c.83 .642 2.077 1.017 3.5 1c1.423 .017 2.67 -.358 3.5 -1c.83 -.642 2.077 -1.017 3.5 -1c1.423 -.017 2.67 .358 3.5 1 M8 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2 M12 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2 M3 10h14v5a6 6 0 0 1 -6 6h-2a6 6 0 0 1 -6 -6v-5 M16.746 16.726a3 3 0 1 0 .252 -5.555",
+  "k": "#175B83",
+  "kb": "#175B831F",
+  "done": false
+ },
+ {
+  "id": "smo",
+  "g": "Keeping an eye on",
+  "n": "Smoking",
+  "stop": 1,
+  "l": "40 days",
+  "h": "SlipSheet.dc.html",
+  "icon": "M8 13l0 4 M16 5v.5a2 2 0 0 0 2 2a2 2 0 0 1 2 2v.5 M3 3l18 18 M17 13h3a1 1 0 0 1 1 1v2c0 .28 -.115 .533 -.3 .714m-3.7 .286h-13a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1h9",
+  "k": "#69700F",
+  "kb": "#69700F1F",
+  "done": false
+ }
+];
+const GROUPS = ['Now', 'Later today', 'Any day this week', 'Keeping an eye on'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { items: START.map((x) => ({ ...x })) }; }
+  tap(id) {
+    this.setState({ items: this.state.items.map((x) => {
+      if (x.id !== id) return x;
+      if (x.lim) return { ...x, v: x.v + 1 };
+      if (x.done) return { ...x, done: false, v: x.of ? 2 : x.v };
+      if (x.of) return { ...x, v: x.v + 1, done: x.v + 1 >= x.of };
+      return { ...x, done: true };
+    }) });
+  }
+  renderVals() {
+    const items = this.state.items;
+    const need = items.filter((x) => x.g === 'Now' || x.g === 'Later today');
+    const left = need.filter((x) => !x.done).length;
+    const later = need.filter((x) => !x.done && x.g === 'Later today').length;
+    const now = left - later;
+    const line = (x) => x.done ? 'Done. ' + x.x : x.of ? x.v + ' of ' + x.of + ' glasses'
+      : x.lim ? (x.v < x.lim ? x.lim - x.v + ' left today' : x.v === x.lim ? 'None left today' : x.v - x.lim + ' over today') : x.l;
+    return {
+      head: left === 0 ? 'That’s today done' : now === 0 ? 'Nothing until evening' : now === 1 ? '1 thing now' : now + ' things now',
+      sub: left === 0 ? 'Nothing else needs you until tomorrow morning' : now === 0 ? (later === 1 ? '1 thing then' : later + ' things then') : later ? later + ' more this evening' : 'Nothing after that',
+      pct: (1 - left / need.length) * 100 + '%', fillc: left ? '#5A2A52' : '#FFFFFF', track: '#D8C2C3', headBg: left ? '#F2E0DC' : '#5A2A52', headFg: left ? '#2B1A29' : '#FFFFFF',
+      groups: GROUPS.map((name) => ({ name, items: items.filter((x) => x.g === name).map((x, i) => ({
+        ...x, line: line(x), lineH: i ? '1px' : '0px', op: x.done ? 0.55 : 1, wt: x.done ? 600 : 700, col: x.done ? '#6B5868' : '#2B1A29',
+        can: !x.stop, isDone: !!x.done, isPart: !x.done && !!x.of, isPlus: !!x.lim, isOpen: !x.done && !x.of && !x.lim,
+        pct: x.of ? (x.v / x.of) * 100 + '%' : '0%',
+        label: (x.done ? 'Undo ' : x.of || x.lim ? 'Add one to ' : 'Done: ') + x.n,
+        tap: () => this.tap(x.id)
+      })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

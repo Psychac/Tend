@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add: read back</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scroll::-webkit-scrollbar{display:none}
+.fill{transition:background-color .45s ease, color .45s ease}
+.grow{transition:width .45s cubic-bezier(.3,1.1,.5,1)}
+@media (prefers-reduced-motion: reduce){.fill,.grow{transition:none}}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#F6F2F1;color:#2B1A29;font-family:Manrope, system-ui, sans-serif">
+<div class="scroll" style="flex:1;min-height:0;overflow-y:auto">
+<div style="position:sticky;top:0;z-index:1;background:#F6F2F1;display:flex;justify-content:space-between;padding:32px 16px 8px"><a href="Main.dc.html" aria-label="Close without saving" style="width:44px;height:44px;border:0;border-radius:22px;background:#FFFFFF;color:#2B1A29;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"></path></svg></a></div><div style="padding:8px 20px 4px"><label for="what" style="display:block;font-size:15px;font-weight:600;color:#6B5868">What should Tend remember?</label><input id="what" value="{{name}}" onChange="{{type}}" autocomplete="off" placeholder="Call the dentist" style="width:350px;box-sizing:border-box;border:0;border-bottom:2.5px solid #2B1A29;border-radius:0;background:none;color:#2B1A29;padding:8px 0;font:800 25px Manrope, system-ui, sans-serif;letter-spacing:-.02em"></div><sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">People often add</h2></div><div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 20px"><sc-for list="{{ideas}}" as="o" hint-placeholder-count="4"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="min-height:44px;padding:0 15px;border:1px solid #E7DEDF;border-radius:22px;background:{{o.bg}};color:{{o.fg}};font:700 15px Manrope, system-ui, sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none"><sc-if value="{{o.hasIcon}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.icon}}"></path></svg></sc-if>{{o.t}}</button></sc-for></div></div></sc-if><sc-if value="{{named}}" hint-placeholder-val="{{ true }}"><div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">How often?</h2></div><div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 20px"><sc-for list="{{often}}" as="o" hint-placeholder-count="4"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="min-height:44px;padding:0 15px;border:1px solid #E7DEDF;border-radius:22px;background:{{o.bg}};color:{{o.fg}};font:700 15px Manrope, system-ui, sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none"><sc-if value="{{o.hasIcon}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.icon}}"></path></svg></sc-if>{{o.t}}</button></sc-for></div><sc-if value="{{asksCue}}" hint-placeholder-val="{{ false }}"><div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">What does it come after?</h2><span style="font-size:13px;font-weight:600;color:#6B5868">Optional</span></div><div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 20px"><sc-for list="{{cues}}" as="o" hint-placeholder-count="4"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="min-height:44px;padding:0 15px;border:1px solid #E7DEDF;border-radius:22px;background:{{o.bg}};color:{{o.fg}};font:700 15px Manrope, system-ui, sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none"><sc-if value="{{o.hasIcon}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.icon}}"></path></svg></sc-if>{{o.t}}</button></sc-for></div></div></sc-if><sc-if value="{{ready}}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:14px 20px 0;font-size:22px;font-weight:800;line-height:1.35;letter-spacing:-.015em">{{sentence}}</p></sc-if></div></sc-if>
+</div>
+<sc-if value="{{named}}" hint-placeholder-val="{{ true }}"><div style="flex:none;background:#F6F2F1;padding:0 0 24px"><button disabled="{{notReady}}" style="width:350px;margin:16px 20px 0;min-height:54px;border:0;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:9px;background:{{btnBg}};color:{{btnFg}};font:800 16.5px Manrope, system-ui, sans-serif"><sc-if value="{{ready}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>{{btn}}</button></div></sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const ICONS = {"Change bedsheets": "M5 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M22 17v-3h-20 M2 8v9 M12 14h10v-2a3 3 0 0 0 -3 -3h-7v5", "Call Mum": "M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2", "Clean the AC filter": "M8 16a3 3 0 0 1 -3 3 M16 16a3 3 0 0 0 3 3 M12 16v4 M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -4 M7 13v-3a1 1 0 0 1 1 -1h8a1 1 0 0 1 1 1v3", "Walk": "M11 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 21l3 -4 M16 21l-2 -4l-3 -3l1 -6 M6 12l2 -3l4 -1l3 3l3 1", "Renew insurance": "M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06 M15 19l2 2l4 -4"};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { name: 'Take iron tablets', often: 'Every day', cue: 'Breakfast' }; }
+  opts(key, list) {
+    return list.map((t) => { const on = this.state[key] === t; const icon = on ? 'M5 12.5l4.5 4.5L19 7.5' : ICONS[t] || ''; return { t, on, icon, hasIcon: !!icon, bg: on ? '#2B1A29' : '#FFFFFF', fg: on ? '#F6F2F1' : '#2B1A29', pick: () => this.setState({ [key]: t }) }; });
+  }
+  renderVals() {
+    const s = this.state, n = s.name.trim(), ready = !!n && !!s.often;
+    const cue = s.often !== 'Just once' && s.cue && s.cue !== 'No set time' ? ', after ' + s.cue.toLowerCase() : '';
+    return {
+      name: s.name, type: (e) => this.setState({ name: e.target.value }), empty: !n, named: !!n,
+      ideas: this.opts('name', ['Change bedsheets', 'Call Mum', 'Clean the AC filter', 'Walk', 'Renew insurance']),
+      often: this.opts('often', ['Just once', 'Every day', 'Every week', 'Something else']),
+      cues: this.opts('cue', ['Breakfast', 'Lunch', 'Dinner', 'No set time']),
+      asksCue: !!s.often && s.often !== 'Just once', ready, notReady: !ready,
+      sentence: n + ', ' + (s.often === 'Something else' ? 'every 2 weeks' : s.often.toLowerCase()) + cue + '.',
+      btn: ready ? 'Remember this' : 'Pick how often', btnBg: ready ? '#5A2A52' : '#E7DEDF', btnFg: ready ? '#FFFFFF' : '#6B5868'
+    };
+  }
+}
+</script>
+</body>
+</html>

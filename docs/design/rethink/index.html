@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tend design rethink</title>
+<meta name="claude:search" content="A clickable phone prototype of a redesigned app for recurring chores and habits, with the reason for each design decision beside the screen it belongs to. The reader moves between Today, Everything, item pages, Add, People and a home-screen widget, and ticks things off. Deep green and marigold. Also known as: UX redesign proposal, design rationale, app mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark}
+:root,.ph{--g:#F0F3EA;--c:#fff;--i:#14302A;--s:#52655C;--l:#DCE2D5;--gold:#F9B92E;--goldi:#14302A;--go:#1E5141;--goi:#fff;--tick:#1E5141;--ticki:#fff;--ring:#7C8F85;--tint:12%}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--g:#0E1B17;--c:#182A24;--i:#EAF1E6;--s:#A5B7AC;--l:#2B4038}}
+:root[data-theme=dark]{color-scheme:dark;--g:#0E1B17;--c:#182A24;--i:#EAF1E6;--s:#A5B7AC;--l:#2B4038}
+:root[data-theme=light]{color-scheme:light}
+.ph{color-scheme:light}
+.ph.dark{color-scheme:dark;--g:#0E1B17;--c:#182A24;--i:#EAF1E6;--s:#A5B7AC;--l:#2B4038;--gold:#5C430F;--goldi:#FFE2A0;--go:#24604D;--goi:#EAF1E6;--tick:#7CC7A6;--ticki:#0E1B17;--ring:#6F857A;--tint:26%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--g);color:var(--i);font:500 16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:3px solid #F9B92E;outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px)}h2{font-size:clamp(27px,3.2vw,38px)}h3{font-size:18px;font-weight:800;line-height:1.3}
+a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(32px,4.5vw,68px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.hero{background:#123A2E;color:#F3F7EE}.hero p.lead{margin-top:14px;max-width:62ch;color:#C9D9CE}
+.stage{display:grid;grid-template-columns:390px minmax(0,1fr);gap:28px clamp(28px,5vw,72px);margin-top:26px;align-items:start}
+.nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.nav button{min-height:44px;padding:0 16px;border-radius:12px;background:#1E5141;color:#F3F7EE;font-weight:700;font-size:15px}
+.nav button[aria-pressed=true]{background:#F9B92E;color:#14302A}.nav .look{margin-inline-start:auto;background:none;box-shadow:inset 0 0 0 1.5px #5E8877}
+.why{display:grid;gap:20px;align-content:start}.why h2{font-size:28px}
+.why article{padding-top:16px;border-top:1px solid #2F5F4F}.why h3{margin-bottom:4px}.why p{color:#D5E2D9;max-width:64ch}
+.k{display:inline-block;font-size:13px;font-weight:700;padding:1px 9px;border-radius:7px;margin-top:8px;background:#2B5E4D;color:#E6F0E8}.k.Research{background:#F9B92E;color:#14302A}.k.Bet{background:none;box-shadow:inset 0 0 0 1.5px #7FA593}
+.why a{font-size:14px;margin-inline-start:10px}
+/* phone */
+.ph{width:390px;max-width:100%;height:790px;border-radius:44px;background:var(--g);color:var(--i);overflow:hidden;box-shadow:0 0 0 9px #0A1915,0 0 0 10px #3C6455;position:relative;display:flex;flex-direction:column;font-size:15px;line-height:1.35}
+.scr{flex:1;overflow-y:auto;scrollbar-width:none;padding-bottom:20px}.scr::-webkit-scrollbar{display:none}
+.field{position:relative;background:var(--gold);color:var(--goldi)}.field>div{padding:40px 20px 22px}
+.field .fill{position:absolute;inset:0;background:var(--go);color:var(--goi);transition:clip-path .45s cubic-bezier(.3,1.1,.5,1)}
+.field b{display:block;font-size:31px;line-height:1.1;font-weight:800;letter-spacing:-.025em;margin:5px 0 6px}.field span{font-weight:600}
+.gh{display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px;font-weight:800;font-size:15px}.gh small{font-size:13px;font-weight:600;color:var(--s)}
+.rows{background:var(--c)}
+.row{display:flex;align-items:stretch;min-height:62px;position:relative}.row+.row::before{content:"";position:absolute;inset-inline:66px 0;top:0;border-top:1px solid var(--l)}
+.row+.row:not(:has(.ic))::before{inset-inline-start:20px}.row .m{flex:1;display:flex;align-items:center;gap:13px;padding:9px 0 9px 20px}
+.ic{flex:none;width:33px;height:33px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--k) var(--tint),transparent);color:var(--k)}
+.dark .ic{color:color-mix(in srgb,var(--k) 52%,#fff)}
+.ic svg{width:20px;height:20px}svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nm{display:block;font-weight:700;font-size:16px;line-height:1.25}.ln{display:block;font-size:13.5px;color:var(--s);font-weight:600;margin-top:1px}
+.t{flex:none;width:72px;display:grid;place-items:center}
+.o{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ring);transition:background .15s,border-color .15s}
+.t:active .o{transform:scale(.88)}.o svg{width:18px;height:18px;stroke-width:3}
+.o.p{border:0;background:conic-gradient(var(--tick) var(--d),var(--l) 0);position:relative}.o.p::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--c)}.o.p svg{position:relative;width:15px;height:15px}
+.done .o{background:var(--tick);border-color:var(--tick);color:var(--ticki);animation:pop .3s}.done .nm{color:var(--s);font-weight:600}.done .ic{opacity:.55}
+@keyframes pop{40%{transform:scale(1.16)}}
+.held{display:block;width:100%;padding:20px;font-weight:600;color:var(--s)}.held b{display:block;color:var(--i);font-weight:800}
+.r{align-self:center;padding-inline:8px 20px;font-weight:700;font-size:14px;text-align:end;flex:none}
+.bar{flex:none;display:flex;align-items:center;background:var(--c);border-top:1px solid var(--l);padding:6px 12px 14px}
+.bar button{flex:1;min-height:50px;text-align:center;font-weight:700;font-size:14.5px;color:var(--s);border-radius:12px}.bar button[aria-current]{color:var(--i);font-weight:800}.bar button[aria-current] span{box-shadow:0 3px 0 var(--i);padding-bottom:3px}
+.bar .add{flex:0 0 54px;background:var(--i);color:var(--g);display:grid;place-items:center;border-radius:16px;margin-inline-start:6px}.bar svg{width:24px}
+.top{padding:40px 20px 4px}.top b.h{display:block;font-size:30px;font-weight:800;letter-spacing:-.025em;line-height:1.12;margin:6px 0 8px;text-wrap:balance}.top p{color:var(--s);font-weight:600}
+.bk{min-height:44px;font-weight:700;color:var(--s);margin:-10px 0 4px}
+.cta{display:block;width:calc(100% - 40px);margin:16px 20px 0;min-height:54px;border-radius:16px;background:var(--i);color:var(--g);font-weight:800;font-size:16.5px;text-align:center}.cta[disabled]{background:var(--l);color:var(--s);cursor:default}
+.soft{background:var(--c);color:var(--i)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:6px 20px;text-align:center;font-size:13px;font-weight:700}.cal i{font-style:normal;color:var(--s);font-weight:600;padding:4px}.cal span{height:38px;border-radius:10px;display:grid;place-items:center;color:var(--s)}.cal .y{background:var(--k);color:#fff}.cal .td{box-shadow:inset 0 0 0 2px var(--i);color:var(--i)}.cal .n{box-shadow:inset 0 0 0 1px var(--l)}.cal .f{opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:8px 20px}.chips button{min-height:44px;padding:0 15px;border-radius:12px;background:var(--c);font-weight:700;box-shadow:inset 0 0 0 1px var(--l)}.chips [aria-pressed=true]{background:var(--i);color:var(--g)}
+.in1{width:100%;border:0;border-bottom:2.5px solid var(--i);background:none;font-size:25px;font-weight:800;letter-spacing:-.02em;padding:6px 0;border-radius:0}.in1:focus{outline:0;border-color:var(--gold)}.in1::placeholder{color:var(--s);opacity:.75}
+.sent{padding:14px 20px 0;font-size:22px;font-weight:800;line-height:1.35;letter-spacing:-.015em}.sent u{text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:var(--ring)}
+.scrim{position:absolute;inset:0;background:#07120ea8;display:flex;align-items:flex-end;z-index:3}.sheet{width:100%;background:var(--g);border-radius:28px 28px 0 0;padding:22px 0 24px}.sheet .hd{padding:0 20px 8px}.sheet .hd b{font-size:23px;font-weight:800;letter-spacing:-.02em;display:block}.sheet .hd span{color:var(--s);font-weight:600}
+.trio{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 20px 0}.trio button{min-height:52px;border-radius:14px;background:var(--c);font-weight:700;text-align:center}.lnk{display:block;width:100%;min-height:48px;text-align:center;font-weight:700;color:var(--s);margin-top:6px}
+.scr:has(.home){padding:0}.home{background:linear-gradient(#35594d,#1b352c);padding:46px 16px;height:100%}.home time{display:block;text-align:center;color:#fff;font-size:62px;font-weight:600;letter-spacing:-.03em;line-height:1}.home .day{text-align:center;color:#dbe7df;font-weight:600;margin:4px 0 28px}
+.card{border-radius:22px;overflow:hidden;background:var(--c);margin-bottom:16px}.card .field>div{padding:15px 18px}.card .field b{font-size:21px;margin:0}.card .row{min-height:54px}.nt{padding:14px 18px}.nt b{font-weight:800;font-size:16px;display:block}.nt p{color:var(--s);font-weight:600}.nt div{display:flex;gap:26px}.nt button{min-height:44px;font-weight:800}
+/* lower */
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:28px}.cols img{width:100%;max-width:330px;display:block;border-radius:18px;border:1px solid var(--l);margin-bottom:14px}.cols p,.sub{color:var(--s);margin-top:6px}.sub{max-width:66ch}
+table{width:100%;border-collapse:collapse;margin-top:24px}th,td{text-align:start;vertical-align:top;padding:13px 18px 13px 0;border-top:1px solid var(--l)}th{font-size:14px;color:var(--s);border:0;padding-bottom:6px}td:first-child{font-weight:800}
+.qs{background:#F9B92E;color:#14302A}.qs ol{margin:24px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:26px 44px}.qs p{margin-top:5px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.ph{margin:10px auto;width:min(390px,calc(100% - 20px))}.cols,.qs ol{grid-template-columns:1fr}.nav .look{margin-inline-start:0}}
+@media(max-width:600px){thead{display:none}tr{display:grid;padding:12px 0;border-top:1px solid var(--l)}td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<section class="band hero"><div class="in">
+<h1>Tend, rethought around letting go</h1>
+<p class="lead">Tend works when you stop carrying the list in your head. So each screen has one job: show what needs you, and prove the rest is taken care of. Tick things off below; the reasons follow the screen you are on. The data is made up, and Search, Settings, “Did it another day”, Cheer and the suggestion buttons are drawn but not wired up.</p>
+<div class="stage"><div class="nav" id="nav"></div><div class="ph" id="ph"></div><div class="why" id="why" aria-live="polite"></div></div>
+</div></section>
+<section class="band"><div class="in"><h2>What the app does today</h2><p class="sub">Rendered from the current code with 15 things and 40 days of history. These are the problems the new design answers. (The “Done: Vitamins” message in the second and third is left over from my test.)</p>
+<div class="cols">
+<div><img src="before-today.png" alt="Current Today screen: two columns of tiles"><h3>The useful words get cut off</h3><p>“Overdue, was due 6 …” and “Next: today · last do…” lose the part you need, and the add button sits on the Walk tile. “7 things left” includes a gym visit that isn’t due today. Once ticked, a tile becomes the loudest thing on screen.</p></div>
+<div><img src="before-item.png" alt="Current item page: streak of 34, calendar with gaps"><h3>The numbers disagree</h3><p>“34 day streak” sits above a calendar with five missed days. The rule behind it is kind (one miss is forgiven), but the screen looks wrong, and a tool you hand your memory to can’t look wrong.</p></div>
+<div><img src="before-add.png" alt="Current add screen: Call the dentist every day"><h3>It guesses, and guesses badly</h3><p>Typing “Call the dentist” gives you “every day, anytime”, ready to save. A wrong default costs more than a question, because you have to notice it first.</p></div>
+</div></div></section>
+<section class="band" style="background:var(--c)"><div class="in"><h2>Where future features go</h2><p class="sub">Nothing on the roadmap needs a new tab. Each one lands somewhere that already has the right job.</p>
+<table><thead><tr><th>Feature</th><th>Where it lives</th><th>What keeps it light</th></tr></thead><tbody id="fut"></tbody></table></div></section>
+<section class="band"><div class="in"><h2>Ideas the research didn’t support</h2><p class="sub">I read abstracts and summaries, not every full paper, so treat these as well-founded direction and not proof.</p>
+<table><thead><tr><th>Common belief</th><th>What I found</th><th>What changes</th></tr></thead><tbody id="ev"></tbody></table></div></section>
+<section class="band qs"><div class="in"><h2>Four decisions that are yours</h2><ol>
+<li><h3>Tap the circle to finish, tap the row to open</h3><p>Today a tap anywhere on a tile marks it done, and everything else hides behind a long press. I recommend the change. The cost is a smaller target: 72 by 62, still well above the 44 minimum.</p></li>
+<li><h3>Streaks leave the front</h3><p>The item page leads with “25 of the last 30 days”. Streaks are still calculated and can be turned on. I recommend it, though it reverses a decision in your log.</p></li>
+<li><h3>The You tab goes</h3><p>Its week card becomes Looking back; settings and backups move to Everything. I recommend it: a backup once a month doesn’t earn a permanent tab.</p></li>
+<li><h3>Green and marigold replace red-orange</h3><p>Manrope, the icons and your ten pigment colours stay. I recommend it: red on the add button and today’s bar says “problem” in an app that promises no guilt.</p></li>
+</ol></div></section>
+<script>
+const IC={"pill": "M4.5 12.5l8 -8a4.94 4.94 0 0 1 7 7l-8 8a4.94 4.94 0 0 1 -7 -7 M8.5 8.5l7 7", "drop": "M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546", "plant": "M7 15h10v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-4 M12 9a6 6 0 0 0 -6 -6h-3v2a6 6 0 0 0 6 6h3 M12 11a6 6 0 0 1 6 -6h3v1a6 6 0 0 1 -6 6h-3 M12 15l0 -6", "book": "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0 M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0 M3 6l0 13 M12 6l0 13 M21 6l0 13", "bin": "M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3", "gym": "M2 12h1 M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2 M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1 M9 12h6 M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1 M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2 M22 12h-1", "coffee": "M3 14c.83 .642 2.077 1.017 3.5 1c1.423 .017 2.67 -.358 3.5 -1c.83 -.642 2.077 -1.017 3.5 -1c1.423 -.017 2.67 .358 3.5 1 M8 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2 M12 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2 M3 10h14v5a6 6 0 0 1 -6 6h-2a6 6 0 0 1 -6 -6v-5 M16.746 16.726a3 3 0 1 0 .252 -5.555", "nosmoking": "M8 13l0 4 M16 5v.5a2 2 0 0 0 2 2a2 2 0 0 1 2 2v.5 M3 3l18 18 M17 13h3a1 1 0 0 1 1 1v2c0 .28 -.115 .533 -.3 .714m-3.7 .286h-13a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1h9", "bed": "M5 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M22 17v-3h-20 M2 8v9 M12 14h10v-2a3 3 0 0 0 -3 -3h-7v5", "power": "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11", "fridge": "M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14 M5 10h14 M9 13v3 M9 6v1", "kettle": "M10.29 3h3.42a2 2 0 0 1 1.988 1.78l1.555 14a2 2 0 0 1 -1.988 2.22h-6.53a2 2 0 0 1 -1.988 -2.22l1.555 -14a2 2 0 0 1 1.988 -1.78 M7.47 12.5l-4.257 -5.019a.899 .899 0 0 1 .69 -1.481h13.09a3 3 0 0 1 3.007 3v3c0 1.657 -1.346 3 -3.007 3 M7 17h10", "service": "M3 10v6 M12 5v3 M10 5h4 M5 13h-2 M6 10h2l2 -2h3.382a1 1 0 0 1 .894 .553l1.448 2.894a1 1 0 0 0 .894 .553h1.382v-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2v-2h-3v2a1 1 0 0 1 -1 1h-3.465a1 1 0 0 1 -.832 -.445l-1.703 -2.555h-2v-6", "shield": "M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06 M15 19l2 2l4 -4", "phone": "M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2", "vacuum": "M21 12a9 9 0 1 1 -18 0a9 9 0 0 1 18 0 M14 9a2 2 0 1 1 -4 0a2 2 0 0 1 4 0 M12 16h.01", "star": "M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"};{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,TK='M5 12.5l4.5 4.5L19 7.5',PL='M12 5v14M5 12h14';
+const P={rose:'#97206F',blue:'#2A3E9E',amber:'#94481A',violet:'#7E55B0',green:'#0B663C',teal:'#17786F',coral:'#912435',pru:'#175B83',abs:'#69700F'};
+const I=[
+{id:'vit',n:'Vitamins',ic:'pill',c:'rose',g:'now',l:'After breakfast',x:'Back tomorrow',s:'Every morning'},
+{id:'pla',n:'Water plants',ic:'plant',c:'teal',g:'now',l:'Waiting since Sunday',x:'Back on Sunday',s:'3 days after the last time'},
+{id:'wat',n:'Drink water',ic:'drop',c:'blue',g:'now',of:8,v:2,x:'Back tomorrow',s:'8 glasses a day'},
+{id:'bin',n:'Take out the trash',ic:'bin',c:'teal',g:'later',l:'After dinner · your turn',x:'Sam’s turn on Monday',s:'Monday and Thursday, with Sam'},
+{id:'rea',n:'Read',ic:'book',c:'green',g:'later',l:'In bed',x:'Back tomorrow',s:'Every evening'},
+{id:'gym',n:'Go to the gym',ic:'gym',c:'violet',g:'week',l:'2 more by Sunday',x:'1 more by Sunday',s:'3 times a week, with Sam'},
+{id:'cof',n:'Coffee',ic:'coffee',c:'pru',g:'eye',lim:2,v:1,s:'At most 2 a day'},
+{id:'smo',n:'Smoking',ic:'nosmoking',c:'abs',g:'eye',stop:1,l:'40 days',s:'Counting since 31 October'}];
+const H=[['Change bedsheets','bed','amber','Saturday','w'],['Vacuum','vacuum','violet','Sunday','w'],['Pay electricity bill','power','coral','Tue 15 Dec','l'],['Clean the fridge','fridge','blue','Mon 4 Jan','l'],['Descale the kettle','kettle','amber','Wed 20 Jan','l'],['Car service','service','teal','Wed 3 Mar','l'],['Renew insurance','shield','coral','Fri 14 May','l']];
+let v='today',sheet=null,dark=false,A={n:'',f:'',w:''};
+const need=()=>I.filter(i=>i.g=='now'||i.g=='later'),left=()=>need().filter(i=>!i.done).length;
+const ico=i=>`<span class="ic" style="--k:${P[i.c]}">${svg(IC[i.ic])}</span>`;
+const line=i=>i.skip?'Not today. '+i.x:i.done?'Done. '+i.x:i.of?`${i.v} of ${i.of} glasses`:i.lim?(i.v<i.lim?`${i.lim-i.v} left today`:i.v==i.lim?'None left today':`${i.v-i.lim} over today`):i.l;
+function row(i){const p=i.of&&!i.done;const b=i.stop?'':`<button class="t" data-t="${i.id}" aria-label="${esc((i.done?'Undo ':i.of||i.lim?'Add one to ':'Done: ')+i.n)}"><span class="o ${p?'p':''}" ${p?`style="--d:${i.v/i.of*100}%"`:''}>${i.done?svg(TK):i.of||i.lim?svg(PL):''}</span></button>`;
+return `<div class="row ${i.done?'done':''}"><button class="m" data-o="${i.id}">${ico(i)}<span><span class="nm">${esc(i.n)}</span><span class="ln">${esc(line(i))}</span></span></button>${b}</div>`}
+const grp=(h,a,s='')=>a.length?`<div class="gh">${h}<small>${s}</small></div><div class="rows">${a.map(row).join('')}</div>`:'';
+function field(small){const n=left(),t=need().length,d=t-n,lt=I.filter(i=>i.g=='later'&&!i.done).length;
+const h=n?(d?`${n} left for today`:`${n} things for today`):'That’s today done';
+const sub=n?(lt&&lt<n?`${lt} can wait until evening`:lt?'Nothing until this evening':'Whenever suits you'):'Nothing else needs you until tomorrow morning';
+const q=small?`<div><b>${h}</b></div>`:`<div><span>Thursday 10 December</span><b>${h}</b><span>${sub}</span></div>`;
+return `<div class="field">${q}<div class="fill" aria-hidden="true" style="clip-path:inset(0 ${100-d/t*100}% 0 0);${small?'':''}">${q.slice(5,-6)}</div></div>`}
+const V={
+today:()=>field()+grp('Now',I.filter(i=>i.g=='now'))+grp('Later today',I.filter(i=>i.g=='later'))+grp('Any day this week',I.filter(i=>i.g=='week'))+grp('Keeping an eye on',I.filter(i=>i.g=='eye'))+`<button class="held" data-v="all"><b>${H.length} other things are taken care of</b>Next is Change bedsheets, on Saturday</button>`,
+all:()=>{const r=(n,ic,c,w,s)=>`<div class="row"><span class="m">${ico({ic,c})}<span><span class="nm">${esc(n)}</span>${s?`<span class="ln">${esc(s)}</span>`:''}</span></span><span class="r">${w}</span></div>`;
+return `<div class="top"><b class="h">Everything</b><p>${I.length+H.length} things. Nothing here needs remembering.</p></div><div class="chips"><button data-v="back">Looking back</button><button>Search</button><button>Settings</button></div><div class="gh">Today</div><div class="rows">${I.filter(i=>i.g!='week').map(i=>`<div data-o="${i.id}">${r(i.n,i.ic,i.c,i.done?'Done':i.g=='later'?'Evening':i.g=='eye'?line(i):'Now',i.s)}</div>`).join('')}</div><div class="gh">This week</div><div class="rows">${I.filter(i=>i.g=='week').map(i=>r(i.n,i.ic,i.c,'By Sunday',i.s)).join('')}${H.filter(h=>h[4]=='w').map(h=>r(...h.slice(0,4))).join('')}</div><div class="gh">Later</div><div class="rows">${H.filter(h=>h[4]=='l').map(h=>r(...h.slice(0,4))).join('')}</div>`},
+plants:()=>`<div class="top"><button class="bk" data-v="today">Back to Today</button>${ico(I[1])}<b class="h">${I[1].done?'Plants watered. Next on Sunday':'Plants last watered a week ago'}</b><p>3 days after the last time</p></div><button class="cta" data-t="pla">${I[1].done?'Watered today · undo':'Watered today'}</button><div class="gh">Before this</div><div class="rows">${[['Thursday 3 December','4 days after the one before'],['Sunday 29 November','4 days'],['Wednesday 25 November','4 days']].map(a=>`<div class="row"><span class="m"><span><span class="nm">${a[0]}</span><span class="ln">${a[1]}</span></span></span></div>`).join('')}</div><div class="gh">It usually happens every 4 days</div><div class="chips"><button>Make it every 4</button><button>Keep it at 3</button></div>`,
+read:()=>{const miss=[10,16,22,28,34];let c='MTWTFSS'.split('').map(d=>`<i>${d}</i>`).join('');for(let k=9;k<44;k++){const d=k>30?k-30:k,t=k==40;c+=`<span class="${t?(I[4].done?'y':'td'):k>40?'f':miss.includes(k)?'n':'y'}">${d}</span>`}
+return `<div class="top"><button class="bk" data-v="today">Back to Today</button>${ico(I[4])}<b class="h">You read on 25 of the last 30 days</b><p>Every time you missed a day, you were back the next.</p></div><div class="gh">9 November to today<small>Tap a day to fix it</small></div><div class="cal" style="--k:${P.green}">${c}</div><button class="cta" data-t="rea">${I[4].done?'Read today · undo':'Read today'}</button><div class="gh">Every evening, in bed</div><div class="rows"><div class="row"><span class="m"><span class="nm">Do it with someone</span></span></div><div class="row"><span class="m"><span class="nm">Notes</span></span></div></div>`},
+add:()=>{const f=A.f,w=A.w,n=A.n.trim();const ch=(k,a)=>a.map(x=>`<button data-a="${k}" data-x="${x}" aria-pressed="${A[k]==x}">${x}</button>`).join('');
+return `<div class="top"><button class="bk" data-v="today">Cancel</button><label for="nm"><p>What should Tend remember?</p></label><input class="in1" id="nm" autocomplete="off" placeholder="Call the dentist" value="${esc(A.n)}"></div><div id="rest">${rest()}</div>`},
+people:()=>`<div class="top"><b class="h">${I[3].done?'Nobody is waiting on you':'It’s your turn for the trash tonight'}</b><p>${I[3].done?'Sam has the trash on Monday.':'Sam did it on Monday.'}</p></div><div class="gh">One of you does it</div><div class="rows">${row(I[3])}</div><div class="gh">You each do it</div><div class="rows"><div class="row"><span class="m">${ico(I[5])}<span><span class="nm">Gym, 14 of 24 this month</span><span class="ln">You 8, Sam 6 · on pace with 21 days left</span></span></span></div></div><div class="chips"><button>Cheer Sam on</button></div><div class="gh">Lately</div><div class="rows"><div class="row"><span class="m"><span><span class="nm">Sam went to the gym</span><span class="ln">Yesterday, 7:10 pm</span></span></span></div><div class="row"><span class="m"><span><span class="nm">Sam took out the trash</span><span class="ln">Monday, 9:02 pm</span></span></span></div></div>`,
+back:()=>`<div class="top"><button class="bk" data-v="all">Back to Everything</button><p>30 November to 6 December</p><b class="h">The gym came back after a quiet week</b><p>Three visits, after one the week before.</p></div><div class="gh">Also last week</div><div class="rows">${[['Vitamins, all 7 days','pill','rose'],['Reading, 6 of 7 evenings','book','green'],['The kettle, descaled on time','kettle','amber']].map(a=>`<div class="row"><span class="m">${ico({ic:a[1],c:a[2]})}<span class="nm">${a[0]}</span></span></div>`).join('')}</div><div class="gh">One thing to consider</div><div class="rows"><div class="row"><span class="m"><span><span class="nm">Water reaches 6 glasses most days</span><span class="ln">Aim for 6 and it counts as done</span></span></span></div></div><div class="chips"><button>Make it 6</button><button>Keep 8</button></div>`,
+home:()=>`<div class="home"><time>7:30</time><p class="day">Thursday 10 December</p><div class="card">${field(1)}${I.filter(i=>(i.g=='now'||i.g=='later')&&!i.done).slice(0,3).map(row).join('')}</div><div class="card nt"><b>${I[3].done?'The trash is out':'Trash, after dinner'}</b><p>${I[3].done?'Sam’s turn on Monday':'Your turn tonight'}</p><div><button data-t="bin">${I[3].done?'Undo':'Done'}</button>${I[3].done?'':'<button>In 1 hour</button>'}</div></div></div>`};
+function rest(){const n=A.n.trim(),ch=(k,a)=>a.map(x=>`<button data-a="${k}" data-x="${x}" aria-pressed="${A[k]==x}">${x}</button>`).join('');
+if(!n)return `<div class="gh">People often add</div><div class="chips">${['Change bedsheets','Call Mum','Clean the AC filter','Walk','Renew insurance'].map(x=>`<button data-p="${x}">${x}</button>`).join('')}</div>`;
+return `<div class="gh">How often?</div><div class="chips">${ch('f',['Just once','Every day','Every week','Something else'])}</div>${A.f&&A.f!='Just once'?`<div class="gh">What does it come after?<small>Optional</small></div><div class="chips">${ch('w',['Breakfast','Lunch','Dinner','No set time'])}</div>`:''}${A.f?`<p class="sent">${esc(n)}, <u>${A.f=='Something else'?'every 2 weeks':A.f.toLowerCase()}</u>${A.w&&A.w!='No set time'?`, <u>after ${A.w.toLowerCase()}</u>`:''}.</p>`:''}<button class="cta" id="sv" ${A.f?'':'disabled'}>${A.f?'Remember this':'Pick how often'}</button>`}
+const S='https://',src={m:['Masicampo & Baumeister 2011',S+'pubmed.ncbi.nlm.nih.gov/21688924/'],s:['Silverman & Barasch 2023',S+'academic.oup.com/jcr/article-abstract/49/6/1095/6623414'],l:['Lally et al. 2010',S+'onlinelibrary.wiley.com/doi/abs/10.1002/ejsp.674'],w:['Stawarz et al. 2015',S+'research-information.bris.ac.uk/en/publications/beyond-self-tracking-and-reminders-designing-smartphone-apps-that/'],e:['Etkin 2016',S+'scholars.duke.edu/display/pub1134328'],o:['Storm & Stone 2015',S+'www.researchgate.net/publication/269415529_Saving-Enhanced_Memory_The_Benefits_of_Saving_on_the_Learning_and_Remembering_of_New_Information'],f:['Dai et al. 2014',S+'faculty.wharton.upenn.edu/wp-content/uploads/2014/06/Dai_Fresh_Start_2014_Mgmt_Sci.pdf'],d:['Daminger 2019',S+'www.jstor.org/stable/48595780'],k:['Koo & Fishbach 2012',S+'www.researchgate.net/publication/259710465_The_Small-Area_Hypothesis_Effects_of_Progress_Monitoring_on_Goal_Adherence']};
+const W={
+today:['Today: what needs you, then permission to stop',[
+['Finishing something tells you when it returns','Tick Vitamins: “Done. Back tomorrow.” Unfinished goals intrude on other thinking, and making a specific plan removes that. The return date is the plan.','Research','m'],
+['The day ends with proof','The last line says the other things are taken care of and names the next one. Saving something frees your memory only if you trust the place it is saved.','Research','o'],
+['The header is the progress bar','Marigold means something needs you. Green spreads as you finish, until the day is settled. You can read it at arm’s length, and the words say the same for anyone who can’t see the colours.','Bet'],
+['Only today’s things are counted','The gym can happen any day until Sunday, so it sits lower and stays out of the count. When the spare days run out, it moves up by itself.','Craft'],
+['One line, and it has to be useful','It says when, how much is left, or how long it has waited. Streaks are gone from here: a visible broken streak puts people off continuing.','Research','s'],
+['Undo never runs out','The tick itself is the undo, so there is no message to catch in five seconds and nothing covering the list. Rows hold their place, so a quick second tap can’t hit the wrong one.','Craft']]],
+all:['Everything: the proof that it’s handled',[
+['Sorted by when, never by type','Much of the mental work at home is anticipating and monitoring. This screen does both, so you can check once and close it.','Research','d'],
+['Dates on the right edge','One column to run your eye down. The name says what, the edge says when.','Craft'],
+['Rare things live here','Looking back, settings and backups are occasional. Three tabs leave room for a fixed add button that never covers a row.','Craft']]],
+plants:['Upkeep: when did I last do this?',[
+['The title answers the question','You open a chore to find out when it last happened. That is now the largest thing on the page. It has no streak, because watering plants isn’t a test.','Craft'],
+['The schedule learns from you','If it always happens every 4 days, asking every 3 makes you “late” for no reason. Tend offers the real rhythm and you decide. This is a new idea; today’s suggestions only cover amounts.','Bet']]],
+read:['Habits: is it sticking?',[
+['25 of 30, where it said 34 in a row','A share of days barely moves after one miss, and it matches the calendar below it. Missing a single day didn’t materially affect habit formation.','Research','l'],
+['Coming back is the achievement','The second line praises the return. Missed days are empty outlines, with no grey block to stare at.','Research','s'],
+['One number only','Tracking can raise output while lowering enjoyment. Strength, when it arrives, replaces this line and doesn’t join it.','Research','e']]],
+add:['Add: ask once, never guess',[
+['No default when Tend doesn’t know','Type “Call the dentist”. The app now assumes every day. Here it asks, with “Just once” first. Presets still fill themselves in.','Craft'],
+['It asks what it comes after','Habits tied to an event became more automatic than ones that leaned on reminders. “After breakfast” is a better cue than 8:00. This needs a small new field in the model.','Research','w'],
+['It reads back as a sentence','Kept from your current design, because it works: you can check a sentence without learning a form.','Craft'],
+['“Remember this”','The button states the promise. Limits and things to stop sit under “Something else”, and typing “max 2 coffees” still works.','Bet']]],
+people:['People: no need to ask',[
+['The title answers “whose job is it?”','That question is the message this screen exists to prevent. It changes to what matters most: your turn, an invite, or nothing at all.','Craft'],
+['Progress is the total, then each person','The pair’s number leads, so a quiet week is something you share. No ranking and no broken-streak news.','Bet'],
+['Slips stay silent','Your agreed rule for limits with someone stays as written: a slip is never announced.','Craft']]],
+back:['Looking back: one story, one suggestion',[
+['A sentence before any chart','Percentages make a report card. The week leads with the thing most worth noticing, and a comeback outranks a perfect run.','Bet'],
+['It arrives on the first day of the week','People start goals more readily at a new week, month or birthday, so that is when a change is offered.','Research','f'],
+['One suggestion at most','It uses the easier-target offer you already built, moved to a moment when you are reflecting and not mid-task.','Bet']]],
+home:['Outside the app: the best visit is none',[
+['The widget is Today, smaller','Same colours, same circle, same words. Nothing new to learn, and the day can be finished without opening Tend.','Craft'],
+['The reminder uses your own cue','“After dinner”, not “19:00”. Reminders help you remember but can slow a habit becoming automatic, so Tend could offer to drop one once a habit holds.','Research','w']]]};
+const N=[['today','Today'],['all','Everything'],['plants','A chore'],['read','A habit'],['add','Add'],['people','People'],['back','Looking back'],['home','Widget']];
+function draw(keep){const y=keep&&$('.scr')?$('.scr').scrollTop:0,ph=$('#ph');ph.className='ph'+(dark?' dark':'');
+const tab=v=='people'?'people':v=='all'||v=='back'?'all':'today',s=sheet&&I.find(i=>i.id==sheet);
+ph.innerHTML=`<div class="scr">${V[v]()}</div>`+(v=='home'||v=='add'?'':`<div class="bar">${[['today','Today'],['all','Everything'],['people','People']].map(a=>`<button data-v="${a[0]}" ${tab==a[0]?'aria-current="page"':''}><span>${a[1]}</span></button>`).join('')}<button class="add" data-v="add" aria-label="Add something">${svg(PL)}</button></div>`)+(s?`<div class="scrim" data-x0><div class="sheet" role="dialog" aria-label="${esc(s.n)}"><div class="hd"><b>${esc(s.n)}</b><span>${esc(s.s)} · ${esc(line(s).toLowerCase())}</span></div>${s.stop?'<button class="cta" data-slip>I slipped</button>':`<button class="cta" data-t="${s.id}">${s.done?'Undo':s.of||s.lim?'Add one':'Done'}</button>`}<div class="trio">${s.g=='eye'?'':`<button data-skip="${s.id}">Not today</button>`}<button data-x0>Did it another day</button></div><button class="lnk" data-v="${s.id=='rea'?'read':'plants'}" ${s.id=='rea'||s.id=='pla'?'':'hidden'}>History, notes and changes</button></div></div>`:'');
+if(y)$('.scr').scrollTop=y;
+$('#nav').innerHTML=N.map(n=>`<button data-v="${n[0]}" aria-pressed="${v==n[0]}">${n[1]}</button>`).join('')+`<button class="look" data-look>${dark?'Light':'Dark'} phone</button>`}
+function why(){const w=W[v];$('#why').innerHTML=`<h2>${w[0]}</h2>`+w[1].map(a=>`<article><h3>${a[0]}</h3><p>${a[1]}</p><span class="k ${a[2]}">${{Research:'Research',Craft:'Design practice',Bet:'Our bet, to test'}[a[2]]}</span>${a[3]?`<a href="${src[a[3]][1]}">${src[a[3]][0]}</a>`:''}</article>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v],[data-t],[data-o],[data-a],[data-p],[data-skip],[data-slip],[data-look],[data-x0],#sv');if(!b||(b.classList.contains('scrim')&&e.target!=b))return;const d=b.dataset;let i;
+if(d.look!=null)dark=!dark;else if(d.v){v=d.v;sheet=null;if(v=='add')A={n:'',f:'',w:''};draw();why();return}
+else if(d.t){i=I.find(x=>x.id==d.t);if(i.lim)i.v++;else if(i.done){i.done=i.skip=false;if(i.of)i.v=i.was}else if(i.of){i.was=i.v;i.v++;if(i.v>=i.of)i.done=true}else i.done=true;sheet=null}
+else if(d.skip){i=I.find(x=>x.id==d.skip);i.done=i.skip=true;sheet=null}
+else if(d.slip!=null){i=I.find(x=>x.stop);i.l='40 of the last 41 days';sheet=null}
+else if(d.o)sheet=d.o;else if(d.a){A[d.a]=d.x;$('#rest').innerHTML=rest();return}else if(d.p){A.n=d.p;$('#nm').value=d.p;$('#rest').innerHTML=rest();return}
+else if(b.id=='sv'){const c=A.w&&A.w!='No set time';I.push({id:'u'+I.length,n:A.n.trim(),ic:'star',c:'amber',g:A.f=='Every day'?(A.w=='Dinner'?'later':'now'):'week',l:c?'After '+A.w.toLowerCase():A.f=='Just once'?'Whenever suits you':'By Sunday',x:A.f=='Just once'?'That was the only time':A.f=='Every day'?'Back tomorrow':A.f=='Every week'?'Back next week':'Back in 2 weeks',s:A.f=='Something else'?'Every 2 weeks':A.f});v='today';draw();why();return}
+else sheet=null;draw(1)});
+document.addEventListener('input',e=>{if(e.target.id=='nm'){A.n=e.target.value;$('#rest').innerHTML=rest()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&sheet){sheet=null;draw(1)}});
+const tr=a=>a.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+$('#fut').innerHTML=tr([['Smaller version of a habit','The item’s sheet, as “Just a little today”','Offered where you’d otherwise skip'],['Strength score','The title of a habit’s page','Replaces “25 of 30”; never a second number'],['Year grid','Habit page, by pulling the calendar open','Same calendar, wider'],['Mood and energy','One row in Later today; the circle opens five choices','Same row, different answer'],['Checklists and routines','A row whose circle fills in parts, like water','One row on Today however many steps'],['Car service by distance','Everything, with “in about 800 km” at the edge','Joins Today only when close'],['Limits with someone','People, under You each do it','Days kept only; slips unannounced'],['Friendly race','The shared item’s page','Chosen per item, resets weekly'],['Insights','Looking back','Share the one-suggestion limit'],['Points and rewards','Nowhere, for now','The return date is the reward; test that first'],['PC version','Everything on the left, the item on the right','Same three places']]);
+$('#ev').innerHTML=tr([['“Hick’s law applies everywhere”','A <a href="https://dl.acm.org/doi/10.1145/3313831.3376878">CHI 2020 paper</a> argues designers often misuse it, including to justify cutting options.','Replace the house rule with “ask only what Tend can’t work out”. Few choices is still good; the reason was wrong.'],['Unfinished tasks stick in memory (Zeigarnik)','A <a href="https://doi.org/10.1057/s41599-025-05000-w">2025 meta-analysis</a> found no memory advantage. People do tend to resume them.','No “2 left!” pressure built on it.'],['Lists scan faster than grids','Thin, mixed evidence.','Rows are chosen because tiles cut off the text here, not because science prefers lists.'],['A habit takes 21 days','About 66 days at the midpoint, from 18 to 254.','No countdowns or finish lines.'],['A new typeface would fix the cut-off text','I measured four; the narrowest saves about 5%.','Manrope stays.']]);
+draw();why();
+}
+</script></body></html>

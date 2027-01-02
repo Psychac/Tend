@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A chore: water plants</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scroll::-webkit-scrollbar{display:none}
+.fill{transition:background-color .45s ease, color .45s ease}
+.grow{transition:width .45s cubic-bezier(.3,1.1,.5,1)}
+@media (prefers-reduced-motion: reduce){.fill,.grow{transition:none}}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#F6F2F1;color:#2B1A29;font-family:Manrope, system-ui, sans-serif">
+<div class="scroll" style="flex:1;min-height:0;overflow-y:auto">
+<div style="position:sticky;top:0;z-index:1;background:#F6F2F1;display:flex;justify-content:space-between;padding:32px 16px 8px"><a href="Main.dc.html" aria-label="Back" style="width:44px;height:44px;border:0;border-radius:22px;background:#FFFFFF;color:#2B1A29;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5 M11 6l-6 6 6 6"></path></svg></a><a href="MoreSheet.dc.html" aria-label="More" style="width:44px;height:44px;border:0;border-radius:22px;background:#FFFFFF;color:#2B1A29;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01 M12 12h.01 M19 12h.01"></path></svg></a></div><div style="padding:8px 20px 4px"><div><span style="flex:none;width:33px;height:33px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#17786F1F;opacity:1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17786F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-4 M12 9a6 6 0 0 0 -6 -6h-3v2a6 6 0 0 0 6 6h3 M12 11a6 6 0 0 1 6 -6h3v1a6 6 0 0 1 -6 6h-3 M12 15l0 -6"></path></svg></span></div><h1 style="margin:6px 0 8px;font-size:30px;font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balance">{{head}}</h1><p style="margin:0;font-size:15px;font-weight:600;line-height:1.35;color:#6B5868">3 days after the last time</p></div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">Before this</h2></div><div style="position:relative;display:flex;align-items:stretch;min-height:62px;background:#FFFFFF"><div style="flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:9px 0 9px 20px;text-decoration:none;color:inherit"><span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:700;line-height:1.25;color:#2B1A29">Thursday 3 December</span><span style="font-size:13.5px;font-weight:600;line-height:1.35;color:#6B5868">4 days after the one before</span></span></div></div><div style="position:relative;display:flex;align-items:stretch;min-height:62px;background:#FFFFFF"><span style="position:absolute;left:20px;right:0;top:0;height:1px;background:#E7DEDF"></span><div style="flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:9px 0 9px 20px;text-decoration:none;color:inherit"><span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:700;line-height:1.25;color:#2B1A29">Sunday 29 November</span><span style="font-size:13.5px;font-weight:600;line-height:1.35;color:#6B5868">4 days</span></span></div></div><div style="position:relative;display:flex;align-items:stretch;min-height:62px;background:#FFFFFF"><span style="position:absolute;left:20px;right:0;top:0;height:1px;background:#E7DEDF"></span><div style="flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:9px 0 9px 20px;text-decoration:none;color:inherit"><span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:700;line-height:1.25;color:#2B1A29">Wednesday 25 November</span><span style="font-size:13.5px;font-weight:600;line-height:1.35;color:#6B5868">4 days</span></span></div></div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:20px 20px 7px"><h2 style="margin:0;font-size:15px;font-weight:800;line-height:1.35">It usually happens every 4 days</h2></div><div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px;padding:8px 20px"><button style="min-height:52px;border:0;border-radius:16px;background:#FFFFFF;color:#2B1A29;font:700 15px Manrope, system-ui, sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Make it every 4</button><button style="min-height:52px;border:0;border-radius:16px;background:#FFFFFF;color:#2B1A29;font:700 15px Manrope, system-ui, sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14 M5 15h14"></path></svg>Keep it at 3</button></div>
+</div>
+<div style="flex:none;background:#F6F2F1;padding:0 0 24px"><button onClick="{{toggle}}" style="display:flex;align-items:center;justify-content:center;gap:9px;width:350px;margin:16px 20px 0;min-height:54px;border:0;border-radius:16px;background:#5A2A52;color:#FFFFFF;font:800 16.5px Manrope, system-ui, sans-serif;cursor:pointer"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{btn}}</button></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: false }; }
+  renderVals() {
+    const d = this.state.done;
+    return { head: d ? 'Plants watered. Next on Sunday' : 'Plants last watered a week ago', btn: d ? 'Watered today · undo' : 'Watered today', toggle: () => this.setState({ done: !d }) };
+  }
+}
+</script>
+</body>
+</html>

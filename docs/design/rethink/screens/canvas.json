@@ -1,0 +1,564 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2027-01-02T05:40:00Z"
+ },
+ "title": "Tend design rethink canvas",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today · morning",
+   "is_interactive": true
+  },
+  "TodayHalf.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today · partly done",
+   "is_interactive": true
+  },
+  "TodayBusy.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 960,
+   "title": "Today · 14 things (full length)",
+   "is_interactive": true
+  },
+  "TodayDone.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1040,
+   "title": "Today · settled (full length)",
+   "is_interactive": true
+  },
+  "ItemSheet.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tap a row",
+   "is_interactive": true
+  },
+  "SlipSheet.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tap a row · something to stop",
+   "is_interactive": true
+  },
+  "TodayDark.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today · dark",
+   "is_interactive": true
+  },
+  "Everything.dc.html": {
+   "x": 0,
+   "y": 2020,
+   "w": 390,
+   "h": 1380,
+   "title": "Everything (full length)",
+   "is_interactive": true
+  },
+  "Chore.dc.html": {
+   "x": 470,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "A chore",
+   "is_interactive": true
+  },
+  "Habit.dc.html": {
+   "x": 940,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "A habit",
+   "is_interactive": true
+  },
+  "HabitRisk.dc.html": {
+   "x": 1410,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "A habit · after one miss",
+   "is_interactive": true
+  },
+  "HabitEnded.dc.html": {
+   "x": 1880,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "A habit · after it ends",
+   "is_interactive": true
+  },
+  "You.dc.html": {
+   "x": 2350,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "You",
+   "is_interactive": true
+  },
+  "LookingBack.dc.html": {
+   "x": 2820,
+   "y": 2020,
+   "w": 390,
+   "h": 844,
+   "title": "Looking back",
+   "is_interactive": true
+  },
+  "Buttons.dc.html": {
+   "x": 3290,
+   "y": 2020,
+   "w": 390,
+   "h": 960,
+   "title": "The button set",
+   "is_interactive": true
+  },
+  "Add.dc.html": {
+   "x": 0,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · empty",
+   "is_interactive": true
+  },
+  "AddAsked.dc.html": {
+   "x": 470,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · it asks",
+   "is_interactive": true
+  },
+  "AddReady.dc.html": {
+   "x": 940,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Add · read back",
+   "is_interactive": true
+  },
+  "People.dc.html": {
+   "x": 1410,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "People",
+   "is_interactive": true
+  },
+  "Widget.dc.html": {
+   "x": 1880,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "Widget and reminder",
+   "is_interactive": true
+  },
+  "FirstRun.dc.html": {
+   "x": 0,
+   "y": 6204,
+   "w": 390,
+   "h": 844,
+   "title": "First run",
+   "is_interactive": true
+  },
+  "Schedule.dc.html": {
+   "x": 470,
+   "y": 6204,
+   "w": 390,
+   "h": 844,
+   "title": "Add · something else",
+   "is_interactive": true
+  },
+  "MoreSheet.dc.html": {
+   "x": 940,
+   "y": 6204,
+   "w": 390,
+   "h": 844,
+   "title": "A habit · the three dots",
+   "is_interactive": true
+  },
+  "PauseSheet.dc.html": {
+   "x": 1410,
+   "y": 6204,
+   "w": 390,
+   "h": 844,
+   "title": "Pause",
+   "is_interactive": true
+  },
+  "LogDay.dc.html": {
+   "x": 1880,
+   "y": 6204,
+   "w": 390,
+   "h": 844,
+   "title": "I did it another day",
+   "is_interactive": true
+  },
+  "PeopleEmpty.dc.html": {
+   "x": 0,
+   "y": 8028,
+   "w": 390,
+   "h": 844,
+   "title": "People · before you share",
+   "is_interactive": true
+  },
+  "ShareHow.dc.html": {
+   "x": 470,
+   "y": 8028,
+   "w": 390,
+   "h": 844,
+   "title": "Do it with someone",
+   "is_interactive": true
+  },
+  "ShareSignIn.dc.html": {
+   "x": 940,
+   "y": 8028,
+   "w": 390,
+   "h": 844,
+   "title": "Sign in, once",
+   "is_interactive": true
+  },
+  "Invite.dc.html": {
+   "x": 1410,
+   "y": 8028,
+   "w": 390,
+   "h": 844,
+   "title": "Send the invite",
+   "is_interactive": true
+  },
+  "InviteAccept.dc.html": {
+   "x": 1880,
+   "y": 8028,
+   "w": 390,
+   "h": 844,
+   "title": "The invite, on their phone",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "TodayHalf.dc.html",
+  "TodayBusy.dc.html",
+  "TodayDone.dc.html",
+  "ItemSheet.dc.html",
+  "SlipSheet.dc.html",
+  "TodayDark.dc.html",
+  "Everything.dc.html",
+  "Chore.dc.html",
+  "Habit.dc.html",
+  "HabitRisk.dc.html",
+  "HabitEnded.dc.html",
+  "You.dc.html",
+  "LookingBack.dc.html",
+  "Buttons.dc.html",
+  "Add.dc.html",
+  "AddAsked.dc.html",
+  "AddReady.dc.html",
+  "People.dc.html",
+  "Widget.dc.html",
+  "FirstRun.dc.html",
+  "Schedule.dc.html",
+  "MoreSheet.dc.html",
+  "PauseSheet.dc.html",
+  "LogDay.dc.html",
+  "PeopleEmpty.dc.html",
+  "ShareHow.dc.html",
+  "ShareSignIn.dc.html",
+  "Invite.dc.html",
+  "InviteAccept.dc.html"
+ ],
+ "notes": {
+  "t0": {
+   "x": 0,
+   "y": -300,
+   "text": "Today: what needs you, then permission to stop",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "nMain": {
+   "x": 0,
+   "y": 904,
+   "w": 390,
+   "text": "Only the circle marks it done [Your pick]\nThe rest of the row opens it, so skip and pause are not hidden behind a long press.\n\nThe + sits in the middle, always [Your pick]\nTwo places each side. People is always there, so it never goes lopsided.\n\nThe title is about now [Bet]\n“3 things now”, with the evening mentioned once. A long day stops looking like a long day.\n\nOnly today is counted [Practice]\nThe gym can happen any day until Sunday, so it sits lower and out of the count. It moves up when the spare days run out.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nTodayHalf": {
+   "x": 470,
+   "y": 904,
+   "w": 390,
+   "text": "Done says when it returns [Research]\n“Back on Sunday” is a plan, and a plan stops unfinished things nagging. Masicampo & Baumeister 2011.\n\nTick Drink water to the end: the title becomes “Nothing until evening”. You can stop before the day is over.\n\nA daily habit says its streak instead [Your pick]\n“12 days going” tells you more than “back tomorrow”. Before you finish, Today shows no streak: it is about what needs you now.\n\nUndo never runs out [Practice]\nThe tick is the undo.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nTodayBusy": {
+   "x": 940,
+   "y": 1020,
+   "w": 390,
+   "text": "One bar, however many things [Practice]\nPieces crowd past about six. One bar works for 3 or 30, and the title carries the number that matters.\n\nFinished things fold away [Practice]\nThey stay put while you are here, and fold into one line the next time you open Tend, so the list gets shorter.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nTodayDone": {
+   "x": 1410,
+   "y": 1100,
+   "w": 390,
+   "text": "The header turns deep only now [Bet]\nThe strong header is saved for being finished.\n\nThe day ends with proof [Research]\nThe last line says the rest is taken care of and names the next thing. Saving frees your memory only if you trust where it’s saved. Storm & Stone 2015.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nItemSheet": {
+   "x": 1880,
+   "y": 904,
+   "w": 390,
+   "text": "Everything else, one tap away [Practice]\nSkip, pause and edit used to hide behind a long press. Two common choices show; the rest sit behind one link.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nSlipSheet": {
+   "x": 2350,
+   "y": 904,
+   "w": 390,
+   "text": "A slip doesn’t reset you to zero [Research, mixed]\nMarlatt’s relapse model says treating one lapse as total failure can make it one. Not every study agrees, but the kinder wording costs nothing.\n\nNever one stray tap away [Practice]\nThe Smoking row has no circle.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nTodayDark": {
+   "x": 2820,
+   "y": 904,
+   "w": 390,
+   "text": "Same idea at night [Practice]\nThe header dims so it doesn’t glare. All text passes 4.5:1.",
+   "size": "s",
+   "fill": "green"
+  },
+  "t1": {
+   "x": 0,
+   "y": 1720,
+   "text": "Looking things up: when, and is it sticking?",
+   "kind": "title1",
+   "maxW": 3680
+  },
+  "nEverything": {
+   "x": 0,
+   "y": 3460,
+   "w": 390,
+   "text": "Sorted by when, never by type [Research]\nMuch of the mental work at home is anticipating and monitoring. Check once, then close it. Daminger 2019.\n\nSearch sits on top of the list it searches [Practice]\nIt stays at the top of the page; the rest is the list.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nChore": {
+   "x": 470,
+   "y": 2924,
+   "w": 390,
+   "text": "The main action is at the bottom [Practice]\nOn a page one level down, it takes the place of the tabs.\n\nThe title answers “when did I last?” [Practice]\nNo streak: watering plants isn’t a test.\n\nThe schedule learns from you [Bet, new idea]\nIf it always happens every 4 days, asking every 3 makes you late for no reason. Tend offers, you decide.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nHabit": {
+   "x": 940,
+   "y": 2924,
+   "w": 390,
+   "text": "The streak leads, the month sits under it [Your pick]\nOne is the push, the other is the longer view.\n\nThe picture agrees with the number [Practice]\nTend forgives one miss. That day is now a thin link in the band, so you can see why the streak carried on. Two numbers that disagree look broken.\n\nTwo misses in a row leave a real gap.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nHabitRisk": {
+   "x": 1410,
+   "y": 2924,
+   "w": 390,
+   "text": "The day it matters, it says so [Research]\nA live streak motivates people to go on. Silverman & Barasch 2023. One miss is forgiven, a second is not, so this is the evening to say it.\n\nIt names what you keep, not what you lose [Practice]\n“Keep your 33 days”, never “don’t lose”.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nHabitEnded": {
+   "x": 1880,
+   "y": 2924,
+   "w": 390,
+   "text": "Never a zero [Research]\nA broken streak puts people off, so the page leads with the month, which barely moved. Silverman & Barasch 2023. One miss didn’t harm habit forming. Lally 2010.\n\nYour longest streak stays. Press Read today: day 1 of a new one.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nYou": {
+   "x": 2350,
+   "y": 2924,
+   "w": 390,
+   "text": "Settings has a home again [Practice]\nAnything about you, not about a thing you do, is here: last week, settings, backups, account. No gear floating in a header.\n\nI first proposed removing this tab. Your reaction showed why that was wrong.\n\nRoom to grow [Practice]\nThe year view, mood and insights land here later.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nLookingBack": {
+   "x": 2820,
+   "y": 2924,
+   "w": 390,
+   "text": "One story, one suggestion [Bet]\nNo percentages. A comeback outranks a perfect run.\n\nArrives as a week begins [Research]\nPeople start goals more readily then. Dai et al. 2014.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nButtons": {
+   "x": 3290,
+   "y": 3040,
+   "w": 390,
+   "text": "Each button looks like its job [Practice]\nRound means an answer, squarer means an action, a row with an arrow goes somewhere.\n\nBack is an arrow with no word, because the same page opens from Today or Everything. X means “leave without saving”, so it is used only on Add.",
+   "size": "s",
+   "fill": "green"
+  },
+  "t2": {
+   "x": 0,
+   "y": 4080,
+   "text": "Adding, sharing and outside the app",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "nAdd": {
+   "x": 0,
+   "y": 5284,
+   "w": 390,
+   "text": "The field is the whole screen [Practice]\nSuggestions are names only. Each one fills in its own schedule.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddAsked": {
+   "x": 470,
+   "y": 5284,
+   "w": 390,
+   "text": "Never guess [Practice]\nNow, “Call the dentist” becomes “every day, anytime”. Here nothing is chosen until you choose, and the button says what is missing.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nAddReady": {
+   "x": 940,
+   "y": 5284,
+   "w": 390,
+   "text": "What does it come after? [Research]\nHabits tied to an event became more automatic than ones that leaned on reminders. Needs a small new field. Stawarz 2015.\n\nReads as a sentence [Practice]\nKept from your current design, because it works.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nPeople": {
+   "x": 1410,
+   "y": 5284,
+   "w": 390,
+   "text": "The title answers “whose job is it?” [Practice]\nThat is the message this screen exists to prevent.\n\nA streak you build as a pair [Your pick]\nIf only one of you makes it, the streak pauses. Nobody can ruin it for the other.\n\nA friendly race [Bet]\nIt starts level each month, so whoever is behind gets another chance. A broken streak is never announced.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nWidget": {
+   "x": 1880,
+   "y": 5284,
+   "w": 390,
+   "text": "The best visit is none [Practice]\nSame colours, circle and words as Today. Shown twice: part done, and settled.\n\nThe reminder uses your own cue [Research]\n“After dinner”, not 19:00. Stawarz 2015.",
+   "size": "s",
+   "fill": "green"
+  },
+  "t3": {
+   "x": 0,
+   "y": 5904,
+   "text": "Starting, and changing your mind",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "nFirstRun": {
+   "x": 0,
+   "y": 7108,
+   "w": 390,
+   "text": "It asks about your head, not your habits [Practice]\nPick a few and go. Each one brings its own schedule, so there is nothing to set up.\n\n“Life admin” is here because that is what people forget.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nSchedule": {
+   "x": 470,
+   "y": 7108,
+   "w": 390,
+   "text": "The sentence changes as you choose [Practice]\nRead it instead of decoding a form.\n\nThe one hard question comes with examples [Practice]\nHaircuts move with you; rent doesn’t.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nMoreSheet": {
+   "x": 940,
+   "y": 7108,
+   "w": 390,
+   "text": "Rare things, one place [Practice]\nEach row says what happens, so nothing needs “are you sure?”.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nPauseSheet": {
+   "x": 1410,
+   "y": 7108,
+   "w": 390,
+   "text": "Pausing is a plan, not a failure [Practice]\nThe button says exactly when it comes back.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nLogDay": {
+   "x": 1880,
+   "y": 7108,
+   "w": 390,
+   "text": "Only days with a gap can be tapped [Practice]\nDashed rings are the open ones. The button repeats the date, so a wrong tap is caught before it saves.",
+   "size": "s",
+   "fill": "green"
+  },
+  "t4": {
+   "x": 0,
+   "y": 7728,
+   "text": "Sharing",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "nPeopleEmpty": {
+   "x": 0,
+   "y": 8932,
+   "w": 390,
+   "text": "Always there, never pushy [Practice]\nFour tabs always, so the + stays in the middle. When empty it says what sharing is for.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nShareHow": {
+   "x": 470,
+   "y": 8932,
+   "w": 390,
+   "text": "One question, then its one follow-up [Practice]\nFour steps became three. Options that don’t exist yet are left out, not shown greyed.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nShareSignIn": {
+   "x": 940,
+   "y": 8932,
+   "w": 390,
+   "text": "Asked only when sharing needs it [Practice]\nIt says why, and what stays on the phone. Skipped if you are signed in.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nInvite": {
+   "x": 1410,
+   "y": 8932,
+   "w": 390,
+   "text": "What they see, and what they won’t [Practice]\nSaid before sending, because people share more easily when the limits are clear.",
+   "size": "s",
+   "fill": "green"
+  },
+  "nInviteAccept": {
+   "x": 1880,
+   "y": 8932,
+   "w": 390,
+   "text": "“Not now” tells Priya nothing [Practice]\nSaying no has to be free, or saying yes means little.",
+   "size": "s",
+   "fill": "green"
+  }
+ },
+ "designSystems": []
+}

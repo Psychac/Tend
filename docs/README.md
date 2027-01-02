@@ -9,6 +9,7 @@ Tend is a phone-first Flutter app that remembers everything recurring in your li
 | [tend-tech-spec.md](tend-tech-spec.md)     | How is it built? Stack, repo, storage, sync, notifications, backend, testing                                                                           |
 | [tend-ux-spec.md](tend-ux-spec.md)         | What do screens look and feel like? Navigation, screens, copy, plain words, the visual identity (colours, type, spacing)                                |
 | [design/](design/README.md)                | The screen designs: one clickable file per screen, in the redesign look. How to view, change and build from them                                      |
+| [tend-design-rethink.md](tend-design-rethink.md) | **Direction approved, 2 Jan 2027.** The redesign: its rules, the reason for each, what it changes in the specs and the build order. Its screens are not built |
 | [tend-delivery.md](tend-delivery.md) | What ships when, and where are we? Gates, what is not built, risks, the trial, making a release. Update it when something moves |
 | [tend-limits-shared.md](tend-limits-shared.md) | Agreed design, not built yet: limits and things to stop, with someone. Moves into the specs as it is built |
 | [tend-phone-checklist.md](tend-phone-checklist.md) | What must be tried on two phones, now that 0.4.0 is out? |
