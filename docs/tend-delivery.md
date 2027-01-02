@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 2 Jan 2027: **Tend 0.4.1 is out**, with everything built so far and the new design. Next are the two-phone checklist and a two-week trial (section 7).
+As of 2 Jan 2027: **Tend 0.4.2 is out**, with everything built so far and the new design. Next are the two-phone checklist and a two-week trial (section 7).
 
 ---
 
@@ -134,13 +134,14 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 | 0.3.0 | Not released | v0.3 Shared, shipped in 0.4.0 | Section 4 |
 | 0.4.0 | 31 Dec 2026 | v0.3 and v1.x | Section 5 |
 | 0.4.1 | 2 Jan 2027 | The design rethink, and the fixes of the review | Sections 7 and 8 |
+| 0.4.2 | 2 Jan 2027 | The app icon in plum and blush, to match the new design; nothing else in the app changes | None |
 
 **Next, in order**
 
-1. Both phones install 0.4.1, published 2 Jan 2027 (its two migrations were run on the hosted project 31 Dec 2026): it has the new design ([tend-design-rethink.md](tend-design-rethink.md)), the 13 bugs to fix first, six more about reminders and the widget (RV14 to RV19), and pauses and week starts that agree on both phones. Both phones need it for those two.
+1. Both phones install 0.4.2, published 2 Jan 2027, which is 0.4.1 with the new icon (its two migrations were run on the hosted project 31 Dec 2026): it has the new design ([tend-design-rethink.md](tend-design-rethink.md)), the 13 bugs to fix first, six more about reminders and the widget (RV14 to RV19), and pauses and week starts that agree on both phones. Both phones need it for those two.
 2. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
 3. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
-4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
+4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in the next release. A reminder that does not clear by push (its 2.3) comes first.
 5. One trial of 2 weeks covers v0.2, v0.3 and v1.x together, by section 2 and the stop rule. If it fails, there is more to look through for the cause.
 
 **What it runs on:** Tend's own sync (outbox, `push` and `pull` in Supabase), `sqlite_async` on the phone, sign-in by emailed code, push by FCM from a Supabase Edge Function, and the invite page on Firebase Hosting (https://tend-6035a.web.app). One Supabase project serves development and the trial (decided 23 Dec 2026); `app/env/dev.json` is the env file for releases too.

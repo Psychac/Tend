@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The icon's background: graphite from the ink (TendColors.ink), a soft
-     diagonal from top left. -->
+<!-- The icon's background: plum, around the accent
+     (TendColors.accent), a soft diagonal from top left. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -15,8 +15,8 @@
                 android:startY="0"
                 android:endX="108"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF2A2B31" />
-                <item android:offset="1" android:color="#FF111215" />
+                <item android:offset="0" android:color="#FF6E3765" />
+                <item android:offset="1" android:color="#FF431D3D" />
             </gradient>
         </aapt:attr>
     </path>

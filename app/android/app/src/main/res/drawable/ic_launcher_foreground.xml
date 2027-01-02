@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tend's mark, "orbit": the day ring from Today, open where the day comes
-     round again, with a dot riding the gap. The accent (lifted a touch to
-     hold on dark) on the graphite background; also the themed (monochrome)
+     round again, with a dot riding the gap. Blush (TendColors.accentTint)
+     on the plum background; also the themed (monochrome)
      icon, which Android tints by alpha. 108dp adaptive canvas, drawn inside
      the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -12,12 +12,12 @@
     <!-- The ring: from 12 o'clock clockwise round to about 10. -->
     <path
         android:pathData="M54,31 A23,23 0 1,1 33.6,43.4"
-        android:strokeColor="#FFE8553A"
+        android:strokeColor="#FFF2E0DC"
         android:strokeWidth="7"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
     <!-- The dot in the gap. -->
     <path
         android:pathData="M40.5,35.5 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"
-        android:fillColor="#FFE8553A" />
+        android:fillColor="#FFF2E0DC" />
 </vector>
