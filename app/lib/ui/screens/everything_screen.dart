@@ -9,8 +9,8 @@ import '../scope.dart';
 import 'add_item_screen.dart';
 import 'item_detail_screen.dart';
 
-/// Everything (UX spec 3.3, EverythingPage.dc.html): every item in sections
-/// by when it is due, with search.
+/// Everything (UX spec 3.3, Everything.dc.html): every item in sections by
+/// when it is next for, with search on top of the list it searches.
 class EverythingScreen extends StatefulWidget {
   const EverythingScreen({super.key});
 
@@ -19,7 +19,7 @@ class EverythingScreen extends StatefulWidget {
 }
 
 const _sectionNames = {
-  EverythingSection.waiting: 'Waiting for you',
+  EverythingSection.today: 'Today',
   EverythingSection.thisWeek: 'This week',
   EverythingSection.later: 'Later',
   EverythingSection.paused: 'Paused',
@@ -30,8 +30,8 @@ class _EverythingScreenState extends State<EverythingScreen> {
   final _search = TextEditingController();
   String _query = '';
 
-  /// Sections the person folded or opened; Done and archived starts folded.
-  final _folded = <EverythingSection>{EverythingSection.finished};
+  /// Done and archived stays folded until asked for.
+  bool _showFinished = false;
 
   @override
   void dispose() {
@@ -60,290 +60,188 @@ class _EverythingScreenState extends State<EverythingScreen> {
       for (final e in sections.entries) e.key: e.value.where(hit).toList(),
     };
     final noHits = q.isNotEmpty && shown.values.every((l) => l.isEmpty);
+    const sides = EdgeInsets.symmetric(horizontal: Space.margin);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        Space.margin,
-        Space.x24,
-        Space.margin,
-        Space.pageEnd,
-      ),
+      padding: const EdgeInsets.only(top: Space.x24, bottom: Space.pageEnd),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        ScreenHeader(
-          title: 'Everything',
-          subtitle: total == 0
-              ? 'Nothing here yet'
-              : '$total ${total == 1 ? 'thing' : 'things'}, sorted by when '
-                    'they are due',
+        Padding(
+          padding: sides,
+          child: ScreenHeader(
+            title: 'Everything',
+            subtitle: total == 0
+                ? 'Nothing here yet'
+                : '$total ${total == 1 ? 'thing' : 'things'}. '
+                      'Nothing here needs remembering.',
+          ),
         ),
         const SizedBox(height: Space.x16),
-        TextField(
-          key: const ValueKey('search'),
-          controller: _search,
-          onChanged: (v) => setState(() => _query = v),
-          style: t.body,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: 'Search',
-            fillColor: colors.card,
-            prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: Space.x16, right: Space.x8),
-              child: LineIcon.ui(
-                UiIcon.search,
-                size: 20,
-                color: colors.inkSecondary,
-                strokeWidth: 2.2,
+        Padding(
+          padding: sides,
+          child: TextField(
+            key: const ValueKey('search'),
+            controller: _search,
+            onChanged: (v) => setState(() => _query = v),
+            style: t.body,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search',
+              fillColor: colors.card,
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(
+                  left: Space.x16,
+                  right: Space.x8,
+                ),
+                child: LineIcon.ui(
+                  UiIcon.search,
+                  size: 20,
+                  color: colors.inkSecondary,
+                  strokeWidth: 2.2,
+                ),
               ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 44),
+              contentPadding: const EdgeInsets.symmetric(vertical: Space.x16),
             ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 44),
-            contentPadding: const EdgeInsets.symmetric(vertical: Space.x16),
           ),
         ),
-        if (total == 0 && sections[EverythingSection.finished]!.isEmpty) ...[
-          const SizedBox(height: Space.x48),
-          Text(
-            'Tap + to add something you do regularly.',
-            style: t.body.copyWith(color: colors.inkSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-        for (final s in EverythingSection.values)
-          if (shown[s]!.isNotEmpty) ...[
-            const SizedBox(height: Space.x16),
-            EverythingSectionBlock(
-              key: ValueKey('section-${s.name}'),
-              section: s,
-              views: shown[s]!,
-              open: q.isNotEmpty || !_folded.contains(s),
-              onToggle: () => setState(
-                () => _folded.contains(s) ? _folded.remove(s) : _folded.add(s),
-              ),
+        if (total == 0 && sections[EverythingSection.finished]!.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Space.x48),
+            child: Text(
+              'Tap + to add something you do regularly.',
+              style: t.body.copyWith(color: colors.inkSecondary),
+              textAlign: TextAlign.center,
             ),
-          ],
+          ),
+        for (final s in EverythingSection.values)
+          if (shown[s]!.isNotEmpty)
+            Column(
+              key: ValueKey('section-${s.name}'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (s == EverythingSection.finished && q.isEmpty)
+                  _FinishedHeading(
+                    count: shown[s]!.length,
+                    open: _showFinished,
+                    onTap: () => setState(() => _showFinished = !_showFinished),
+                  )
+                else
+                  SectionHeading(_sectionNames[s]!),
+                if (s != EverythingSection.finished ||
+                    _showFinished ||
+                    q.isNotEmpty)
+                  for (final (i, v) in shown[s]!.indexed)
+                    _row(context, v, section: s, first: i == 0),
+              ],
+            ),
         if (noHits) ...[
           const SizedBox(height: Space.x24),
-          Text(
-            'Nothing called “${_query.trim()}” yet.',
-            style: t.body.copyWith(color: colors.inkSecondary),
-            textAlign: TextAlign.center,
+          Padding(
+            padding: sides,
+            child: Text(
+              'Nothing called “${_query.trim()}” yet.',
+              style: t.body.copyWith(color: colors.inkSecondary),
+              textAlign: TextAlign.center,
+            ),
           ),
           const SizedBox(height: Space.x8),
           Center(
             child: TendButton(
               key: const ValueKey('add-it'),
+              line: UiIcon.add,
               label: 'Add it',
-              tone: TendButtonTone.secondary,
+              tone: TendButtonTone.quiet,
               expand: false,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => AddItemScreen(initialName: _query.trim()),
-                  fullscreenDialog: true,
-                ),
-              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddItemScreen(initialName: _query.trim()),
+                    fullscreenDialog: true,
+                  ),
+                );
+              },
             ),
           ),
         ],
       ],
     );
   }
+
+  Widget _row(
+    BuildContext context,
+    ItemView v, {
+    required EverythingSection section,
+    required bool first,
+  }) {
+    final c = TendScope.of(context);
+    final back = c.reads.backOn(v.item);
+    return ItemRow(
+      key: ValueKey('every-${v.item.id}'),
+      name: v.item.name,
+      iconKey: v.item.icon,
+      colourKey: v.item.colour,
+      line: itemSentence(v),
+      end: section == EverythingSection.paused
+          ? back == null
+                ? 'Paused'
+                : 'Back ${formatDate(back, c.today)}'
+          : everythingWhen(v, minutes: c.minutesNow, settings: c.settings),
+      dim:
+          section == EverythingSection.paused ||
+          section == EverythingSection.finished,
+      first: first,
+      onOpen: () => openItem(context, v.item.id),
+    );
+  }
 }
 
-class EverythingSectionBlock extends StatelessWidget {
-  const EverythingSectionBlock({
-    super.key,
-    required this.section,
-    required this.views,
+/// "Done and archived, 4", folded until tapped.
+class _FinishedHeading extends StatelessWidget {
+  const _FinishedHeading({
+    required this.count,
     required this.open,
-    required this.onToggle,
+    required this.onTap,
   });
-
-  final EverythingSection section;
-  final List<ItemView> views;
+  final int count;
   final bool open;
-  final VoidCallback onToggle;
-
-  Color _dot(TendColors c) => switch (section) {
-    EverythingSection.waiting => c.waiting,
-    EverythingSection.thisWeek => c.accent,
-    EverythingSection.later => c.later,
-    EverythingSection.paused => c.muted,
-    EverythingSection.finished => c.on,
-  };
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final t = context.type;
-    final name = _sectionNames[section]!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Pressable(
-          key: ValueKey('toggle-${section.name}'),
-          onTap: onToggle,
-          pressedScale: 1,
-          dim: 0.4,
-          semanticLabel: '$name, ${views.length}, ${open ? 'shown' : 'folded'}',
-          child: ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-              child: Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _dot(c),
-                    ),
-                  ),
-                  const SizedBox(width: Space.x8),
-                  Flexible(child: Text(name, style: t.headline)),
-                  const SizedBox(width: Space.x8),
-                  Text(
-                    '${views.length}',
-                    style: t.subhead.weight(FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  AnimatedRotation(
-                    turns: open ? 0 : -0.25,
-                    duration: reduceMotion(context)
-                        ? Duration.zero
-                        : Fade.standard,
-                    child: LineIcon.ui(
-                      UiIcon.down,
-                      size: 18,
-                      color: c.inkSecondary,
-                      strokeWidth: 2.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (open) ...[
-          const SizedBox(height: Space.x8),
-          TendCard(
-            padding: EdgeInsets.zero,
-            child: Column(
+    final name = _sectionNames[EverythingSection.finished]!;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.x12),
+      child: Pressable(
+        key: const ValueKey('toggle-finished'),
+        onTap: onTap,
+        pressedScale: 1,
+        dim: 0.4,
+        semanticLabel: '$name, $count, ${open ? 'shown' : 'folded'}',
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.margin),
+            child: Row(
               children: [
-                for (var i = 0; i < views.length; i++)
-                  _EverythingRow(
-                    view: views[i],
-                    dim: section == EverythingSection.paused,
-                    last: i == views.length - 1,
+                Flexible(child: Text(name, style: t.headline)),
+                const SizedBox(width: Space.x8),
+                Text('$count', style: t.subhead),
+                const Spacer(),
+                AnimatedRotation(
+                  turns: open ? 0.5 : 0,
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : Fade.standard,
+                  child: LineIcon.ui(
+                    UiIcon.down,
+                    size: 20,
+                    color: context.colors.inkSecondary,
                   ),
+                ),
               ],
             ),
           ),
-        ],
-      ],
-    );
-  }
-}
-
-class _EverythingRow extends StatelessWidget {
-  const _EverythingRow({
-    required this.view,
-    required this.dim,
-    required this.last,
-  });
-
-  final ItemView view;
-  final bool dim;
-  final bool last;
-
-  /// What the right side says: when it is next due, or how it stands.
-  (String, Color?) _when(BuildContext context) {
-    final c = TendScope.of(context);
-    final colors = context.colors;
-    final today = c.today;
-    final item = view.item;
-    if (view.archived) return ('Archived', colors.inkSecondary);
-    if (view.dropped) return ('Skipped', colors.inkSecondary);
-    if (c.reads.isPaused(item)) {
-      final back = c.reads.backOn(item);
-      return (
-        back == null ? 'Paused' : 'Until ${formatDate(back, today)}',
-        colors.inkSecondary,
-      );
-    }
-    if (view.done && view.current == null) return ('Done', colors.on);
-    if (view.isOverdue && view.overdueSince != null) {
-      return ('Since ${formatDate(view.overdueSince!, today)}', colors.waiting);
-    }
-    // A limit or something to stop says how it is going (AV7).
-    if (isAvoided(item)) return (statusLine(view), null);
-    final cur = view.current;
-    final track = mainTrack(view.version);
-    if (cur != null && track != null && track.target != null) {
-      final target = cur.occurrence.targetFor(track)!;
-      if (track.measurement.type != MeasureType.boolean && target.value > 1) {
-        return (
-          '${formatAmount(cur.result.progress)} of '
-              '${formatAmount(target.value)}',
-          null,
-        );
-      }
-    }
-    if (view.isDue) return ('Today', null);
-    if (view.nextDue != null) return (formatDate(view.nextDue!, today), null);
-    return ('', null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.type;
-    final item = view.item;
-    final (whenText, whenColor) = _when(context);
-    return CardRow(
-      key: ValueKey('every-${item.id}'),
-      onTap: () => openItem(context, item.id),
-      last: last,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.x16,
-        vertical: Space.x12,
-      ),
-      child: Opacity(
-        opacity: dim ? 0.7 : 1,
-        child: Row(
-          children: [
-            IconSquare(iconKey: item.icon, colourKey: item.colour),
-            const SizedBox(width: Space.x12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: t.callout,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    itemSentence(view),
-                    style: t.subhead,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (whenText.isNotEmpty) ...[
-              const SizedBox(width: Space.x8),
-              Text(
-                whenText,
-                textAlign: TextAlign.right,
-                style: t.subhead
-                    .weight(FontWeight.w800)
-                    .copyWith(color: whenColor ?? colors.ink),
-              ),
-            ],
-          ],
         ),
       ),
     );

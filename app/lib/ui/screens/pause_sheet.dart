@@ -157,7 +157,6 @@ class _PauseSheetState extends State<_PauseSheet> {
         const SizedBox(height: Space.x16),
         TendButton(
           key: const ValueKey('pause-confirm'),
-          tone: TendButtonTone.ink,
           label: _untilDay ? 'Pause until ${formatDate(_end, today)}' : 'Pause',
           onPressed: () =>
               Navigator.pop(context, _PauseChoice(_untilDay ? _end : null)),

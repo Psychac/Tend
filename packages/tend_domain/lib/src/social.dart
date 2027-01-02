@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'core.dart';
 import 'entry.dart';
 import 'item.dart';
+import 'item_view.dart';
 import 'limits.dart';
 import 'local_date.dart';
 import 'measure.dart';
 import 'names.dart';
+import 'pair_streak.dart';
 import 'profile.dart';
 import 'schedule.dart';
+import 'settings.dart';
 
 /// Social (domain spec 12): the people a person shares with, and what the
 /// server tells the phone about them. These rows are only ever received
@@ -339,7 +342,11 @@ class TogetherView {
     required this.theirDays,
     required this.month,
     required this.today,
+    this.streak = 0,
   });
+
+  /// Weeks going that both kept (SO7a).
+  final int streak;
 
   final Pairing pairing;
 
@@ -421,7 +428,8 @@ Set<LocalDate> _sessionDays(Iterable<Entry> entries) => {
 };
 
 /// [item] as a Together item, if [me] is in a pairing with it (SO7);
-/// otherwise null. [entries] are the person's own; the partner's come from
+/// otherwise null. With [view], what the person's own copy shows, it also has
+/// their streak as a pair (SO7a). [entries] are the person's own; the partner's come from
 /// [social].
 TogetherView? togetherView({
   required String me,
@@ -429,6 +437,8 @@ TogetherView? togetherView({
   required Iterable<Entry> entries,
   required SocialData social,
   required LocalDate today,
+  ItemView? view,
+  UserSettings? settings,
 }) {
   PairingMember? mine;
   for (final m in social.pairingMembers) {
@@ -442,16 +452,36 @@ TogetherView? togetherView({
   for (final m in social.pairingMembers) {
     if (m.pairingId == pairing.id && m.userId != me && m.active) theirs = m;
   }
+  final partnerItem = theirs == null ? null : social.partnerItem(theirs.itemId);
+  final theirEntries = theirs == null
+      ? const <Entry>[]
+      : social.sharedEntriesOf(theirs.userId, theirs.itemId);
+  var streak = 0;
+  if (view != null && theirs != null && partnerItem != null) {
+    final joined = mine.joinedAt.isAfter(theirs.joinedAt)
+        ? mine.joinedAt
+        : theirs.joinedAt;
+    streak = pairStreakOf(
+      view,
+      buildItemView(
+        partnerItem,
+        entries: theirEntries,
+        today: today,
+        settings: settings,
+      ),
+      from: LocalDate(joined.year, joined.month, joined.day),
+      grid: (settings ?? UserSettings()).weekGrid,
+    );
+  }
   return TogetherView(
+    streak: streak,
     pairing: pairing,
     item: item,
     partnerId: theirs?.userId,
     partnerName: theirs == null ? null : social.nameOf(theirs.userId),
-    partnerItem: theirs == null ? null : social.partnerItem(theirs.itemId),
+    partnerItem: partnerItem,
     myDays: _sessionDays(entries.where((e) => e.itemId == item.id)),
-    theirDays: theirs == null
-        ? const {}
-        : _sessionDays(social.sharedEntriesOf(theirs.userId, theirs.itemId)),
+    theirDays: _sessionDays(theirEntries),
     month: LocalDate(today.year, today.month, 1),
     today: today,
   );

@@ -219,7 +219,6 @@ class WhoDoesItOptions extends StatelessWidget {
     required this.turns,
     required this.onPick,
     this.canTakeTurns = true,
-    this.inviting = false,
   });
 
   final bool turns;
@@ -227,9 +226,6 @@ class WhoDoesItOptions extends StatelessWidget {
 
   /// Not for a one-off: there is no next time to pass it on to.
   final bool canTakeTurns;
-
-  /// Nobody has joined yet, so who goes first is said too.
-  final bool inviting;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -251,7 +247,7 @@ class WhoDoesItOptions extends StatelessWidget {
           label: 'Take turns',
           subtitle:
               'It goes back and forth. Only the one whose turn it is gets '
-              'reminded.${inviting ? ' You go first.' : ''}',
+              'reminded.',
           selected: turns,
           onTap: () => onPick(true),
         ),
@@ -479,7 +475,6 @@ Future<bool> _ask(
           TendButton(
             key: ValueKey(key),
             label: yes,
-            tone: TendButtonTone.ink,
             onPressed: () => Navigator.of(sheet).pop(true),
           ),
         ],

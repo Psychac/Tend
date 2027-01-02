@@ -67,7 +67,7 @@ void main() {
     );
     expect(
       File('lib/ui/screens/today_screen.dart').readAsStringSync(),
-      contains('return ItemTile('),
+      contains('return ItemRow('),
     );
   });
 }

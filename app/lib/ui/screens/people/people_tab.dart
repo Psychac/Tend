@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -16,11 +18,11 @@ import 'add_someone_screen.dart';
 import 'invite_accept_screen.dart';
 import 'people_kit.dart';
 import 'shared_words.dart';
+import 'together_section.dart';
 
-/// The People tab (UX 3.9, PeopleTab.dc.html): invites waiting for an
-/// answer, the items done together, the shared ones ("one of us does it")
-/// with how each stands, what others did lately, and the person's people
-/// with Invite.
+/// The People tab (UX 3.9, People.dc.html): invites waiting for an answer,
+/// what one of them does for both, what each does, and what others did
+/// lately. With nothing shared yet, [PeopleEmpty].
 class PeopleTab extends StatefulWidget {
   const PeopleTab({super.key});
 
@@ -45,86 +47,183 @@ class _PeopleTabState extends State<PeopleTab> {
   Widget build(BuildContext context) {
     final social = SocialScope.of(context);
     final c = TendScope.of(context);
-    final t = context.type;
     final together = social.togetherItems;
     final shared = social.sharedItems;
     final lately = social.lately;
-    final people = social.people;
-
+    if (together.isEmpty &&
+        shared.isEmpty &&
+        lately.isEmpty &&
+        social.waiting.isEmpty) {
+      return const PeopleEmpty();
+    }
+    final head = peopleHead(
+      together: together,
+      shared: [
+        for (final v in shared)
+          (
+            view: c.reads.viewFor(v.item),
+            turns: c.reads.turnsOf(c.reads.viewFor(v.item)),
+          ),
+      ],
+      me: social.me,
+      social: social.data,
+    );
     return ListView(
       primary: true,
-      padding: const EdgeInsets.fromLTRB(
-        Space.margin,
-        Space.x24,
-        Space.margin,
-        Space.pageEnd,
-      ),
+      padding: const EdgeInsets.only(top: Space.x24, bottom: Space.pageEnd),
       children: [
-        const ScreenHeader(title: 'People'),
-        for (final w in social.waiting) ...[
-          const SizedBox(height: Space.x20),
-          _WaitingCard(invite: w),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.margin),
+          child: ScreenHeader(title: head.title, subtitle: head.line),
+        ),
+        for (final w in social.waiting)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x16,
+              Space.margin,
+              0,
+            ),
+            child: _WaitingCard(invite: w),
+          ),
+        if (shared.isNotEmpty) ...[
+          const SectionHeading('One of you does it'),
+          for (final (i, v) in shared.indexed)
+            _SharedRow(
+              key: ValueKey('shared-${v.item.id}'),
+              shared: v,
+              first: i == 0,
+            ),
         ],
         if (together.isNotEmpty) ...[
-          const SizedBox(height: Space.x20),
-          const GroupHeader(name: 'Doing it together', note: 'we each do it'),
-          const SizedBox(height: Space.x12),
-          for (final v in together) ...[
-            _TogetherCard(view: v, me: social.me),
-            const SizedBox(height: Space.x12),
-          ],
-        ],
-        if (shared.isNotEmpty) ...[
-          const SizedBox(height: Space.x20),
-          const GroupHeader(name: 'Shared', note: 'one of us does it'),
-          const SizedBox(height: Space.x12),
-          _SharedCard(items: shared),
+          const SectionHeading('You each do it'),
+          for (final (i, v) in together.indexed)
+            _TogetherBlock(view: v, first: i == 0),
         ],
         if (lately.isNotEmpty) ...[
-          const SizedBox(height: Space.x20),
-          const GroupHeader(name: 'Lately'),
-          const SizedBox(height: Space.x12),
-          _LatelyCard(lines: lately, today: c.today, now: c.now, me: social.me),
-        ],
-        const SizedBox(height: Space.x20),
-        const GroupHeader(name: 'Your people'),
-        const SizedBox(height: Space.x12),
-        Wrap(
-          spacing: Space.x12,
-          runSpacing: Space.x12,
-          children: [
-            for (final p in people)
-              _Face(
-                avatar: PersonAvatar(id: p.id, name: p.displayName, size: 52),
-                label: p.displayName,
-              ),
-            _Face(
-              key: const ValueKey('invite-someone'),
-              avatar: const _DashedFace(),
-              label: 'Invite',
-              onTap: () => _pickItemToShare(context),
+          const SectionHeading('Lately'),
+          ColoredBox(
+            color: context.colors.card,
+            child: Column(
+              children: [
+                for (final (i, l) in lately.indexed)
+                  _LatelyRow(
+                    line: l,
+                    me: social.me,
+                    today: c.today,
+                    last: i == lately.length - 1,
+                  ),
+              ],
             ),
-          ],
-        ),
-        if (together.isEmpty && shared.isEmpty && social.waiting.isEmpty) ...[
-          const SizedBox(height: Space.x24),
-          Text(
-            'Do something with a friend: you each do it and see each other’s '
-            'progress, or one of you does it for both. Start from any item’s '
-            'page with + Add someone, or tap Invite.',
-            style: t.subhead,
           ),
         ],
         const SizedBox(height: Space.x24),
-        TendButton(
-          key: const ValueKey('have-invite'),
-          label: 'Have an invite code?',
-          tone: TendButtonTone.secondary,
-          onPressed: () => _enterCode(context),
+        NavRow(
+          key: const ValueKey('invite-someone'),
+          icon: UiIcon.people,
+          title: 'Share something else',
+          first: true,
+          onTap: () => _pickItemToShare(context),
         ),
+        const _CodeRow(),
       ],
     );
   }
+}
+
+/// What the People tab says first: whose turn it is when it is the person's,
+/// or else the pair that has kept going the longest.
+({String title, String? line}) peopleHead({
+  required List<TogetherView> together,
+  required List<({ItemView view, Turns? turns})> shared,
+  required String me,
+  required SocialData social,
+}) {
+  for (final (:view, :turns) in shared) {
+    if (turns == null || turns.now != me || !view.isDue) continue;
+    if (!view.isOverdue && hasDaysToSpare(view)) continue;
+    final last = whoDidIt(view).firstOrNull;
+    return (
+      title: 'Your turn: ${view.item.name}',
+      line: last == null
+          ? null
+          : '${doerName(last.userId, me: me, social: social)} did it '
+                '${onDayPast(last.on, view.today)}.',
+    );
+  }
+  final best = [
+    for (final v in together)
+      if (v.streak > 1) v,
+  ]..sort((a, b) => b.streak.compareTo(a.streak));
+  if (best.firstOrNull case final v?) {
+    return (
+      title: 'You and ${v.partnerName ?? 'them'}, ${v.streak} weeks going',
+      line: '${v.item.name}, every week you both make it.',
+    );
+  }
+  return (title: 'People', line: 'Only what you share is seen by anyone.');
+}
+
+/// People with nothing shared yet (PeopleEmpty.dc.html): what sharing is for,
+/// and the two ways to do it.
+class PeopleEmpty extends StatelessWidget {
+  const PeopleEmpty({super.key, this.canShare = true});
+
+  /// Off in a build with nobody to share with.
+  final bool canShare;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    primary: true,
+    padding: const EdgeInsets.only(top: Space.x24, bottom: Space.pageEnd),
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          0,
+          Space.margin,
+          Space.x20,
+        ),
+        child: ScreenHeader(
+          title: 'Some things are easier with someone',
+          subtitle: canShare
+              ? 'Nothing you have is shared. Only what you choose ever will '
+                    'be.'
+              : 'Sharing isn’t available in this version of Tend.',
+        ),
+      ),
+      if (canShare) ...[
+        NavRow(
+          key: const ValueKey('share-job'),
+          icon: UiIcon.tick,
+          title: 'Share a job',
+          subtitle: 'One of you does it, and it’s done for both',
+          first: true,
+          onTap: () => _pickItemToShare(context, kind: InviteKind.shared),
+        ),
+        NavRow(
+          key: const ValueKey('share-habit'),
+          icon: UiIcon.people,
+          title: 'Keep a habit together',
+          subtitle: 'You each do it, and see how the other is going',
+          onTap: () => _pickItemToShare(context, kind: InviteKind.together),
+        ),
+        const _CodeRow(),
+      ],
+    ],
+  );
+}
+
+class _CodeRow extends StatelessWidget {
+  const _CodeRow();
+
+  @override
+  Widget build(BuildContext context) => NavRow(
+    key: const ValueKey('have-invite'),
+    icon: UiIcon.ticket,
+    title: 'I have an invite code',
+    onTap: () => _enterCode(context),
+  );
 }
 
 class _WaitingCard extends StatelessWidget {
@@ -182,7 +281,6 @@ class _WaitingCard extends StatelessWidget {
                 child: TendButton(
                   key: ValueKey('look-${invite.token}'),
                   label: 'Look',
-                  tone: TendButtonTone.ink,
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => InviteAcceptScreen(
@@ -202,337 +300,270 @@ class _WaitingCard extends StatelessWidget {
   }
 }
 
-/// "Gym with Sam · 14 of 24 between you · December", both faces and the
-/// two-colour bar.
-class _TogetherCard extends StatelessWidget {
-  const _TogetherCard({required this.view, required this.me});
+/// What each of two people does (People.dc.html): the weeks they both kept,
+/// then the month as a bar each, and Cheer.
+class _TogetherBlock extends StatelessWidget {
+  const _TogetherBlock({required this.view, required this.first});
   final TogetherView view;
-  final String me;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.type;
-    final colors = context.colors;
     final v = view;
     final partner = v.partnerName ?? 'them';
-    return Pressable(
-      key: ValueKey('together-${v.item.id}'),
-      pressedScale: 0.98,
-      semanticLabel: '${v.item.name} with $partner. ${togetherLine(v)}',
-      onTap: () => openItem(context, v.item.id),
-      child: TendCard(
-        child: ExcludeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  IconSquare(iconKey: v.item.icon, colourKey: v.item.colour),
-                  const SizedBox(width: Space.x12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          v.waiting
-                              ? v.item.name
-                              : '${v.item.name} with $partner',
-                          style: t.callout,
-                        ),
-                        const SizedBox(height: Space.x2),
-                        Text(togetherLine(v), style: t.subhead),
-                      ],
-                    ),
-                  ),
-                  PersonAvatar(id: me, me: true, size: 28, ring: colors.card),
-                  if (!v.waiting)
-                    Transform.translate(
-                      offset: const Offset(-8, 0),
-                      child: PersonAvatar(
-                        id: v.partnerId,
-                        name: v.partnerName,
-                        size: 28,
-                        ring: colors.card,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: Space.x12),
-              PairBar(view: v, height: 8),
-            ],
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ItemRow(
+          key: ValueKey('together-${v.item.id}'),
+          name: v.streak > 1
+              ? '${v.item.name}, ${v.streak} weeks going'
+              : v.item.name,
+          iconKey: v.item.icon,
+          colourKey: v.item.colour,
+          line: v.waiting
+              ? 'Waiting for them to join'
+              : v.streak > 1
+              ? 'You and $partner, every week you both make it'
+              : 'You and $partner',
+          first: first,
+          onOpen: () => openItem(context, v.item.id),
         ),
-      ),
-    );
-  }
-}
-
-/// "14 of 24 between you · December", or the counts without a goal, or
-/// "Waiting for them to join".
-String togetherLine(TogetherView v) {
-  if (v.waiting) return 'Waiting for them to join';
-  final month = monthName(v.month.month);
-  return v.goal == null
-      ? '${v.total} between you · $month'
-      : '${v.total} of ${v.goal!.perMonth} between you · $month';
-}
-
-/// The pair's bar: the person's share in their colour, then the partner's,
-/// against the goal (or the total, without one).
-class PairBar extends StatelessWidget {
-  const PairBar({super.key, required this.view, this.height = 12});
-  final TogetherView view;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final whole = view.goal?.perMonth ?? (view.total == 0 ? 1 : view.total);
-    double share(int n) => (n / whole).clamp(0, 1).toDouble();
-    final mine = share(view.mine);
-    final theirs = share(view.theirs).clamp(0, 1 - mine).toDouble();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height / 2),
-      child: SizedBox(
-        height: height,
-        child: ColoredBox(
-          color: colors.track,
-          child: Row(
-            children: [
-              if (mine > 0)
-                Expanded(
-                  flex: (mine * 1000).round(),
-                  child: ColoredBox(
-                    color: personLook(context, null, me: true).fill,
-                  ),
-                ),
-              if (theirs > 0)
-                Expanded(
-                  flex: (theirs * 1000).round(),
-                  child: ColoredBox(
-                    color: personLook(context, view.partnerId).fill,
-                  ),
-                ),
-              if (mine + theirs < 1)
-                Expanded(
-                  flex: ((1 - mine - theirs) * 1000).round(),
-                  child: const SizedBox(),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The Shared items, a row each: "Vitamins · With Sam · anyone", and how it
-/// stands ("Done by Sam").
-class _SharedCard extends StatelessWidget {
-  const _SharedCard({required this.items});
-  final List<SharedView> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    final colors = context.colors;
-    final social = SocialScope.of(context);
-    final reads = TendScope.of(context).reads;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: Corner.radius(Corner.lg),
-      ),
-      child: Column(
-        children: [
-          for (final (i, v) in items.indexed)
-            () {
-              final view = reads.viewFor(v.item);
-              final state = sharedState(
-                view,
-                me: social.me,
-                social: social.data,
-                paused: reads.isPaused(v.item),
-                turns: reads.turnsOf(view),
-              );
-              final people = v.waiting
-                  ? 'Waiting for them to join'
-                  : sharedTileLine(v);
-              return CardRow(
-                key: ValueKey('shared-${v.item.id}'),
-                last: i == items.length - 1,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.x16,
-                  vertical: Space.x12,
-                ),
-                semanticLabel: [v.item.name, people, ?state].join('. '),
-                onTap: () => openItem(context, v.item.id),
-                child: Row(
-                  children: [
-                    IconSquare(iconKey: v.item.icon, colourKey: v.item.colour),
-                    const SizedBox(width: Space.x12),
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(v.item.name, style: t.callout),
-                          const SizedBox(height: Space.x2),
-                          Text(people, style: t.subhead),
-                        ],
-                      ),
-                    ),
-                    if (state != null) ...[
-                      const SizedBox(width: Space.x8),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          state,
-                          textAlign: TextAlign.end,
-                          style: t.label.copyWith(
-                            color: view.isDue
-                                ? view.isOverdue
-                                      ? colors.waiting
-                                      : colors.ink
-                                : state.startsWith('Done')
-                                ? colors.success
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }(),
-        ],
-      ),
-    );
-  }
-}
-
-class _LatelyCard extends StatelessWidget {
-  const _LatelyCard({
-    required this.lines,
-    required this.today,
-    required this.now,
-    required this.me,
-  });
-  final List<LatelyLine> lines;
-  final String me;
-  final LocalDate today;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    final colors = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: Corner.radius(Corner.lg),
-      ),
-      child: Column(
-        children: [
-          for (final (i, l) in lines.indexed)
-            CardRow(
-              last: i == lines.length - 1,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.x16,
-                vertical: Space.x12,
+        if (!v.waiting) ...[
+          ColoredBox(
+            color: context.colors.card,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.margin,
+                Space.x4,
+                Space.margin,
+                Space.x16,
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PersonAvatar(
-                    id: l.personId,
-                    name: l.personName,
-                    me: l.personId == me,
-                  ),
-                  const SizedBox(width: Space.x12),
-                  Expanded(
-                    child: Text(
-                      latelyText(l, me),
-                      style: t.intro.copyWith(color: context.colors.ink),
-                    ),
-                  ),
-                  Text(latelyWhen(l, today, now), style: t.label),
+                  _MonthLine(view: v),
+                  const SizedBox(height: Space.x8),
+                  PairBars(view: v),
                 ],
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              Space.x8,
+              Space.margin,
+              Space.x8,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: CheerButton(view: v, wide: true),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// When, short: "2h" today, "Yest", a weekday this week, else "3 Dec".
-String latelyWhen(LatelyLine l, LocalDate today, DateTime now) {
-  final days = l.on.daysUntil(today);
-  if (days <= 0) {
-    final h = now.difference(l.recordedAt).inHours;
-    return h < 1 ? 'Now' : '${h}h';
-  }
-  if (days == 1) return 'Yest';
-  if (days < 7) return weekdayShort(l.on.isoWeekday);
-  return '${l.on.day} ${monthShort(l.on.month)}';
-}
-
-class _Face extends StatelessWidget {
-  const _Face({
-    super.key,
-    required this.avatar,
-    required this.label,
-    this.onTap,
-  });
-  final Widget avatar;
-  final String label;
-  final VoidCallback? onTap;
+/// "December so far", and "9 of 24, on pace" beside it.
+class _MonthLine extends StatelessWidget {
+  const _MonthLine({required this.view});
+  final TogetherView view;
 
   @override
   Widget build(BuildContext context) {
-    final body = SizedBox(
-      width: 64,
-      child: Column(
+    final t = context.type;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: Space.x12,
+      children: [
+        Text('${monthName(view.month.month)} so far', style: t.subhead),
+        Text(togetherLine(view), style: t.subhead),
+      ],
+    );
+  }
+}
+
+/// "9 of 24, on pace", or "9 between you" without a goal.
+String togetherLine(TogetherView v) {
+  final goal = v.goal;
+  if (goal == null) return '${v.total} between you';
+  final pace = switch (v.pace) {
+    _ when v.total >= goal.perMonth => 'you made it',
+    PairPace.ahead => 'ahead',
+    PairPace.behind => '${v.daysLeft} ${v.daysLeft == 1 ? 'day' : 'days'} left',
+    _ => 'on pace',
+  };
+  return '${v.total} of ${goal.perMonth}, $pace';
+}
+
+/// The month as a bar for each of them, with their number: a race that
+/// starts level every month.
+class PairBars extends StatelessWidget {
+  const PairBars({super.key, required this.view});
+  final TogetherView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = view;
+    final c = context.colors;
+    final whole = [
+      1.0,
+      (v.goal?.perMonth ?? 0) / 2,
+      v.mine.toDouble(),
+      v.theirs.toDouble(),
+    ].reduce(math.max);
+    return Column(
+      children: [
+        _PairBar(name: 'You', count: v.mine, whole: whole, color: c.accent),
+        const SizedBox(height: Space.x8),
+        _PairBar(
+          name: v.partnerName ?? 'Them',
+          count: v.theirs,
+          whole: whole,
+          color: c.circle,
+        ),
+      ],
+    );
+  }
+}
+
+class _PairBar extends StatelessWidget {
+  const _PairBar({
+    required this.name,
+    required this.count,
+    required this.whole,
+    required this.color,
+  });
+  final String name;
+  final int count;
+  final double whole;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return Semantics(
+      container: true,
+      label: '$name: $count',
+      excludeSemantics: true,
+      child: Row(
         children: [
-          avatar,
-          const SizedBox(height: Space.x8),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.label.copyWith(color: context.colors.ink),
+          SizedBox(
+            width: MediaQuery.textScalerOf(context)
+                .scale(Dim.rowText - Space.margin),
+            child: Text(
+              name,
+              style: t.chip,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            child: ProgressBar(
+              value: count / whole,
+              color: color,
+              height: Dim.headerBar,
+            ),
+          ),
+          Container(
+            constraints: const BoxConstraints(minWidth: Space.x32),
+            alignment: Alignment.centerRight,
+            child: Text('$count', style: t.headline),
           ),
         ],
       ),
     );
-    if (onTap == null) return body;
-    return Pressable(onTap: onTap, semanticLabel: label, child: body);
   }
 }
 
-class _DashedFace extends StatelessWidget {
-  const _DashedFace();
+/// Something one of them does for both: who it is with and how it stands.
+/// While it is due, the circle finishes it, as on Today.
+class _SharedRow extends StatelessWidget {
+  const _SharedRow({super.key, required this.shared, required this.first});
+  final SharedView shared;
+  final bool first;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 52,
-    height: 52,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(color: context.colors.dashed, width: 2),
-    ),
-    child: LineIcon.ui(
-      UiIcon.add,
-      size: 22,
-      strokeWidth: 2.4,
-      color: context.colors.inkSecondary,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final v = shared;
+    final social = SocialScope.of(context);
+    final reads = TendScope.of(context).reads;
+    final view = reads.viewFor(v.item);
+    final paused = reads.isPaused(v.item);
+    final turns = reads.turnsOf(view);
+    final state = sharedState(
+      view,
+      me: social.me,
+      social: social.data,
+      paused: paused,
+      turns: turns,
+    );
+    final due = view.isDue && !paused && !v.waiting;
+    return ItemRow(
+      name: v.item.name,
+      iconKey: v.item.icon,
+      colourKey: v.item.colour,
+      line: [
+        if (v.waiting)
+          'Waiting for them to join'
+        else if (turns != null)
+          'With ${sharedWith(v)}' // whose turn says the rest
+        else
+          sharedTileLine(v),
+        ?state,
+      ].join(' · '),
+      first: first,
+      circle: !due
+          ? null
+          : countsEachTap(view)
+          ? CircleKind.count
+          : CircleKind.open,
+      circleLabel: countsEachTap(view)
+          ? 'Add one to ${v.item.name}'
+          : 'Mark done: ${v.item.name}',
+      onCircle: due ? () => doneWithUndo(context, view) : null,
+      onOpen: () => openItem(context, v.item.id),
+    );
+  }
+}
+
+class _LatelyRow extends StatelessWidget {
+  const _LatelyRow({
+    required this.line,
+    required this.me,
+    required this.today,
+    required this.last,
+  });
+  final LatelyLine line;
+  final String me;
+  final LocalDate today;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    return CardRow(
+      last: last,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.margin,
+        vertical: Space.x8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(latelyText(line, me), style: t.rowName),
+          Text(capitalise(onDayPast(line.on, today)), style: t.subhead),
+        ],
+      ),
+    );
+  }
 }
 
 /// Invite: to which item? Then + Add someone for it.
-Future<void> _pickItemToShare(BuildContext context) async {
+Future<void> _pickItemToShare(BuildContext context, {InviteKind? kind}) async {
   final c = TendScope.read(context);
   final social = SocialScope.read(context);
   final items = [
@@ -555,7 +586,13 @@ Future<void> _pickItemToShare(BuildContext context) async {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetHeader(title: 'Invite someone to which one?'),
+        SheetHeader(
+          title: switch (kind) {
+            InviteKind.shared => 'Which job?',
+            InviteKind.together => 'Which habit?',
+            null => 'Share which one?',
+          },
+        ),
         for (final (n, i) in items.indexed)
           SheetRow(
             key: ValueKey('share-${i.id}'),
@@ -568,7 +605,9 @@ Future<void> _pickItemToShare(BuildContext context) async {
   );
   if (picked == null || !context.mounted) return;
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => AddSomeoneScreen(item: picked)),
+    MaterialPageRoute<void>(
+      builder: (_) => AddSomeoneScreen(item: picked, kind: kind),
+    ),
   );
 }
 
@@ -617,7 +656,6 @@ class _CodeSheetState extends State<_CodeSheet> {
       TendButton(
         key: const ValueKey('open-invite'),
         label: 'Look at the invite',
-        tone: TendButtonTone.ink,
         onPressed: () => Navigator.of(context).pop(_field.text),
       ),
     ],

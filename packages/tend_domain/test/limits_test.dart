@@ -340,17 +340,17 @@ void main() {
       expect(wins(0, [add(1, on: '2026-11-03')], '2026-11-07'), isEmpty);
     });
 
-    test('AV7 the week on You counts neither', () {
-      final glance = WeekGlance.of(
+    test('AV7 the look back counts neither, and says only their wins', () {
+      final r = weekReviewOf(
         [
-          view(atMost(2), [add(1, on: mon)], tue),
-          view(atMost(0), [], tue),
+          view(atMost(2), [add(1, on: mon)], '2026-11-24'),
+          view(atMost(0), [add(1, on: '2026-11-10')], '2026-11-24'),
         ],
-        today: d(tue),
-        grid: UserSettings().weekGrid,
-      );
-      expect(glance.due.values, everyElement(0));
-      expect((glance.doneTotal, glance.bestStreak), (0, 0));
+        today: d('2026-11-24'),
+        grid: WeekGrid.monday,
+      )!;
+      expect(r.items, isEmpty);
+      expect([for (final w in r.wins) w.win.kind], contains(SmallWinKind.week));
     });
   });
 

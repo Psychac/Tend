@@ -97,11 +97,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
     final pickedName = picked == null ? null : formatDate(picked, today);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          avoided ? 'It was on another day' : 'I did it on another day',
-        ),
-        centerTitle: true,
+      appBar: PageBar(
+        title: avoided ? 'It was on another day' : 'I did it on another day',
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -224,7 +221,6 @@ class _LogDayScreenState extends State<LogDayScreen> {
           ),
           child: TendButton(
             key: const ValueKey('log-save'),
-            tone: TendButtonTone.ink,
             label: picked == null
                 ? 'Pick a day'
                 : avoided

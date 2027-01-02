@@ -1,4 +1,4 @@
-// QS88: each file holds one thing. More options has its own screen file,
+// QS88: each file holds one thing. Each answer of Add has its own panel,
 // feedback.dart holds only the messages and the one-tap actions (the sheets
 // and their words live with the other screens and words), and "Coming up"
 // is drawn by one kit piece.
@@ -10,14 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 String _read(String path) => File(path).readAsStringSync();
 
 void main() {
-  test('QS88 More options lives in its own file', () {
+  test('QS88 the answers of the Add screen live in their own files', () {
+    final screen = _read('lib/ui/screens/add_item_screen.dart');
+    expect(screen, isNot(contains('NumberBox(')));
+    expect(screen, contains('SetupPanel('));
     expect(
-      _read('lib/ui/screens/add_item_screen.dart'),
-      isNot(contains('class _MoreOptions')),
-    );
-    expect(
-      _read('lib/ui/screens/more_options_screen.dart'),
-      contains('class MoreOptionsScreen '),
+      _read('lib/ui/screens/setup_panels.dart'),
+      contains('class SetupPanel '),
     );
   });
 
@@ -32,10 +31,6 @@ void main() {
     expect(_read('lib/ui/kit/dates.dart'), contains('class ComingUpDates '));
     expect(
       _read('lib/ui/screens/item_detail_screen.dart'),
-      contains('ComingUpDates('),
-    );
-    expect(
-      _read('lib/ui/screens/custom_schedule_sheet.dart'),
       contains('ComingUpDates('),
     );
   });

@@ -9,6 +9,7 @@ export 'growing.dart';
 export 'limits.dart';
 export 'schedules.dart';
 export 'status.dart';
+export 'streaks.dart';
 export 'text.dart';
 export 'today.dart';
 export 'wins.dart';

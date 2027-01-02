@@ -70,6 +70,16 @@ String timeWord(List<String> slots, {bool h24 = false}) {
   return slots.every(isDayPart) ? 'in the $s' : 'at $s';
 }
 
+/// "45 min before", "2 hours before", "3 days before".
+String beforeWord(int minutes) {
+  final (n, unit) = minutes % 1440 == 0
+      ? (minutes ~/ 1440, 'day')
+      : minutes % 60 == 0
+      ? (minutes ~/ 60, 'hour')
+      : (minutes, 'min');
+  return '$n $unit${n == 1 || unit == 'min' ? '' : 's'} before';
+}
+
 /// What the add screen's Reminder row says: off, or when it comes ("In
 /// the evening", "15 min before, at 8:00 am", "At 9:00 am" for anytime).
 /// [varies] when some days or lines have times of their own (VR9).
@@ -83,9 +93,10 @@ String reminderWord(
   final anytime = slots.isEmpty;
   if (!r.on) return anytime ? 'None, pick a time' : 'Off';
   final usual = anytime
-      ? 'at ${slotLabel(defaultTime, h24: h24)}'
+      ? 'at ${slotLabel(r.time ?? defaultTime, h24: h24)}'
       : timeWord(slots, h24: h24);
   final time = varies ? '$usual, or its own time' : usual;
+  if (r.minutesBefore case final n?) return '${beforeWord(n)}, $time';
   return switch (r.lead) {
     ReminderLead.atTheTime => capitalise(time),
     ReminderLead.quarterBefore => '15 min before, $time',

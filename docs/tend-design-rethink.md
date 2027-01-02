@@ -1,6 +1,6 @@
 # Tend design rethink
 
-**Status: direction approved by the owner, 2 Jan 2027. The new screens are not built.** [tend-ux-spec.md](tend-ux-spec.md) still describes the app; these rules move there screen by screen as they are built, after the 0.4.0 trial. The Add screen was redrawn after that (rules 25 to 31) and waits for the owner's answer.
+**Status: built, for 0.4.1 (2 Jan 2027).** Direction approved by the owner the same day, who chose to build all of it before the trial of 0.4.0 ended. What the screens do is in [tend-ux-spec.md](tend-ux-spec.md); this document keeps the reasons.
 
 **Review it on the canvas:** [Tend design rethink canvas](https://claude.ai/artifact/GtY9uS2gEd1qLKvFygjvML) (private to the owner's account), 42 screens with the reasons as notes under each. Its files are in [design/rethink/screens/](design/rethink/screens/), in the format [design/README.md](design/README.md) describes, and replace `design/screens/` as the screens are built. [design/rethink/index.html](design/rethink/index.html) is the first version, kept only as a linked demo; its colours, calendar and buttons are out of date.
 
@@ -44,7 +44,7 @@ Each rule says what it rests on. **Research** has a source in section 6. **Pract
 | 28 | The name field takes the setup in plain words. Only words Tend understood leave the name, it says what the name will be, and "Use all my words" puts them back. When it isn't sure it asks. The last thing the person did wins: a schedule typed after a change by hand replaces it | A wrong guess that looks right is worse than a question ("on Friday" is this Friday, "every Friday" repeats) | Practice, tested on 207 phrases |
 | 29 | Common answers are one tap. Any other answer can be typed or picked directly: every number is a box to type in (the − and + only nudge it), times are typed ("710", "9pm"), dates come from a calendar, and a cue takes the person's own words. No list ends in a choice the person can't make | "Every 15 days" took 13 taps and 07:00 took 54 with − and + alone; the domain model already allows all of it | Owner review, measured |
 | 30 | Each panel is headed by the question it answers ("When did you last do it?") and closes with Done. One grey line says the underlined words can be tapped, until the person has done it once | Underlined words alone don't say they are buttons | Practice, and a bet |
-| 31 | An item can end ("for 7 days", "until 20 Dec"). Adding something that is already there says so and offers to open it. An end before the first one can't be saved. Closing Add with something typed keeps it for next time (not drawn) | A course of medicine should not need remembering to delete; nothing typed should be lost by a slip | Practice |
+| 31 | An item can end ("for 7 days", "until 20 Dec"). Adding something that is already there says so and offers to open it. An end before the first one can't be saved. Closing Add with something typed keeps it for next time | A course of medicine should not need remembering to delete; nothing typed should be lost by a slip | Practice |
 
 Rule 7 replaces "Hick's law applies everywhere". Few choices is still right, but Hick's law is not the reason (Liu et al., CHI 2020).
 
@@ -66,13 +66,13 @@ Rule 7 replaces "Hick's law applies everywhere". Few choices is still right, but
 | You tab: week chart, backups, settings one level down | You tab: last week as one line that opens Looking back (weekly review, DV6), then settings and backups directly | UX 3.8 |
 | Red-orange accent, near-black ink | Plum and soft blush ("dusk"), chosen by the owner for now | UX 8 |
 
-**Also drawn:** first run, a habit's three-dot menu, pause, logging another day, and sharing in three steps (who does it, sign in if needed, send the invite), with the invite as the other person sees it.
+**Also drawn:** first run, a habit's three-dot menu, pause, logging another day, and sharing (who does it, sign in if needed, send the invite), with the invite as the other person sees it.
 
 **Stays:** Manrope (the narrowest alternative measured saves about 5%), Tabler icons, the ten pigment colours, calm wording, and every rule about slips and privacy.
 
 **Streaks keep their rules** (K1 to K7, SO4, one miss forgiven). The calendar needs one new fact from the domain: which misses the streak forgave.
 
-**New to the domain model:** a cue in words ("after breakfast") on an item; when something was last done before it was added, so its first one is not always today; and an offer to change how often something comes round when its real rhythm differs. All need domain rules before they are built.
+**New to the domain model:** a cue in words ("after breakfast") on an item; when something was last done before it was added, so its first one is not always today; and an offer to change how often something comes round when its real rhythm differs. Their rules are CU1, CH1a and DV4d.
 
 ## 4. Colours
 
@@ -97,9 +97,9 @@ Contrast was computed with the WCAG formula. Text needs 4.5, marks need 3.
 | header, day done, and its text | `#5A2A52`, `#FFFFFF` | `#6E3A65`, `#F3EAF0` | 11.1, 7.3 |
 | empty circle on card | `#94818F` | `#83707E` | 3.6, 3.7 |
 
-## 5. Build order, once approved
+## 5. Build order
 
-The 0.4.0 trial comes first: changing every screen during it would hide why it passed or failed. Each step ships alone.
+All eight steps are built and ship together in 0.4.1. The cost, accepted by the owner: the trial of 0.4.0 no longer says how the old screens do.
 
 1. **Done, 2 Jan 2027. Fixes that need no approval of the look:** no "every day" default for an unknown name; the cut-off lines on tiles; "Overdue" on a tile, which UX section 7 forbids.
 2. Tokens, both looks, and the widget's colours.

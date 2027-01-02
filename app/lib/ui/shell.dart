@@ -12,19 +12,19 @@ import 'screens/people/people_tab.dart';
 import 'screens/today_screen.dart';
 import 'screens/you_screen.dart';
 
-/// The bottom tabs, in order. People shows only when the app has a social
-/// model.
+/// The bottom tabs, in order.
 enum ShellTab { today, everything, people, you }
 
-/// Bottom tabs: Today, Everything, People, You (People only when the app
-/// has a social model). The add button floats on Today and Everything.
+/// Bottom tabs: Today, Everything, People, You, with the add button in the
+/// middle. People is there even with nothing shared: it says what sharing is
+/// for, and two tabs on each side keep the button in the middle.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
   /// Moves to [tab] from a screen inside the shell.
   static void selectTab(BuildContext context, ShellTab tab) {
     final state = context.findAncestorStateOfType<_ShellState>();
-    state?._select(state._shown.indexOf(tab));
+    state?._select(tab.index);
   }
 
   @override
@@ -34,14 +34,11 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
 
-  /// The tabs on show, in order.
-  List<ShellTab> _shown = [
-    for (final t in ShellTab.values)
-      if (t != ShellTab.people) t,
-  ];
-
   // One scroll controller per tab, so tapping the active tab can scroll to top.
-  final _scrolls = List.generate(4, (_) => ScrollController());
+  final _scrolls = List.generate(
+    ShellTab.values.length,
+    (_) => ScrollController(),
+  );
 
   @override
   void dispose() {
@@ -52,7 +49,6 @@ class _ShellState extends State<Shell> {
   }
 
   void _select(int i) {
-    if (i < 0) return;
     if (i == _index) {
       final s = _scrolls[i];
       if (s.hasClients && s.offset > 0) {
@@ -73,15 +69,15 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final controller = TendScope.of(context);
     final social = SocialScope.maybeOf(context);
-    _shown = [
-      for (final t in ShellTab.values)
-        if (t != ShellTab.people || social != null) t,
-    ];
-    final index = _index.clamp(0, _shown.length - 1);
-    final tab = _shown[index];
+    final tab = ShellTab.values[_index];
     return Scaffold(
       body: SafeArea(
         bottom: false,
+        // Today's header goes up behind the clock, unless a banner is there.
+        top:
+            tab != ShellTab.today ||
+            controller.loadFailed ||
+            controller.saveFailed,
         child: Column(
           children: [
             if (controller.loadFailed)
@@ -104,12 +100,15 @@ class _ShellState extends State<Shell> {
                 switchInCurve: Fade.curve,
                 switchOutCurve: Fade.curveExit,
                 child: PrimaryScrollController(
-                  key: ValueKey(index),
-                  controller: _scrolls[index],
+                  key: ValueKey(_index),
+                  controller: _scrolls[_index],
                   child: switch (tab) {
                     ShellTab.today => const TodayScreen(),
                     ShellTab.everything => const EverythingScreen(),
-                    ShellTab.people => const PeopleTab(),
+                    ShellTab.people =>
+                      social == null
+                          ? const PeopleEmpty(canShare: false)
+                          : const PeopleTab(),
                     ShellTab.you => const YouScreen(),
                   },
                 ),
@@ -118,23 +117,20 @@ class _ShellState extends State<Shell> {
           ],
         ),
       ),
-      // No adding until storage is read: a save replaces what is stored.
-      floatingActionButton:
-          !const {ShellTab.today, ShellTab.everything}.contains(tab) ||
-              !controller.canWrite
-          ? null
-          : AddButton(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AddItemScreen(),
-                  fullscreenDialog: true,
+      bottomNavigationBar: TendTabBar(
+        // No adding until storage is read: a save replaces what is stored.
+        middle: !controller.canWrite
+            ? const SizedBox(width: Dim.addButton)
+            : AddButton(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AddItemScreen(),
+                    fullscreenDialog: true,
+                  ),
                 ),
               ),
-            ),
-      floatingActionButtonLocation: const AddButtonLocation(),
-      bottomNavigationBar: TendTabBar(
         tabs: [
-          for (final t in _shown)
+          for (final t in ShellTab.values)
             switch (t) {
               ShellTab.today => const TabSpec('Today', UiIcon.today),
               ShellTab.everything => const TabSpec(
@@ -144,12 +140,12 @@ class _ShellState extends State<Shell> {
               ShellTab.people => TabSpec(
                 'People',
                 UiIcon.people,
-                dot: social!.hasNew && tab != ShellTab.people,
+                dot: (social?.hasNew ?? false) && tab != ShellTab.people,
               ),
               ShellTab.you => const TabSpec('You', UiIcon.you),
             },
         ],
-        index: index,
+        index: _index,
         onSelect: _select,
       ),
     );

@@ -10,15 +10,14 @@ import 'package:tend/social/social_model.dart';
 import 'package:tend/social/social_server.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/ui/kit/kit.dart';
-import 'package:tend/ui/kit/tokens.dart';
+import 'package:tend/ui/screens/people/account_card.dart';
 import 'package:tend/ui/screens/people/sign_in_screen.dart';
-import 'package:tend/ui/screens/settings_screen.dart';
 import 'package:tend/ui/shell.dart';
 import 'package:tend_data/tend_data.dart' show OutboxChange, OutboxOp;
 import 'package:tend_domain/tend_domain.dart';
 
-import 'support/fixtures.dart' show make, phoneSize;
 import 'support/fixtures.dart' as fx show preset;
+import 'support/fixtures.dart' show circleOf, make, phoneSize;
 
 /// The People screens (delivery step 19, UX 3.9) over the fake server: the
 /// People tab, the Together item page, Add someone, an invite, the Today
@@ -120,19 +119,21 @@ void main() {
       await Rig.pump(tester, setup: (r) => r.add('gym'));
       expect(find.text('People'), findsOneWidget);
       await openTab(tester, 'People');
-      expect(find.byKey(const ValueKey('invite-someone')), findsOneWidget);
+      expect(find.text('Some things are easier with someone'), findsOneWidget);
+      expect(find.byKey(const ValueKey('share-job')), findsOneWidget);
+      expect(find.byKey(const ValueKey('share-habit')), findsOneWidget);
       expect(find.byKey(const ValueKey('have-invite')), findsOneWidget);
-      expect(find.text('Your people'), findsOneWidget);
     });
 
-    testWidgets('without a social model the app keeps three tabs', (
+    testWidgets('without a social model People says sharing is not here', (
       tester,
     ) async {
       final c = await make(clock: () => _t0);
       await tester.pumpWidget(TendApp(controller: c));
       await tester.pumpAndSettle();
-      expect(find.text('People'), findsNothing);
-      expect(find.text('You'), findsOneWidget);
+      await openTab(tester, 'People');
+      expect(find.textContaining('isn’t available'), findsOneWidget);
+      expect(find.byKey(const ValueKey('share-job')), findsNothing);
     });
 
     testWidgets('a dot shows what is new, and looking clears it', (
@@ -167,8 +168,10 @@ void main() {
         },
       );
       await openTab(tester, 'People');
-      expect(find.text('${gym.name} with Sam'), findsOneWidget);
-      expect(find.text('1 of 24 between you · December'), findsOneWidget);
+      expect(find.text('You and Sam'), findsOneWidget);
+      expect(find.text('1 of 24, 22 days left'), findsOneWidget);
+      expect(find.bySemanticsLabel('You: 0'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sam: 1'), findsOneWidget);
       await tapKey(tester, 'together-${gym.id}');
       expect(find.byKey(const ValueKey('together-chip')), findsOneWidget);
     });
@@ -179,18 +182,17 @@ void main() {
       late Item gym;
       await Rig.pump(tester, setup: (r) async => gym = await r.add('gym'));
       await openTab(tester, 'People');
-      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-habit');
       await tapKey(tester, 'share-${gym.id}');
-      await tapKey(tester, 'mode-each');
-      await tapKey(tester, 'add-someone-next');
       expect(find.byKey(const ValueKey('goal-stepper')), findsOneWidget);
       await tapKey(tester, 'add-someone-next');
       expect(find.byKey(const ValueKey('invite-code')), findsOneWidget);
       expect(find.byKey(const ValueKey('copy-invite')), findsOneWidget);
     });
 
-    testWidgets('SO5 One of us does it asks Who does it?, Both of us still '
-        'to come, and makes a shared invite', (tester) async {
+    testWidgets('SO5 a job asks whose it is, and makes a shared invite', (
+      tester,
+    ) async {
       late Item bins;
       late Rig rig;
       rig = await Rig.pump(
@@ -198,32 +200,22 @@ void main() {
         setup: (r) async => bins = await r.add('walk'),
       );
       await openTab(tester, 'People');
-      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-job');
       await tapKey(tester, 'share-${bins.id}');
-      await tapKey(tester, 'mode-one');
-      await tapKey(tester, 'add-someone-next');
 
-      expect(find.text('Who does it?'), findsOneWidget);
+      expect(find.text('Whose job is it?'), findsOneWidget);
       expect(find.byKey(const ValueKey('goal-stepper')), findsNothing);
       expect(find.byKey(const ValueKey('who-anyone')), findsOneWidget);
-      expect(find.text('Coming later'), findsOneWidget);
-      // Both of us is shown but does nothing when tapped.
-      await tester.tap(
-        find.byKey(const ValueKey('who-both')),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Who does it?'), findsOneWidget);
-
       await tapKey(tester, 'add-someone-next');
       final code = tester
           .widget<SelectableText>(find.byKey(const ValueKey('invite-code')))
           .data!;
       expect(rig.fake.kindOfInvite(code), InviteKind.shared);
       expect(
-        find.text('Invite someone to share ${bins.name} with you'),
+        find.textContaining('Share “${bins.name}” with me on Tend'),
         findsOneWidget,
       );
+      expect(find.text('When it’s done, and who did it'), findsOneWidget);
     });
 
     testWidgets('We each do it still makes a Together invite', (tester) async {
@@ -233,12 +225,11 @@ void main() {
         tester,
         setup: (r) async => gym = await r.add('gym'),
       );
-      await openTab(tester, 'People');
-      await tapKey(tester, 'invite-someone');
-      await tapKey(tester, 'share-${gym.id}');
+      await openTab(tester, 'Everything');
+      await tapKey(tester, 'every-${gym.id}');
+      await tapKey(tester, 'add-someone');
       await tapKey(tester, 'mode-one');
       await tapKey(tester, 'mode-each'); // changed their mind
-      await tapKey(tester, 'add-someone-next');
       expect(find.byKey(const ValueKey('goal-stepper')), findsOneWidget);
       await tapKey(tester, 'add-someone-next');
       final code = tester
@@ -271,7 +262,7 @@ void main() {
       expect(find.byKey(const ValueKey('see-today')), findsOneWidget);
       await tapKey(tester, 'see-today');
       expect(rig.social.togetherItems, hasLength(1));
-      expect(find.textContaining('with Sam'), findsWidgets);
+      expect(find.text('You and Sam'), findsOneWidget);
     });
 
     testWidgets('a shared invite says one of us does it, and Join brings the '
@@ -293,11 +284,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Sam wants to share'), findsOneWidget);
-      expect(find.text('Anyone'), findsOneWidget);
-      expect(find.text('Both of you, until one is done'), findsOneWidget);
+      expect(find.text('You’re both reminded'), findsOneWidget);
       expect(find.textContaining('You each do it'), findsNothing);
-      expect(find.text('Your own copy'), findsNothing);
-      expect(find.textContaining('your count'), findsNothing);
+      expect(find.textContaining('your total'), findsNothing);
 
       await tapKey(tester, 'join');
       expect(find.text('You and Sam share it now'), findsOneWidget);
@@ -372,10 +361,15 @@ void main() {
   group('the People tab: Shared (UX 3.9)', () {
     final today = LocalDate(2026, 12, 10);
 
-    /// What the row of [item] says, as read aloud.
+    /// What the row of [item] says.
     String? rowOf(WidgetTester tester, Item item) => tester
-        .widget<CardRow>(find.byKey(ValueKey('shared-${item.id}')))
-        .semanticLabel;
+        .widget<ItemRow>(
+          find.descendant(
+            of: find.byKey(ValueKey('shared-${item.id}')),
+            matching: find.byType(ItemRow),
+          ),
+        )
+        .line;
 
     testWidgets('how each stands, by who did it, and Lately says it too', (
       tester,
@@ -390,24 +384,14 @@ void main() {
         },
       );
       await openTab(tester, 'People');
-      expect(find.text('one of us does it'), findsOneWidget);
-      expect(find.text('Doing it together'), findsNothing);
+      expect(find.text('One of you does it'), findsOneWidget);
+      expect(find.text('You each do it'), findsNothing);
       expect(find.text('Lately'), findsNothing);
-      expect(rowOf(tester, item), '${item.name}. With Sam · anyone. To do');
-      // The state ends at the row's right padding.
-      final row = tester.getRect(find.byKey(ValueKey('shared-${item.id}')));
-      expect(
-        tester.getRect(find.text('To do')).right,
-        moreOrLessEquals(row.right - Space.x16, epsilon: 1),
-      );
-
+      expect(rowOf(tester, item), 'With Sam · anyone · To do');
       rig.fake.memberDid(sam, item.id, today);
       await rig.sync();
       await tester.pumpAndSettle();
-      expect(
-        rowOf(tester, item),
-        '${item.name}. With Sam · anyone. Done by Sam',
-      );
+      expect(rowOf(tester, item), 'With Sam · anyone · Done by Sam');
       expect(find.text('Sam did ${item.name}'), findsOneWidget);
 
       await tapKey(tester, 'shared-${item.id}');
@@ -787,18 +771,18 @@ void main() {
         },
       );
       final tile = find.ancestor(
-        of: find.text('1 of 24 with Sam'),
-        matching: find.byType(ItemTile),
+        of: find.textContaining('1 of 24 with Sam'),
+        matching: find.byType(ItemRow),
       );
       expect(tile, findsOneWidget);
-      expect(tester.widget<ItemTile>(tile).name, gym.name);
+      expect(tester.widget<ItemRow>(tile).name, gym.name);
       expect(
         find.descendant(of: tile, matching: find.text('SA')),
         findsOneWidget,
       );
-      await tester.tap(tile);
+      await tester.tap(circleOf(gym.name));
       await tester.pumpAndSettle();
-      expect(find.text('Done. Sam will see 2 of 24.'), findsOneWidget);
+      expect(find.textContaining('2 of 24 with Sam'), findsOneWidget);
     });
 
     final today = LocalDate(2026, 12, 10);
@@ -818,36 +802,27 @@ void main() {
         rig,
         item,
         sam,
-        find.byWidgetPredicate((w) => w is ItemTile && w.name == item.name),
+        find.byWidgetPredicate((w) => w is ItemRow && w.name == item.name),
       );
     }
 
-    ItemTile tileOf(WidgetTester tester, Finder f) => tester.widget(f);
-
-    /// A done group folds: opens it again.
-    Future<void> unfold(WidgetTester tester) async {
-      await tester.tap(find.textContaining('done · Show'));
-      await tester.pumpAndSettle();
-    }
+    ItemRow tileOf(WidgetTester tester, Finder f) => tester.widget(f);
 
     testWidgets('a shared tile shows Sam; Done says it is done for both', (
       tester,
     ) async {
       final (rig, item, _, tile) = await pumpShared(tester);
-      expect(tileOf(tester, tile).meta, 'With Sam · anyone');
+      expect(tileOf(tester, tile).line, 'Any time today');
       expect(
         find.descendant(of: tile, matching: find.text('SA')),
         findsOneWidget,
       );
-      await tester.tap(tile);
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
-      expect(find.text('Done for you both. Sam will see it.'), findsOneWidget);
-      await unfold(tester);
-      expect(tileOf(tester, tile).meta, 'Done for you both');
+      expect(tileOf(tester, tile).line, 'Done for you both');
 
-      await tester.tap(tile);
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
-      expect(find.text('${item.name} not done'), findsOneWidget);
       expect(rig.controller.reads.viewFor(item).isDue, isTrue);
     });
 
@@ -858,11 +833,10 @@ void main() {
       rig.fake.memberDid(sam, item.id, today);
       await rig.sync();
       await tester.pumpAndSettle();
-      await unfold(tester);
-      expect(tileOf(tester, tile).meta, 'Done by Sam');
-      expect(tileOf(tester, tile).semanticLabel, '${item.name}. Done by Sam');
+      expect(tileOf(tester, tile).line, 'Done by Sam');
+      expect(tileOf(tester, tile).circleLabel, '${item.name}, done');
       final before = rig.controller.data.entries.length;
-      await tester.tap(tile);
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
       expect(find.text('Only Sam can undo this.'), findsOneWidget);
       expect(rig.controller.data.entries, hasLength(before));
@@ -872,7 +846,7 @@ void main() {
     testWidgets('SY2 both did it: Sam was first, and undoing mine leaves it '
         'done', (tester) async {
       final (rig, item, sam, tile) = await pumpShared(tester);
-      await tester.tap(tile);
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
       rig.fake.memberDid(
         sam,
@@ -882,10 +856,9 @@ void main() {
       );
       await rig.sync();
       await tester.pumpAndSettle();
-      await unfold(tester);
-      expect(tileOf(tester, tile).meta, 'Done by Sam');
+      expect(tileOf(tester, tile).line, 'Done by Sam');
 
-      await tester.tap(tile);
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
       expect(find.text('Still done: Sam did it too'), findsOneWidget);
       expect(tileOf(tester, tile).done, isTrue);
@@ -904,23 +877,17 @@ void main() {
         },
       );
       final tile = find.byWidgetPredicate(
-        (w) => w is ItemTile && w.name == item.name,
+        (w) => w is ItemRow && w.name == item.name,
       );
       expect(tileOf(tester, tile).badge, isNull);
-      expect(tileOf(tester, tile).meta, isNot(contains('With')));
+      expect(tileOf(tester, tile).line, isNot(contains('With')));
     });
   });
 
   group('Settings: the account', () {
     Future<void> openSettings(WidgetTester tester) async {
       await openTab(tester, 'You');
-      await tapKey(tester, 'settings');
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('account-card')),
-        300,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'account');
     }
 
     testWidgets('QS83 another account\'s data here: erase, then sign in', (
@@ -1061,12 +1028,12 @@ void main() {
       await tapKey(tester, 'verify-code');
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
-      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(AccountScreen), findsOneWidget);
 
       hold.complete();
       await tester.pumpAndSettle();
       expect(r.social.signedIn, isTrue);
-      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(AccountScreen), findsOneWidget);
     });
 
     testWidgets('the name not taken: signed in, and sent at the next start', (

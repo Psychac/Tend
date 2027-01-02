@@ -289,6 +289,7 @@ class Schedule with JsonEquality {
     this.endOn,
     this.excludedDates = const [],
     this.slots = const [],
+    this.cue,
     this.variations,
   });
 
@@ -299,6 +300,10 @@ class Schedule with JsonEquality {
 
   /// Day parts or "HH:mm" times, in day order (6.4). Empty means anytime.
   final List<String> slots;
+
+  /// What it comes right after, in the person's words (CU1): "after
+  /// breakfast". [slots] then hold the part of the day it belongs to, if one.
+  final String? cue;
 
   /// What differs from one time to the next (6.6); null when nothing does.
   /// An amount that differs is on the track's target (G3).
@@ -319,6 +324,7 @@ class Schedule with JsonEquality {
       for (final s in (json['slots'] as List<Object?>? ?? const []))
         s as String,
     ],
+    cue: json['cue'] as String?,
     variations: switch (json['variations']) {
       final Map<String, Object?> v => Variations.fromJson(v),
       _ => null,
@@ -336,6 +342,7 @@ class Schedule with JsonEquality {
     if (excludedDates.isNotEmpty)
       'excludedDates': [for (final d in excludedDates) d.toIso()],
     if (slots.isNotEmpty) 'slots': slots,
+    if (cue != null) 'cue': cue,
     if (variations != null) 'variations': variations!.toJson(),
   };
 }

@@ -10,7 +10,21 @@ import '../../kit/tokens.dart';
 import 'people_kit.dart';
 import 'sign_in_screen.dart';
 
-/// Account and sharing in Settings: signed in or not, the sync status
+/// The account on a page of its own, from You.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: const PageBar(title: 'Account'),
+    body: ListView(
+      padding: const EdgeInsets.symmetric(horizontal: Space.margin),
+      children: const [AccountCard()],
+    ),
+  );
+}
+
+/// Account and sharing: signed in or not, the sync status
 /// (TX48), changes the server refused (TX85), and Sign out (TX86). Hidden
 /// in a build without a server (TX63).
 class AccountCard extends StatelessWidget {
@@ -46,7 +60,6 @@ class AccountCard extends StatelessWidget {
               : TendButton(
                   key: const ValueKey('sign-in'),
                   label: 'Sign in',
-                  tone: TendButtonTone.ink,
                   onPressed: () => ensureSignedIn(context),
                 ),
         ],
@@ -153,7 +166,6 @@ class _Refused extends StatelessWidget {
               child: TendButton(
                 key: const ValueKey('retry-refused'),
                 label: 'Try again',
-                tone: TendButtonTone.ink,
                 onPressed: social.retryRefused,
               ),
             ),
@@ -189,7 +201,6 @@ Future<void> _signOut(BuildContext context, SocialModel social) async {
         TendButton(
           key: const ValueKey('sign-out-confirm'),
           label: 'Sign out',
-          tone: TendButtonTone.ink,
           onPressed: () => Navigator.of(sheet).pop(true),
         ),
       ],

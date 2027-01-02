@@ -12,6 +12,8 @@ import 'package:tend_domain/tend_domain.dart';
 import 'people_screens_test.dart' show Rig, Sharing, openTab, tapKey;
 import 'reminders_test.dart' show FakePort, times;
 
+import 'support/fixtures.dart' show circleOf, showFinished;
+
 final _today = LocalDate(2026, 12, 10);
 
 void main() {
@@ -44,8 +46,8 @@ void main() {
   }
 
   Finder tile(Item item) =>
-      find.byWidgetPredicate((w) => w is ItemTile && w.name == item.name);
-  ItemTile tileOf(WidgetTester tester, Item item) => tester.widget(tile(item));
+      find.byWidgetPredicate((w) => w is ItemRow && w.name == item.name);
+  ItemRow tileOf(WidgetTester tester, Item item) => tester.widget(tile(item));
 
   Future<void> openPage(WidgetTester tester, Item item) async {
     await openTab(tester, 'Everything');
@@ -67,10 +69,8 @@ void main() {
         setup: (r) async => item = await r.add('vitamins'),
       );
       await openTab(tester, 'People');
-      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-job');
       await tapKey(tester, 'share-${item.id}');
-      await tapKey(tester, 'mode-one');
-      await tapKey(tester, 'add-someone-next');
       return (rig, item);
     }
 
@@ -103,10 +103,8 @@ void main() {
         ))!,
       );
       await openTab(tester, 'People');
-      await tapKey(tester, 'invite-someone');
+      await tapKey(tester, 'share-job');
       await tapKey(tester, 'share-${item.id}');
-      await tapKey(tester, 'mode-one');
-      await tapKey(tester, 'add-someone-next');
       expect(find.byKey(const ValueKey('who-anyone')), findsOneWidget);
       expect(find.byKey(const ValueKey('who-turns')), findsNothing);
     });
@@ -128,9 +126,9 @@ void main() {
 
     testWidgets('SO3a says they take turns', (tester) async {
       await look(tester, turns: true);
-      expect(find.text('You take turns'), findsOneWidget);
-      expect(find.text('Only when it’s your turn'), findsOneWidget);
-      expect(find.text('Anyone'), findsNothing);
+      expect(find.textContaining('wants to take turns with'), findsOneWidget);
+      expect(find.text('Reminders only on your turn'), findsOneWidget);
+      expect(find.text('You’re both reminded'), findsNothing);
     });
 
     test('a server that does not say is not guessed for', () {
@@ -149,10 +147,10 @@ void main() {
   group('Today', () {
     testWidgets('SO3 my turn, done, and Sam is next', (tester) async {
       final (rig, item, sam) = await pump(tester);
-      expect(tileOf(tester, item).meta, 'Your turn');
-      await tester.tap(tile(item));
+      expect(tileOf(tester, item).line, 'Any time today · Your turn');
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
-      expect(find.text('Done. Sam’s turn next.'), findsOneWidget);
+      expect(tileOf(tester, item).line, 'Done. Sam’s turn next');
       expect(turnNow(rig, item), sam);
     });
 
@@ -163,13 +161,10 @@ void main() {
         tester,
         then: (r, item, sam) => r.controller.setTurns(item, first: sam),
       );
-      expect(tileOf(tester, item).meta, 'Sam’s turn');
-      await tester.tap(tile(item));
+      expect(tileOf(tester, item).line, 'Any time today · Sam’s turn');
+      await tester.tap(circleOf(item.name));
       await tester.pumpAndSettle();
-      expect(find.text('You did Sam’s turn. Sam’s turn next.'), findsOneWidget);
-      await tester.tap(find.textContaining('done · Show'));
-      await tester.pumpAndSettle();
-      expect(tileOf(tester, item).meta, 'You did Sam’s turn');
+      expect(tileOf(tester, item).line, 'You did Sam’s turn. Sam’s turn next');
       expect(turnNow(rig, item), sam);
     });
 
@@ -183,9 +178,8 @@ void main() {
           await r.sync();
         },
       );
-      await tester.tap(find.textContaining('done · Show'));
-      await tester.pumpAndSettle();
-      expect(tileOf(tester, item).meta, 'Sam did your turn');
+      await showFinished(tester);
+      expect(tileOf(tester, item).line, 'Sam did your turn. Your turn next');
       expect(turnNow(rig, item), rig.controller.userId);
     });
   });
@@ -288,11 +282,12 @@ void main() {
   testWidgets('SO3 the People tab says whose turn it is', (tester) async {
     final (rig, item, sam) = await pump(tester);
     await openTab(tester, 'People');
-    expect(find.text('With Sam · take turns'), findsOneWidget);
-    expect(find.text('Your turn'), findsOneWidget);
+    expect(find.text('Your turn: ${item.name}'), findsOneWidget);
+    expect(find.text('With Sam · Your turn'), findsOneWidget);
     await rig.controller.setTurns(item, first: sam);
     await tester.pumpAndSettle();
-    expect(find.text('Sam’s turn'), findsOneWidget);
+    expect(find.text('With Sam · Sam’s turn'), findsOneWidget);
+    expect(find.text('Your turn: ${item.name}'), findsNothing);
   });
 
   testWidgets('SO3 the widget says whether it is my turn', (tester) async {

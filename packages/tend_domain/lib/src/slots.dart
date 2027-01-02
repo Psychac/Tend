@@ -6,6 +6,9 @@ import 'settings.dart';
 /// (6.4).
 const dayParts = ['morning', 'afternoon', 'evening'];
 
+/// The longest cue (CU1).
+const maxCueLength = 60;
+
 final _timeSlot = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
 bool isDayPart(String slot) => dayParts.contains(slot);

@@ -282,6 +282,7 @@ class ReminderChoice {
   const ReminderChoice({
     this.on = true,
     this.lead = ReminderLead.atTheTime,
+    this.minutesBefore,
     this.repeat,
     this.time,
   });
@@ -291,6 +292,10 @@ class ReminderChoice {
 
   final bool on;
   final ReminderLead lead;
+
+  /// A lead of the person's own, "45 min before" or "2 days before", in
+  /// place of [lead]; null when it is one of those.
+  final int? minutesBefore;
 
   /// Again after a while if it is still not done; null for just once.
   final ReminderRepeat? repeat;
@@ -326,6 +331,11 @@ class ReminderChoice {
           );
     return ReminderChoice(
       lead: lead,
+      minutesBefore:
+          offset < 0 &&
+              !ReminderLead.values.any((l) => l.offsetMinutes == offset)
+          ? -offset
+          : null,
       repeat: first.repeat,
       time: switch (first.rule) {
         AtTime(:final time) => time,
@@ -337,11 +347,18 @@ class ReminderChoice {
   ReminderChoice copyWith({
     bool? on,
     ReminderLead? lead,
+    int? Function()? minutesBefore,
     ReminderRepeat? Function()? repeat,
     String? time,
   }) => ReminderChoice(
     on: on ?? this.on,
     lead: lead ?? this.lead,
+    // Picking one of the leads lets go of an own one.
+    minutesBefore: minutesBefore != null
+        ? minutesBefore()
+        : lead == null
+        ? this.minutesBefore
+        : null,
     repeat: repeat == null ? this.repeat : repeat(),
     time: time ?? this.time,
   );
@@ -351,11 +368,12 @@ class ReminderChoice {
       other is ReminderChoice &&
       other.on == on &&
       other.lead == lead &&
+      other.minutesBefore == minutesBefore &&
       other.repeat == repeat &&
       other.time == time;
 
   @override
-  int get hashCode => Object.hash(on, lead, repeat, time);
+  int get hashCode => Object.hash(on, lead, minutesBefore, repeat, time);
 }
 
 /// How long a Snooze on [reminder]'s notification hides it (RM3): the
@@ -403,8 +421,9 @@ List<Reminder> remindersFor(
       );
   if (choice.time case final time?) return [make(AtTime(time))];
   // No time: planning follows the item's first time or the default (QS92).
-  if (choice.lead.onDayBefore) return [make(const DayBefore())];
-  final offset = choice.lead.offsetMinutes;
+  final own = choice.minutesBefore;
+  if (own == null && choice.lead.onDayBefore) return [make(const DayBefore())];
+  final offset = own == null ? choice.lead.offsetMinutes : -own;
   if (slots.isEmpty) return [make(RelativeToDue(offset))];
   return [for (final s in slots) make(AtSlot(s, offsetMinutes: offset))];
 }
@@ -1020,13 +1039,15 @@ _When? _timeFor(
   // the past, and is kept on the catch-up day (QS35, TX41).
   _When build(LocalDate d, String time, {String? slot, int offset = 0}) {
     DateTime fire(LocalDate on) => at(on, time).add(Duration(minutes: offset));
+    // A lead of days looks that much further ahead.
+    final days = offset < 0 ? -offset ~/ (24 * 60) : 0;
     return _When(
       [
         fire(d),
         // Overdue and still unmet: it comes round again each day. The days
         // before still matter for repeats and snoozes that run on.
         if (catchUp && d.isBefore(today))
-          for (var n = -1; n <= 1; n++)
+          for (var n = -1; n <= 1 + days; n++)
             if (today.addDays(n).isAfter(d)) fire(today.addDays(n)),
       ],
       slot,

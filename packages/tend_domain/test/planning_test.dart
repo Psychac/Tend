@@ -641,6 +641,55 @@ void main() {
       expect(iso(relative.single), '2026-11-17T07:00:00.000Z');
     });
 
+    test('RM1a any lead: 45 minutes, and days, also once overdue', () {
+      final it = itemOn(
+        const Schedule(AfterCompletion(1, EveryUnit.week), slots: ['08:00']),
+        from: '2026-11-20',
+      );
+      Reminder made(int before) => remindersFor(
+        it,
+        it.versions.single,
+        ReminderChoice(minutesBefore: before),
+        newId: () => 'r1',
+        now: t0,
+      ).single;
+      expect(iso(plan([it], [made(45)]).single), '2026-11-20T07:15:00.000Z');
+      expect(
+        iso(plan([it], [made(2 * 24 * 60)]).single),
+        '2026-11-18T08:00:00.000Z',
+      );
+      // Overdue: each day at its time, and never silent.
+      expect(
+        iso(
+          plan(
+            [it],
+            [made(2 * 24 * 60)],
+            at: DateTime.utc(2026, 11, 24, 7),
+          ).single,
+        ),
+        '2026-11-24T08:00:00.000Z',
+      );
+      for (final c in const [
+        ReminderChoice(minutesBefore: 45),
+        ReminderChoice(lead: ReminderLead.hourBefore),
+      ]) {
+        final rs = remindersFor(
+          it,
+          it.versions.single,
+          c,
+          newId: () => 'r1',
+          now: t0,
+        );
+        expect(ReminderChoice.of(rs), c);
+      }
+      expect(
+        const ReminderChoice(minutesBefore: 45)
+            .copyWith(lead: ReminderLead.hourBefore)
+            .minutesBefore,
+        isNull,
+      );
+    });
+
     test('a completed one-off is not reminded', () {
       final it = itemOn(
         Schedule(OneTime(d('2026-11-20')), startOn: d('2026-11-01')),

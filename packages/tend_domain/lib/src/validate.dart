@@ -224,6 +224,12 @@ List<ValidationIssue> validateVersion(ItemVersion version) {
     add('6.1', 'The end date is before the start date');
   }
 
+  if (s.cue case final cue?) {
+    if (cue.trim().isEmpty || cue.length > maxCueLength) {
+      add('CU1', 'What it comes after needs 1 to $maxCueLength letters');
+    }
+  }
+
   if (s.variations case final varies?) {
     if (varies.isList) {
       _checkList(version, varies, add);

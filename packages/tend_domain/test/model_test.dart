@@ -129,6 +129,7 @@ void main() {
         raiseNotNow: {'i1': d('2026-11-16'), 'i2': UserSettings.neverAsk},
         suggestShrinkAfter: 0,
         shrinkNotNow: {'i1': d('2026-11-16')},
+        rhythmNotNow: {'i1': d('2026-11-16')},
       );
       final back = UserSettings.fromKeyValues(
         jsonDecode(jsonEncode(s.toKeyValues())) as Map<String, Object?>,
@@ -198,6 +199,7 @@ void main() {
                 homeTimezone: 'UTC',
                 raiseNotNow: {'i1': d('2026-11-25')},
                 shrinkNotNow: {'i1': d('2026-11-25')},
+                rhythmNotNow: {'i1': d('2026-11-25')},
               )
               .withWeekStart(DateTime.sunday, d('2026-11-25'))
               .toKeyValues()

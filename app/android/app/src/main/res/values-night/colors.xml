@@ -2,10 +2,18 @@
 <!-- The dark look's colours (TendColors in tokens.dart), for the launch
      screen and the home-screen widget. -->
 <resources>
-    <color name="paper">#FF111215</color>
-    <color name="card">#FF222329</color>
-    <color name="ink">#FFF1F0EC</color>
-    <color name="secondary">#FFA9A8A3</color>
-    <color name="control">#FF55565E</color>
-    <color name="accent_text">#FFFF9A82</color>
+    <color name="paper">#FF161015</color>
+    <color name="card">#FF241A23</color>
+    <color name="ink">#FFF3EAF0</color>
+    <color name="secondary">#FFB9A6B4</color>
+    <color name="control">#FF83707E</color>
+    <color name="accent_text">#FFE3B3D7</color>
+    <color name="header">#FF45293F</color>
+    <color name="on_header">#FFF6D9D0</color>
+    <color name="header_done">#FF6E3A65</color>
+    <color name="on_header_done">#FFF3EAF0</color>
+    <color name="header_track">#FF6B4C64</color>
+    <color name="accent">#FFD9A6CC</color>
+    <color name="on_accent">#FF161015</color>
+    <color name="row_line">#FF3D2F3B</color>
 </resources>

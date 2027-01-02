@@ -1,11 +1,10 @@
-// "Does it change?": weekday amounts and names, from the add screen through
+// "Is it different some days?": weekday amounts and names, from the add screen through
 // to Today, Everything and the item page (UX spec 3.5).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/item_draft.dart';
-import 'package:tend/ui/screens/varies_screen.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 import 'support/fixtures.dart';
@@ -26,20 +25,15 @@ Future<ItemDraft> pumpVaries(
       ..target = 5
       ..unit = 'km';
   }
-  Navigator.of(
-    tester.element(find.byType(Scaffold).first),
-  ).push(MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: draft)));
-  await tester.pumpAndSettle();
+  await showPanel(tester, draft, Setup.vary);
   return draft;
 }
 
 Finder key(String k) => find.byKey(ValueKey(k));
 
-/// What the cell of [day] shows under its name.
-bool cellShows(int day, String text) => find
-    .descendant(of: key('day-$day'), matching: find.text(text))
-    .evaluate()
-    .isNotEmpty;
+/// The amount typed for [day]; empty when it is off.
+String amountOf(WidgetTester tester, int day) =>
+    tester.widget<TextField>(key('amount-$day')).controller!.text;
 
 String heading(WidgetTester tester) =>
     tester.widget<Text>(key('varies-heading')).data!;
@@ -62,35 +56,23 @@ Future<Item> addRun(TendController c, {LocalDate? from}) async {
 }
 
 void main() {
-  testWidgets('G3 the week: other days, one day, and back', (tester) async {
+  testWidgets('G3 each day is typed on its own', (tester) async {
     final draft = await pumpVaries(tester);
-    expect(key('day-6'), findsNothing);
+    expect(key('amount-6'), findsNothing);
     await tapKey(tester, 'varies-weekday');
-    expect(heading(tester), 'Other days');
-    expect([
-      for (var i = 1; i <= 7; i++) cellShows(i, '5'),
-    ], everyElement(true));
-
-    await tapKey(tester, 'day-6');
-    expect(heading(tester), 'Saturday');
-    await tapKey(tester, 'day-target-more');
-    expect(draft.ownTargets, {6: 6});
-    expect(cellShows(6, '6'), isTrue);
-    expect(cellShows(5, '5'), isTrue);
-
-    // Tapped again it is let go, and what differs is said in words.
-    await tapKey(tester, 'day-6');
-    expect(heading(tester), 'Other days');
-    expect(find.text('Sat: 6 km'), findsOneWidget);
-    await tapKey(tester, 'day-target-less');
-    expect(draft.target, 4);
-    expect(cellShows(5, '4'), isTrue);
-    expect(cellShows(6, '6'), isTrue);
-
-    await tapKey(tester, 'day-6');
-    await tapKey(tester, 'day-same');
-    expect(draft.ownTargets, isEmpty);
-    expect(cellShows(6, '4'), isTrue);
+    await type(tester, 'amount-6', '10');
+    expect(draft.ownTargets, {6: 10});
+    await type(tester, 'amount-7', '7.5');
+    expect(draft.ownTargets, {6: 10, 7: 7.5});
+    // The usual number changes the days that are not special.
+    draft.edit((d) => d.target = 4);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(amountOf(tester, 5), '4');
+    expect(amountOf(tester, 6), '10');
+    // Back to an ordinary day.
+    await type(tester, 'amount-6', '4');
+    expect(draft.ownTargets, {7: 7.5});
   });
 
   testWidgets('VR1 a day is named, and its name does not leak to others', (
@@ -98,7 +80,7 @@ void main() {
   ) async {
     final draft = await pumpVaries(tester, counted: false);
     await tapKey(tester, 'varies-weekday');
-    expect(key('day-target-more'), findsNothing);
+    expect(key('amount-1'), findsNothing);
     await tapKey(tester, 'day-1');
     await tester.enterText(key('day-name'), 'Legs');
     await tapKey(tester, 'day-4');
@@ -118,70 +100,59 @@ void main() {
     expect(draft.ownNames, {1: 'Legs', 4: 'Arms'});
   });
 
-  testWidgets('G3b a day is taken off and put back; the last one stays', (
+  testWidgets('G3b emptied, a day is off; typed again, it is back with its '
+      'name; the last one stays', (tester) async {
+    final draft = await pumpVaries(tester);
+    await tapKey(tester, 'varies-weekday');
+    draft.edit((d) => d.setNameOn(7, 'Long run'));
+    await type(tester, 'amount-7', '');
+    expect(draft.daysOn, {1, 2, 3, 4, 5, 6});
+    expect(draft.ownNames, isEmpty);
+    await type(tester, 'amount-7', '12');
+    expect(draft.when.rule, isA<Every>());
+    expect(draft.ownTargets, {7: 12});
+    expect(draft.ownNames, {7: 'Long run'});
+    for (final day in [7, 1, 2, 3, 4, 5, 6]) {
+      await type(tester, 'amount-$day', '');
+    }
+    expect(draft.daysOn, {6});
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(amountOf(tester, 6), '5');
+  });
+
+  testWidgets('G3b a day only ticked is taken off and put back', (
     tester,
   ) async {
-    final draft = await pumpVaries(tester);
+    final draft = await pumpVaries(tester, counted: false);
     await tapKey(tester, 'varies-weekday');
     await tapKey(tester, 'day-7');
     await tapKey(tester, 'day-off');
-    expect(cellShows(7, 'off'), isTrue);
-    expect(heading(tester), 'Other days');
     expect(draft.daysOn, {1, 2, 3, 4, 5, 6});
-
     await tapKey(tester, 'day-7');
-    expect(cellShows(7, '5'), isTrue);
-    expect(heading(tester), 'Sunday');
     expect(draft.when.rule, isA<Every>());
-
-    for (final day in [7, 1, 2, 3, 4, 5]) {
-      if (heading(tester) != weekdayNames[day - 1]) {
-        await tapKey(tester, 'day-$day');
-      }
-      await tapKey(tester, 'day-off');
-    }
-    await tapKey(tester, 'day-6');
-    expect(key('day-off'), findsNothing);
-    expect(draft.daysOn, {6});
+    expect(heading(tester), 'Sunday');
   });
 
-  testWidgets('a small phone at the largest text size wraps the week', (
+  testWidgets('a small phone at the largest text wraps the week', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpVaries(tester, size: const Size(320, 640));
-    await tester.scrollUntilVisible(
-      key('varies-weekday'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.ensureVisible(key('varies-weekday'));
-    await tester.pumpAndSettle();
-    await tapKey(tester, 'varies-weekday');
-    await tester.scrollUntilVisible(
-      key('day-6'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      tester.getTopLeft(key('day-7')).dy,
-      greaterThan(tester.getTopLeft(key('day-1')).dy),
-    );
-    expect(tester.getSize(key('day-6')).width, greaterThanOrEqualTo(44));
-    await tester.ensureVisible(key('day-6'));
-    await tester.pumpAndSettle();
-    await tapKey(tester, 'day-6');
-    await tester.scrollUntilVisible(
-      key('day-off'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(tester.takeException(), isNull);
+    for (final counted in [true, false]) {
+      await pumpVaries(tester, size: const Size(320, 640), counted: counted);
+      await tapShown(tester, 'varies-weekday');
+      expect(
+        tester.getTopLeft(key('day-7')).dy,
+        greaterThan(tester.getTopLeft(key('day-1')).dy),
+      );
+      expect(tester.getSize(key('day-6')).width, greaterThanOrEqualTo(44));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('a usual phone keeps the week in one row', (tester) async {
-    await pumpVaries(tester, size: const Size(360, 740));
+    await pumpVaries(tester, size: const Size(390, 844));
     await tapKey(tester, 'varies-weekday');
     expect(
       tester.getTopLeft(key('day-7')).dy,
@@ -196,29 +167,16 @@ void main() {
     // Saturday 21 Nov 2026.
     final c = await pumpApp(tester, clock: () => DateTime.utc(2026, 11, 21, 9));
     await tapKey(tester, 'type-your-own');
-    await tester.enterText(key('name-field'), 'Gym');
+    await tester.enterText(key('name-field'), 'Gym daily');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Every day'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(key('more-options'));
-    await tapKey(tester, 'more-options');
-    await tester.ensureVisible(key('more-row-varies'));
-    expect(
-      find.descendant(
-        of: key('more-row-varies'),
-        matching: find.text('Same every time'),
-      ),
-      findsOneWidget,
-    );
-    await tapKey(tester, 'more-row-varies');
-    await tapKey(tester, 'varies-weekday');
-    await tapKey(tester, 'day-6');
-    await tester.enterText(key('day-name'), 'Legs');
-    await tester.pumpAndSettle();
-    await tapKey(tester, 'varies-done');
-    expect(find.text('By weekday'), findsOneWidget);
+    await tapKey(tester, 'all-settings');
+    await tapShown(tester, 'row-vary');
+    await tapShown(tester, 'varies-weekday');
+    await tapShown(tester, 'day-6');
+    await type(tester, 'day-name', 'Legs');
+    expect(find.text('Legs on Sat'), findsOneWidget);
     await tapKey(tester, 'save');
-
+    await closeAdd(tester);
     final item = c.items.single;
     expect(item.versions.single.schedule.variations!.names, {6: 'Legs'});
     expect(find.textContaining('Legs'), findsOneWidget);

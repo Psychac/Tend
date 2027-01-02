@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The top of the widget while the day is open, as DayHeader. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/header" />
+    <corners android:topLeftRadius="24dp" android:topRightRadius="24dp" />
+</shape>

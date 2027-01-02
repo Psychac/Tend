@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
@@ -34,6 +36,30 @@ class DraftLine {
   List<String>? slots;
 }
 
+/// Each answer of the setup: a phrase of the sentence, a row of All settings
+/// and a panel (UX spec 3.5).
+enum Setup {
+  look,
+  what,
+  often,
+  limit,
+  time,
+  start,
+  end,
+  remind,
+  much,
+  vary,
+  miss,
+  who,
+  note,
+}
+
+/// The kinds of rhythm offered under "How often?".
+enum Rhythm { daily, weekdays, few, once, quota, monthly, yearly, none }
+
+/// What the name field can say, and a hand can change (AV6a).
+enum SetupPart { often, time, much, end, remind, miss }
+
 /// The item the Add or Edit screen is building (UX spec 3.5): every choice on
 /// the screen and in More options, and the rules that turn those choices into
 /// a schedule, tracks and policy to save.
@@ -64,6 +90,9 @@ class ItemDraft extends ChangeNotifier {
     colour = item.colour;
     icon = item.icon;
     slots = v.schedule.slots;
+    cue = v.schedule.cue;
+    endOn = v.schedule.endOn;
+    notes = item.notes ?? '';
     _loadedReminder = reminder;
     _loadedHadSlots = v.schedule.slots.isNotEmpty;
     basePolicy = v.policy;
@@ -104,7 +133,6 @@ class ItemDraft extends ChangeNotifier {
 
   String name;
   Preset? preset;
-  PresetDefinition? _presetDef;
   When? _chosenWhen;
   HowCounted howCounted = HowCounted.check;
 
@@ -142,12 +170,31 @@ class ItemDraft extends ChangeNotifier {
   String unit = startUnit;
   List<String> slots = const [];
 
+  /// What it comes right after (CU1); [slots] then hold its part of the day.
+  String? cue;
+
+  /// The first day, when it is not today; null for today. For something
+  /// counted from the last time, [lastDone] says it instead.
+  LocalDate? startsOn;
+
+  /// When a new chore was last done (CH1a); null when that is not known.
+  LocalDate? lastDone;
+
+  /// The last day it can come round; null for never ending.
+  LocalDate? endOn;
+
+  /// A note kept with the item: a filter's size, an account number.
+  String notes = '';
+
   /// Extra days before it counts as late; null means the schedule's default.
   int? grace;
 
   /// Colour and icon (AP1); null means the default a new item gets (AP2).
   String? colour;
   String? icon;
+
+  /// Whether someone is asked to join once it is added.
+  bool withSomeone = false;
 
   /// The policy the item had when editing (or the preset's), so switches the
   /// screen does not show are kept.
@@ -210,7 +257,16 @@ class ItemDraft extends ChangeNotifier {
 
   /// Applies [change] and tells the listeners.
   void edit(void Function(ItemDraft draft) change) {
+    final was = _parts;
+    _typing = false;
     change(this);
+    // What a hand changed is left alone by the words in the name, until
+    // they say something new (AV6a).
+    if (!_typing) {
+      for (final MapEntry(key: part, :value) in _parts.entries) {
+        if (was[part] != value) _hand.add(part);
+      }
+    }
     // None on every day is something to stop, which is another kind (AV4).
     if (kind == HabitKind.limit && target == 0 && !canBeNone) {
       target = targetStep;
@@ -235,36 +291,187 @@ class ItemDraft extends ChangeNotifier {
   /// Whether the person picked the kind, so typing no longer does.
   bool _kindPicked = false;
   String _typed = '';
-  TypedLimit? _read;
+
+  /// What the name field holds: the name, and the words that set it up.
+  String get typed => canPickKind ? _typed : name;
+
+  TypedItem _read = const TypedItem(name: '');
+  Preset? _usual;
   _Doing? _doing;
 
-  /// The name field changed to [text]. "Max 2 coffees a day" fills in what
-  /// it is, how much and how often (AV6), once: what is changed after that
-  /// stays as it was changed.
+  /// The parts changed by hand, and whether this change is typing.
+  final _hand = <SetupPart>{};
+  bool _typing = false;
+
+  /// Whether the limit's number is known; it is asked, never guessed.
+  bool get limitKnown => kind != HabitKind.limit || !_limitAsked;
+  bool _limitAsked = false;
+
+  /// "Use all my words": the name is what was typed, whatever it set.
+  bool literal = false;
+
+  /// Each part as it stands, to see what a change touched.
+  Map<SetupPart, String> get _parts => {
+    SetupPart.often: jsonEncode(_chosenWhen?.toJson()),
+    SetupPart.time: '$slots $cue',
+    SetupPart.much: '$howCounted $target $unit',
+    SetupPart.end: '$endOn',
+    SetupPart.remind:
+        '${_reminder?.on} ${_reminder?.lead} ${_reminder?.minutesBefore} '
+        '${_reminder?.time} ${jsonEncode(_reminder?.repeat?.toJson())}',
+    SetupPart.miss: '$_miss $grace',
+  };
+
+  /// What [read] says about each part; null where it says nothing.
+  static String? _said(TypedItem read, SetupPart part) => switch (part) {
+    SetupPart.often =>
+      read.when == null ? null : jsonEncode(read.when!.toJson()),
+    SetupPart.time =>
+      read.slots == null && read.cue == null
+          ? null
+          : '${read.slots} ${read.cue}',
+    SetupPart.much => read.amount?.toString(),
+    SetupPart.end => read.endOn?.toString(),
+    SetupPart.remind => read.minutesBefore?.toString(),
+    SetupPart.miss => null,
+  };
+
+  /// Whether the person said [part], in words or by hand; otherwise it is
+  /// what Tend filled in.
+  bool isSaid(SetupPart part) =>
+      _hand.contains(part) || _said(_read, part) != null;
+
+  /// Whether words were taken out of the name.
+  bool get renamed => !literal && _read.took && name.trim() != _typed.trim();
+
+  /// The name field changed to [text]. The words Tend understands fill in
+  /// the setup (AV6, AV6a) and leave the name; what was changed by hand stays,
+  /// unless the words now say something else about it.
   void typeName(String text) {
     _typed = text;
-    if (canPickKind && preset == null) {
-      final read = parseTypedLimit(text);
-      if (read != _read) {
-        _read = read;
-        final next = read?.kind ?? HabitKind.build;
-        if (!_kindPicked) _become(next);
-        if (read != null && kind == next) _fill(read);
+    if (!canPickKind) {
+      name = text;
+      return;
+    }
+    _typing = true;
+    final was = _read;
+    final read = readTypedItem(text, today);
+    _read = read;
+    if (text.trim().isEmpty) literal = false;
+    if (read.kind != was.kind || read.limit != was.limit) {
+      final next = read.kind ?? HabitKind.build;
+      if (!_kindPicked) _become(next);
+      if (kind == next) {
+        if (read.limit case final limit?) {
+          _fill(limit);
+          _limitAsked = false;
+        }
       }
     }
+    for (final part in SetupPart.values) {
+      final said = _said(read, part);
+      if (said != null && said != _said(was, part)) _hand.remove(part);
+    }
+    _usual = read.kind == null ? usualFor(read.name, today) : null;
+    _refill();
     name = _shownName;
   }
 
-  /// The words that say what it is are not part of the name.
-  String get _shownName => isAvoided && _read != null ? _read!.name : _typed;
+  /// Fills in every part not changed by hand: what the words say, or else
+  /// what something with this name usually is.
+  void _refill() {
+    if (!canPickKind || kind != HabitKind.build) return;
+    final usual = _usual;
+    final def = usual?.definition(today);
+    final exact =
+        usual != null && usual.name.toLowerCase() == _read.name.toLowerCase();
+    preset = exact ? usual : null;
+    bool free(SetupPart part) => !_hand.contains(part);
+    final track = def?.tracks.firstOrNull;
+    final rule = def?.schedule.rule;
+    final value = track?.target?.value;
+    final usually = rule == null
+        ? null
+        : When(rule, times: rule is PeriodQuota ? value?.round() ?? 1 : null);
+    _baseQuotaTrack = rule is PeriodQuota && exact ? track : null;
+    if (free(SetupPart.often)) _chosenWhen = _asOffered(_read.when) ?? usually;
+    if (free(SetupPart.time)) {
+      cue = _read.cue;
+      slots = _read.slots ?? (cue == null ? def?.schedule.slots : null) ?? [];
+    }
+    if (free(SetupPart.much)) {
+      howCounted = HowCounted.check;
+      target = startCount;
+      unit = startUnit;
+      if (_read.amount case final amount?) {
+        howCounted = _howOf(amount.type);
+        target = amount.value;
+        unit = amount.unit;
+      } else if (track != null &&
+          value != null &&
+          rule is! PeriodQuota &&
+          track.measurement.unit != null) {
+        howCounted = _howOf(track.measurement.type);
+        target = value;
+        unit = track.measurement.unit!;
+      }
+    }
+    if (free(SetupPart.end)) endOn = _read.endOn;
+    if (free(SetupPart.remind)) {
+      _reminder = switch (_read.minutesBefore) {
+        null => null,
+        1440 => const ReminderChoice(lead: ReminderLead.dayBefore),
+        60 => const ReminderChoice(lead: ReminderLead.hourBefore),
+        15 => const ReminderChoice(lead: ReminderLead.quarterBefore),
+        final n => ReminderChoice(minutesBefore: n),
+      };
+    }
+    if (free(SetupPart.miss)) {
+      basePolicy = def?.policy ?? const Policy();
+      grace = basePolicy.graceDays;
+      _miss = basePolicy.onMiss;
+      _missFor = _miss == null ? null : usually?.sentence;
+    }
+  }
+
+  /// "Yearly" and "monthly" as the kinds offered for them, where the day can
+  /// be changed on the spot.
+  static When? _asOffered(When? read) => switch (read?.rule) {
+    Every(n: 1, unit: EveryUnit.month, :final anchor) => When(
+      MonthDays({anchor.day}),
+    ),
+    Every(n: 1, unit: EveryUnit.year, :final anchor) => When(
+      YearDates([YearDate(anchor.month, anchor.day)]),
+    ),
+    _ => read,
+  };
+
+  static HowCounted _howOf(MeasureType type) => switch (type) {
+    MeasureType.duration => HowCounted.time,
+    MeasureType.quantity => HowCounted.amount,
+    _ => HowCounted.count,
+  };
+
+  /// The words that set something up are not part of the name.
+  String get _shownName => literal ? _typed.trim() : _read.name;
+
+  /// Keeps every word typed as the name; what they set up stays.
+  void useAllWords() {
+    literal = true;
+    name = _shownName;
+  }
 
   /// Picks what it is, by hand.
   void pickKind(HabitKind next) {
     if (!canPickKind) return;
     _kindPicked = true;
-    if (_typed.isEmpty) _typed = name;
     _become(next);
-    name = _shownName;
+    if (_read.kind != null) {
+      // "No smoking" is not something to stop after all: then it is a name.
+      literal = next == HabitKind.build;
+      name = _shownName;
+    }
+    _refill();
   }
 
   void _become(HabitKind next) {
@@ -292,9 +499,11 @@ class ItemDraft extends ChangeNotifier {
       _dayNames = was.dayNames;
       _dayTimes = was.dayTimes;
       _by = was.by;
+      _limitAsked = false;
       return;
     }
     limitPer = null;
+    _limitAsked = next == HabitKind.limit;
     howCounted = HowCounted.count;
     target = startLimit;
     unit = startUnit;
@@ -307,11 +516,7 @@ class ItemDraft extends ChangeNotifier {
   void _fill(TypedLimit read) {
     if (read.kind != HabitKind.limit) return;
     limitPer = read.per;
-    howCounted = switch (read.type) {
-      MeasureType.duration => HowCounted.time,
-      MeasureType.quantity => HowCounted.amount,
-      _ => HowCounted.count,
-    };
+    howCounted = _howOf(read.type);
     target = read.amount;
     unit = read.unit ?? startUnit;
     _dayTargets = {};
@@ -326,40 +531,168 @@ class ItemDraft extends ChangeNotifier {
     per == null ? Every(1, EveryUnit.day, today) : PeriodQuota(per),
   );
 
+  /// Sets how much the limit is, which is then known.
+  void allow(num n) {
+    target = n;
+    _limitAsked = false;
+  }
+
   /// Whether the usual limit can be none: some day allows more.
   bool get canBeNone => ownTargets.values.any((n) => n > 0);
 
   // ---- Schedule ---------------------------------------------------------
 
-  /// The schedule picked, or the first quick pick until one is.
-  When get when => _chosenWhen ?? quickPicks.first;
-  set when(When w) => _chosenWhen = w;
+  /// The schedule picked, or every day until one is.
+  When get when => _chosenWhen ?? When(Every(1, EveryUnit.day, today));
+  set when(When w) {
+    final counted = when.rule is AfterCompletion;
+    _chosenWhen = w;
+    if (w.rule is AfterCompletion != counted) startsOn = lastDone = null;
+  }
+
+  /// Whether it is counted from the last time it was done.
+  bool get fromLastDone => when.rule is AfterCompletion;
+
+  /// Whether it comes round again, so it has a first day and can end.
+  bool get repeats =>
+      !isAvoided && hasSchedule && when.rule is! OneTime && !isLoggedOnly;
+
+  /// Whether it is only logged, and never due.
+  bool get isLoggedOnly => when.rule is AsNeeded;
+
+  /// Whether the schedule is filled in: "Days of the week" needs a day.
+  bool get scheduleReady =>
+      hasSchedule &&
+      switch (when.rule) {
+        Weekdays(:final days) || MonthDays(:final days) => days.isNotEmpty,
+        _ => true,
+      };
+
+  /// Which kind of rhythm is chosen; null while none is, or for one this
+  /// screen does not offer.
+  Rhythm? get rhythm => !hasSchedule
+      ? null
+      : switch (when.rule) {
+          Every(n: 1, unit: EveryUnit.day) => Rhythm.daily,
+          Every() || AfterCompletion() => Rhythm.few,
+          Weekdays() => Rhythm.weekdays,
+          PeriodQuota() => Rhythm.quota,
+          MonthDays() || NthWeekday() => Rhythm.monthly,
+          YearDates() => Rhythm.yearly,
+          OneTime() => Rhythm.once,
+          AsNeeded() => Rhythm.none,
+          SpecificDates() || Usage() || Triggered() || AnyOf() => null,
+        };
+  set rhythm(Rhythm? next) {
+    if (next == null || next == rhythm) return;
+    when = switch (next) {
+      Rhythm.daily => When(_everyDay ?? Every(1, EveryUnit.day, _from)),
+      // No day is picked for the person: taking it off again is work.
+      Rhythm.weekdays => const When(Weekdays({})),
+      Rhythm.few => const When(AfterCompletion(2, EveryUnit.day)),
+      Rhythm.once => const When(OneTime()),
+      Rhythm.quota => const When(PeriodQuota(QuotaPeriod.week), times: 3),
+      Rhythm.monthly => const When(MonthDays({})),
+      Rhythm.yearly => When(YearDates([YearDate(today.month, today.day)])),
+      Rhythm.none => const When(AsNeeded()),
+    };
+  }
+
+  /// The day it counts from: the one picked, or today.
+  LocalDate get _from => startsOn ?? today;
+
+  /// The day it counts from, as the Starts row shows it.
+  LocalDate get countsFrom => switch (when.rule) {
+    Every(:final anchor) => anchor,
+    _ => _from,
+  };
+
+  /// Turns weekday [day] on or off under "Days of the week".
+  void flipWeekday(int day) => _setDays({
+    for (final d in daysOn)
+      if (d != day) d,
+    if (!daysOn.contains(day)) day,
+  }, daily: false);
+
+  /// Turns [day] of the month on or off.
+  void flipMonthDay(int day) {
+    final days = switch (when.rule) {
+      MonthDays(:final days) => days,
+      _ => const <int>{},
+    };
+    when = When(
+      MonthDays({
+        for (final d in days)
+          if (d != day) d,
+        if (!days.contains(day)) day,
+      }),
+    );
+  }
+
+  /// Once a year on [day] of [month], or on its last day when it is shorter.
+  /// Any other dates it has stay.
+  void yearlyOn(int month, int day) {
+    final last = daysInMonth(month);
+    final others = switch (when.rule) {
+      YearDates(:final dates) => dates.skip(1),
+      _ => const <YearDate>[],
+    };
+    when = When(
+      YearDates([YearDate(month, day > last ? last : day), ...others]),
+    );
+  }
+
+  /// The most days [month] can have.
+  static int daysInMonth(int month) =>
+      LocalDate(2028, month, 1).addMonths(1).addDays(-1).day;
+
+  /// The first day it comes round: [dates] are the coming ones, from
+  /// [scheduleToPreview]. Something last done comes round after that (CH1a).
+  LocalDate? firstDay(Iterable<LocalDate> dates) {
+    final rule = when.rule;
+    if (lastDone case final done? when rule is AfterCompletion) {
+      final next = rule.unit.after(done, rule.n);
+      return next.isBefore(today) ? today : next;
+    }
+    if (rule is PeriodQuota) return _from;
+    return dates.firstOrNull;
+  }
+
+  /// Every [n] [unit]s, from the last time or on fixed dates. An unchanged
+  /// rhythm keeps the dates it has (F17).
+  void every(int n, EveryUnit unit, {required bool fromLast}) {
+    if (fromLast) {
+      when = When(AfterCompletion(n, unit));
+      return;
+    }
+    final had = _loadedVersion?.schedule.rule;
+    when = When(
+      had is Every && had.n == n && had.unit == unit
+          ? had
+          : Every(n, unit, startsOn ?? today),
+    );
+  }
+
+  /// Starts it on [day]; today when null.
+  void startOn(LocalDate? day) {
+    startsOn = day == today ? null : day;
+    if (when.rule case Every(:final n, :final unit)) {
+      _chosenWhen = When(Every(n, unit, day ?? today));
+    }
+  }
+
+  /// Where the schedule starts: the day picked, or the one it had.
+  LocalDate? get _startOn {
+    if (!repeats || fromLastDone) return null;
+    final picked = startsOn;
+    if (picked != null) return picked.isAfter(today) ? picked : null;
+    final had = _loadedVersion?.schedule;
+    return had != null && had.rule == when.rule ? had.startOn : null;
+  }
 
   /// Whether how often is known. It is never guessed for a name Tend does not
   /// know: "Call the dentist" is not a daily thing.
   bool get hasSchedule => isAvoided || _chosenWhen != null;
-
-  /// Exactly three suggestions: the preset's own first, then common ones.
-  List<When> get quickPicks {
-    final presetRule = _presetDef?.schedule.rule;
-    final presetTarget = _presetDef?.tracks.first.target?.value;
-    final candidates = <When>[
-      if (presetRule != null)
-        When(
-          presetRule,
-          times: presetRule is PeriodQuota ? presetTarget?.round() : null,
-        ),
-      When(Every(1, EveryUnit.day, today)), // S2: the daily form
-      When(Every(1, EveryUnit.week, today)),
-      const When(PeriodQuota(QuotaPeriod.week), times: 3),
-      When(Every(1, EveryUnit.month, today)),
-    ];
-    final seen = <String>{};
-    return [
-      for (final w in candidates)
-        if (seen.add(w.sentence)) w,
-    ].take(3).toList();
-  }
 
   /// The chosen times of day, cut to one when the schedule cannot repeat in a
   /// day (only daily and weekday schedules can).
@@ -371,7 +704,12 @@ class ItemDraft extends ChangeNotifier {
 
   /// Turns [slot] on or off; a schedule that cannot repeat in a day keeps one.
   void toggleSlot(String slot) {
-    final current = shownSlots;
+    final current = [
+      if (cue == null)
+        for (final x in shownSlots)
+          if (isDayPart(x) == isDayPart(slot)) x,
+    ];
+    cue = null;
     if (current.contains(slot)) {
       slots = [
         for (final x in current)
@@ -384,8 +722,20 @@ class ItemDraft extends ChangeNotifier {
     }
   }
 
+  /// Comes right after [words] ("after breakfast"), or after nothing.
+  void comeAfter(String? words) {
+    cue = words;
+    final part = words == null ? null : partOfCue(words);
+    slots = [?part];
+  }
+
   /// The schedule to save: the picked rule and times of day.
-  Schedule get schedule {
+  Schedule get schedule => _build(endOn);
+
+  /// The same without its end, to see when it would first come round.
+  Schedule get scheduleToPreview => _build(null);
+
+  Schedule _build(LocalDate? endOn) {
     if (kind == HabitKind.stop) {
       return _loadedVersion?.schedule ??
           Schedule(Every(1, EveryUnit.day, startedOn ?? today));
@@ -394,7 +744,13 @@ class ItemDraft extends ChangeNotifier {
     final times = ownTimes;
     return Schedule(
       when.rule,
+      startOn: when.rule is OneTime
+          ? _loadedVersion?.schedule.startOn
+          : _startOn,
+      endOn: repeats ? endOn : null,
+      excludedDates: _loadedVersion?.schedule.excludedDates ?? const [],
       slots: shownSlots,
+      cue: isAvoided || cue == null || cue!.trim().isEmpty ? null : cue!.trim(),
       variations: hasList
           ? _list
           : names.isEmpty && times.isEmpty
@@ -406,7 +762,17 @@ class ItemDraft extends ChangeNotifier {
   /// The reminder to save, as the Reminder row shows it.
   ReminderChoice get shownReminder {
     final chosen = reminder;
-    if (chosen != null) return chosen;
+    if (chosen != null) {
+      // A time of its own is for something anytime.
+      return chosen.time == null || isAvoided || shownSlots.isEmpty
+          ? chosen
+          : ReminderChoice(
+              on: chosen.on,
+              lead: chosen.lead,
+              minutesBefore: chosen.minutesBefore,
+              repeat: chosen.repeat,
+            );
+    }
     final loaded = _loadedReminder;
     // An edit carries its reminder as saving it would.
     return loaded == null
@@ -420,25 +786,12 @@ class ItemDraft extends ChangeNotifier {
 
   // ---- Presets ----------------------------------------------------------
 
-  /// Fills the draft from [p], as it is on [today].
+  /// Fills the draft from [p], as typing its name does.
   void pickPreset(Preset p) {
-    final def = p.definition(today);
-    kind = HabitKind.build;
+    _hand.clear();
     _kindPicked = false;
-    _read = null;
-    _typed = p.name;
-    preset = p;
-    _presetDef = def;
-    basePolicy = def.policy;
-    grace = def.policy.graceDays;
-    name = p.name;
-    colour = p.colour;
-    icon = p.icon;
-    slots = def.schedule.slots;
-    reminder = null;
-    _loadDefinition(def.schedule, def.tracks);
-    _miss = def.policy.onMiss;
-    _missFor = _miss == null ? null : _chosenWhen!.sentence;
+    literal = false;
+    typeName(p.name);
   }
 
   /// Fills the draft from an existing definition (an edit, or a preset).
@@ -836,27 +1189,28 @@ class ItemDraft extends ChangeNotifier {
   /// Whether [day] can be taken off: not the last day left.
   bool canTakeOff(int day) => daysOn.contains(day) && daysOn.length > 1;
 
-  /// Leaves [day] out of the schedule. It comes back as an ordinary day.
-  void takeDayOff(int day) {
+  /// Leaves [day] out of the schedule. It comes back as an ordinary day,
+  /// unless it is to [keep] what it had: its amount is only being retyped.
+  void takeDayOff(int day, {bool keep = false}) {
     if (!canTakeOff(day)) return;
-    sameAsOtherDays(day);
+    if (!keep) sameAsOtherDays(day);
     _setDays({...daysOn}..remove(day));
   }
 
-  /// Puts a day that was off back in the schedule, as an ordinary day.
-  void putDayBack(int day) {
+  /// Puts a day that was off back in the schedule, as [takeDayOff] left it.
+  void putDayBack(int day, {bool keep = false}) {
     if (daysOn.isEmpty || daysOn.contains(day)) return;
-    sameAsOtherDays(day);
+    if (!keep) sameAsOtherDays(day);
     _setDays({...daysOn, day});
   }
 
   /// Changes the days of a daily or picked-weekday schedule. It is the same
   /// rhythm, so what the person chose under "If you miss one" stays.
-  void _setDays(Set<int> days) {
+  void _setDays(Set<int> days, {bool daily = true}) {
     final before = when;
-    if (before.rule case final Every daily) _everyDay = daily;
+    if (before.rule case final Every every) _everyDay = every;
     final next = When(
-      days.length == 7
+      daily && days.length == 7
           ? _everyDay ?? Every(1, EveryUnit.day, today)
           : Weekdays(days),
     );
@@ -874,6 +1228,10 @@ class ItemDraft extends ChangeNotifier {
   OnMiss get miss =>
       (_missFor == null || _missFor == when.sentence ? _miss : null) ??
       _defaultMiss;
+
+  /// Whether what a miss does was picked, and still stands.
+  bool get missPicked =>
+      missApplies && _hand.contains(SetupPart.miss) && miss != _defaultMiss;
 
   /// Picks what a miss does, for the schedule picked now.
   set miss(OnMiss value) {

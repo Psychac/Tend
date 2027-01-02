@@ -26,9 +26,19 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "info" -> result.success(info())
                     "open" -> result.success(open(call.arguments as? String ?: ""))
+                    "share" -> result.success(share(call.arguments as? String ?: ""))
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Android's own "send to" list, for an invite.
+    private fun share(text: String): Boolean = try {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun info(): Map<String, Any?> {

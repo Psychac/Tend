@@ -118,176 +118,6 @@ class ProgressBar extends StatelessWidget {
 
 // ───────────────────────────── Today ─────────────────────────────
 
-/// A Today tile (TodayRefined.dc.html): 124 tall, radius 20, white until
-/// done, then filled with the item's colour. Tap scales to 96%; done fills
-/// in 250 ms and pops the tick.
-class ItemTile extends StatelessWidget {
-  const ItemTile({
-    super.key,
-    required this.name,
-    required this.iconKey,
-    required this.colourKey,
-    required this.meta,
-    required this.done,
-    required this.semanticLabel,
-    this.progress,
-    this.badge,
-    this.onTap,
-    this.onLongPress,
-    this.minHeight = Dim.tile,
-    this.iconSize = Dim.iconSquare,
-    this.selected,
-  });
-
-  final String name;
-  final String iconKey;
-  final String colourKey;
-
-  /// At least this tall (124 on Today); grows with large text.
-  final double minHeight;
-  final double iconSize;
-
-  /// Set on a tile picked from a set (the first-run presets): read as
-  /// selected or not.
-  final bool? selected;
-
-  /// The line under the name ("Every day", "3 of 8 glasses", "Done").
-  final String meta;
-  final bool done;
-
-  /// For counted items: how far along, 0 to 1. Shows a bar.
-  final double? progress;
-
-  /// Drawn where the tick would be: the other person's face on a Together
-  /// tile (UX 3.1).
-  final Widget? badge;
-
-  /// What a tap does, read by screen readers ("Mark done: Vitamins").
-  final String semanticLabel;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.type;
-    final look = context.itemLook(colourKey);
-    final fill = reduceMotion(context) ? Duration.zero : Fade.fill;
-    final fg = done ? c.onItem : c.ink;
-    return Pressable(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      pressedScale: Fade.pressScale,
-      haptic: true,
-      selected: selected,
-      semanticLabel: semanticLabel,
-      child: AnimatedContainer(
-        duration: fill,
-        curve: Curves.easeOut,
-        constraints: BoxConstraints(minHeight: minHeight),
-        padding: const EdgeInsets.all(Space.x16),
-        decoration: BoxDecoration(
-          color: done ? look.fill : c.card,
-          borderRadius: Corner.radius(Corner.lg),
-        ),
-        child: ExcludeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconSquare(
-                    iconKey: iconKey,
-                    colourKey: colourKey,
-                    size: iconSize,
-                    filled: done,
-                  ),
-                  badge ?? TickMark(done: done, colour: look.fill),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.callout.copyWith(color: fg),
-                  ),
-                  if (progress != null) ...[
-                    const SizedBox(height: Space.x8),
-                    ProgressBar(
-                      value: progress!,
-                      color: done ? c.onItem : look.line,
-                      trackColor: done
-                          ? c.onItem.withValues(alpha: 0.3)
-                          : c.track,
-                    ),
-                  ],
-                  const SizedBox(height: Space.x8),
-                  Text(
-                    meta,
-                    // Wraps rather than hide its end, which is often the
-                    // part that matters ("Waiting since 6 Dec").
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.subhead.copyWith(
-                      color: done ? c.onItem.withValues(alpha: 0.9) : null,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The round tick on a tile: an empty ring, or white with the item's colour
-/// tick when done. Pops with a slight overshoot.
-class TickMark extends StatelessWidget {
-  const TickMark({super.key, required this.done, required this.colour});
-  final bool done;
-  final Color colour;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final reduce = reduceMotion(context);
-    return AnimatedScale(
-      scale: done ? 1.1 : 1,
-      duration: reduce ? Duration.zero : Fade.pop,
-      curve: Fade.overshoot,
-      child: AnimatedContainer(
-        duration: reduce ? Duration.zero : Fade.standard,
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: done ? c.onItem : Colors.transparent,
-          border: Border.all(color: done ? c.onItem : c.control, width: 2),
-        ),
-        alignment: Alignment.center,
-        child: done
-            ? LineIcon.ui(
-                UiIcon.tick,
-                size: 14,
-                color: colour,
-                strokeWidth: 3.2,
-              )
-            : null,
-      ),
-    );
-  }
-}
-
 /// Two tiles per row, [gap] apart (12 unless given).
 class TileGrid extends StatelessWidget {
   const TileGrid({super.key, required this.children, this.gap = Space.inGroup});
@@ -320,155 +150,598 @@ class TileGrid extends StatelessWidget {
   );
 }
 
-/// A group's name and a note on the right ("2 left", "All done").
-class GroupHeader extends StatelessWidget {
-  const GroupHeader({super.key, required this.name, this.note});
+/// What the circle on a row is for.
+enum CircleKind {
+  /// An empty ring: one tap is Done.
+  open,
+
+  /// Filled with a tick: a tap takes it back.
+  done,
+
+  /// A ring with a plus, filling as it counts up.
+  count,
+}
+
+/// A row on Today (Main.dc.html): full width, the icon, the name and one
+/// line. The row opens the thing; only the circle at its end finishes it.
+class ItemRow extends StatelessWidget {
+  const ItemRow({
+    super.key,
+    required this.name,
+    required this.iconKey,
+    required this.colourKey,
+    required this.line,
+    required this.onOpen,
+    this.circle,
+    this.circleLabel,
+    this.onCircle,
+    this.progress,
+    this.badge,
+    this.end,
+    this.dim = false,
+    this.first = false,
+  });
+
   final String name;
-  final String? note;
+  final String iconKey;
+  final String colourKey;
+  final String line;
+  final VoidCallback onOpen;
+
+  /// Null for a row with nothing to finish.
+  final CircleKind? circle;
+
+  /// What the circle does, for screen readers ("Mark done: Vitamins").
+  final String? circleLabel;
+  final VoidCallback? onCircle;
+
+  /// How far a count is, 0 to 1.
+  final double? progress;
+
+  /// The other person's face, beside the circle.
+  final Widget? badge;
+
+  /// A few words at the end of the row, for one with no circle.
+  final String? end;
+
+  /// For something paused or archived.
+  final bool dim;
+
+  /// The first of its section has no line above it.
+  final bool first;
+
+  bool get done => circle == CircleKind.done;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final t = context.type;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 24),
-      child: Row(
+    return ColoredBox(
+      color: c.card,
+      child: Stack(
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(name, style: t.headline),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Pressable(
+                    onTap: onOpen,
+                    onLongPress: onOpen,
+                    pressedScale: 1,
+                    dim: 0.4,
+                    minSize: Dim.row,
+                    semanticLabel: [name, line, ?end].join('. '),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          Space.margin,
+                          Space.x8,
+                          circle == null ? Space.margin : Space.x8,
+                          Space.x8,
+                        ),
+                        child: Row(
+                          children: [
+                            Opacity(
+                              opacity: done || dim ? 0.55 : 1,
+                              child: IconSquare(
+                                iconKey: iconKey,
+                                colourKey: colourKey,
+                                size: Dim.rowIcon,
+                              ),
+                            ),
+                            const SizedBox(
+                              width: Dim.rowText - Dim.rowIcon - Space.margin,
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: done || dim
+                                        ? t.rowName
+                                              .weight(FontWeight.w600)
+                                              .copyWith(color: c.inkSecondary)
+                                        : t.rowName,
+                                  ),
+                                  Text(line, style: t.subhead),
+                                ],
+                              ),
+                            ),
+                            if (badge != null) ...[
+                              const SizedBox(width: Space.x8),
+                              badge!,
+                            ],
+                            if (end != null) _RowEnd(end!, quiet: dim),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (circle != null)
+                  SizedBox(
+                    width: Dim.circleHit,
+                    child: Pressable(
+                      onTap: onCircle,
+                      haptic: true,
+                      pressedScale: 0.9,
+                      semanticLabel: circleLabel,
+                      child: Center(
+                        child: DoneCircle(kind: circle!, progress: progress),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (note != null && note!.isNotEmpty) Text(note!, style: t.subhead),
+          if (!first)
+            Positioned(
+              left: Dim.rowText,
+              right: 0,
+              top: 0,
+              height: 1,
+              child: ColoredBox(color: c.rowLine),
+            ),
         ],
       ),
     );
   }
 }
 
-/// A finished group, folded to one row ("Morning · 3 done · Show").
-class FoldedGroup extends StatelessWidget {
-  const FoldedGroup({
+/// The few words at the end of a row, kept to a part of it so the name
+/// always has room.
+class _RowEnd extends StatelessWidget {
+  const _RowEnd(this.text, {this.quiet = true});
+  final String text;
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width * 0.34,
+    ),
+    padding: const EdgeInsets.only(left: Space.x12),
+    child: Text(
+      text,
+      textAlign: TextAlign.right,
+      style: quiet
+          ? context.type.subhead
+          : context.type.subhead
+                .weight(FontWeight.w700)
+                .copyWith(color: context.colors.ink),
+    ),
+  );
+}
+
+/// A row that goes somewhere (Buttons.dc.html): an icon, a name, a line under
+/// it or a few words at its end, and an arrow.
+class NavRow extends StatelessWidget {
+  const NavRow({
     super.key,
-    required this.name,
-    required this.doneLine,
-    required this.onTap,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.onTap,
+    this.arrow = true,
+    this.first = false,
+    this.room = 0,
   });
 
-  final String name;
-  final String doneLine;
-  final VoidCallback onTap;
+  final UiIcon icon;
+  final String title;
+  final String? subtitle;
+
+  /// What is chosen now: "Monday".
+  final String? value;
+
+  /// Null for a row that only says something.
+  final VoidCallback? onTap;
+
+  /// Off for a row that does its thing at once.
+  final bool arrow;
+  final bool first;
+
+  /// Kept clear at the end, for what is laid over it.
+  final double room;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.type;
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.98,
-      semanticLabel: '$name, $doneLine',
-      child: Container(
-        height: Dim.folded,
-        padding: const EdgeInsets.symmetric(horizontal: Space.x16),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: Corner.radius(Corner.lg),
-        ),
-        child: ExcludeSemantics(
-          child: Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: c.ink),
-                alignment: Alignment.center,
-                child: LineIcon.ui(
-                  UiIcon.tick,
-                  size: 14,
-                  color: c.onInk,
-                  strokeWidth: 3.2,
-                ),
-              ),
-              const SizedBox(width: Space.x12),
-              Expanded(child: Text(name, style: t.callout)),
-              Text(doneLine, style: t.subhead),
-            ],
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x8,
+        Space.x16,
+        Space.x8,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: Dim.rowIcon,
+            child: Center(child: LineIcon.ui(icon, size: 22, color: c.ink)),
           ),
-        ),
+          const SizedBox(width: Dim.rowText - Dim.rowIcon - Space.margin),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(title, style: t.rowName),
+                if (subtitle != null) Text(subtitle!, style: t.subhead),
+              ],
+            ),
+          ),
+          if (value != null) _RowEnd(value!),
+          if (room > 0) SizedBox(width: room),
+          if (onTap != null && arrow) ...[
+            const SizedBox(width: Space.x8),
+            LineIcon.ui(UiIcon.chevron, size: 20, color: c.inkSecondary),
+          ],
+        ],
+      ),
+    );
+    return ColoredBox(
+      color: c.card,
+      child: Stack(
+        children: [
+          onTap == null
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: Dim.row),
+                  child: Semantics(container: true, child: row),
+                )
+              : Pressable(
+                  onTap: onTap,
+                  pressedScale: 1,
+                  dim: 0.4,
+                  minSize: Dim.row,
+                  semanticLabel: [title, ?value, ?subtitle].join('. '),
+                  child: ExcludeSemantics(child: row),
+                ),
+          if (!first)
+            Positioned(
+              left: Dim.rowText,
+              right: 0,
+              top: 0,
+              height: 1,
+              child: ColoredBox(color: c.rowLine),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// The ring at the top of Today: done out of total, in the accent.
-class DayRing extends StatelessWidget {
-  const DayRing({super.key, required this.done, required this.total});
+/// The circle that finishes something: an empty ring, a filled one with a
+/// tick, or a plus in a ring that fills as it counts.
+class DoneCircle extends StatelessWidget {
+  const DoneCircle({super.key, required this.kind, this.progress});
+  final CircleKind kind;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final reduce = reduceMotion(context);
+    final done = kind == CircleKind.done;
+    final ring = AnimatedContainer(
+      duration: reduce ? Duration.zero : Fade.standard,
+      width: Dim.circle,
+      height: Dim.circle,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? c.accent : c.accent.withValues(alpha: 0),
+        border: Border.all(
+          color: done
+              ? c.accent
+              : (progress ?? 0) > 0
+              ? c.rowLine
+              : c.circle,
+          width: (progress ?? 0) > 0 && !done ? 3 : 2,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: switch (kind) {
+        CircleKind.open => null,
+        CircleKind.done => LineIcon.ui(
+          UiIcon.tick,
+          size: 18,
+          color: c.onAccent,
+          strokeWidth: 3,
+        ),
+        CircleKind.count => LineIcon.ui(
+          UiIcon.add,
+          size: 16,
+          color: c.ink,
+          strokeWidth: 3,
+        ),
+      },
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: done ? 0 : progress ?? 0),
+      duration: reduce ? Duration.zero : Fade.progress,
+      builder: (_, v, child) => CustomPaint(
+        foregroundPainter: v == 0 ? null : _ArcPainter(v, c.accent),
+        child: child,
+      ),
+      child: ring,
+    );
+  }
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.value, this.color);
+  final double value;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 3.0;
+    canvas.drawArc(
+      (Offset.zero & size).deflate(stroke / 2),
+      -math.pi / 2,
+      math.pi * 2 * value.clamp(0.0, 1.0),
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) =>
+      old.value != value || old.color != color;
+}
+
+/// One of a few answers, across the page (ShareHow.dc.html): an icon, what it
+/// means, and the circle that says it is picked.
+class ChoiceRow extends StatelessWidget {
+  const ChoiceRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.first = false,
+  });
+
+  final UiIcon icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// Off the row at the top, which has no line above it.
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    child: Stack(
+      alignment: Alignment.centerRight,
+      children: [
+        NavRow(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          arrow: false,
+          first: first,
+          onTap: onTap,
+          room: Dim.circle + Space.x12,
+        ),
+        IgnorePointer(
+          child: Padding(
+            padding: const EdgeInsets.only(right: Space.margin),
+            child: DoneCircle(
+              kind: selected ? CircleKind.done : CircleKind.open,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What a page is for, at its foot and under the thumb: the main button last.
+/// It goes in the page's body, so the keyboard lifts it.
+class PageActions extends StatelessWidget {
+  const PageActions({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.margin,
+        Space.x8,
+        Space.margin,
+        Space.x12,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const SizedBox(height: Space.x8),
+            child,
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// The heading over a section of full-width rows.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Space.margin,
+      Space.x20,
+      Space.margin,
+      Space.x8,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(name, style: context.type.headline),
+    ),
+  );
+}
+
+/// The top of Today (Main.dc.html): the date, what is for now, the rest of
+/// the day, and one bar. Pale while the day is open, deep once it is done.
+class DayHeader extends StatelessWidget {
+  const DayHeader({
+    super.key,
+    required this.date,
+    required this.title,
+    required this.line,
+    this.done = 0,
+    this.total = 0,
+  });
+
+  final String date;
+  final String title;
+  final String line;
   final int done;
+
+  /// With none, there is no bar.
   final int total;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.type;
-    final value = total == 0 ? 0.0 : done / total;
-    return Semantics(
-      label: '$done of $total done',
-      excludeSemantics: true,
-      child: SizedBox.square(
-        dimension: Dim.ring,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: value),
-          duration: reduceMotion(context) ? Duration.zero : Fade.ring,
-          curve: Fade.overshoot,
-          builder: (_, v, child) => CustomPaint(
-            painter: _RingPainter(v, c.hairline, c.accent),
-            child: child,
+    final over = total > 0 && done >= total;
+    final fg = over ? c.onHeaderDone : c.onHeader;
+    final how = reduceMotion(context) ? Duration.zero : Fade.header;
+    final small = t.body.copyWith(color: fg);
+    return AnimatedContainer(
+      duration: how,
+      color: over ? c.headerDone : c.header,
+      padding: EdgeInsets.fromLTRB(
+        Space.margin,
+        MediaQuery.paddingOf(context).top + Space.x20,
+        Space.margin,
+        Space.x24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(date, style: small),
+          const SizedBox(height: Space.x4),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(title, style: t.largeTitle.copyWith(color: fg)),
           ),
-          child: Center(
-            child: Text.rich(
-              TextSpan(
-                text: '$done',
-                style: t.title3,
-                children: [TextSpan(text: '/$total', style: t.subhead)],
+          const SizedBox(height: Space.x4),
+          Text(line, style: small),
+          if (total > 0) ...[
+            const SizedBox(height: Space.x16),
+            Semantics(
+              label: '$done of $total done',
+              child: ProgressBar(
+                value: done / total,
+                color: over ? c.onHeaderDone : c.accent,
+                trackColor: c.headerTrack,
+                height: Dim.headerBar,
               ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// What was finished before Today was opened, on one line: "6 done today",
+/// and their names. A tap shows them.
+class FinishedLine extends StatelessWidget {
+  const FinishedLine({
+    super.key,
+    required this.title,
+    required this.names,
+    required this.onTap,
+  });
+  final String title;
+  final String names;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.type;
+    return ColoredBox(
+      color: c.card,
+      child: Pressable(
+        onTap: onTap,
+        pressedScale: 1,
+        dim: 0.4,
+        minSize: Dim.row,
+        semanticLabel: '$title. $names. Show',
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.margin,
+              vertical: Space.x8,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: Dim.rowIcon,
+                  child: LineIcon.ui(UiIcon.tick, color: c.accent),
+                ),
+                const SizedBox(width: Dim.rowText - Dim.rowIcon - Space.margin),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: t.rowName),
+                      Text(names, style: t.subhead),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Space.x8),
+                LineIcon.ui(UiIcon.down, size: 20, color: c.inkSecondary),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.value, this.track, this.color);
-  final double value;
-  final Color track;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 8.0;
-    final rect = Offset.zero & size;
-    final r = rect.deflate(stroke / 2 + 2);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r, 0, math.pi * 2, false, p..color = track);
-    if (value > 0) {
-      canvas.drawArc(
-        r,
-        -math.pi / 2,
-        math.pi * 2 * value.clamp(0.0, 1.0),
-        false,
-        p..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.value != value || old.color != color || old.track != track;
 }
 
 // ───────────────────────────── Sheets ─────────────────────────────
@@ -537,9 +810,13 @@ class SheetHeader extends StatelessWidget {
     this.subtitle,
     this.iconKey,
     this.colourKey,
+    this.large = false,
   });
 
   final String title;
+
+  /// For a sheet that is all about one thing.
+  final bool large;
   final String? subtitle;
   final String? iconKey;
   final String? colourKey;
@@ -561,10 +838,18 @@ class SheetHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(header: true, child: Text(title, style: t.title3)),
+              Semantics(
+                header: true,
+                child: Text(title, style: large ? t.title2 : t.title3),
+              ),
               if (subtitle != null) ...[
                 const SizedBox(height: Space.x2),
-                Text(subtitle!, style: t.subhead),
+                Text(
+                  subtitle!,
+                  style: large
+                      ? t.body.copyWith(color: t.subhead.color)
+                      : t.subhead,
+                ),
               ],
             ],
           ),
@@ -735,9 +1020,8 @@ class StepButton extends StatelessWidget {
   }
 }
 
-/// A tappable word in the sentence that builds an item ("every day"):
-/// tinted, with a dotted underline, and a stronger tint while its picker
-/// is [open].
+/// A phrase of the add sentence that can be tapped: underlined, and tinted
+/// while its panel is open. [after] is the comma or full stop that follows.
 class SentenceWord extends StatelessWidget {
   const SentenceWord({
     super.key,
@@ -745,45 +1029,229 @@ class SentenceWord extends StatelessWidget {
     required this.open,
     required this.onTap,
     this.hint,
+    this.after = '',
   });
 
   final String text;
   final bool open;
   final VoidCallback onTap;
 
-  /// What the word picks, said before it ("How often").
+  /// What the phrase picks, said before it ("How often").
   final String? hint;
+  final String after;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final said = hint == null ? text : '$hint: $text';
+    final style = context.type.sentence;
     return Pressable(
       onTap: () {
         HapticFeedback.selectionClick();
         onTap();
       },
-      pressedScale: 0.97,
+      pressedScale: 0.98,
       semanticLabel: '$said, ${open ? 'open' : 'tap to change'}',
       child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: Fade.state,
-          padding: const EdgeInsets.symmetric(horizontal: Space.x8),
-          decoration: BoxDecoration(
-            color: open ? colors.accentTintOpen : colors.accentTint,
-            borderRadius: BorderRadius.circular(Corner.xs),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: text,
+                style: TextStyle(
+                  color: colors.accentText,
+                  backgroundColor: open ? colors.accentTint : null,
+                  decoration: TextDecoration.underline,
+                  decorationColor: colors.accentText,
+                  decorationThickness: 1.5,
+                ),
+              ),
+              TextSpan(text: after),
+            ],
           ),
-          child: Text(
-            text,
-            style: context.type.sentence.copyWith(
-              color: colors.accentText,
-              decoration: TextDecoration.underline,
-              decorationStyle: TextDecorationStyle.dotted,
-              decorationColor: colors.accentText,
-            ),
-          ),
+          style: style,
         ),
       ),
+    );
+  }
+}
+
+/// The outline of a box to type in on a white panel, where white on white
+/// would not show.
+OutlineInputBorder fieldOutline(Color color) => OutlineInputBorder(
+  borderRadius: Corner.radius(Corner.sm),
+  borderSide: BorderSide(color: color, width: 1.5),
+);
+
+/// A number to type, with − and + that only nudge it (rule 29). What is not
+/// a number yet changes nothing, and leaving the box puts back the last one.
+class NumberBox extends StatefulWidget {
+  const NumberBox({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.label,
+    this.min = 1,
+    this.max = 999,
+    this.step = 1,
+    this.decimal = false,
+    this.before,
+    this.after,
+    this.keyPrefix,
+  });
+
+  /// Null while it is still to be chosen.
+  final num? value;
+  final ValueChanged<num> onChanged;
+
+  /// Read by screen readers.
+  final String label;
+  final num min;
+  final num max;
+  final num step;
+  final bool decimal;
+
+  /// Words on either side: "Every", "days".
+  final String? before;
+  final String? after;
+  final String? keyPrefix;
+
+  @override
+  State<NumberBox> createState() => _NumberBoxState();
+}
+
+class _NumberBoxState extends State<NumberBox> {
+  late final _text = TextEditingController(text: _shown);
+  final _focus = FocusNode();
+
+  String get _shown => switch (widget.value) {
+    null => '',
+    final n when n == n.roundToDouble() => '${n.toInt()}',
+    final n => '$n',
+  };
+
+  num? get _typed => num.tryParse(_text.text.replaceAll(',', '.'));
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) {
+        _text.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _text.text.length,
+        );
+      } else {
+        _text.text = _shown;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(NumberBox old) {
+    super.didUpdateWidget(old);
+    if (_typed != widget.value && widget.value != old.value) {
+      _text.text = _shown;
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _nudge(num by) {
+    final next = ((widget.value ?? widget.min) + by).clamp(
+      widget.min,
+      widget.max,
+    );
+    _text.text = next == next.roundToDouble() ? '${next.toInt()}' : '$next';
+    widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.type;
+    final colors = context.colors;
+    final value = widget.value;
+    Key? key(String part) =>
+        widget.keyPrefix == null ? null : ValueKey('${widget.keyPrefix}-$part');
+    final size = MediaQuery.textScalerOf(context).scale(t.title3.fontSize!);
+    return Row(
+      children: [
+        StepButton(
+          key: key('less'),
+          text: '−',
+          label: 'Less',
+          fill: colors.field,
+          size: StepSize.small,
+          onTap: value != null && value - widget.step >= widget.min
+              ? () => _nudge(-widget.step)
+              : null,
+        ),
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.x8,
+            children: [
+              if (widget.before case final word?) Text(word, style: t.chip),
+              SizedBox(
+                width: size * 0.66 * math.max(3, _text.text.length) + Space.x24,
+                child: TextField(
+                  key: key('value'),
+                  controller: _text,
+                  focusNode: _focus,
+                  textAlign: TextAlign.center,
+                  style: t.title3,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: widget.decimal,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(widget.decimal ? r'[\d.,]' : r'\d'),
+                    ),
+                    LengthLimitingTextInputFormatter(7),
+                  ],
+                  decoration: InputDecoration(
+                    hintText: '…',
+                    isDense: true,
+                    fillColor: colors.card,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: Space.x8,
+                      vertical: Space.x12,
+                    ),
+                    enabledBorder: fieldOutline(colors.circle),
+                    focusedBorder: fieldOutline(colors.ink),
+                    semanticCounterText: widget.label,
+                  ),
+                  onChanged: (_) {
+                    setState(() {});
+                    final n = _typed;
+                    // "1" may be the start of "15": too little sets nothing.
+                    if (n == null || n < widget.min) return;
+                    widget.onChanged(n > widget.max ? widget.max : n);
+                  },
+                ),
+              ),
+              if (widget.after case final word?) Text(word, style: t.chip),
+            ],
+          ),
+        ),
+        StepButton(
+          key: key('more'),
+          text: '+',
+          label: 'More',
+          fill: colors.field,
+          size: StepSize.small,
+          onTap: value == null || value < widget.max
+              ? () => _nudge(value == null ? 0 : widget.step)
+              : null,
+        ),
+      ],
     );
   }
 }
@@ -991,33 +1459,17 @@ class AddButton extends StatelessWidget {
         child: Container(
           width: Dim.addButton,
           height: Dim.addButton,
-          decoration: BoxDecoration(
-            color: c.accent,
-            borderRadius: Corner.radius(Corner.lg),
-            boxShadow: floatShadow(c),
-          ),
+          decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: LineIcon.ui(UiIcon.add, color: c.onAccent, strokeWidth: 2.6),
+          child: LineIcon.ui(
+            UiIcon.add,
+            size: 26,
+            color: c.onAccent,
+            strokeWidth: 2.4,
+          ),
         ),
       ),
     );
-  }
-}
-
-/// Places the add button 20 from the right and 16 above the tab bar.
-class AddButtonLocation extends FloatingActionButtonLocation {
-  const AddButtonLocation();
-
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry g) {
-    final x = g.scaffoldSize.width - g.floatingActionButtonSize.width - 20;
-    final bottom = g.contentBottom - Space.x16;
-    final snack = g.snackBarSize.height;
-    final y =
-        bottom -
-        g.floatingActionButtonSize.height -
-        (snack > 0 ? snack + Space.x12 : 0);
-    return Offset(x, y);
   }
 }
 
@@ -1031,17 +1483,20 @@ class TabSpec {
   final bool dot;
 }
 
-/// The bottom tab bar: paper, a hairline on top, line icons over 11 px
-/// labels; the current tab in ink, the others secondary.
+/// The bottom tab bar: a card with a hairline on top, line icons over 11 px
+/// labels, the current tab in ink, and [middle] (the add button) between the
+/// two halves.
 class TendTabBar extends StatelessWidget {
   const TendTabBar({
     super.key,
     required this.tabs,
     required this.index,
     required this.onSelect,
+    this.middle,
   });
 
   final List<TabSpec> tabs;
+  final Widget? middle;
   final int index;
   final ValueChanged<int> onSelect;
 
@@ -1051,7 +1506,7 @@ class TendTabBar extends StatelessWidget {
     final t = context.type;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.paper,
+        color: c.card,
         border: Border(top: BorderSide(color: c.hairline)),
       ),
       child: SafeArea(
@@ -1061,7 +1516,8 @@ class TendTabBar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: Dim.tabBar),
           child: Row(
             children: [
-              for (var i = 0; i < tabs.length; i++)
+              for (var i = 0; i < tabs.length; i++) ...[
+                if (middle != null && i == tabs.length ~/ 2) middle!,
                 Expanded(
                   child: Pressable(
                     onTap: () => onSelect(i),
@@ -1081,6 +1537,7 @@ class TendTabBar extends StatelessWidget {
                                 LineIcon.ui(
                                   tabs[i].icon,
                                   color: i == index ? c.ink : c.inkSecondary,
+                                  strokeWidth: i == index ? 2.4 : 2,
                                 ),
                                 if (tabs[i].dot)
                                   Positioned(
@@ -1094,7 +1551,7 @@ class TendTabBar extends StatelessWidget {
                                         color: c.accent,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: c.paper,
+                                          color: c.card,
                                           width: 1.5,
                                         ),
                                       ),
@@ -1133,6 +1590,7 @@ class TendTabBar extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -1159,6 +1617,7 @@ class TendField extends StatelessWidget {
     this.textInputAction,
     this.style,
     this.outlineWhenFilled = false,
+    this.underlined = false,
   });
 
   final TextEditingController controller;
@@ -1179,9 +1638,13 @@ class TendField extends StatelessWidget {
   final TextStyle? style;
   final bool outlineWhenFilled;
 
+  /// A bare line to write on, wrapping as it grows: the name on Add.
+  final bool underlined;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    if (underlined) return _line(context);
     OutlineInputBorder border(Color c) => OutlineInputBorder(
       borderRadius: Corner.radius(Corner.md),
       borderSide: BorderSide(color: c, width: 2),
@@ -1211,6 +1674,38 @@ class TendField extends StatelessWidget {
               ? colors.ink
               : colors.card,
         ),
+        focusedBorder: border(colors.ink),
+      ),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+    );
+  }
+
+  Widget _line(BuildContext context) {
+    final colors = context.colors;
+    UnderlineInputBorder border(Color c) => UnderlineInputBorder(
+      borderSide: BorderSide(color: c, width: 2),
+      borderRadius: BorderRadius.zero,
+    );
+    final text = style ?? context.type.title1;
+    return TextField(
+      controller: controller,
+      autofocus: autofocus,
+      // A long line wraps; return still means done.
+      minLines: 1,
+      maxLines: 4,
+      keyboardType: TextInputType.text,
+      textCapitalization: textCapitalization,
+      textInputAction: textInputAction ?? TextInputAction.done,
+      style: text,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintMaxLines: 2,
+        hintStyle: text.copyWith(color: colors.inkSecondary),
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: Space.x8),
+        enabledBorder: border(colors.ink),
         focusedBorder: border(colors.ink),
       ),
       onChanged: onChanged,

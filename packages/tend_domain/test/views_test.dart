@@ -62,9 +62,26 @@ void main() {
       );
       expect(s.keys, EverythingSection.values);
       expect(s[EverythingSection.paused]!.map((v) => v.item.id), ['p']);
-      expect(s[EverythingSection.thisWeek]!.map((v) => v.item.id), ['due']);
+      expect(s[EverythingSection.today]!.map((v) => v.item.id), ['due']);
       expect(s[EverythingSection.later]!.map((v) => v.item.id), ['later']);
       expect(s[EverythingSection.finished], isEmpty);
+    });
+
+    test('Everything: a week with days to spare is not for today', () {
+      final gym = itemOn(
+        weekly,
+        id: 'gym',
+        tracks: [count(3, agg: Aggregation.distinctDays)],
+      );
+      List<String> today(String on) => everythingSections(
+        [view(gym, on)],
+        today: d(on),
+        grid: WeekGrid.monday,
+        isPaused: (_) => false,
+      )[EverythingSection.today]!.map((v) => v.item.id).toList();
+      expect(today(wed), isEmpty);
+      // Three days left for three times.
+      expect(today('2026-11-20'), ['gym']);
     });
   });
 
@@ -577,6 +594,48 @@ void main() {
         expect(rows.single.isDone, isFalse);
       });
 
+      test('DV1a each time of day ticked stays, and is its own undo', () {
+        final it = itemOn(
+          Schedule(
+            Every(1, EveryUnit.day, d('2026-11-01')),
+            slots: const ['morning', 'evening'],
+          ),
+          tracks: [count(2)],
+          policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
+        );
+        Entry at(String slot) =>
+            en(EntryOp.add, itemId: it.id, amount: 1, slot: slot);
+        final first = at('morning');
+        var rows = withDone([it], [first]);
+        expect(rows.map((r) => (r.slot, r.isDone)), [
+          ('morning', true),
+          ('evening', false),
+        ]);
+        expect(rows.first.doneEntry?.id, first.id);
+        rows = withDone([it], [first, at('evening')]);
+        expect(rows.map((r) => (r.slot, r.isDone)), [
+          ('morning', true),
+          ('evening', true),
+        ]);
+      });
+
+      test('DV1a one of "3 times a week" is done for today', () {
+        final gym = itemOn(
+          const Schedule(PeriodQuota(QuotaPeriod.week)),
+          tracks: [count(3)],
+          from: '2026-11-16',
+        );
+        final went = en(EntryOp.add, itemId: gym.id, amount: 1);
+        expect(withDone([gym], [went]).single.doneEntry?.id, went.id);
+        final before = en(
+          EntryOp.add,
+          itemId: gym.id,
+          amount: 1,
+          on: '2026-11-15',
+        );
+        expect(withDone([gym], [before]).single.isDone, isFalse);
+      });
+
       test('DV1a off by default, so DV1 is unchanged', () {
         final a = itemOn(daily());
         expect(
@@ -586,6 +645,81 @@ void main() {
             today: d('2026-11-16'),
           ),
           isEmpty,
+        );
+      });
+    });
+
+    group('sections (DV1b)', () {
+      TodaySection at(
+        Item it,
+        String clock, {
+        String day = '2026-11-16',
+        List<Entry> entries = const [],
+      }) => sectionOf(
+        buildToday(
+          [it],
+          entries: entries,
+          today: d(day),
+          includeDoneToday: true,
+        ).single,
+        minutesOfClock(clock),
+      );
+      Item slot(String s) => itemOn(
+        Schedule(Every(1, EveryUnit.day, d('2026-11-01')), slots: [s]),
+      );
+
+      test('DV1b a part of the day is for later until it starts', () {
+        expect(at(itemOn(daily()), '08:00'), TodaySection.now);
+        expect(at(slot('morning'), '06:00'), TodaySection.now);
+        expect(at(slot('morning'), '20:00'), TodaySection.now);
+        expect(at(slot('evening'), '16:59'), TodaySection.later);
+        expect(at(slot('evening'), '17:00'), TodaySection.now);
+      });
+
+      test('DV1b a clock time is for now from an hour before', () {
+        expect(at(slot('21:00'), '19:59'), TodaySection.later);
+        expect(at(slot('21:00'), '20:00'), TodaySection.now);
+      });
+
+      test('DV1b after midnight the evening is still now', () {
+        final row = buildToday(
+          [slot('evening')],
+          entries: const [],
+          today: d('2026-11-16'),
+        ).single;
+        expect(sectionOf(row, 24 * 60 + 30), TodaySection.now);
+      });
+
+      test('DV1b "3 times a week" has days to spare until it has not', () {
+        final gym = itemOn(
+          const Schedule(PeriodQuota(QuotaPeriod.week)),
+          tracks: [count(3)],
+          from: '2026-11-16',
+        );
+        // Three times in seven days, then three in the last three.
+        expect(at(gym, '09:00'), TodaySection.anyDay);
+        expect(at(gym, '09:00', day: '2026-11-19'), TodaySection.anyDay);
+        expect(at(gym, '09:00', day: '2026-11-20'), TodaySection.now);
+        // Ticking it does not move it.
+        final went = en(
+          EntryOp.add,
+          itemId: gym.id,
+          amount: 1,
+          on: '2026-11-20',
+        );
+        expect(
+          at(gym, '09:00', day: '2026-11-20', entries: [went]),
+          TodaySection.now,
+        );
+      });
+
+      test('DV1b a one-off is for now from the day it is due', () {
+        final bill = itemOn(Schedule(OneTime(d('2026-11-18'))));
+        expect(at(bill, '09:00'), TodaySection.anyDay);
+        expect(at(bill, '09:00', day: '2026-11-18'), TodaySection.now);
+        expect(
+          at(itemOn(const Schedule(OneTime())), '09:00'),
+          TodaySection.now,
         );
       });
     });

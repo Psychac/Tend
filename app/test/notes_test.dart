@@ -60,11 +60,15 @@ Future<void> tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
-  testWidgets('E12 done with a note, from a tile’s actions', (tester) async {
+  testWidgets('E12 done with a note, from a row’s sheet', (tester) async {
     final (c, item) = await walk(tester);
     await tester.longPress(find.text('Walk'));
     await tester.pumpAndSettle();
-    expect(find.text('Done, with a note'), findsOneWidget);
+    expect(key('action-note'), findsNothing); // nothing to note yet
+    await tapKey(tester, 'action-done');
+    await tester.longPress(find.text('Walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a note'), findsOneWidget);
     await tapKey(tester, 'action-note');
     await tester.enterText(key('note-text'), 'Muddy');
     await tapKey(tester, 'note-save');

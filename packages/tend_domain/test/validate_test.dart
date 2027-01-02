@@ -81,6 +81,28 @@ void cases(List<(String, List<ValidationIssue> Function(), Set<String>)> cs) {
 }
 
 void main() {
+  test('CU1 a cue is kept with the schedule, and is 1 to 60 letters', () {
+    Schedule s(String? cue) => Schedule(
+      const AfterCompletion(3, EveryUnit.day),
+      slots: const ['morning'],
+      cue: cue,
+    );
+    List<ValidationIssue> issues(String? cue) => validateVersion(
+      draftVersion(
+        itemId: 'i',
+        from: LocalDate(2026, 12, 10),
+        schedule: s(cue),
+        tracks: [Track.check()],
+      ),
+    );
+    expect(issues('after breakfast'), isEmpty);
+    expect(issues(null), isEmpty);
+    expect(issues(' ').single.rule, 'CU1');
+    expect(issues('a' * 61).single.rule, 'CU1');
+    expect(Schedule.fromJson(s('after tea').toJson()).cue, 'after tea');
+    expect(s(null).toJson().containsKey('cue'), isFalse);
+  });
+
   group('tracking date (T1 to T5)', () {
     test('T1 the date is the local date in the item zone', () {
       final late = DateTime.utc(2026, 11, 19, 20, 0); // 01:30 next day in IST

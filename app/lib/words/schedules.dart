@@ -51,10 +51,7 @@ String scheduleSentence(Schedule schedule) {
       final per = quotaPeriodWord(rule.period);
       return 'Any days in the $per';
     case AfterCompletion():
-      final every = rule.n == 1
-          ? 'Every ${everyUnitWord(rule.unit, 1)}'
-          : 'Every ${rule.n} ${everyUnitWord(rule.unit, rule.n)}';
-      return '$every, from when I last did it';
+      return '${everyWord(rule)}, from the last time';
     case OneTime():
       return rule.dueOn == null
           ? 'Just once'
@@ -142,12 +139,14 @@ String _and(List<String> words) => words.length == 1
 /// Sun". Null for something anytime.
 String? timesLine(Schedule schedule, {bool h24 = false}) {
   final own = ownTimesLine(schedule, h24: h24);
+  final cue = schedule.cue;
   if (own == null) {
-    return schedule.slots.isEmpty ? null : timesWord(schedule.slots, h24: h24);
+    return cue ??
+        (schedule.slots.isEmpty ? null : timesWord(schedule.slots, h24: h24));
   }
   return schedule.variations!.isList
       ? own
-      : '${timesWord(schedule.slots, h24: h24)}, $own';
+      : '${cue ?? timesWord(schedule.slots, h24: h24)}, $own';
 }
 
 const _variesByDay = 'varies by day';
@@ -323,3 +322,13 @@ String reminderLine(
   }
   return '$sentence · ${slotLabel(clock, h24: h24)}';
 }
+
+/// "Every 5 days", "Every month": how often alone.
+String everyWord(AfterCompletion rule) => rule.n == 1
+    ? 'Every ${everyUnitWord(rule.unit, 1)}'
+    : 'Every ${rule.n} ${everyUnitWord(rule.unit, rule.n)}';
+
+/// "It’s been about every 5 days lately" (DV4d): what is, with no word on
+/// what should have been.
+String rhythmLine(AfterCompletion to) =>
+    'It’s been about ${lowerFirst(everyWord(to))} lately';

@@ -176,121 +176,133 @@ class _SignInScreenState extends State<SignInScreen> {
         if (didPop) social.closeSignIn();
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Close',
-            icon: const LineIcon.ui(UiIcon.close, strokeWidth: 2.4),
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
+        appBar: PageBar(
+          close: true,
+          onBack: () => Navigator.of(context).pop(false),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.margin,
-            Space.x12,
-            Space.margin,
-            Space.x40,
-          ),
+        body: Column(
           children: [
-            Semantics(
-              header: true,
-              child: Text('Sign in to share', style: t.title1),
-            ),
-            const SizedBox(height: Space.x12),
-            Text(
-              _codeSent
-                  ? 'We sent a code to ${_email.text.trim()}. It works '
-                        'for a few minutes.'
-                  : 'Sharing needs an account so your phones can sync. Your '
-                        'other things stay on this phone and private.',
-              style: t.body.copyWith(color: colors.inkSecondary),
-            ),
-            const SizedBox(height: Space.x20),
-            if (!_codeSent) ...[
-              TendField(
-                key: const ValueKey('sign-in-name'),
-                controller: _name,
-                hint: 'Your name',
-                label: 'Your name, as others will see it',
-                autofocus: true,
-                autofillHints: const [AutofillHints.givenName],
-                textCapitalization: TextCapitalization.words,
-                maxLength: 40,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: Space.x12),
-              TendField(
-                key: const ValueKey('sign-in-email'),
-                controller: _email,
-                hint: 'Email',
-                label: 'Email',
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _canSend ? _send() : null,
-              ),
-            ] else
-              TendField(
-                key: const ValueKey('sign-in-code'),
-                controller: _code,
-                hint: 'Code',
-                label: 'The code from the email',
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                maxLength: 10,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _canVerify ? _verify() : null,
-              ),
-            if (_error != null) ...[
-              const SizedBox(height: Space.x12),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _error!,
-                  key: const ValueKey('sign-in-error'),
-                  style: t.callout.copyWith(color: colors.warning),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.margin,
+                  Space.x12,
+                  Space.margin,
+                  Space.x24,
                 ),
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      _codeSent
+                          ? 'What’s the code?'
+                          : 'Where should we send your code?',
+                      style: t.title1,
+                    ),
+                  ),
+                  const SizedBox(height: Space.x12),
+                  Text(
+                    _codeSent
+                        ? 'We sent a code to ${_email.text.trim()}. It works '
+                              'for a few minutes.'
+                        : 'Sharing needs an account, so your phones can keep up '
+                              'with each other. Everything you don’t share stays '
+                              'private.',
+                    style: t.body.copyWith(color: colors.inkSecondary),
+                  ),
+                  const SizedBox(height: Space.x20),
+                  if (!_codeSent) ...[
+                    TendField(
+                      key: const ValueKey('sign-in-name'),
+                      controller: _name,
+                      hint: 'Your name',
+                      label: 'Your name, as others will see it',
+                      autofocus: true,
+                      autofillHints: const [AutofillHints.givenName],
+                      textCapitalization: TextCapitalization.words,
+                      maxLength: 40,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: Space.x12),
+                    TendField(
+                      key: const ValueKey('sign-in-email'),
+                      controller: _email,
+                      hint: 'Email',
+                      label: 'Email',
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _canSend ? _send() : null,
+                    ),
+                    const SizedBox(height: Space.x12),
+                    Text('There is no password to remember.', style: t.subhead),
+                  ] else
+                    TendField(
+                      key: const ValueKey('sign-in-code'),
+                      controller: _code,
+                      hint: 'Code',
+                      label: 'The code from the email',
+                      keyboardType: TextInputType.number,
+                      autofocus: true,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      maxLength: 10,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _canVerify ? _verify() : null,
+                    ),
+                  if (_error != null) ...[
+                    const SizedBox(height: Space.x12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _error!,
+                        key: const ValueKey('sign-in-error'),
+                        style: t.callout.copyWith(color: colors.warning),
+                      ),
+                    ),
+                    if (_otherAccount) ...[
+                      const SizedBox(height: Space.x8),
+                      TendButton(
+                        key: const ValueKey('erase-phone'),
+                        label: 'Erase this phone’s data',
+                        tone: TendButtonTone.quiet,
+                        onPressed: _busy ? null : _erase,
+                      ),
+                    ],
+                  ],
+                ],
               ),
-              if (_otherAccount) ...[
-                const SizedBox(height: Space.x8),
-                TendButton(
-                  key: const ValueKey('erase-phone'),
-                  label: 'Erase this phone’s data',
-                  tone: TendButtonTone.quiet,
-                  onPressed: _busy ? null : _erase,
-                ),
+            ),
+            PageActions(
+              children: [
+                if (!_codeSent)
+                  TendButton(
+                    key: const ValueKey('send-code'),
+                    label: _busy ? 'Sending…' : 'Send the code',
+                    line: UiIcon.mail,
+                    onPressed: _canSend ? _send : null,
+                  )
+                else ...[
+                  TendButton(
+                    key: const ValueKey('new-code'),
+                    label: 'Send a new code',
+                    tone: TendButtonTone.quiet,
+                    onPressed: _busy ? null : _send,
+                  ),
+                  TendButton(
+                    key: const ValueKey('other-email'),
+                    label: 'Use a different email',
+                    tone: TendButtonTone.quiet,
+                    onPressed: _busy ? null : _otherEmail,
+                  ),
+                  TendButton(
+                    key: const ValueKey('verify-code'),
+                    label: _busy ? 'Signing in…' : 'Sign in',
+                    line: UiIcon.tick,
+                    onPressed: _canVerify ? _verify : null,
+                  ),
+                ],
               ],
-            ],
-            const SizedBox(height: Space.x20),
-            if (!_codeSent)
-              TendButton(
-                key: const ValueKey('send-code'),
-                label: _busy ? 'Sending…' : 'Send me a code',
-                tone: TendButtonTone.ink,
-                onPressed: _canSend ? _send : null,
-              )
-            else ...[
-              TendButton(
-                key: const ValueKey('verify-code'),
-                label: _busy ? 'Signing in…' : 'Sign in',
-                tone: TendButtonTone.ink,
-                onPressed: _canVerify ? _verify : null,
-              ),
-              const SizedBox(height: Space.x8),
-              TendButton(
-                key: const ValueKey('new-code'),
-                label: 'Send a new code',
-                tone: TendButtonTone.quiet,
-                onPressed: _busy ? null : _send,
-              ),
-              const SizedBox(height: Space.x8),
-              TendButton(
-                key: const ValueKey('other-email'),
-                label: 'Use a different email',
-                tone: TendButtonTone.quiet,
-                onPressed: _busy ? null : _otherEmail,
-              ),
-            ],
+            ),
           ],
         ),
       ),

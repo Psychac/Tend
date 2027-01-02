@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tend_domain/tend_domain.dart'
     as domain
-    show markDone, changeTarget, sayNone, setNextUp;
+    show markDone, changeRhythm, changeTarget, sayNone, setNextUp;
 import 'package:tend_domain/tend_domain.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/store.dart';
 import '../platform/zones.dart';
 import 'day_clock.dart';
+import 'item_draft.dart';
 import 'reads.dart';
 import 'write_queue.dart';
 
@@ -116,6 +117,14 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// Today's tracking date on this device (T1).
   @override
   LocalDate get today => occurredOnFor(now, timezone, zones, _settings);
+
+  /// What the clock on the wall reads, in minutes after today's midnight:
+  /// past 1440 while the day goes on after the next one (T1).
+  int get minutesNow => wallClockAt(
+    now,
+    timezone,
+    zones,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inMinutes;
 
   /// The tracking date of [instant] on this device (T1).
   LocalDate dayOf(DateTime instant) =>
@@ -343,6 +352,14 @@ class TendController extends ChangeNotifier implements ReadSource {
   /// the least-used one (AP2).
   Iterable<String> get _coloursInUse => reads.activeItems.map((i) => i.colour);
 
+  /// What was typed on Add and not added yet: closing it by accident loses
+  /// nothing, until the app itself is closed.
+  ItemDraft? unfinishedAdd;
+
+  /// Whether a phrase of the Add sentence was tapped, so the line that says
+  /// they can be is not needed again.
+  bool sentenceTapped = false;
+
   /// Adds a ready-made item (11.2) in one tap.
   Future<Item> addFromPreset(Preset preset) async {
     final n = createFromPreset(_ctx, preset).require;
@@ -352,7 +369,8 @@ class TendController extends ChangeNotifier implements ReadSource {
 
   /// Creates an item from the add screen. Returns null if the definition was
   /// refused (the screen already prevents the usual causes). [startedOn] is
-  /// an earlier first day, for something already stopped (AV1).
+  /// an earlier first day, for something already stopped (AV1). [lastDoneOn]
+  /// is when a chore was last done: it starts then, with that done (CH1a).
   Future<Item?> addItem({
     required String name,
     required Schedule schedule,
@@ -364,6 +382,8 @@ class TendController extends ChangeNotifier implements ReadSource {
     ReminderChoice? reminder,
     Map<String, Object?>? extra,
     LocalDate? startedOn,
+    LocalDate? lastDoneOn,
+    String? notes,
   }) async {
     final r = createItem(
       _ctx,
@@ -376,12 +396,30 @@ class TendController extends ChangeNotifier implements ReadSource {
       colour: colour,
       icon: icon,
       coloursInUse: _coloursInUse,
-      startedOn: startedOn,
+      startedOn: startedOn ?? lastDoneOn,
+      notes: _noteText(notes),
     );
     if (!r.ok) return null;
     await _saveNew(r.require, reminder: reminder);
-    return reads.itemById(r.require.item.id);
+    final item = reads.itemById(r.require.item.id);
+    if (item != null && lastDoneOn != null) {
+      final view = reads.viewFor(item);
+      final track = mainTrack(view.version);
+      await markDoneOn(
+        view,
+        lastDoneOn,
+        // Done is done: all of it, for something counted.
+        amount: track == null || track.measurement.type == MeasureType.boolean
+            ? null
+            : track.target?.value,
+      );
+    }
+    return item == null ? null : reads.itemById(item.id);
   }
+
+  /// [notes] to save with an item; null when there is nothing in them.
+  static String? _noteText(String? notes) =>
+      notes == null || notes.trim().isEmpty ? null : notes.trim();
 
   /// Saves a new item with its reminders: [reminder] if the person chose,
   /// otherwise the usual one for its schedule.
@@ -423,6 +461,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     String? icon,
     ReminderChoice? reminder,
     Map<String, Object?>? extra,
+    String? notes,
   }) async {
     final item = reads.itemById(given.id) ?? given;
     // V3b: one waiting to start is the one the edit screen showed.
@@ -463,6 +502,7 @@ class TendController extends ChangeNotifier implements ReadSource {
     final renamed = item.copyWith(
       name: name.trim().isEmpty ? item.name : name.trim(),
       colour: colour,
+      notes: notes == null ? null : () => _noteText(notes),
       icon: icon,
       versions: const [],
       events: const [],
@@ -548,6 +588,36 @@ class TendController extends ChangeNotifier implements ReadSource {
     await say(never ? UserSettings.neverAsk : today);
     // From before it began: the same as nothing said, and it reaches the
     // person's other phones, which taking the row out would not.
+    return () => say(was ?? item.firstStart.addDays(-1));
+  }
+
+  /// Asks for [item] as often as it is really done (DV4d). Returns what takes
+  /// it back, or null if it was refused.
+  Future<Future<void> Function()?> changeRhythm(
+    Item item,
+    AfterCompletion to,
+  ) async {
+    Future<ItemVersion?> save(AfterCompletion rule) async {
+      final fresh = reads.itemById(item.id);
+      if (fresh == null) return null;
+      final r = domain.changeRhythm(_ctx, fresh, to: rule);
+      if (!r.ok) return null;
+      await _append(versions: [r.require]);
+      return r.require;
+    }
+
+    final was = currentVersion(item, today).schedule.rule;
+    if (was is! AfterCompletion || await save(to) == null) return null;
+    return () => save(was);
+  }
+
+  /// "Keep it as it is" to that offer: it looks only at the times after today.
+  Future<Future<void> Function()> keepRhythm(Item item) async {
+    Future<void> say(LocalDate on) => saveSettings(
+      settings.copyWith(rhythmNotNow: {...settings.rhythmNotNow, item.id: on}),
+    );
+    final was = settings.rhythmNotNow[item.id];
+    await say(today);
     return () => say(was ?? item.firstStart.addDays(-1));
   }
 

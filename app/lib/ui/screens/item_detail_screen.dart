@@ -18,6 +18,7 @@ import 'pause_sheet.dart';
 import 'people/shared_section.dart';
 import 'people/shared_words.dart';
 import 'people/together_section.dart';
+import 'rhythm_card.dart';
 import 'target_card.dart';
 import 'watched_page.dart';
 
@@ -42,9 +43,9 @@ class ItemDetailScreen extends StatelessWidget {
     final colors = context.colors;
     final item = c.reads.itemById(itemId);
     if (item == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const EmptyState(
+      return const Scaffold(
+        appBar: PageBar(),
+        body: EmptyState(
           icon: UiIcon.everything,
           title: 'Not found',
           body: 'This one is no longer here.',
@@ -88,24 +89,16 @@ class ItemDetailScreen extends StatelessWidget {
               );
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const LineIcon.ui(UiIcon.back, strokeWidth: 2.2),
-          onPressed: () => Navigator.of(context).maybePop(),
+      appBar: PageBar(
+        trailing: _MoreButton(
+          item: item,
+          view: v,
+          archived: archived,
+          canResume: canResume,
+          together: together,
+          shared: shared,
+          creator: item.createdBy == social?.me,
         ),
-        actions: [
-          _Menu(
-            item: item,
-            view: v,
-            archived: archived,
-            canResume: canResume,
-            together: together,
-            shared: shared,
-            creator: item.createdBy == social?.me,
-          ),
-          const SizedBox(width: Space.x4),
-        ],
       ),
       body: Opacity(
         opacity: archived ? 0.6 : 1,
@@ -114,7 +107,7 @@ class ItemDetailScreen extends StatelessWidget {
             Space.margin,
             Space.x4,
             Space.margin,
-            Space.pageEnd + Space.x20,
+            Space.pageEnd,
           ),
           children: [
             if (together != null) ...[
@@ -125,30 +118,26 @@ class ItemDetailScreen extends StatelessWidget {
               SharedChip(shared: sharing),
               const SizedBox(height: Space.x12),
             ],
-            // A list gives its children the full width; the square keeps its own.
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconSquare(
-                iconKey: item.icon,
-                colourKey: item.colour,
-                size: 52,
-              ),
-            ),
-            const SizedBox(height: Space.x8),
-            Semantics(
-              header: true,
-              child: Text(item.name, style: t.largeTitle),
-            ),
-            const SizedBox(height: Space.x8),
-            Text(
-              [
+            _Head(
+              item: item,
+              schedule: [
                 if (together != null && !together.waiting)
                   togetherSchedules(together)
                 else
                   versionSentence(v.version),
                 ?timesLine(v.version.schedule, h24: context.clock24),
+                if (v.version.schedule.endOn case final end?)
+                  'until ${dayAlone(end, c.today)}',
               ].join(' · '),
-              style: t.body.copyWith(color: colors.inkSecondary),
+              head: kindOf(v.version) == HabitKind.stop
+                  ? stopHead(v)
+                  : habit
+                  ? habitHead(v, streakStoryOf(v))
+                  : choreHead(
+                      v,
+                      doneToday: doneByAny != null,
+                      doneWord: sharedDone,
+                    ),
             ),
             // An edit or a raise that has not started yet (V3).
             if (!archived)
@@ -170,6 +159,11 @@ class ItemDetailScreen extends StatelessWidget {
                 onResume: canResume ? () => c.resume(item) : null,
               ),
             ],
+            // What to remember about it: a filter's size, an account number.
+            if (item.notes?.trim() case final about? when about.isNotEmpty) ...[
+              const SizedBox(height: Space.x8),
+              Text(about, key: const ValueKey('about'), style: t.body),
+            ],
             // FP3: kept and counted in history, but no longer on the schedule.
             if (v.unmatchedLogs > 0) ...[
               const SizedBox(height: Space.x8),
@@ -183,19 +177,9 @@ class ItemDetailScreen extends StatelessWidget {
                 style: t.footnote,
               ),
             ],
-            const SizedBox(height: Space.x16),
+            const SizedBox(height: Space.x20),
             if (together != null) ...[
               TogetherSection(view: together, me: social!.me),
-              const SizedBox(height: Space.x16),
-            ] else if (shared == null &&
-                social != null &&
-                !archived &&
-                !avoided) ...[
-              if (sharing != null) ...[
-                const SharedWaiting(),
-                const SizedBox(height: Space.x16),
-              ],
-              AddSomeoneEntry(item: item),
               const SizedBox(height: Space.x16),
             ],
             if (turns != null) ...[
@@ -215,8 +199,6 @@ class ItemDetailScreen extends StatelessWidget {
               const SizedBox(height: Space.x16),
             ],
             if (habit) ...[
-              if (avoided) WatchedStats(view: v) else _Stats(view: v),
-              const SizedBox(height: Space.x16),
               if (targetOfferOf(v, c.settings) case final offer?) ...[
                 TargetCard(
                   view: v,
@@ -241,33 +223,36 @@ class ItemDetailScreen extends StatelessWidget {
                 _DoneBefore(item: item, view: v),
               ],
             ] else ...[
-              _StatusCard(
-                view: v,
-                doneToday: doneByAny != null,
-                doneTitle: sharedDone,
-              ),
-              const SizedBox(height: Space.x16),
+              if (rhythmOfferOf(v, c.settings) case final offer?) ...[
+                RhythmCard(
+                  view: v,
+                  offer: offer,
+                  note: shared == null
+                      ? null
+                      : 'It changes for ${sharedWith(shared)} too.',
+                ),
+                const SizedBox(height: Space.x16),
+              ],
               if (shared != null)
                 WhoDidItCard(view: v, onTapMine: noteOn)
               else
                 _DoneBefore(item: item, view: v),
               NotesCard(view: v, canWrite: !archived),
+            ],
+            if (together == null &&
+                shared == null &&
+                social != null &&
+                !archived &&
+                !avoided) ...[
               const SizedBox(height: Space.x16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-                child: Text(
-                  v.info.onMiss == OnMiss.overdue
-                      ? 'Chores never count as missed and have no streak. '
-                            'Late is fine; the next one is set from the day '
-                            'you actually do it.'
-                      : 'A missed one counts as missed. Skip it if it does '
-                            'not apply.',
-                  style: t.subhead,
-                ),
-              ),
+              if (sharing != null) ...[
+                const SharedWaiting(),
+                const SizedBox(height: Space.x16),
+              ],
+              AddSomeoneEntry(item: item),
             ],
             // A limit or something to stop is never due.
-            if (!avoided) _ComingUp(view: v),
+            if (!avoided && !_everyDay(v)) _ComingUp(view: v),
             if (shared != null) ...[
               const SizedBox(height: Space.x16),
               SharedNote(shared: shared),
@@ -297,7 +282,6 @@ class ItemDetailScreen extends StatelessWidget {
                     TendButton(
                       key: const ValueKey('restore'),
                       label: 'Bring it back',
-                      tone: TendButtonTone.ink,
                       onPressed: () => c.unarchive(item),
                     ),
                   ],
@@ -331,11 +315,11 @@ class ItemDetailScreen extends StatelessWidget {
   }
 }
 
-/// The ⋯ menu: Edit, Pause or Resume, Log another day, Export, Leave (a
+/// The ⋯ button and its sheet (MoreSheet.dc.html): Edit, Pause or Resume, Log another day, Export, Leave (a
 /// Together item, or a Shared one someone else made), Archive or Bring it
 /// back, and Delete for both (a Shared item's creator, L3).
-class _Menu extends StatelessWidget {
-  const _Menu({
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({
     required this.item,
     required this.view,
     required this.archived,
@@ -391,79 +375,111 @@ class _Menu extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = TendScope.of(context);
-    final colors = context.colors;
-    final t = context.type;
-    PopupMenuItem<_MenuAction> entry(
-      _MenuAction value,
-      String label, {
-      Color? color,
-    }) => PopupMenuItem<_MenuAction>(
-      key: ValueKey('menu-${value.name}'),
-      value: value,
-      height: 46,
-      child: Text(label, style: t.callout.copyWith(color: color)),
-    );
-    return PopupMenuButton<_MenuAction>(
-      key: const ValueKey('item-menu'),
-      tooltip: 'More actions',
-      icon: Icon(Icons.more_horiz, color: colors.ink),
-      position: PopupMenuPosition.under,
-      onSelected: (v) async {
-        switch (v) {
-          case _MenuAction.edit:
-            await openEditor(context, item);
-          case _MenuAction.pause:
-            await pauseFlow(context, item);
-          case _MenuAction.resume:
-            await c.resume(item);
-          case _MenuAction.whoDoesIt:
-            await changeWhoDoesIt(context, shared!);
-          case _MenuAction.earlier:
-            await logEarlier(context, view);
-          case _MenuAction.export:
-            await _export(context);
-          case _MenuAction.archive:
-            await _archive(context);
-          case _MenuAction.restore:
-            await c.unarchive(item);
-          case _MenuAction.leave:
-            if (shared != null) {
-              await leaveShared(context, shared!);
-            } else {
-              await leaveTogether(context, together!);
-            }
-          case _MenuAction.delete:
-            await deleteShared(context, shared!);
-        }
-      },
-      itemBuilder: (_) => [
-        if (!archived) ...[
-          entry(_MenuAction.edit, 'Edit'),
-          canResume
-              ? entry(_MenuAction.resume, 'Resume')
-              : entry(_MenuAction.pause, 'Pause'),
-          entry(_MenuAction.earlier, 'Log another day'),
-          if (shared != null && canTakeTurns(view.version))
-            entry(_MenuAction.whoDoesIt, 'Who does it'),
-        ],
-        entry(_MenuAction.export, 'Export'),
-        if (together != null || (shared != null && !creator))
-          entry(_MenuAction.leave, 'Leave'),
-        archived
-            ? entry(_MenuAction.restore, 'Bring it back')
-            : entry(
-                _MenuAction.archive,
-                'Archive${forAll(shared)}',
-                color: colors.danger,
+  Future<void> _open(BuildContext context) async {
+    final c = TendScope.read(context);
+    final danger = context.colors.danger;
+    final rows = <(_MenuAction, UiIcon, String, String?, Color?)>[
+      if (!archived) ...[
+        (
+          _MenuAction.earlier,
+          UiIcon.calendar,
+          isAvoided(item) ? 'It was another day' : 'I did it another day',
+          null,
+          null,
+        ),
+        canResume
+            ? (_MenuAction.resume, UiIcon.open, 'Resume', null, null)
+            : (
+                _MenuAction.pause,
+                UiIcon.pause,
+                'Pause',
+                'Away, ill, or taking a break',
+                null,
               ),
-        if (shared != null && creator)
-          entry(_MenuAction.delete, deleteLabel(shared!), color: colors.danger),
+        (_MenuAction.edit, UiIcon.edit, 'Change', 'Every setting it has', null),
+        if (shared != null && canTakeTurns(view.version))
+          (_MenuAction.whoDoesIt, UiIcon.people, 'Who does it', null, null),
       ],
+      (
+        _MenuAction.export,
+        UiIcon.share,
+        'Export',
+        'Its history, as a file',
+        null,
+      ),
+      if (together != null || (shared != null && !creator))
+        (_MenuAction.leave, UiIcon.leave, 'Leave', null, null),
+      archived
+          ? (_MenuAction.restore, UiIcon.undo, 'Bring it back', null, null)
+          : (
+              _MenuAction.archive,
+              UiIcon.archive,
+              'Archive${forAll(shared)}',
+              'Off your lists, history kept',
+              null,
+            ),
+      if (shared != null && creator)
+        (_MenuAction.delete, UiIcon.close, deleteLabel(shared!), null, danger),
+    ];
+    final picked = await showTendSheet<_MenuAction>(
+      context,
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeader(
+            title: item.name,
+            subtitle: versionSentence(view.version),
+          ),
+          const SizedBox(height: Space.x8),
+          for (final (action, icon, label, subtitle, color) in rows)
+            SheetRow(
+              key: ValueKey('menu-${action.name}'),
+              icon: icon,
+              label: label,
+              subtitle: subtitle,
+              color: color,
+              last: action == rows.last.$1,
+              onTap: () => Navigator.pop(sheet, action),
+            ),
+        ],
+      ),
     );
+    if (picked == null || !context.mounted) return;
+    switch (picked) {
+      case _MenuAction.edit:
+        await openEditor(context, item);
+      case _MenuAction.pause:
+        await pauseFlow(context, item);
+      case _MenuAction.resume:
+        await c.resume(item);
+      case _MenuAction.whoDoesIt:
+        await changeWhoDoesIt(context, shared!);
+      case _MenuAction.earlier:
+        await logEarlier(context, view);
+      case _MenuAction.export:
+        await _export(context);
+      case _MenuAction.archive:
+        await _archive(context);
+      case _MenuAction.restore:
+        await c.unarchive(item);
+      case _MenuAction.leave:
+        if (shared != null) {
+          await leaveShared(context, shared!);
+        } else {
+          await leaveTogether(context, together!);
+        }
+      case _MenuAction.delete:
+        await deleteShared(context, shared!);
+    }
   }
+
+  @override
+  Widget build(BuildContext context) => RoundButton(
+    key: const ValueKey('item-menu'),
+    icon: UiIcon.more,
+    label: 'More',
+    onTap: () => _open(context),
+  );
 }
 
 /// What the item's menu offers; each one's name is in its key.
@@ -532,27 +548,54 @@ class _PausedCard extends StatelessWidget {
   }
 }
 
-/// Current streak (on the item's colour), best streak, and this month. Shown
-/// only for items that keep a streak.
-class _Stats extends StatelessWidget {
-  const _Stats({required this.view});
-  final ItemView view;
+/// Whether [v] is due every day alike, so its next dates say nothing.
+bool _everyDay(ItemView v) =>
+    v.version.schedule.variations == null &&
+    switch (v.version.schedule.rule) {
+      Every(n: 1, unit: EveryUnit.day) => true,
+      _ => false,
+    };
+
+/// The top of the page (Habit.dc.html, Chore.dc.html): what it is, small,
+/// then the one thing worth knowing about it, large.
+class _Head extends StatelessWidget {
+  const _Head({required this.item, required this.schedule, required this.head});
+  final Item item;
+  final String schedule;
+  final PageHead head;
 
   @override
   Widget build(BuildContext context) {
-    final month = monthPercent(view);
-    return StatCards(
-      look: context.itemLook(view.item.colour),
-      stats: [
-        (
-          '${view.streak.current}',
-          switch (streakUnitOf(view.version.schedule.rule)) {
-            final unit? => '${everyUnitWord(unit, 1)} streak',
-            null => 'in a row',
-          },
+    final t = context.type;
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            IconSquare(
+              iconKey: item.icon,
+              colourKey: item.colour,
+              size: Dim.iconSquareLarge,
+            ),
+            const SizedBox(width: Space.x12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, style: t.rowName),
+                  Text(schedule, style: t.subhead),
+                ],
+              ),
+            ),
+          ],
         ),
-        ('${view.streak.best}', 'best streak'),
-        (month == null ? '–' : '$month%', 'this month'),
+        const SizedBox(height: Space.x16),
+        Semantics(header: true, child: Text(head.title, style: t.largeTitle)),
+        if (head.line case final line? when line.isNotEmpty) ...[
+          const SizedBox(height: Space.x4),
+          Text(line, style: t.body.copyWith(color: colors.inkSecondary)),
+        ],
       ],
     );
   }
@@ -609,10 +652,9 @@ class _SmallWins extends StatelessWidget {
   }
 }
 
-/// Five weeks ending this week, starting on the week-start day (N4). Done
-/// days in the item's colour, partly done ones in a light shade of it, missed
-/// grey, paused dashed, today outlined. Tapping a past day that is missed or
-/// partly done logs it, or the rest of it, for that day.
+/// Five weeks ending this week (N4): days done in a row as bands, a miss the
+/// streak forgave as a line between them (K8). Tapping a past day that is
+/// missed or partly done logs it, or the rest of it, for that day.
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.item, required this.view});
   final Item item;
@@ -642,62 +684,43 @@ class _Calendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final colors = context.colors;
     final today = c.today;
-    final grid = c.settings.weekGrid;
     final done = c.reads.doneDays(item, days: 36);
     final partly = partlyDoneDays(view);
+    final forgiven = streakStoryOf(view).forgiven;
     final noted = {for (final e in notesOf(view, c.userId)) e.occurredOn};
     final archived = isArchived(item.events);
-    final look = context.itemLook(item.colour);
 
     return FiveWeeks(
       today: today,
-      grid: grid,
-      hint: 'Tap a day to fix or note it',
-      keys: [
-        DayKey(fill: look.fill, label: 'Done'),
-        if (partly.isNotEmpty) DayKey(fill: look.part, label: 'Partly done'),
-        DayKey(fill: colors.hairline, label: 'Missed'),
-        DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
-      ],
+      grid: c.settings.weekGrid,
+      look: context.itemLook(item.colour),
+      hint: archived ? null : 'Tap a day to fix it',
       cell: (day) {
         final state = c.reads.dayState(item, day, done, partly: partly);
-        final isToday = day == today;
-        final isDone = state == DayState.done;
-        final isPartly = state == DayState.partly;
-        final isPaused = state == DayState.paused;
         final missed = state == DayState.missed;
+        final isPartly = state == DayState.partly;
         final canNote =
-            (isDone || isPartly) &&
+            (state == DayState.done || isPartly) &&
             !archived &&
             noteEntryOn(view, day, c.userId) != null;
         return DayCell(
-          day: day,
-          said: isPartly ? 'partly done' : state.name,
-          fill: isDone
-              ? look.fill
-              : isPartly
-              ? look.part
-              : missed
-              ? colors.hairline
-              : isToday || isPaused
-              ? colors.card
-              : Colors.transparent,
-          ink: isDone
-              ? colors.onItem
-              : isPartly
-              ? colors.ink
-              : isToday
-              ? look.line
-              : state == DayState.coming
-              ? colors.muted
-              : colors.inkSecondary,
-          outline: isToday && !isDone ? look.line : null,
-          dashed: isPaused,
+          mark: switch (state) {
+            DayState.done => DayMark.band,
+            DayState.partly => DayMark.part,
+            DayState.paused => DayMark.paused,
+            DayState.missed when forgiven.contains(day) => DayMark.link,
+            _ => DayMark.plain,
+          },
+          said: isPartly
+              ? 'partly done'
+              : missed && forgiven.contains(day)
+              ? 'missed, streak kept'
+              : state.name,
+          quiet: day.isAfter(today) || day.isBefore(item.firstStart),
           noted: noted.contains(day),
           // Today's rest is what the button below is for.
-          onTap: missed || (isPartly && !isToday)
+          onTap: !archived && (missed || (isPartly && day != today))
               ? () => _fix(context, day, left: partly[day])
               : canNote
               ? () => editNote(context, item, day)
@@ -708,87 +731,8 @@ class _Calendar extends StatelessWidget {
   }
 }
 
-/// The chore status card: waiting on a soft tint, or done on the item's
-/// colour (ItemChore.dc.html).
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({
-    required this.view,
-    required this.doneToday,
-    this.doneTitle,
-  });
-  final ItemView view;
-  final bool doneToday;
-
-  /// What to say once it is done, on a shared item: "Done by Sam".
-  final String? doneTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.type;
-    final today = view.today;
-    final look = context.itemLook(view.item.colour);
-    final last = view.lastDone == null
-        ? null
-        : 'last done ${formatDate(view.lastDone!, today)}';
-    final next = view.nextDue == null
-        ? null
-        : 'Next one by ${formatDate(view.nextDue!, today)}';
-    final (
-      String title,
-      String? line,
-      Color bg,
-      bool filled,
-    ) = doneToday && !view.isDue
-        ? (doneTitle ?? 'Done today', next, look.fill, true)
-        : view.isOverdue && view.overdueSince != null
-        ? (
-            'Waiting since ${formatDate(view.overdueSince!, today)}',
-            last,
-            colors.waitingTint,
-            false,
-          )
-        : view.isDue
-        ? ('Due today', last, colors.waitingTint, false)
-        : (
-            view.nextDue == null
-                ? 'Nothing due'
-                : 'Next: ${formatDate(view.nextDue!, today)}',
-            last,
-            colors.card,
-            false,
-          );
-    return TendCard(
-      color: bg,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: t.title2.copyWith(
-              color: filled ? colors.onItem : colors.ink,
-            ),
-          ),
-          if (line != null) ...[
-            const SizedBox(height: Space.x4),
-            Text(
-              line,
-              style: t.intro.copyWith(
-                color: filled
-                    ? colors.onItem.withValues(alpha: 0.9)
-                    : bg == colors.waitingTint
-                    ? colors.warning
-                    : colors.inkSecondary,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// "Done before": the last few times, with how late each one was.
+/// "Before this" (Chore.dc.html): the last few times, and how long after the
+/// one before each was.
 class _DoneBefore extends StatelessWidget {
   const _DoneBefore({required this.item, required this.view});
   final Item item;
@@ -797,23 +741,11 @@ class _DoneBefore extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final colors = context.colors;
     final t = context.type;
     final today = c.today;
-    final look = context.itemLook(item.colour);
     final days = c.reads.doneDays(item, days: null).toList()
       ..sort((a, b) => b.compareTo(a));
     final shown = days.take(5).toList();
-    String note(LocalDate day, int i) {
-      if (i == days.length - 1) return 'first time';
-      return switch (daysLateOn(view, day)) {
-        null => '',
-        0 => 'on time',
-        1 => '1 day late',
-        final late => '$late days late',
-      };
-    }
-
     return TendCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -826,7 +758,7 @@ class _DoneBefore extends StatelessWidget {
               Space.x16,
               Space.x8,
             ),
-            child: Text('Done before', style: t.headline),
+            child: Text('Before this', style: t.headline),
           ),
           if (shown.isEmpty)
             Padding(
@@ -850,22 +782,6 @@ class _DoneBefore extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: look.fill,
-                    ),
-                    alignment: Alignment.center,
-                    child: LineIcon.ui(
-                      UiIcon.tick,
-                      size: 14,
-                      color: colors.onItem,
-                      strokeWidth: 3.2,
-                    ),
-                  ),
-                  const SizedBox(width: Space.x12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -876,10 +792,7 @@ class _DoneBefore extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Text(
-                    note(shown[i], days.indexOf(shown[i])),
-                    style: t.subhead,
-                  ),
+                  Text(gapWord(days, i), style: t.subhead),
                 ],
               ),
             ),
@@ -897,7 +810,11 @@ class _ComingUp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final dates = c.reads.nextDatesOf(view);
+    // One that is late is said at the top, and is not to come.
+    final dates = [
+      for (final d in c.reads.nextDatesOf(view))
+        if (!d.date.isBefore(c.today)) d,
+    ];
     if (dates.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: Space.x16),
@@ -943,92 +860,56 @@ class _DoneButton extends StatelessWidget {
       return TendButton(
         key: const ValueKey('item-done'),
         label: stop ? 'I slipped' : 'Add one',
-        tone: stop ? TendButtonTone.quiet : TendButtonTone.ink,
+        tone: stop ? TendButtonTone.ink : TendButtonTone.primary,
+        line: stop ? null : UiIcon.add,
         // A day with no limit has nothing to add to.
         onPressed: periodNow(view) == null
             ? null
             : () => doneWithUndo(context, view),
       );
     }
-    final look = context.itemLook(item.colour);
-    final colors = context.colors;
     final isMine = doneEntry != null && !view.isDue;
     final isDone = isMine || (doneByOthers != null && !view.isDue);
-    final isCount = countsEachTap(view);
-    final label = isMine
-        ? nextTurn == null
-              ? 'Done today · tap to undo'
-              : 'Done · $nextTurn next · undo'
-        : isDone
-        ? doneByOthers!
-        : isCount && view.isDue
-        ? 'Add one'
-        : habit
-        ? 'Done for today'
-        : 'Done';
-    final onButton = isDone
-        ? colors.onItem
-        : view.isDue
-        ? colors.onInk
-        : colors.inkSecondary;
-    return Pressable(
+    final isCount = countsEachTap(view) && !isOneOfSome(view);
+    return TendButton(
       key: const ValueKey('item-done'),
-      haptic: true,
-      pressedScale: 0.97,
-      minSize: Dim.button,
-      onTap: !isMine && !view.isDue
+      line: isDone
+          ? UiIcon.tick
+          : isCount && view.isDue
+          ? UiIcon.add
+          : view.isDue
+          ? UiIcon.tick
+          : null,
+      tone: isMine ? TendButtonTone.secondary : TendButtonTone.primary,
+      label: isMine
+          ? nextTurn == null
+                ? 'Done today · tap to undo'
+                : 'Done · $nextTurn next · undo'
+          : isDone
+          ? doneByOthers!
+          : !view.isDue
+          ? 'Nothing due today'
+          : isCount
+          ? 'Add one'
+          : habit
+          ? 'Done for today'
+          : 'Done',
+      onPressed: !isMine && !view.isDue
           ? null
           : () async {
-              if (isMine) {
-                final undone = doneEntry!;
-                final messenger = ScaffoldMessenger.of(context);
-                await c.undo(undone);
-                // The note went with it, so the way back is offered.
-                if (undone.note != null) {
-                  messenger.sayUndo(
-                    c.settings,
-                    '${item.name} not done',
-                    () => c.redo(undone),
-                  );
-                }
-              } else {
-                await doneWithUndo(context, view);
+              if (!isMine) return doneWithUndo(context, view);
+              final undone = doneEntry!;
+              final messenger = ScaffoldMessenger.of(context);
+              await c.undo(undone);
+              // The note went with it, so the way back is offered.
+              if (undone.note != null) {
+                messenger.sayUndo(
+                  c.settings,
+                  '${item.name} not done',
+                  () => c.redo(undone),
+                );
               }
             },
-      child: AnimatedContainer(
-        duration: reduceMotion(context) ? Duration.zero : Fade.fill,
-        height: Dim.button,
-        decoration: BoxDecoration(
-          color: isDone
-              ? look.fill
-              : view.isDue
-              ? colors.ink
-              : colors.hairline,
-          borderRadius: Corner.radius(Corner.md),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            LineIcon.ui(
-              UiIcon.tick,
-              size: 22,
-              strokeWidth: 2.8,
-              color: onButton,
-            ),
-            const SizedBox(width: Space.x8),
-            // The button has one height, so large text shrinks to one line.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  isDone || view.isDue ? label : 'Nothing due today',
-                  style: context.type.button.copyWith(color: onButton),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

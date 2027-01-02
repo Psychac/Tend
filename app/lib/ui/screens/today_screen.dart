@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -9,18 +10,18 @@ import '../kit/kit.dart';
 import '../kit/primitives.dart';
 import '../kit/tokens.dart';
 import '../scope.dart';
+import '../shell.dart';
 import 'add_item_screen.dart';
 import 'amount_sheet.dart';
 import 'item_detail_screen.dart';
 import 'limit_questions.dart';
 import 'line_picker.dart';
 import 'note_sheet.dart';
-import 'pause_sheet.dart';
 import 'people/people_kit.dart';
 import 'people/shared_words.dart';
 import 'people/together_section.dart';
 
-/// Today (UX spec 3.1, TodayRefined.dc.html; first run 3.2,
+/// Today (UX spec 3.1, docs/design/rethink Main.dc.html; first run 3.2,
 /// TodayFirstRun.dc.html).
 
 class TodayScreen extends StatefulWidget {
@@ -30,9 +31,36 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> {
-  /// Finished groups the person opened again today.
-  final _opened = <TodayGroup>{};
+class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
+  /// How Today looked when it was opened. Rows keep their places while the
+  /// person is here, whatever is ticked or whatever time it gets to, so a
+  /// second quick tap never lands on another row.
+  _Visit? _visit;
+
+  /// Whether the line of finished things was opened.
+  bool _showFinished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Coming back to the app is a new look at the day.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _visit == null) return;
+    setState(() {
+      _visit = null;
+      _showFinished = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,16 +69,7 @@ class _TodayScreenState extends State<TodayScreen> {
       return ListView(
         padding: const EdgeInsets.only(bottom: Space.pageEnd),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.margin,
-              Space.x24,
-              Space.margin,
-              Space.x8,
-            ),
-            child: ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
-          ),
-          const SizedBox(height: Space.x16),
+          DayHeader(date: dateLine(c.today), title: 'Today', line: ''),
           const TodaySkeleton(),
         ],
       );
@@ -59,17 +78,9 @@ class _TodayScreenState extends State<TodayScreen> {
       // Not first run: the data is there but could not be read, and the
       // presets must not offer a write that would replace it.
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.margin,
-              Space.x24,
-              Space.margin,
-              Space.x8,
-            ),
-            child: ScreenHeader(eyebrow: dateLine(c.today), title: 'Today'),
-          ),
+          DayHeader(date: dateLine(c.today), title: 'Today', line: ''),
           const Expanded(
             child: EmptyState(
               icon: UiIcon.close,
@@ -85,203 +96,203 @@ class _TodayScreenState extends State<TodayScreen> {
     if (c.reads.activeItems.isEmpty) return const FirstRun();
 
     final rows = c.reads.todayTiles;
-    // Limits and things to stop are nothing to do (AV7), so not counted.
-    final toDo = rows.where((r) => !r.isWatched);
-    final total = toDo.length;
-    final done = toDo.where((r) => r.isDone).length;
-    final left = total - done;
-    final paused = c.reads.pausedItems;
-    final questions = c.reads.limitQuestions;
-
-    final groups = <TodayGroup, List<TodayRow>>{};
-    for (final r in rows) {
-      groups.putIfAbsent(r.group, () => []).add(r);
+    if (_visit == null || _visit!.today != c.today) {
+      _visit = _Visit(c.today, c.minutesNow);
+      _showFinished = false;
     }
+    final placed = _visit!.place(rows, c.settings);
+    final need = [
+      for (final p in placed)
+        if (p.section == TodaySection.now || p.section == TodaySection.later) p,
+    ];
+    List<_Placed> open(TodaySection s) => [
+      for (final p in placed)
+        if (p.section == s && !p.row.isDone) p,
+    ];
+    final later = open(TodaySection.later);
+    final anyDay = open(TodaySection.anyDay);
+    final head = todayHeadline(
+      now: open(TodaySection.now).length,
+      later: later.length,
+      total: need.length,
+      anyDay: anyDay.length,
+      evening: later.every((p) => p.row.group == TodayGroup.evening),
+    );
+    final finished = [
+      for (final p in placed)
+        if (p.finishedBefore && p.row.isDone) p,
+    ];
+    final questions = c.reads.limitQuestions;
+    final paused = c.reads.pausedItems;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        Space.margin,
-        Space.x24,
-        Space.margin,
-        Space.pageEnd,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _statusBar(
+        context,
+        done: need.isNotEmpty && need.every((p) => p.row.isDone),
       ),
-      children: [
-        ScreenHeader(
-          eyebrow: dateLine(c.today),
-          title: left == 0 ? 'All done' : 'Today',
-          subtitle: left == 0
-              ? 'Nothing left. Enjoy the rest of your day.'
-              : left == 1
-              ? '1 thing left'
-              : '$left things left',
-          trailing: total > 0 ? DayRing(done: done, total: total) : null,
-        ),
-        for (final g in TodayGroup.values)
-          if (g == TodayGroup.watched) ...[
-            if (groups[g] != null || questions.isNotEmpty) ...[
-              const SizedBox(height: Space.group),
-              _Watched(
-                key: const ValueKey('group-watched'),
-                rows: groups[g] ?? const [],
-                questions: questions,
-              ),
-            ],
-          ] else if (groups[g] != null) ...[
-            const SizedBox(height: Space.group),
-            _Group(
-              key: ValueKey('group-${g.name}'),
-              group: g,
-              rows: groups[g]!,
-              opened: _opened.contains(g),
-              onOpen: () => setState(() => _opened.add(g)),
-            ),
-          ],
-        if (paused.isNotEmpty) ...[
-          const SizedBox(height: Space.group),
-          _PausedLine(key: const ValueKey('paused-line'), items: paused),
-        ],
-      ],
-    );
-  }
-}
-
-class _Group extends StatelessWidget {
-  const _Group({
-    super.key,
-    required this.group,
-    required this.rows,
-    required this.opened,
-    required this.onOpen,
-  });
-
-  final TodayGroup group;
-  final List<TodayRow> rows;
-  final bool opened;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = todayGroupTitle(group);
-    final left = rows.where((r) => !r.isDone).length;
-    final allDone = left == 0;
-    return AnimatedSize(
-      duration: reduceMotion(context) ? Duration.zero : Fade.resize,
-      curve: Curves.easeOut,
-      alignment: Alignment.topCenter,
-      child: allDone && !opened
-          ? FoldedGroup(
-              name: name,
-              doneLine: '${rows.length} done · Show',
-              onTap: onOpen,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GroupHeader(
-                  name: name,
-                  note: allDone
-                      ? 'All done'
-                      : group == TodayGroup.overdue
-                      ? null
-                      : '$left left',
-                ),
-                const SizedBox(height: Space.inGroup),
-                TileGrid(
-                  children: [
-                    for (final r in rows)
-                      _Tile(key: ValueKey('tile-${r.key}'), row: r),
-                  ],
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-/// "Keeping an eye on" (UX 3.10): limits and things to stop. Never folds and
-/// says no number left: nothing here is to be done.
-class _Watched extends StatelessWidget {
-  const _Watched({super.key, required this.rows, required this.questions});
-  final List<TodayRow> rows;
-
-  /// The limits to ask about (AV5).
-  final List<ItemView> questions;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      GroupHeader(name: todayGroupTitle(TodayGroup.watched)),
-      const SizedBox(height: Space.inGroup),
-      if (questions.isNotEmpty) ...[
-        LimitQuestions(views: questions),
-        if (rows.isNotEmpty) const SizedBox(height: Space.inGroup),
-      ],
-      TileGrid(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: Space.pageEnd),
         children: [
-          for (final r in rows)
-            _WatchedTile(key: ValueKey('tile-${r.key}'), view: r.view),
+          DayHeader(
+            date: dateLine(c.today),
+            title: head.title,
+            line: head.line,
+            done: need.where((p) => p.row.isDone).length,
+            total: need.length,
+          ),
+          if (finished.isNotEmpty && !_showFinished)
+            FinishedLine(
+              key: const ValueKey('finished-line'),
+              title: '${finished.length} done today',
+              names: namesLine([
+                for (final p in finished) p.row.view.item.name,
+              ]),
+              onTap: () => setState(() => _showFinished = true),
+            ),
+          for (final s in TodaySection.values)
+            ..._section(s, [
+              for (final p in placed)
+                if (p.section == s && (_showFinished || !finished.contains(p)))
+                  p.row,
+            ], questions: s == TodaySection.watched ? questions : const []),
+          _TakenCareOf(
+            key: const ValueKey('taken-care-of'),
+            shown: {for (final r in rows) r.view.item.id},
+          ),
+          if (paused.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.margin),
+              child: _PausedLine(
+                key: const ValueKey('paused-line'),
+                items: paused,
+              ),
+            ),
         ],
       ),
-    ],
-  );
+    );
+  }
+
+  List<Widget> _section(
+    TodaySection s,
+    List<TodayRow> rows, {
+    required List<ItemView> questions,
+  }) {
+    if (rows.isEmpty && questions.isEmpty) return const [];
+    final c = TendScope.of(context);
+    final weekEnd = c.today.addDays(
+      6 - (c.today.isoWeekday - c.settings.weekStart) % 7,
+    );
+    final thisWeek = rows.every(
+      (r) => !(spareUntil(r)?.isAfter(weekEnd) ?? false),
+    );
+    return [
+      Column(
+        key: ValueKey('section-${s.name}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeading(todaySectionTitle(s, thisWeek: thisWeek)),
+          // The limits to ask about (AV5).
+          if (questions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.margin,
+                0,
+                Space.margin,
+                Space.x12,
+              ),
+              child: LimitQuestions(views: questions),
+            ),
+          for (final (i, r) in rows.indexed)
+            s == TodaySection.watched
+                ? _WatchedRow(
+                    key: ValueKey('tile-${r.key}'),
+                    view: r.view,
+                    first: i == 0,
+                  )
+                : _Row(key: ValueKey('tile-${r.key}'), row: r, first: i == 0),
+        ],
+      ),
+    ];
+  }
 }
 
-/// A limit's tile logs one on a tap; it counts down and never fills as done.
-/// The tile of something to stop opens the sheet: a slip is never one stray
-/// tap away.
-class _WatchedTile extends StatelessWidget {
-  const _WatchedTile({super.key, required this.view});
+/// The clock and battery, readable on the header behind them.
+SystemUiOverlayStyle _statusBar(BuildContext context, {required bool done}) =>
+    done || Theme.of(context).brightness == Brightness.dark
+    ? SystemUiOverlayStyle.light
+    : SystemUiOverlayStyle.dark;
+
+typedef _Placed = ({TodayRow row, TodaySection section, bool finishedBefore});
+
+/// One look at Today, from opening it to leaving it: where each row was put.
+class _Visit {
+  _Visit(this.today, this.minutes);
+  final LocalDate today;
+
+  /// What the clock read.
+  final int minutes;
+
+  final _places = <String, ({TodaySection section, int at, bool finished})>{};
+  bool _looked = false;
+
+  /// [rows] in their sections, each where it was first put.
+  List<_Placed> place(List<TodayRow> rows, UserSettings settings) {
+    final used = <String>{};
+    final out = <(int, _Placed)>[];
+    for (final row in rows) {
+      // The same thing, done or not. A week in its grace days has a row
+      // beside this week's, told apart by being late.
+      var id = '${row.view.item.id}|${row.slot ?? ''}';
+      if (used.contains(id)) id = '$id|${row.view.current?.occurrence.key}';
+      used.add(id);
+      final place = _places.putIfAbsent(
+        id,
+        () => (
+          section: sectionOf(row, minutes, settings),
+          at: _places.length,
+          finished: !_looked && row.isDone,
+        ),
+      );
+      out.add((
+        place.at,
+        (row: row, section: place.section, finishedBefore: place.finished),
+      ));
+    }
+    _looked = true;
+    out.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, p) in out) p];
+  }
+}
+
+/// A limit's circle logs one on a tap; it counts down and never fills as
+/// done. Something to stop has no circle: a slip is never one stray tap away.
+class _WatchedRow extends StatelessWidget {
+  const _WatchedRow({super.key, required this.view, required this.first});
   final ItemView view;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final item = view.item;
-    final colors = context.colors;
     final limit = kindOf(view.version) == HabitKind.limit;
-    final line = statusLine(view, h24: context.clock24);
-    void more() => showActions(context, view);
-    return Semantics(
-      customSemanticsActions: {
-        if (limit) const CustomSemanticsAction(label: 'More'): more,
-      },
-      child: ItemTile(
-        name: item.name,
-        iconKey: item.icon,
-        colourKey: item.colour,
-        meta: line,
-        done: false,
-        // No ring to tick. A limit has a +, since a tap adds one.
-        badge: limit
-            ? Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.control, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: LineIcon.ui(
-                  UiIcon.add,
-                  size: 14,
-                  color: colors.inkSecondary,
-                  strokeWidth: 3.2,
-                ),
-              )
-            : const SizedBox.shrink(),
-        semanticLabel: limit
-            ? 'Add one to ${item.name}. $line'
-            : '${item.name}. $line',
-        onTap: limit ? () => doneWithUndo(context, view) : more,
-        onLongPress: more,
-      ),
+    return ItemRow(
+      name: item.name,
+      iconKey: item.icon,
+      colourKey: item.colour,
+      line: statusLine(view, h24: context.clock24),
+      first: first,
+      onOpen: () => showActions(context, view),
+      circle: limit ? CircleKind.count : null,
+      circleLabel: 'Add one to ${item.name}',
+      onCircle: limit ? () => doneWithUndo(context, view) : null,
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({super.key, required this.row});
+class _Row extends StatelessWidget {
+  const _Row({super.key, required this.row, required this.first});
   final TodayRow row;
+  final bool first;
 
   ItemView get view => row.view;
 
@@ -291,7 +302,9 @@ class _Tile extends StatelessWidget {
       final item = view.item;
       // On a shared item the last to do it may be someone else, whose entry
       // only they can undo (SY3): take back the person's own, if any.
-      final undone = c.reads.doneToday(item);
+      final undone = row.doneEntry!.userId == c.userId
+          ? row.doneEntry
+          : c.reads.doneToday(item);
       if (undone == null) {
         final who = _nameOf(context, row.doneEntry!.userId);
         showMessage(context, 'Only $who can undo this.');
@@ -307,17 +320,13 @@ class _Tile extends StatelessWidget {
           .where((r) => r.isDone && r.view.item.id == item.id)
           .firstOrNull
           ?.doneEntry;
-      final message = left != null && left.userId != c.userId
-          ? 'Still done: ${_nameIn(names, left.userId)} did it too'
-          : '${item.name} not done';
-      messenger.sayUndo(c.settings, message, () async {
-        // In the slot it had (QS31). A done row has no slot of its own; the
-        // entry has.
-        await c.redo(undone);
-      });
+      // The row says it is open again; only this needs explaining.
+      if (left != null && left.userId != c.userId) {
+        messenger.say('Still done: ${_nameIn(names, left.userId)} did it too');
+      }
       return;
     }
-    await doneWithUndo(context, view, slot: row.slot);
+    await doneInPlace(context, row);
   }
 
   /// The member with [id], for a message.
@@ -333,17 +342,22 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final item = view.item;
     final isCount = countsEachTap(view, slot: row.slot);
+    final reads = TendScope.of(context).reads;
     final social = SocialScope.maybeOf(context);
     final together = social?.together(item);
     final partner = together == null || together.waiting ? null : together;
     final sharing = social?.shared(item);
     final shared = sharing == null || sharing.waiting ? null : sharing;
-    final turns = shared == null
-        ? null
-        : TendScope.of(context).reads.turnsOf(view);
-    final progress = progressOf(view, slot: row.slot);
-    // What the other people have to do with it, or null on an item of one's
-    // own. A shared item that is late or part done says that first.
+    final turns = shared == null ? null : reads.turnsOf(view);
+    final plain = row.isDone
+        ? todayDoneLine(
+            row,
+            next: view.current == null
+                ? const []
+                : [for (final n in reads.nextDatesOf(view, count: 2)) n.date],
+          )
+        : todayLine(row, h24: context.clock24);
+    // What the other people have to do with it, after what it says by itself.
     final withOthers = partner != null
         ? togetherTileLine(partner)
         : shared == null
@@ -361,20 +375,9 @@ class _Tile extends StatelessWidget {
                 me: social.me,
               )
         : turns != null
-        // Part done, there is no room for both: the face says it is mine,
-        // the bar how far it got.
-        ? progress != null && turns.now == social!.me
-              ? null
-              : [
-                  turnWord(turns.now, me: social!.me, social: social.data),
-                  if (row.isOverdue)
-                    statusLine(view, slot: row.slot, h24: context.clock24),
-                ].join(' · ')
-        : row.isOverdue || progress != null
-        ? null
-        : sharedTileLine(shared);
-    final mine =
-        !row.isDone || TendScope.of(context).reads.doneToday(item) != null;
+        ? turnWord(turns.now, me: social!.me, social: social.data)
+        : null;
+    final mine = !row.isDone || reads.doneToday(item) != null;
     final face =
         partner?.partnerId ??
         (row.isDone && !mine
@@ -382,34 +385,52 @@ class _Tile extends StatelessWidget {
             : !row.isDone && turns != null
             ? turns.now
             : shared?.others.first.id);
-    final label = row.isDone
-        ? mine
-              ? 'Undo ${item.name}'
-              : item.name
-        : isCount
-        ? 'Add one to ${item.name}'
-        : 'Mark done: ${item.name}';
+    final said = [
+      if (withOthers == null || partner != null || !row.isDone) plain,
+      ?withOthers,
+    ].join(' · ');
+    // Done for one's own turn is the usual, so who is next is what is new.
+    final line = !row.isDone || turns == null
+        ? said
+        : andThen(
+            tookTurnLine(
+                  creditedEntry(view, row.doneEntry!),
+                  turns,
+                  me: social!.me,
+                  social: social.data,
+                ) ??
+                (mine ? 'Done' : said),
+            '${turnWord(turns.now, me: social.me, social: social.data)} next',
+          );
     return Semantics(
       customSemanticsActions: {
         if (!row.isDone)
           const CustomSemanticsAction(label: 'Skip this time'): () =>
               skipWithUndo(context, view),
-        const CustomSemanticsAction(label: 'More'): () =>
-            showActions(context, view, slot: row.slot),
       },
-      child: ItemTile(
+      child: ItemRow(
         name: item.name,
         iconKey: item.icon,
         colourKey: item.colour,
-        meta:
-            withOthers ??
-            (row.isDone
-                ? doneLine(view)
-                : statusLine(view, slot: row.slot, h24: context.clock24)),
-        done: row.isDone,
-        progress: row.isDone
-            ? (isCount || countedTrack(view) != null ? 1 : null)
-            : progress,
+        line: line,
+        first: first,
+        onOpen: () => showActions(context, view, slot: row.slot),
+        circle: row.isDone
+            ? CircleKind.done
+            : isCount && !isOneOfSome(view)
+            ? CircleKind.count
+            : CircleKind.open,
+        progress: row.isDone || isOneOfSome(view)
+            ? null
+            : progressOf(view, slot: row.slot),
+        circleLabel: row.isDone
+            ? mine
+                  ? 'Undo ${item.name}'
+                  : '${item.name}, done'
+            : isCount
+            ? 'Add one to ${item.name}'
+            : 'Mark done: ${item.name}',
+        onCircle: () => _tap(context),
         badge: partner == null && shared == null
             ? null
             : PersonAvatar(
@@ -417,11 +438,57 @@ class _Tile extends StatelessWidget {
                 name: face == null ? null : social!.data.nameOf(face),
                 me: face != null && face == social!.me,
                 size: 26,
-                ring: row.isDone ? context.colors.onItem : null,
               ),
-        semanticLabel: withOthers == null ? label : '$label. $withOthers',
-        onTap: () => _tap(context),
-        onLongPress: () => showActions(context, view, slot: row.slot),
+      ),
+    );
+  }
+}
+
+/// The end of Today: how much Tend is looking after without being asked, and
+/// what comes next. Opens Everything.
+class _TakenCareOf extends StatelessWidget {
+  const _TakenCareOf({super.key, required this.shown});
+
+  /// The items already on Today.
+  final Set<String> shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = TendScope.of(context);
+    final others = [
+      for (final v in c.reads.everything)
+        if (!shown.contains(v.item.id) && !c.reads.isPaused(v.item)) v,
+    ];
+    if (others.isEmpty) return const SizedBox(height: Space.x24);
+    ItemView? next;
+    for (final v in others) {
+      if (v.nextDue == null) continue;
+      if (next == null || v.nextDue!.isBefore(next.nextDue!)) next = v;
+    }
+    final words = takenCareOf(
+      others.length,
+      next: next?.item.name,
+      on: next?.nextDue,
+      today: c.today,
+    );
+    final t = context.type;
+    return Pressable(
+      onTap: () => Shell.selectTab(context, ShellTab.everything),
+      pressedScale: 1,
+      dim: 0.4,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.margin),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(words.title, style: t.headline),
+            if (words.line != null)
+              Text(
+                words.line!,
+                style: t.body.copyWith(color: context.colors.inkSecondary),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -479,13 +546,13 @@ class _PausedLine extends StatelessWidget {
 
 /// The first-run groups (UX spec 3.6, "First run" column).
 const firstRunGroups = {
-  'Health': ['vitamins', 'water', 'read', 'gym'],
-  'Home': ['plants', 'bedsheets', 'trash', 'electricity'],
-  'People': ['call-parent', 'birthday'],
+  'Home': ['plants', 'fridge', 'bedsheets', 'trash'],
+  'Health': ['vitamins', 'water', 'gym', 'read'],
+  'Life admin': ['electricity', 'car-service', 'insurance', 'call-parent'],
 };
 
-/// Empty first run (UX 3.2, TodayFirstRun.dc.html): preset tiles to pick,
-/// then one button that adds them all.
+/// Empty first run (UX 3.2, FirstRun.dc.html): what would you like off your
+/// mind, a few to pick, then one button that adds them all.
 class FirstRun extends StatefulWidget {
   const FirstRun({super.key});
 
@@ -509,164 +576,111 @@ class _FirstRunState extends State<FirstRun> {
 
   @override
   Widget build(BuildContext context) {
-    final c = TendScope.of(context);
     final t = context.type;
-    final colors = context.colors;
     final n = _picked.length;
-    return Stack(
-      children: [
-        ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.margin,
-            Space.x32,
-            Space.margin,
-            Space.pageEnd + Dim.button,
-          ),
-          children: [
-            Text(dateLine(c.today), style: t.subhead),
-            const SizedBox(height: Space.x8),
-            const ScreenHeader(
-              title: 'What do you want to keep up with?',
-              subtitle:
-                  'Tap a few to start. Tend works out what is due each day, so '
-                  'you only tap when it is done.',
-            ),
-            for (final g in firstRunGroups.entries) ...[
-              const SizedBox(height: Space.group),
-              GroupHeader(name: g.key),
-              const SizedBox(height: Space.inGroup),
-              TileGrid(
-                children: [
-                  for (final id in g.value)
-                    if (presetById(id) case final p?)
-                      _PresetTile(
-                        key: ValueKey('preset-${p.id}'),
-                        preset: p,
-                        today: c.today,
-                        picked: _picked.contains(p.id),
-                        onTap: () => setState(
-                          () => _picked.contains(p.id)
-                              ? _picked.remove(p.id)
-                              : _picked.add(p.id),
-                        ),
-                      ),
-                ],
-              ),
-            ],
-          ],
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.28],
-                colors: [colors.paper.withValues(alpha: 0), colors.paper],
-              ),
-            ),
-            child: Padding(
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
               padding: const EdgeInsets.fromLTRB(
                 Space.margin,
-                Space.x16,
+                Space.x32,
                 Space.margin,
                 Space.x16,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TendButton(
-                    key: const ValueKey('start'),
-                    label: n == 0
-                        ? 'Pick at least one'
-                        : 'Start with $n ${n == 1 ? 'thing' : 'things'}',
-                    onPressed: n == 0 || _adding ? null : _start,
+              children: [
+                const ScreenHeader(
+                  title: 'What would you like off your mind?',
+                  subtitle:
+                      'Pick a few. Tend works out when each one is due, and '
+                      'you can change anything later.',
+                ),
+                for (final g in firstRunGroups.entries) ...[
+                  const SizedBox(height: Space.x24),
+                  Semantics(
+                    header: true,
+                    child: Text(g.key, style: t.headline),
                   ),
                   const SizedBox(height: Space.x8),
-                  Pressable(
-                    key: const ValueKey('type-your-own'),
-                    dim: 0.4,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AddItemScreen(),
-                        fullscreenDialog: true,
-                      ),
+                  Wrap(
+                    spacing: Space.x8,
+                    runSpacing: Space.x4,
+                    children: [
+                      for (final id in g.value)
+                        if (presetById(id) case final p?)
+                          TendChip(
+                            key: ValueKey('preset-${p.id}'),
+                            label: p.name,
+                            itemIcon: p.icon,
+                            onCard: false,
+                            selected: _picked.contains(p.id),
+                            onTap: () => setState(
+                              () => _picked.contains(p.id)
+                                  ? _picked.remove(p.id)
+                                  : _picked.add(p.id),
+                            ),
+                          ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.margin,
+              0,
+              Space.margin,
+              Space.x16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Pressable(
+                  key: const ValueKey('type-your-own'),
+                  dim: 0.4,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AddItemScreen(),
+                      fullscreenDialog: true,
                     ),
-                    child: Center(
-                      child: Text(
-                        'Something else? Type your own',
-                        style: t.headline.copyWith(color: colors.accentText),
+                  ),
+                  child: Center(
+                    child: Text(
+                      'Something else',
+                      style: t.callout.copyWith(
+                        color: context.colors.accentText,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: Space.x8),
+                TendButton(
+                  key: const ValueKey('start'),
+                  line: n == 0 ? null : UiIcon.tick,
+                  label: n == 0
+                      ? 'Pick at least one'
+                      : 'Start with $n ${n == 1 ? 'thing' : 'things'}',
+                  onPressed: n == 0 || _adding ? null : _start,
+                ),
+              ],
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PresetTile extends StatelessWidget {
-  const _PresetTile({
-    super.key,
-    required this.preset,
-    required this.today,
-    required this.picked,
-    required this.onTap,
-  });
-
-  final Preset preset;
-  final LocalDate today;
-  final bool picked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ItemTile(
-      name: preset.name,
-      iconKey: preset.icon,
-      colourKey: preset.colour,
-      meta: scheduleSentence(preset.definition(today).schedule),
-      done: picked,
-      selected: picked,
-      semanticLabel: preset.name,
-      minHeight: 96,
-      iconSize: 32,
-      onTap: onTap,
-      // Unpicked, a + ring where the tick goes.
-      badge: picked
-          ? null
-          : Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: c.control, width: 2),
-              ),
-              alignment: Alignment.center,
-              child: LineIcon.ui(
-                UiIcon.add,
-                size: 14,
-                color: c.inkSecondary,
-                strokeWidth: 3.2,
-              ),
-            ),
+        ],
+      ),
     );
   }
 }
 
 // ───────────────────────────── Actions ─────────────────────────────
 
-/// The actions sheet (UX 3.2, TodayActions.dc.html): the item on top, an
-/// amount entry for counted items, then Skip, another day, Pause, Edit,
-/// Open.
+/// The sheet a row of Today opens (UX 3.2, ItemSheet.dc.html, and
+/// SlipSheet.dc.html for something to stop): what it is, the main thing to
+/// do, a few others beside each other, and the way to its page, where the
+/// rest is.
 Future<void> showActions(
   BuildContext context,
   ItemView view, {
@@ -689,6 +703,37 @@ Future<void> showActions(
       now != null &&
       now.result.state == PeriodState.open &&
       now.result.progress == 0;
+  final turns = c.reads.turnsOf(view);
+  final social = SocialScope.maybeOf(context);
+  final row = c.reads.todayTiles
+      .where((r) => r.view.item.id == item.id && r.slot == slot)
+      .firstOrNull;
+  final doneHere =
+      row != null && row.isDone && row.doneEntry!.userId == c.userId
+      ? row.doneEntry
+      : null;
+  final others = [
+    if (canSayNone) (_SheetAction.none, UiIcon.tick, 'None today'),
+    if (lastUse != null) (_SheetAction.takeBack, UiIcon.undo, 'Take one back'),
+    if (!avoided && doneHere == null && view.isDue)
+      (_SheetAction.skip, UiIcon.skip, 'Not today'),
+    (_SheetAction.earlier, UiIcon.calendar, 'Another day'),
+    if (view.isDue && view.current?.occurrence.lineId != null)
+      (_SheetAction.different, UiIcon.everything, 'A different one'),
+    if (noted != null)
+      (
+        _SheetAction.note,
+        UiIcon.note,
+        noted.note == null ? 'Add a note' : 'Change the note',
+      ),
+  ];
+  Widget side(BuildContext sheet, (_SheetAction, UiIcon, String) o) =>
+      SideButton(
+        key: ValueKey('action-${o.$1.name}'),
+        icon: o.$2,
+        label: o.$3,
+        onTap: () => Navigator.pop(sheet, o.$1),
+      );
   final action = await showTendSheet<_SheetAction>(
     context,
     builder: (ctx) => Column(
@@ -696,109 +741,77 @@ Future<void> showActions(
       children: [
         SheetHeader(
           title: item.name,
+          large: true,
           subtitle: [
             ?view.shownOccurrence?.name,
-            if (avoided)
+            if (kind == HabitKind.stop)
+              statusLine(view)
+            else if (avoided)
               versionSentence(view.version)
             else
               scheduleSentence(view.version.schedule),
             if (slot != null) slotLabel(slot, h24: context.clock24),
+            if (turns != null && social != null && doneHere == null)
+              turnWord(turns.now, me: social.me, social: social.data),
           ].join(' · '),
-          iconKey: item.icon,
-          colourKey: item.colour,
         ),
-        if (isCount && kind != HabitKind.stop) ...[
-          const SizedBox(height: Space.x16),
-          AmountCard(view: view, slot: slot),
-        ],
-        const SizedBox(height: Space.x8),
+        const SizedBox(height: Space.x16),
         if (kind == HabitKind.stop)
-          SheetRow(
+          TendButton(
             key: const ValueKey('action-slipped'),
-            icon: UiIcon.add,
             label: 'I slipped',
-            subtitle: 'The days start again. Your longest stays.',
-            onTap: () => Navigator.pop(ctx, _SheetAction.slipped),
+            onPressed: () => Navigator.pop(ctx, _SheetAction.slipped),
+          )
+        else if (isCount && !isOneOfSome(view) && doneHere == null)
+          AmountCard(view: view, slot: slot)
+        else if (doneHere != null)
+          TendButton(
+            key: const ValueKey('action-undo'),
+            line: UiIcon.undo,
+            label: 'Not done after all',
+            tone: TendButtonTone.secondary,
+            onPressed: () => Navigator.pop(ctx, _SheetAction.undo),
+          )
+        else if (view.isDue)
+          TendButton(
+            key: const ValueKey('action-done'),
+            line: UiIcon.tick,
+            label: 'Done',
+            onPressed: () => Navigator.pop(ctx, _SheetAction.done),
           ),
-        if (canSayNone)
-          SheetRow(
-            key: const ValueKey('action-none'),
-            icon: UiIcon.tick,
-            label: 'None today',
-            subtitle: 'So it won’t ask tomorrow',
-            onTap: () => Navigator.pop(ctx, _SheetAction.none),
+        const SizedBox(height: Space.x8),
+        if (others.length == 1)
+          side(ctx, others.single)
+        else
+          TileGrid(
+            gap: Space.x8,
+            children: [for (final o in others) side(ctx, o)],
           ),
-        if (lastUse != null)
-          SheetRow(
-            key: const ValueKey('action-take-back'),
-            icon: UiIcon.back,
-            label: 'Take back the last one',
-            subtitle: 'Logged by mistake',
-            onTap: () => Navigator.pop(ctx, _SheetAction.takeBack),
-          ),
-        if (view.isDue && view.current?.occurrence.lineId != null)
-          SheetRow(
-            key: const ValueKey('action-different'),
-            icon: UiIcon.tick,
-            label: 'I did a different one',
-            subtitle: 'Pick which',
-            onTap: () => Navigator.pop(ctx, _SheetAction.different),
-          ),
-        // A counted item is done bit by bit, so it is noted once some is.
-        if (noted != null || (view.isDue && !isCount && !avoided))
-          SheetRow(
-            key: const ValueKey('action-note'),
-            icon: UiIcon.edit,
-            label: noted == null
-                ? 'Done, with a note'
-                : noted.note == null
-                ? 'Add a note'
-                : 'Change the note',
-            subtitle: noted?.note == null
-                ? 'How it went, or what to remember'
-                : oneLine(noted!.note!),
-            onTap: () => Navigator.pop(ctx, _SheetAction.note),
-          ),
-        if (!avoided)
-          SheetRow(
-            key: const ValueKey('action-skip'),
-            icon: UiIcon.skip,
-            label: 'Skip today',
-            subtitle: 'It will not count against you',
-            onTap: () => Navigator.pop(ctx, _SheetAction.skip),
-          ),
-        SheetRow(
-          key: const ValueKey('action-earlier'),
-          icon: UiIcon.calendar,
-          label: avoided ? 'It was on another day' : 'I did it on another day',
-          subtitle: 'Log a past day',
-          onTap: () => Navigator.pop(ctx, _SheetAction.earlier),
-        ),
-        SheetRow(
-          key: const ValueKey('action-pause'),
-          icon: UiIcon.pause,
-          label: 'Pause',
-          subtitle: 'Away, ill, or taking a break',
-          onTap: () => Navigator.pop(ctx, _SheetAction.pause),
-        ),
-        SheetRow(
-          key: const ValueKey('action-edit'),
-          icon: UiIcon.edit,
-          label: 'Edit',
-          subtitle: switch (kind) {
-            HabitKind.build => 'Name, schedule, options',
-            HabitKind.limit => 'Name, limit, colour',
-            HabitKind.stop => 'Name, colour, icon',
-          },
-          onTap: () => Navigator.pop(ctx, _SheetAction.edit),
-        ),
-        SheetRow(
+        const SizedBox(height: Space.x8),
+        Pressable(
           key: const ValueKey('action-open'),
-          icon: UiIcon.open,
-          label: 'Open',
-          subtitle: avoided ? 'History' : 'History and streak',
-          last: true,
+          dim: 0.4,
           onTap: () => Navigator.pop(ctx, _SheetAction.open),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  avoided
+                      ? 'History and changes'
+                      : 'History, notes and changes',
+                  style: ctx.type.callout.copyWith(
+                    color: ctx.colors.inkSecondary,
+                  ),
+                ),
+              ),
+              LineIcon.ui(
+                UiIcon.chevron,
+                size: 18,
+                color: ctx.colors.inkSecondary,
+              ),
+            ],
+          ),
         ),
       ],
     ),
@@ -819,17 +832,21 @@ Future<void> showActions(
       );
     case _SheetAction.different:
       await didDifferentOne(context, view, slot: slot);
+    case _SheetAction.done:
+      // From a row, the row says so; from anywhere else, a message does.
+      if (row == null) {
+        await doneWithUndo(page, view, slot: slot);
+      } else {
+        await doneInPlace(page, row);
+      }
+    case _SheetAction.undo:
+      await c.undo(doneHere!);
     case _SheetAction.note:
-      if (noted == null) await doneWithUndo(page, view, slot: slot);
       if (page.mounted) await editNote(page, item, c.today);
     case _SheetAction.skip:
       await skipWithUndo(context, view);
     case _SheetAction.earlier:
       await logEarlier(context, view);
-    case _SheetAction.edit:
-      await openEditor(context, item);
-    case _SheetAction.pause:
-      await pauseFlow(context, item);
     case _SheetAction.open:
       await openItem(context, item.id);
   }
@@ -837,6 +854,8 @@ Future<void> showActions(
 
 /// What the actions sheet offers.
 enum _SheetAction {
+  done,
+  undo,
   slipped,
   none,
   takeBack,
@@ -844,8 +863,6 @@ enum _SheetAction {
   note,
   skip,
   earlier,
-  pause,
-  edit,
   open,
 }
 
@@ -924,12 +941,13 @@ class _AmountCardState extends State<AmountCard> {
     final max = amountLimit(context, widget.view);
     final tooMany = max != null && _add > max;
     return TendCard(
-      color: colors.field,
+      color: colors.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           CountStepper(
             value: formatAmount(total),
+            fill: colors.field,
             unitLine: _unitLine,
             onMinus: _add > 0 ? () => setState(() => _add -= 1) : null,
             onPlus: () => setState(() => _add += 1),
@@ -952,7 +970,7 @@ class _AmountCardState extends State<AmountCard> {
                     padding: const EdgeInsets.only(right: Space.x8),
                     child: TendChip(
                       label: '+$q',
-                      onCard: false,
+
                       onTap: () => setState(() => _add += q),
                     ),
                   ),
@@ -961,7 +979,7 @@ class _AmountCardState extends State<AmountCard> {
                 Expanded(
                   child: TendChip(
                     label: 'Fill to ${formatAmount(target)}',
-                    onCard: false,
+
                     onTap: () => setState(() => _add = toFill),
                   ),
                 ),
@@ -979,7 +997,6 @@ class _AmountCardState extends State<AmountCard> {
           const SizedBox(height: Space.x16),
           TendButton(
             key: const ValueKey('amount-save'),
-            tone: TendButtonTone.ink,
             label: _add <= 0 ? 'Save' : 'Add ${formatAmount(_add)} $unit',
             onPressed: _add <= 0 || tooMany ? null : _save,
           ),

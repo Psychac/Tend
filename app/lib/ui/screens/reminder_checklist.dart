@@ -189,15 +189,7 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
-        ),
-        centerTitle: true,
-        title: Text('Make sure reminders arrive', style: t.headline),
-      ),
+      appBar: const PageBar(title: 'Make sure reminders arrive'),
       body: info == null
           ? const SizedBox.shrink()
           : ListView(
@@ -233,7 +225,6 @@ class _ReminderChecklistScreenState extends State<ReminderChecklistScreen>
           child: TendButton(
             key: const ValueKey('checklist-done'),
             label: 'Done',
-            tone: TendButtonTone.ink,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),

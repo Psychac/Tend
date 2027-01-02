@@ -8,7 +8,7 @@ import 'package:tend_domain/tend_domain.dart' show drawnColour, itemColours;
 /// exports it with the other tokens.
 
 /// The accent, for places outside a theme (the notification colour).
-const brandAccent = Color(0xFFD4462A);
+const brandAccent = Color(0xFF5A2A52);
 
 /// The ten item colours (domain AP1, UX spec 8). All deep enough that white
 /// text passes 4.5:1. The first seven keys are older than the colours.
@@ -42,7 +42,7 @@ abstract final class ItemPalette {
   };
 
   /// The card in dark mode, which the tints are mixed with.
-  static const darkCard = Color(0xFF222329);
+  static const darkCard = Color(0xFF241A23);
 
   /// How [key] is drawn; an unknown key draws as teal (AP3).
   static ItemLook of(String key, {bool dark = false}) =>

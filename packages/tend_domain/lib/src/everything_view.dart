@@ -2,11 +2,13 @@ import 'entry.dart';
 import 'item.dart';
 import 'item_view.dart';
 import 'lifecycle.dart';
+import 'limits.dart';
 import 'local_date.dart';
 import 'names.dart';
 import 'occurrences.dart';
 import 'schedule.dart';
 import 'settings.dart';
+import 'today_view.dart';
 import 'week_grid.dart';
 
 // Everything (UX 3.2): every active item, in order.
@@ -69,11 +71,11 @@ List<ItemView> buildEverything(
 }
 
 /// Everything's sections, in the order shown (UX 3.3).
-enum EverythingSection { waiting, thisWeek, later, paused, finished }
+enum EverythingSection { today, thisWeek, later, paused, finished }
 
 /// [active] (in [buildEverything]'s order) put in sections: paused ones,
-/// overdue ones waiting, those due before this week ends on [grid], and
-/// later ones; then [finished] (done one-offs and archived items). Every
+/// what today needs or only watches, what is due or can still be done before
+/// this week ends on [grid], and later ones; then [finished] (done one-offs and archived items). Every
 /// section is present, empty or not.
 Map<EverythingSection, List<ItemView>> everythingSections(
   Iterable<ItemView> active, {
@@ -87,9 +89,9 @@ Map<EverythingSection, List<ItemView>> everythingSections(
   for (final v in active) {
     final section = isPaused(v.item)
         ? EverythingSection.paused
-        : v.isOverdue
-        ? EverythingSection.waiting
-        : v.isDue || (v.nextDue != null && v.nextDue!.isBefore(weekEnd))
+        : v.isOverdue || isAvoided(v.item) || (v.isDue && !hasDaysToSpare(v))
+        ? EverythingSection.today
+        : (v.isDue ? spareUntilOf(v) : v.nextDue)?.isBefore(weekEnd) ?? false
         ? EverythingSection.thisWeek
         : EverythingSection.later;
     sections[section]!.add(v);

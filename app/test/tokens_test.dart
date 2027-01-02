@@ -108,6 +108,8 @@ void main() {
           'success on card': (c.success, c.card),
           'danger on card': (c.danger, c.card),
           'over a limit': (c.onInk, c.inkSecondary),
+          'on the header': (c.onHeader, c.header),
+          'on the done header': (c.onHeaderDone, c.headerDone),
         };
         for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {
           expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: what);
@@ -115,6 +117,8 @@ void main() {
         // The accent's label is large and bold.
         expect(_contrast(c.onAccent, c.accent), greaterThanOrEqualTo(3));
         expect(_contrast(c.accent, c.card), greaterThanOrEqualTo(3));
+        // An empty circle is a control: it has to be seen.
+        expect(_contrast(c.circle, c.card), greaterThanOrEqualTo(3));
       });
 
       test('$name: every item colour reads in each of its jobs', () {

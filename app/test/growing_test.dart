@@ -168,7 +168,7 @@ void main() {
     final s = Stage();
     await s.start(tester, ago: 20);
     final item = await addRun(s, tester);
-    await openPage(tester, const SettingsScreen());
+    await openPage(tester, const MoreSettingsScreen());
     await tester.scrollUntilVisible(
       key('raise-0'),
       200,
@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapKey(tester, 'raise-0');
     expect(s.c.settings.suggestRaiseAfter, 0);
-    Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
+    Navigator.of(tester.element(find.byType(MoreSettingsScreen))).pop();
     await tester.pumpAndSettle();
     await openPage(tester, ItemDetailScreen(itemId: item.id));
     expect(key('target-card'), findsNothing);

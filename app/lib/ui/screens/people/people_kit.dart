@@ -17,10 +17,9 @@ String initialsOf(String? name) {
   return (w.length > 1 ? w.substring(0, 2) : w).toUpperCase();
 }
 
-/// A person's colour: the person themself is coral; others get one of the
-/// other item colours, the same every time for the same id.
-ItemLook personLook(BuildContext context, String? id, {bool me = false}) {
-  if (me) return context.itemLook('coral');
+/// Another person's colour: one of the item colours, the same every time for
+/// the same id. The person themself is always the app's own plum.
+ItemLook personLook(BuildContext context, String? id) {
   const others = ['blue', 'teal', 'violet', 'green', 'rose', 'amber'];
   final h = (id ?? '').codeUnits.fold<int>(
     7,
@@ -56,7 +55,7 @@ class PersonAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: personLook(context, id, me: me).fill,
+        color: me ? colors.accent : personLook(context, id).fill,
         shape: BoxShape.circle,
         border: ring == null ? null : Border.all(color: ring!, width: 2),
       ),
@@ -64,7 +63,7 @@ class PersonAvatar extends StatelessWidget {
         child: Text(
           me ? 'ME' : initialsOf(name),
           style: context.type.label.copyWith(
-            color: colors.onItem,
+            color: me ? colors.onAccent : colors.onItem,
             fontWeight: FontWeight.w800,
             fontSize: size * 0.34,
           ),

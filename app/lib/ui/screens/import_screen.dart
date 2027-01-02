@@ -95,17 +95,8 @@ class _ImportScreenState extends State<ImportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.type;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
-        ),
-        centerTitle: true,
-        title: Text('Bring in a backup', style: t.headline),
-      ),
+      appBar: const PageBar(title: 'Bring in a backup'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           Space.margin,
@@ -209,7 +200,6 @@ class _ImportScreenState extends State<ImportScreen> {
       TendButton(
         key: const ValueKey('import-go'),
         label: 'Bring it in',
-        tone: TendButtonTone.ink,
         onPressed: _busy || _text.text.trim().isEmpty
             ? null
             : () => _bringIn(_text.text),
@@ -278,7 +268,6 @@ class _ImportScreenState extends State<ImportScreen> {
       TendButton(
         key: const ValueKey('see-today'),
         label: 'See Today',
-        tone: TendButtonTone.ink,
         onPressed: () => Navigator.of(context).pop(true),
       ),
     ];
@@ -297,7 +286,6 @@ class _ImportScreenState extends State<ImportScreen> {
     TendButton(
       key: const ValueKey('import-retry'),
       label: 'Try another',
-      tone: TendButtonTone.ink,
       onPressed: _reset,
     ),
   ];

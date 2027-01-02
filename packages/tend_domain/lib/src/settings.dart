@@ -78,6 +78,7 @@ class UserSettings {
     Map<String, LocalDate> raiseNotNow = const {},
     int suggestShrinkAfter = defaultSuggestShrinkAfter,
     Map<String, LocalDate> shrinkNotNow = const {},
+    Map<String, LocalDate> rhythmNotNow = const {},
   }) : this._checked({
          'homeTimezone': homeTimezone,
          'dayStartHour': dayStartHour,
@@ -105,6 +106,7 @@ class UserSettings {
          'raiseNotNow': _isoDays(raiseNotNow),
          'suggestShrinkAfter': suggestShrinkAfter,
          'shrinkNotNow': _isoDays(shrinkNotNow),
+         'rhythmNotNow': _isoDays(rhythmNotNow),
        });
 
   /// Settings from stored [values], every key in [fields] present. Throws
@@ -258,6 +260,7 @@ class UserSettings {
       check: (v) => _atLeast(v, 0),
     ),
     const SettingField('shrinkNotNow', <String, Object?>{}, check: _days),
+    const SettingField('rhythmNotNow', <String, Object?>{}, check: _days),
   ];
 
   /// Keys as stored in the `settings` table (the names in spec 4.6).
@@ -353,12 +356,15 @@ class UserSettings {
   /// [raiseNotNow] for the offer of an easier target (DV4c).
   late final Map<String, LocalDate> shrinkNotNow = _daysOf('shrinkNotNow');
 
+  /// [raiseNotNow] for the offer of how often it really comes round (DV4d).
+  late final Map<String, LocalDate> rhythmNotNow = _daysOf('rhythmNotNow');
+
   Map<String, LocalDate> _daysOf(String key) => Map.unmodifiable({
     for (final e in _get<Map<Object?, Object?>>(key).entries)
       e.key! as String: LocalDate.parse(e.value! as String),
   });
 
-  /// A day in [raiseNotNow] or [shrinkNotNow] that never comes.
+  /// A day in [raiseNotNow] and its like that never comes.
   static final neverAsk = LocalDate(9999, 12, 31);
 
   static Map<String, Object?> _isoDays(Map<String, LocalDate> days) => {
@@ -410,7 +416,7 @@ class UserSettings {
   }, others);
 
   /// Every setting as a key and a JSON-able value. A null [homeTimezone] and
-  /// an empty [weekStartChanges], [raiseNotNow] or [shrinkNotNow] are left
+  /// an empty [weekStartChanges] or [raiseNotNow] and its like are left
   /// out: each is the absence of a choice.
   Map<String, Object?> toKeyValues() => {
     for (final f in fields)
@@ -448,6 +454,7 @@ class UserSettings {
     Map<String, LocalDate>? raiseNotNow,
     int? suggestShrinkAfter,
     Map<String, LocalDate>? shrinkNotNow,
+    Map<String, LocalDate>? rhythmNotNow,
   }) => UserSettings._checked({
     ..._values,
     if (homeTimezone != null) 'homeTimezone': homeTimezone(),
@@ -475,6 +482,7 @@ class UserSettings {
     if (raiseNotNow != null) 'raiseNotNow': _isoDays(raiseNotNow),
     'suggestShrinkAfter': ?suggestShrinkAfter,
     if (shrinkNotNow != null) 'shrinkNotNow': _isoDays(shrinkNotNow),
+    if (rhythmNotNow != null) 'rhythmNotNow': _isoDays(rhythmNotNow),
   }, others);
 
   String get _identity => jsonEncode([

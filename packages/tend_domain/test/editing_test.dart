@@ -121,25 +121,6 @@ void main() {
   });
 
   group('stats', () {
-    test('the week glance counts each due day from the week start', () {
-      final walk = itemOn(daily());
-      final v = view(walk, '2026-11-18', [
-        done('2026-11-16', itemId: walk.id),
-        done('2026-11-18', itemId: walk.id),
-      ]);
-      final glance = WeekGlance.of(
-        [v],
-        today: d('2026-11-18'),
-        grid: WeekGrid.fixed(1),
-      );
-      expect(glance.days, [d('2026-11-16'), d('2026-11-17'), d('2026-11-18')]);
-      expect(glance.complete(d('2026-11-16')), isTrue);
-      expect(glance.complete(d('2026-11-17')), isFalse);
-      expect(glance.complete(d('2026-11-18')), isTrue);
-      expect(glance.doneTotal, 2);
-      expect(glance.onTime, 2);
-    });
-
     test('QS63 a day done late does not count as on time', () {
       final walk = itemOn(daily());
       final v = view(walk, '2026-11-18', [
@@ -151,13 +132,12 @@ void main() {
         ),
         done('2026-11-17', itemId: walk.id),
       ]);
-      final glance = WeekGlance.of(
-        [v],
-        today: d('2026-11-18'),
-        grid: WeekGrid.fixed(1),
+      bool inTime(String day) => doneOnTime(
+        v.periods.singleWhere((p) => p.occurrence.periodStart == d(day)),
+        v.log,
       );
-      expect(glance.doneTotal, 2);
-      expect(glance.onTime, 1);
+      expect(inTime('2026-11-16'), isFalse);
+      expect(inTime('2026-11-17'), isTrue);
     });
 
     test('QS63 a weekly item done later in its week is on time', () {
@@ -167,31 +147,6 @@ void main() {
         (p) => p.result.state == PeriodState.completed,
       );
       expect(doneOnTime(done1, v.log), isTrue);
-    });
-
-    test('T2 the week glance follows the week start', () {
-      final glance = WeekGlance.of(
-        [view(itemOn(daily()), '2026-11-18')],
-        today: d('2026-11-18'),
-        grid: WeekGrid.fixed(0),
-      );
-      expect(glance.days.first, d('2026-11-15'));
-    });
-
-    test('the month percent counts judged periods only', () {
-      final walk = itemOn(daily());
-      expect(monthPercent(view(walk, '2026-11-01')), isNull);
-      final v = view(walk, '2026-11-20', [
-        for (var day = 1; day <= 15; day++)
-          done('2026-11-${day.toString().padLeft(2, '0')}', itemId: walk.id),
-      ]);
-      final judged = v.periods.where(
-        (p) =>
-            p.result.state == PeriodState.completed ||
-            p.result.state == PeriodState.partial ||
-            p.result.state == PeriodState.failed,
-      );
-      expect(monthPercent(v), (15 * 100 / judged.length).round());
     });
   });
 }

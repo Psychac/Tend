@@ -13,57 +13,6 @@ import 'note_sheet.dart';
 // The parts of the item page that a limit and something to stop have of their
 // own (UX spec 3.10): the numbers, and the calendar.
 
-/// A limit: its streak of kept periods, the best, and the average. Something to
-/// stop: the days so far, the longest, and how many of the last 28 were
-/// without (AV1), since a slip after a good month leaves the first at 0.
-class WatchedStats extends StatelessWidget {
-  const WatchedStats({super.key, required this.view});
-  final ItemView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = context.itemLook(view.item.colour);
-    if (kindOf(view.version) == HabitKind.stop) {
-      final s = stopCountOf(view);
-      return StatCards(
-        key: const ValueKey('watched-stats'),
-        look: look,
-        stats: [
-          ('${s.days}', s.days == 1 ? 'day so far' : 'days so far'),
-          ('${s.longest}', 'the longest'),
-          (
-            '${s.recentKept}',
-            s.recentDays == 1
-                ? 'of 1 day without'
-                : 'of the last ${s.recentDays} days',
-          ),
-        ],
-      );
-    }
-    final average = averageUse(view);
-    final per = limitPeriodOf(view);
-    return StatCards(
-      key: const ValueKey('watched-stats'),
-      look: look,
-      stats: [
-        // The same streak as any habit's, one miss forgiven (K4), so the same
-        // words: "in a row" would not be true.
-        (
-          '${view.streak.current}',
-          '${per == null ? 'day' : quotaPeriodWord(per)} streak',
-        ),
-        ('${view.streak.best}', 'best streak'),
-        (
-          average == null
-              ? '–'
-              : formatAmount(num.parse(average.toStringAsFixed(1))),
-          'average a ${per == null ? 'day' : quotaPeriodWord(per)}',
-        ),
-      ],
-    );
-  }
-}
-
 /// Five weeks of a limit, each day kept, over or not known, or of something
 /// to stop, with only the slips marked (AV8). Nothing is red. A tap opens the
 /// day, and logs nothing by itself.
@@ -79,7 +28,6 @@ class WatchedCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = TendScope.of(context);
-    final colors = context.colors;
     final today = c.today;
     final grid = c.settings.weekGrid;
     final start = FiveWeeks.startOf(today, grid);
@@ -92,43 +40,22 @@ class WatchedCalendar extends StatelessWidget {
     return FiveWeeks(
       today: today,
       grid: grid,
+      look: look,
       hint: archived ? null : 'Tap a day to change it',
-      keys: [
-        if (stop)
-          DayKey(fill: colors.inkSecondary, label: 'Slipped')
-        else ...[
-          DayKey(fill: look.fill, label: 'Kept'),
-          DayKey(fill: colors.inkSecondary, label: 'Over'),
-          DayKey(fill: colors.hairline, label: 'Not known'),
-          DayKey(fill: colors.card, dashed: colors.muted, label: 'Paused'),
-        ],
-      ],
       cell: (day) {
         final how = days[day]!;
-        final isToday = day == today;
         final outside = day.isAfter(today) || day.isBefore(first);
-        final (fill, ink) = switch (how) {
-          WatchedDay.kept => (look.fill, colors.onItem),
-          WatchedDay.over ||
-          WatchedDay.slipped => (colors.inkSecondary, colors.onInk),
-          WatchedDay.unknown => (colors.hairline, colors.inkSecondary),
-          WatchedDay.paused => (colors.card, colors.inkSecondary),
-          WatchedDay.plain => (
-            isToday ? colors.card : Colors.transparent,
-            isToday
-                ? look.line
-                : outside
-                ? colors.muted
-                : colors.inkSecondary,
-          ),
-        };
         return DayCell(
-          day: day,
+          mark: switch (how) {
+            WatchedDay.kept => DayMark.band,
+            WatchedDay.over || WatchedDay.slipped => DayMark.over,
+            WatchedDay.paused => DayMark.paused,
+            WatchedDay.unknown => DayMark.plain,
+            // Every day without is one kept.
+            WatchedDay.plain => stop && !outside ? DayMark.band : DayMark.plain,
+          },
           said: watchedDayWord(how),
-          fill: fill,
-          ink: ink,
-          outline: isToday && how == WatchedDay.plain ? look.line : null,
-          dashed: how == WatchedDay.paused,
+          quiet: outside,
           noted: noted.contains(day),
           onTap: archived || outside || how == WatchedDay.paused
               ? null

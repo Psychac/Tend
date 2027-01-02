@@ -126,10 +126,148 @@ class _PressableState extends State<Pressable>
   }
 }
 
+/// A round button with only an icon (Buttons.dc.html): back, close and more,
+/// at the top of a page. [label] is read out and shown on a long press.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final UiIcon icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: label,
+      child: Pressable(
+        onTap: onTap,
+        pressedScale: 0.92,
+        semanticLabel: label,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            width: Dim.round,
+            height: Dim.round,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.card),
+            alignment: Alignment.center,
+            child: LineIcon.ui(icon, size: 22, color: c.ink, strokeWidth: 2.2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The top of a page one level down: a round back button (or close, where
+/// leaving drops what was not saved), an optional title and one more button.
+class PageBar extends StatelessWidget implements PreferredSizeWidget {
+  const PageBar({
+    super.key,
+    this.title,
+    this.middle,
+    this.trailing,
+    this.close = false,
+    this.onBack,
+  });
+  final String? title;
+
+  /// In place of [title]: where the person is in a few steps.
+  final Widget? middle;
+
+  /// What back does, when it is not leaving the page.
+  final VoidCallback? onBack;
+  final Widget? trailing;
+  final bool close;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(Dim.pageBar);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+    automaticallyImplyLeading: false,
+    toolbarHeight: Dim.pageBar,
+    titleSpacing: Space.x16,
+    title: Row(
+      children: [
+        RoundButton(
+          icon: close ? UiIcon.close : UiIcon.back,
+          label: close ? 'Close' : 'Back',
+          onTap: onBack ?? () => Navigator.of(context).maybePop(),
+        ),
+        const SizedBox(width: Space.x12),
+        Expanded(
+          child: title == null
+              ? middle ?? const SizedBox.shrink()
+              : Semantics(
+                  header: true,
+                  child: Text(
+                    title!,
+                    style: context.type.title3,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// A button beside another (Buttons.dc.html): an icon and a word on a card,
+/// for what is not the main thing to do.
+class SideButton extends StatelessWidget {
+  const SideButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final UiIcon icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      onTap: onTap,
+      haptic: true,
+      minSize: Dim.undo,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: Dim.undo),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x12,
+          vertical: Space.x8,
+        ),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: Corner.radius(Corner.md),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            LineIcon.ui(icon, size: 20, color: c.ink),
+            const SizedBox(width: Space.x8),
+            Flexible(child: Text(label, style: context.type.callout)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A main button (AddFlow.dc.html): 56 tall, radius 16, 17 px at 800.
 /// [TendButtonTone.primary] is the accent (Save, key actions); `ink` is the
 /// dark button inside cards and sheets; `secondary` is the accent tint;
-/// `quiet` sits on the field colour. Disabled shows hairline grey.
+/// `quiet` is a card on the page. Disabled shows hairline grey.
 ///
 /// An [onPressed] that returns a future takes no more taps until it ends,
 /// so a second tap on Save cannot save twice (QS27). It keeps its look
@@ -140,6 +278,7 @@ class TendButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.line,
     this.tone = TendButtonTone.primary,
     this.expand = true,
   });
@@ -147,6 +286,9 @@ class TendButton extends StatefulWidget {
   final String label;
   final FutureOr<void> Function()? onPressed;
   final IconData? icon;
+
+  /// One of the app's own icons, before the label.
+  final UiIcon? line;
   final TendButtonTone tone;
   final bool expand;
 
@@ -172,7 +314,7 @@ class _TendButtonState extends State<TendButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final TendButton(:label, :icon, :tone, :expand) = widget;
+    final TendButton(:label, :icon, :line, :tone, :expand) = widget;
     final enabled = widget.onPressed != null;
     final (bg, fg) = !enabled
         ? (c.hairline, c.inkSecondary)
@@ -180,7 +322,7 @@ class _TendButtonState extends State<TendButton> {
             TendButtonTone.primary => (c.accent, c.onAccent),
             TendButtonTone.ink => (c.ink, c.onInk),
             TendButtonTone.secondary => (c.accentTint, c.accentText),
-            TendButtonTone.quiet => (c.field, c.ink),
+            TendButtonTone.quiet => (c.card, c.ink),
           };
     return Pressable(
       onTap: enabled ? _press : null, // _press ignores taps while busy
@@ -204,6 +346,10 @@ class _TendButtonState extends State<TendButton> {
           children: [
             if (icon != null) ...[
               Icon(icon, size: 20, color: fg),
+              const SizedBox(width: Space.x8),
+            ],
+            if (line != null) ...[
+              LineIcon.ui(line, size: 22, color: fg, strokeWidth: 2.6),
               const SizedBox(width: Space.x8),
             ],
             Flexible(
@@ -233,6 +379,7 @@ class TendChip extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.icon,
+    this.itemIcon,
     this.dashed = false,
     this.onCard = true,
   });
@@ -241,6 +388,9 @@ class TendChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
   final IconData? icon;
+
+  /// An item's icon, by its key.
+  final String? itemIcon;
   final bool dashed;
 
   /// Chips on a white card use the field colour; on paper they are white.
@@ -267,7 +417,13 @@ class TendChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
+          if (selected) ...[
+            LineIcon.ui(UiIcon.tick, size: 16, color: fg, strokeWidth: 2.6),
+            const SizedBox(width: Space.x4),
+          ] else if (itemIcon != null) ...[
+            LineIcon(itemIcon!, size: 18, color: fg),
+            const SizedBox(width: Space.x8),
+          ] else if (icon != null) ...[
             Icon(icon, size: 18, color: fg),
             const SizedBox(width: Space.x8),
           ],

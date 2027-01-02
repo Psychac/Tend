@@ -34,20 +34,17 @@ void main() {
   );
 
   group('schedule', () {
-    test('S2 a new item starts on the first quick pick, every day', () {
-      final d = fresh();
-      expect(d.quickPicks, hasLength(3));
-      expect(d.when.rule, isA<Every>());
+    test('S2 every day is offered, and counted from today', () {
+      final d = fresh()..rhythm = Rhythm.daily;
       expect(d.schedule.rule, Every(1, EveryUnit.day, today));
       expect(d.tracks.single.measurement.type, MeasureType.boolean);
     });
 
-    test('a preset puts its own schedule first among three picks', () {
+    test('a preset fills in its own schedule', () {
       final d = fresh()..pickPreset(presetById('gym')!);
-      expect(d.quickPicks.first.sentence, '3 times a week');
-      expect(d.quickPicks.map((w) => w.sentence).toSet(), hasLength(3));
+      expect(d.when.sentence, '3 times a week');
       expect(d.name, 'Go to the gym');
-      expect(d.colour, 'violet');
+      expect(d.preset?.id, 'gym');
     });
 
     test('6.4 only a one-day schedule keeps several times of day', () {
@@ -364,5 +361,92 @@ void main() {
       ..addListener(() => heard++)
       ..edit((d) => d.grace = 1);
     expect(heard, 1);
+  });
+
+  // Things people do halfway through: change their mind, type over what they
+  // tapped, or leave something half done (rule 28, AV6a).
+  group('the last thing done wins', () {
+    ItemDraft typed(String text) => ItemDraft(today: today, name: text);
+    void type(ItemDraft d, String text) => d.edit((d) => d.typeName(text));
+
+    test('AV6a a schedule typed after a change by hand replaces it', () {
+      final d = typed('Water plants')
+        ..edit((d) => d.every(15, EveryUnit.day, fromLast: true));
+      expect(d.when.rule, const AfterCompletion(15, EveryUnit.day));
+      type(d, 'Water plants every 5 days');
+      expect(d.when.rule, const AfterCompletion(5, EveryUnit.day));
+      expect(d.name, 'Water plants');
+    });
+
+    test('AV6a a change by hand outlasts the rest of the name', () {
+      final d = typed('Water plants')
+        ..edit((d) => d.every(15, EveryUnit.day, fromLast: true));
+      type(d, 'Water plants on the balcony');
+      expect(d.when.rule, const AfterCompletion(15, EveryUnit.day));
+    });
+
+    test('AV6a changing one part leaves what was typed', () {
+      final d = typed('Gym every mon and fri')
+        ..edit((d) => d.toggleSlot('morning'));
+      expect(d.when.rule, const Weekdays({1, 5}));
+      expect(d.shownSlots, ['morning']);
+      expect(d.isSaid(SetupPart.time), isTrue);
+    });
+
+    test('a limit and back keeps the schedule', () {
+      final d = typed('Water plants')
+        ..edit((d) => d.every(9, EveryUnit.day, fromLast: true))
+        ..edit((d) => d.pickKind(HabitKind.limit))
+        ..edit((d) => d.pickKind(HabitKind.build));
+      expect(d.when.rule, const AfterCompletion(9, EveryUnit.day));
+    });
+
+    test('AV6a a limit picked by hand asks for its number', () {
+      final d = typed('Snacks')..edit((d) => d.pickKind(HabitKind.limit));
+      expect(d.limitKnown, isFalse);
+      d.edit((d) => d.allow(3));
+      expect(d.limitKnown, isTrue);
+      expect(d.tracks.single.target!.value, 3);
+    });
+
+    test('using all the words keeps what they set up', () {
+      final d = typed('Gym every monday')..edit((d) => d.useAllWords());
+      expect(d.name, 'Gym every monday');
+      expect(d.when.rule, const Weekdays({1}));
+    });
+
+    test('another known name brings its own rhythm', () {
+      final d = typed('Water plants');
+      final plants = d.when.rule;
+      type(d, 'Change bedsheets');
+      expect(d.when.rule, isNot(plants));
+    });
+  });
+
+  group('CH1a when it was last done', () {
+    test('the next one follows from it, and is never in the past', () {
+      final d = ItemDraft(today: today, name: 'Water plants')
+        ..every(14, EveryUnit.day, fromLast: true)
+        ..lastDone = today.addDays(-4);
+      expect(d.firstDay(const []), today.addDays(10));
+      d.lastDone = today.addDays(-60);
+      expect(d.firstDay(const []), today);
+    });
+
+    test('a rhythm on fixed dates lets go of it', () {
+      final d = ItemDraft(today: today, name: 'Water plants')
+        ..every(14, EveryUnit.day, fromLast: true)
+        ..lastDone = today.addDays(-4)
+        ..every(14, EveryUnit.day, fromLast: false);
+      expect(d.lastDone, isNull);
+    });
+  });
+
+  test('yearly in a month too short for the day takes its last day', () {
+    final d = fresh()
+      ..rhythm = Rhythm.yearly
+      ..yearlyOn(1, 31)
+      ..yearlyOn(2, 31);
+    expect(d.when.rule, const YearDates([YearDate(2, 29)]));
   });
 }

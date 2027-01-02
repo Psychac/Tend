@@ -75,6 +75,27 @@ Future<void> doneWithUndo(
   );
 }
 
+/// Done from a row of Today. The row itself says so, and its tick takes it
+/// back, so there is no message, unless the row did not end up ticked: a
+/// count went up by one, or what was late is off the list (RV4).
+Future<void> doneInPlace(BuildContext context, TodayRow row) async {
+  final c = TendScope.read(context);
+  final view = row.view;
+  final messenger = ScaffoldMessenger.of(context);
+  final social = context.getInheritedWidgetOfExactType<SocialScope>()?.notifier;
+  final entry = await c.markDone(view, slot: row.slot);
+  if (entry == null) return;
+  if (c.reads.todayTiles.any((r) => r.doneEntry?.id == entry.id)) {
+    messenger.clearSnackBars();
+    return;
+  }
+  messenger.sayUndo(
+    c.settings,
+    withWin(c, view, _doneMessage(social, c, view)),
+    () => c.undo(entry),
+  );
+}
+
 /// [message], and the small win the entry just written earned, if any (DV4).
 /// [before] is the item's view from before that entry.
 String withWin(TendController c, ItemView before, String message) {

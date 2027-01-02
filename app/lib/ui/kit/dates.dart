@@ -3,7 +3,6 @@ import 'package:tend_domain/tend_domain.dart';
 
 import '../../words/words.dart';
 import 'kit.dart';
-import 'primitives.dart';
 import 'tokens.dart';
 
 /// The date pieces shared by the schedule sheet, item detail and Log a day:
@@ -171,21 +170,33 @@ class DayGrid extends StatelessWidget {
     required this.weekStart,
     required this.cells,
     this.cellAspectRatio = 1,
+    this.cellHeight,
+    this.gap = Space.x8,
   });
   final int weekStart;
   final List<Widget> cells;
   final double cellAspectRatio;
 
+  /// A fixed height for every cell, in place of [cellAspectRatio].
+  final double? cellHeight;
+
+  /// Between the cells of a row; 0 lets days join.
+  final double gap;
+
   @override
   Widget build(BuildContext context) {
     final t = context.type;
-    return GridView.count(
-      crossAxisCount: 7,
+    return GridView(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: Space.x8,
-      crossAxisSpacing: Space.x8,
-      childAspectRatio: cellAspectRatio,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 7,
+        mainAxisSpacing: Space.x8,
+        crossAxisSpacing: gap,
+        childAspectRatio: cellAspectRatio,
+        mainAxisExtent: cellHeight,
+      ),
       children: [
         for (var i = 0; i < 7; i++)
           Center(
@@ -237,102 +248,189 @@ class DayKey extends StatelessWidget {
   }
 }
 
-/// One day on [FiveWeeks]: its number on [fill], with a dot when it has a
-/// note.
-class DayCell extends StatelessWidget {
+/// How a day is drawn on [FiveWeeks].
+enum DayMark {
+  /// Just its number: coming, not due, or a miss that ended a streak.
+  plain,
+
+  /// Done or kept. Days in a row join into one band.
+  band,
+
+  /// Missed, and the streak went on over it (K8): a thin line that ties the
+  /// bands on either side together.
+  link,
+
+  /// Partly done.
+  part,
+
+  /// Paused.
+  paused,
+
+  /// A use over the limit, or a slip.
+  over,
+}
+
+/// One day on [FiveWeeks]: what it is, and what a tap does.
+class DayCell {
   const DayCell({
-    super.key,
-    required this.day,
+    required this.mark,
     required this.said,
-    required this.fill,
-    required this.ink,
-    this.outline,
-    this.dashed = false,
+    this.quiet = false,
     this.noted = false,
     this.onTap,
   });
-  final LocalDate day;
+  final DayMark mark;
 
   /// How it went, as it is read out; empty when there is nothing to say.
   final String said;
-  final Color fill;
-  final Color ink;
 
-  /// The ring round today.
-  final Color? outline;
-  final bool dashed;
+  /// Outside what is counted: still to come, or before it began.
+  final bool quiet;
   final bool noted;
   final VoidCallback? onTap;
+}
+
+class _Day extends StatelessWidget {
+  const _Day({
+    required this.day,
+    required this.cell,
+    required this.look,
+    required this.isToday,
+    required this.joinsLeft,
+    required this.joinsRight,
+  });
+  final LocalDate day;
+  final DayCell cell;
+  final ItemLook look;
+  final bool isToday;
+  final bool joinsLeft;
+  final bool joinsRight;
 
   @override
   Widget build(BuildContext context) {
-    final cell = Container(
+    final c = context.colors;
+    final t = context.type;
+    final band = cell.mark == DayMark.band;
+    final over = cell.mark == DayMark.over;
+    const round = Radius.circular(Dim.calendarDay / 2);
+    final ink = over
+        ? c.onInk
+        : cell.quiet
+        ? c.muted
+        : band || isToday || cell.mark == DayMark.part
+        ? c.ink
+        : c.inkSecondary;
+    final number = Text(
+      '${day.day}',
+      style: (band || isToday ? t.chip.weight(FontWeight.w800) : t.chip)
+          .copyWith(color: ink),
+    );
+    Widget body = Container(
       key: ValueKey('grid-${day.toIso()}'),
       decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(Corner.xs),
-        border: outline == null ? null : Border.all(color: outline!, width: 2),
+        color: switch (cell.mark) {
+          DayMark.band => look.band(context),
+          _ => null,
+        },
+        borderRadius: BorderRadius.horizontal(
+          left: joinsLeft ? Radius.zero : round,
+          right: joinsRight ? Radius.zero : round,
+        ),
       ),
       alignment: Alignment.center,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(
-            '${day.day}',
-            style: context.type.caption.copyWith(letterSpacing: 0, color: ink),
-          ),
-          if (noted)
-            Align(
-              alignment: const Alignment(0, 0.75),
-              child: Container(
-                width: Space.x4,
-                height: Space.x4,
-                decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+      // As wide as the day, so a line reaches the bands beside it.
+      child: SizedBox.expand(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (cell.mark == DayMark.link)
+              Positioned.fill(
+                child: Center(
+                  child: Container(
+                    width: double.infinity,
+                    height: Space.x4,
+                    color: look.band(context),
+                  ),
+                ),
               ),
-            ),
-        ],
+            if (cell.mark == DayMark.link)
+              ColoredBox(
+                color: c.paper,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+                  child: number,
+                ),
+              )
+            else
+              Container(
+                width: Dim.calendarDay,
+                height: Dim.calendarDay,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: switch (cell.mark) {
+                    DayMark.over => c.inkSecondary,
+                    DayMark.part => look.part,
+                    _ => null,
+                  },
+                  border: isToday
+                      ? Border.all(color: look.line, width: 2)
+                      : null,
+                ),
+                child: number,
+              ),
+            if (cell.noted)
+              Align(
+                alignment: const Alignment(0, 0.8),
+                child: Container(
+                  width: Space.x4,
+                  height: Space.x4,
+                  decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+                ),
+              ),
+          ],
+        ),
       ),
     );
+    if (cell.mark == DayMark.paused) {
+      body = CustomPaint(foregroundPainter: DashedRing(c.muted), child: body);
+    }
     // excludeSemantics drops the detector's own action, so the tap is given
     // here too, for screen readers (QS70).
     return Semantics(
       label: [
         '${day.day} ${monthName(day.month)}',
-        if (said.isNotEmpty) said,
-        if (noted) 'has a note',
+        if (cell.said.isNotEmpty) cell.said,
+        if (cell.noted) 'has a note',
       ].join(', '),
-      button: onTap != null,
-      onTap: onTap,
+      button: cell.onTap != null,
+      onTap: cell.onTap,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: onTap,
-        child: dashed
-            ? CustomPaint(
-                foregroundPainter: DashedBox(context.colors.muted),
-                child: cell,
-              )
-            : cell,
+        behavior: HitTestBehavior.opaque,
+        onTap: cell.onTap,
+        child: body,
       ),
     );
   }
 }
 
-/// An item page's history: five weeks ending this week, starting on the
-/// week-start day (N4), each day drawn by [cell], with what the colours mean
-/// under it.
+/// An item page's history (Habit.dc.html): five weeks ending this week,
+/// starting on the week-start day (N4), on the page itself. Days done in a
+/// row join into bands, so a rhythm shows rather than a wall of boxes.
 class FiveWeeks extends StatelessWidget {
   const FiveWeeks({
     super.key,
     required this.today,
     required this.grid,
+    required this.look,
     required this.cell,
-    required this.keys,
     this.hint,
   });
   final LocalDate today;
   final WeekGrid grid;
+  final ItemLook look;
   final DayCell Function(LocalDate day) cell;
-  final List<DayKey> keys;
   final String? hint;
 
   /// The first day shown.
@@ -343,99 +441,92 @@ class FiveWeeks extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.type;
     final start = startOf(today, grid);
-    final end = start.addDays(34);
-    final title = start.month == end.month
-        ? monthName(start.month)
-        : '${monthName(start.month)} – ${monthName(end.month)}';
-    return TendCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The hint goes under the month when large text leaves no room.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: Space.x8,
-            children: [
-              Text(title, style: t.headline),
-              if (hint case final hint?) Text(hint, style: t.label),
-            ],
-          ),
-          const SizedBox(height: Space.x12),
-          DayGrid(
-            weekStart: grid.weekStartOn(today),
-            cells: [for (var i = 0; i < 35; i++) cell(start.addDays(i))],
-          ),
-          const SizedBox(height: Space.x12),
-          Wrap(spacing: Space.x12, runSpacing: Space.x4, children: keys),
-        ],
-      ),
+    final cells = [for (var i = 0; i < 35; i++) cell(start.addDays(i))];
+    bool banded(int i) => cells[i].mark == DayMark.band;
+    final marks = {for (final c in cells) c.mark};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The hint goes under the dates when large text leaves no room.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: Space.x8,
+          children: [
+            Text(
+              '${start.day} ${monthName(start.month)} to today',
+              style: t.headline,
+            ),
+            if (hint case final hint?) Text(hint, style: t.subhead),
+          ],
+        ),
+        const SizedBox(height: Space.x8),
+        DayGrid(
+          weekStart: grid.weekStartOn(today),
+          gap: 0,
+          cellHeight: Dim.calendarDay,
+          cells: [
+            for (final (i, c) in cells.indexed)
+              _Day(
+                day: start.addDays(i),
+                cell: c,
+                look: look,
+                isToday: start.addDays(i) == today,
+                joinsLeft: banded(i) && i % 7 > 0 && banded(i - 1),
+                joinsRight: banded(i) && i % 7 < 6 && banded(i + 1),
+              ),
+          ],
+        ),
+        // Only the marks that do not explain themselves, when they are there.
+        for (final (mark, words) in const [
+          (DayMark.link, 'A line is a day you missed and the streak forgave'),
+          (DayMark.part, 'A lighter circle is a day partly done'),
+          (DayMark.paused, 'A dashed circle is a paused day'),
+        ])
+          if (marks.contains(mark))
+            Padding(
+              padding: const EdgeInsets.only(top: Space.x8),
+              child: Text(words, style: t.subhead),
+            ),
+      ],
     );
   }
 }
 
-/// An item page's numbers side by side, the first on the item's colour.
-class StatCards extends StatelessWidget {
-  const StatCards({super.key, required this.stats, required this.look});
+/// A day's band on a calendar: the item's colour, light enough for ink.
+extension DayBand on ItemLook {
+  Color band(BuildContext context) => line.withValues(
+    alpha: Theme.of(context).brightness == Brightness.dark ? 0.38 : 0.18,
+  );
+}
 
-  /// Each number and what it is.
-  final List<(String, String)> stats;
-  final ItemLook look;
+/// A dashed circle, for a paused day.
+class DashedRing extends CustomPainter {
+  DashedRing(this.color);
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.type;
-    // Equal heights when one label takes two lines.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, (value, label)) in stats.indexed) ...[
-            if (i > 0) const SizedBox(width: Space.x8),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(Space.x12),
-                decoration: BoxDecoration(
-                  color: i == 0 ? look.fill : colors.card,
-                  borderRadius: Corner.radius(Corner.md),
-                ),
-                child: Semantics(
-                  label: '$value $label',
-                  excludeSemantics: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // "100%" in large text is wider than a third.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: RollingText(
-                          value,
-                          style: t.numeralSmall.copyWith(
-                            color: i == 0 ? colors.onItem : colors.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: Space.x2),
-                      Text(
-                        label,
-                        style: t.label.copyWith(
-                          color: i == 0
-                              ? colors.onItem.withValues(alpha: 0.9)
-                              : colors.inkSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    final ring = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: size.center(Offset.zero),
+          radius: size.shortestSide / 2 - 1,
+        ),
+      );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color;
+    for (final m in ring.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 7) {
+        canvas.drawPath(m.extractPath(d, d + 4), paint);
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(DashedRing old) => old.color != color;
 }
 
 /// A dashed rounded outline, for paused days and their key.

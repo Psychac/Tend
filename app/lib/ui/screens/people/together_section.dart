@@ -109,6 +109,14 @@ class TogetherSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: Space.x8),
+              if (v.streak > 1) ...[
+                Text(
+                  '${v.streak} weeks going, both of you',
+                  key: const ValueKey('pair-streak'),
+                  style: t.headline,
+                ),
+                const SizedBox(height: Space.x4),
+              ],
               Text(
                 v.goal == null
                     ? '${v.total} ${v.total == 1 ? 'session' : 'sessions'}'
@@ -117,27 +125,7 @@ class TogetherSection extends StatelessWidget {
                 style: t.title2,
               ),
               const SizedBox(height: Space.x12),
-              PairBar(view: v),
-              const SizedBox(height: Space.x12),
-              Row(
-                children: [
-                  _Count(
-                    avatar: PersonAvatar(id: me, me: true, size: 26),
-                    count: v.mine,
-                    who: 'you',
-                  ),
-                  const SizedBox(width: Space.x20),
-                  _Count(
-                    avatar: PersonAvatar(
-                      id: v.partnerId,
-                      name: v.partnerName,
-                      size: 26,
-                    ),
-                    count: v.theirs,
-                    who: partner,
-                  ),
-                ],
-              ),
+              PairBars(view: v),
               if (pace != null) ...[
                 const SizedBox(height: Space.x12),
                 Text(
@@ -160,7 +148,8 @@ class TogetherSection extends StatelessWidget {
               _WeekRow(
                 avatar: PersonAvatar(id: me, me: true, size: 26),
                 days: v.myDays,
-                colour: personLook(context, me, me: true).fill,
+                colour: context.colors.accent,
+                onColour: context.colors.onAccent,
                 today: v.today,
                 label: 'You',
               ),
@@ -173,6 +162,7 @@ class TogetherSection extends StatelessWidget {
                 ),
                 days: v.theirDays,
                 colour: personLook(context, v.partnerId).fill,
+                onColour: context.colors.onItem,
                 today: v.today,
                 label: partner,
               ),
@@ -194,39 +184,19 @@ class TogetherSection extends StatelessWidget {
   }
 }
 
-class _Count extends StatelessWidget {
-  const _Count({required this.avatar, required this.count, required this.who});
-  final Widget avatar;
-  final int count;
-  final String who;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        avatar,
-        const SizedBox(width: Space.x8),
-        Text('$count', style: t.headline),
-        const SizedBox(width: Space.x4),
-        Text(who, style: t.subhead),
-      ],
-    );
-  }
-}
-
 class _WeekRow extends StatelessWidget {
   const _WeekRow({
     required this.avatar,
     required this.days,
     required this.colour,
+    required this.onColour,
     required this.today,
     required this.label,
   });
   final Widget avatar;
   final Set<LocalDate> days;
   final Color colour;
+  final Color onColour;
   final LocalDate today;
   final String label;
 
@@ -269,9 +239,7 @@ class _WeekRow extends StatelessWidget {
                   child: Text(
                     weekdayLetter(d.isoWeekday),
                     style: t.label.copyWith(
-                      color: days.contains(d)
-                          ? colors.onItem
-                          : colors.inkSecondary,
+                      color: days.contains(d) ? onColour : colors.inkSecondary,
                     ),
                   ),
                 ),
@@ -362,7 +330,6 @@ Future<void> leaveTogether(BuildContext context, TogetherView view) async {
         TendButton(
           key: const ValueKey('leave-confirm'),
           label: 'Leave',
-          tone: TendButtonTone.ink,
           onPressed: () => Navigator.of(sheet).pop(true),
         ),
       ],
@@ -381,8 +348,11 @@ Future<void> leaveTogether(BuildContext context, TogetherView view) async {
 /// SO11): a thumb up in the partner's colour, filled once the person has
 /// cheered them today. One cheer a day: it is a nudge, not a counter.
 class CheerButton extends StatelessWidget {
-  const CheerButton({super.key, required this.view});
+  const CheerButton({super.key, required this.view, this.wide = false});
   final TogetherView view;
+
+  /// With its words, on the People tab.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +367,25 @@ class CheerButton extends StatelessWidget {
           x.fromUserId == social.me &&
           c.dayOf(x.sentAt) == c.today,
     );
+    Future<void> send() async {
+      try {
+        await social.cheer(view);
+        if (context.mounted) showMessage(context, 'Cheer sent to $partner');
+      } on Object catch (e) {
+        if (context.mounted) showMessage(context, socialMessage(e));
+      }
+    }
+
+    if (wide) {
+      return TendButton(
+        key: ValueKey('cheer-${view.item.id}'),
+        line: cheered ? UiIcon.tick : UiIcon.cheer,
+        label: cheered ? 'You cheered $partner on today' : 'Cheer $partner on',
+        tone: TendButtonTone.quiet,
+        expand: false,
+        onPressed: cheered ? null : send,
+      );
+    }
     return Pressable(
       key: const ValueKey('cheer'),
       haptic: true,
@@ -405,18 +394,7 @@ class CheerButton extends StatelessWidget {
       semanticLabel: cheered
           ? 'You cheered $partner on today'
           : 'Cheer $partner on',
-      onTap: cheered
-          ? null
-          : () async {
-              try {
-                await social.cheer(view);
-                if (context.mounted) {
-                  showMessage(context, 'Cheer sent to $partner');
-                }
-              } on Object catch (e) {
-                if (context.mounted) showMessage(context, socialMessage(e));
-              }
-            },
+      onTap: cheered ? null : send,
       child: AnimatedContainer(
         duration: reduceMotion(context) ? Duration.zero : Fade.fill,
         width: Dim.button,

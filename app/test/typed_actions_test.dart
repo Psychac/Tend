@@ -38,9 +38,8 @@ void main() {
     });
   });
 
-  test('QS108 add someone counts its steps with an enum', () {
+  test('QS108 add someone keeps no count of its steps', () {
     final src = _read('lib/ui/screens/people/add_someone_screen.dart');
-    expect(src, contains('enum _Step'));
     expect(src, isNot(contains('int _step')));
     expect(RegExp(r'_step [<>=]=? \d').hasMatch(src), isFalse);
   });

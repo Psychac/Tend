@@ -36,25 +36,25 @@ Future<(TendController, Item)> walk(
 }
 
 void main() {
-  testWidgets('DV4 the message after Done says it, and undo takes it back', (
+  testWidgets('DV4 the row says it once done, and undo takes it back', (
     tester,
   ) async {
     final (c, item) = await walk(tester, 'xxxxxx.');
-    await tester.tap(find.text('Walk'));
+    await tester.tap(circleOf('Walk'));
     await tester.pumpAndSettle();
-    expect(find.text('Done: Walk. That’s the first full week'), findsOneWidget);
+    expect(find.text('Done. That’s the first full week'), findsOneWidget);
     expect(smallWinsOf(c.reads.viewFor(item)), hasLength(1));
 
-    await tester.tap(find.text('Undo'));
+    await tester.tap(circleOf('Walk'));
     await tester.pumpAndSettle();
     expect(smallWinsOf(c.reads.viewFor(item)), isEmpty);
   });
 
-  testWidgets('DV4 an ordinary Done says nothing more', (tester) async {
+  testWidgets('DV4 an ordinary Done says the streak', (tester) async {
     await walk(tester, 'xxx.');
-    await tester.tap(find.text('Walk'));
+    await tester.tap(circleOf('Walk'));
     await tester.pumpAndSettle();
-    expect(find.text('Done: Walk'), findsOneWidget);
+    expect(find.text('Done. 4 days going'), findsOneWidget);
   });
 
   testWidgets('DV4 the item page lists them once there is one', (tester) async {
@@ -75,15 +75,6 @@ void main() {
       );
     }
     expect(find.text('Best streak beaten'), findsNothing);
-  });
-
-  testWidgets('DV4 You says this week’s, for a Done made off the screen', (
-    tester,
-  ) async {
-    await walk(tester, 'xxxxxxx');
-    await tester.tap(find.text('You'));
-    await tester.pumpAndSettle();
-    expect(find.text('Walk: first full week'), findsOneWidget);
   });
 
   test('DV4 the words', () {

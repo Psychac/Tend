@@ -97,3 +97,10 @@ String notLoggableText(NotLoggable reason) => switch (reason) {
   NotLoggable.notDue => 'It wasn’t due that day.',
   NotLoggable.other => 'Couldn’t log that day.',
 };
+
+/// "3 times a week": each time is a whole thing done, not one more of an
+/// amount, so it is ticked rather than added to.
+bool isOneOfSome(ItemView v) =>
+    v.version.schedule.rule is PeriodQuota &&
+    kindOf(v.version) == HabitKind.build &&
+    unitOf(v) == null;

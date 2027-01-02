@@ -128,8 +128,60 @@ void main() {
       expect(everyUnitWord(EveryUnit.week, 1), 'week');
       expect(everyUnitWord(EveryUnit.week, 3), 'weeks');
       expect(quotaPeriodWord(QuotaPeriod.month), 'month');
-      expect(todayGroupTitle(TodayGroup.overdue), 'Waiting for you');
+      expect(todaySectionTitle(TodaySection.now), 'Now');
       expect(dateLine(d('2026-12-04')), 'Friday 4 December');
+    });
+
+    test('UX 3.1 the title says what is for now, and the rest once', () {
+      (String, String) head(
+        int now,
+        int later, {
+        int total = 9,
+        int anyDay = 0,
+        bool evening = true,
+      }) {
+        final h = todayHeadline(
+          now: now,
+          later: later,
+          total: total,
+          anyDay: anyDay,
+          evening: evening,
+        );
+        return (h.title, h.line);
+      }
+
+      expect(head(3, 2), ('3 things now', '2 more this evening'));
+      expect(head(1, 0), ('1 thing now', 'Nothing after that'));
+      expect(head(1, 1, evening: false), ('1 thing now', '1 more later today'));
+      expect(head(0, 1), ('Nothing until evening', '1 thing then'));
+      expect(head(0, 2, evening: false), (
+        'Nothing right now',
+        '2 things later today',
+      ));
+      expect(head(0, 0), (
+        'That’s today done',
+        'Nothing else needs you until tomorrow',
+      ));
+      expect(head(0, 0, total: 0, anyDay: 1), (
+        'Nothing due today',
+        '1 thing if you have the time',
+      ));
+    });
+
+    test('UX 3.1 when it is back, and what else is taken care of', () {
+      final thu = d('2026-12-10');
+      expect(onDayWord(d('2026-12-11'), thu), 'tomorrow');
+      expect(onDayWord(d('2026-12-13'), thu), 'on Sunday');
+      expect(onDayWord(d('2026-12-19'), thu), 'on 19 December');
+      expect(onDayWord(d('2027-02-01'), thu), 'on 1 February 2027');
+      expect(byDayWord(d('2026-12-13'), thu), 'by Sunday');
+      expect(takenCareOf(1, next: 'Vacuum', on: d('2026-12-12'), today: thu), (
+        title: '1 other thing is taken care of',
+        line: 'Next is Vacuum, on Saturday',
+      ));
+      expect(namesLine(['A']), 'A');
+      expect(namesLine(['A', 'B', 'C', 'D']), 'A, B, C and D');
+      expect(namesLine(['A', 'B', 'C', 'D', 'E']), 'A, B, C and 2 more');
     });
 
     test('QS41 the add screen time and reminder words', () {
@@ -278,11 +330,11 @@ void main() {
       expect(s(const PeriodQuota(QuotaPeriod.week)), 'Any days in the week');
       expect(
         s(const AfterCompletion(2, EveryUnit.week)),
-        'Every 2 weeks, from when I last did it',
+        'Every 2 weeks, from the last time',
       );
       expect(
         s(const AfterCompletion(1, EveryUnit.month)),
-        'Every month, from when I last did it',
+        'Every month, from the last time',
       );
       expect(s(const OneTime()), 'Just once');
       expect(s(OneTime(d('2026-12-01'))), 'Just once, by Tue 1 Dec');

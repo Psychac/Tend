@@ -73,111 +73,106 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
     final shared = p.kind == InviteKind.shared;
 
     final asking = <Widget>[
-      const SizedBox(height: Space.x16),
-      Center(
-        child: PersonAvatar(id: who, name: who, size: 72),
-      ),
-      const SizedBox(height: Space.x12),
-      Semantics(
-        header: true,
-        child: Text(
-          shared
-              ? '$who wants to share\n“$item”'
-              : '$who wants to do\n“$item” with you',
-          textAlign: TextAlign.center,
-          style: t.title1.copyWith(height: 1.2),
-        ),
-      ),
-      const SizedBox(height: Space.x12),
-      Text(
-        shared
-            ? 'One of you does it. Whoever does it marks it, and it is done '
-                  'for both.'
-            : 'You each do it. Each of you marks your own, and you see each '
-                  'other’s progress.',
-        textAlign: TextAlign.center,
-        style: t.body.copyWith(color: colors.inkSecondary),
-      ),
-      const SizedBox(height: Space.x20),
-      Container(
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: Corner.radius(Corner.lg),
-        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.margin),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (p.schedule != null)
-              _Fact(
-                'How often',
-                versionSentence(
-                  ItemVersion(
-                    id: '',
-                    itemId: '',
-                    effectiveFrom: p.schedule!.startOn ?? LocalDate(2000, 1, 1),
-                    tracks: p.tracks ?? [Track.check()],
-                    schedule: p.schedule!,
-                    createdAt: DateTime.utc(2000),
-                    createdBy: '',
-                  ),
-                ),
-              ),
-            if (p.goal case final goal?)
-              _Fact('Goal together', '${goal.perMonth} a month'),
-            if (shared)
-              ...switch (p.turns) {
-                true => const [
-                  _Fact('Who does it', 'You take turns'),
-                  _Fact('Reminders', 'Only when it’s your turn'),
-                ],
-                false => const [
-                  _Fact('Who does it', 'Anyone'),
-                  _Fact('Reminders', 'Both of you, until one is done'),
-                ],
-                // The server does not say yet: nothing that may be wrong.
-                null => const [_Fact('Reminders', 'Your own, to change')],
-              }
-            else
-              const _Fact('Your own copy', 'Your schedule, your reminders'),
-            const _Fact('Needs', 'An account, to sync'),
-            Padding(
-              padding: const EdgeInsets.all(Space.x16),
+            PersonAvatar(id: who, name: who, size: 48),
+            const SizedBox(height: Space.x12),
+            Semantics(
+              header: true,
               child: Text(
-                shared
-                    ? '$who will see when you mark it done, never your notes. '
-                          'Nothing else of yours is shared.'
-                    : '$who will see your count and the total, never your '
-                          'notes. Nothing else of yours is shared.',
-                style: t.subhead,
+                !shared
+                    ? '$who wants to do “$item” with you'
+                    : p.turns == true
+                    ? '$who wants to take turns with “$item”'
+                    : '$who wants to share “$item”',
+                style: t.title1,
               ),
+            ),
+            const SizedBox(height: Space.x4),
+            Text(
+              shared
+                  ? 'When one of you does it, it’s done for both.'
+                  : 'You each do it, and mark your own.',
+              style: t.intro,
             ),
           ],
         ),
       ),
-      if (_error != null) ...[
-        const SizedBox(height: Space.x12),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            _error!,
-            key: const ValueKey('invite-error'),
-            style: t.callout.copyWith(color: colors.warning),
+      const SectionHeading('How it works'),
+      if (p.schedule != null)
+        NavRow(
+          icon: UiIcon.calendar,
+          first: true,
+          title: versionSentence(
+            ItemVersion(
+              id: '',
+              itemId: '',
+              effectiveFrom: p.schedule!.startOn ?? LocalDate(2000, 1, 1),
+              tracks: p.tracks ?? [Track.check()],
+              schedule: p.schedule!,
+              createdAt: DateTime.utc(2000),
+              createdBy: '',
+            ),
+          ),
+          subtitle: shared ? null : 'Yours to change',
+        ),
+      if (p.goal case final goal?)
+        NavRow(
+          icon: UiIcon.bars,
+          title: '${goal.perMonth} times a month, between you',
+        ),
+      if (shared)
+        switch (p.turns) {
+          true => NavRow(
+            icon: UiIcon.bell,
+            title: 'Reminders only on your turn',
+            subtitle: '$who goes first',
+          ),
+          false => const NavRow(
+            icon: UiIcon.bell,
+            title: 'You’re both reminded',
+            subtitle: 'Anyone can do it. Reminders stop once one of you has',
+          ),
+          // The server does not say yet: nothing that may be wrong.
+          null => const NavRow(
+            icon: UiIcon.bell,
+            title: 'Your own reminder',
+            subtitle: 'Yours to change',
+          ),
+        },
+      NavRow(
+        icon: UiIcon.lock,
+        title: shared
+            ? '$who sees when you did it'
+            : '$who sees when you do it, and your total',
+        subtitle: 'Never your notes, or anything else',
+      ),
+      if (!SocialScope.of(context).signedIn)
+        const NavRow(
+          icon: UiIcon.you,
+          title: 'It needs an account',
+          subtitle: 'So your phones can keep up with each other',
+        ),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            Space.x16,
+            Space.margin,
+            0,
+          ),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _error!,
+              key: const ValueKey('invite-error'),
+              style: t.callout.copyWith(color: colors.warning),
+            ),
           ),
         ),
-      ],
-      const SizedBox(height: Space.x24),
-      TendButton(
-        key: const ValueKey('join'),
-        label: _busy ? 'Joining…' : 'Join',
-        onPressed: _busy || !p.canJoin ? null : _join,
-      ),
-      const SizedBox(height: Space.x8),
-      TendButton(
-        key: const ValueKey('not-now'),
-        label: 'Not now',
-        tone: TendButtonTone.quiet,
-        onPressed: _busy ? null : _notNow,
-      ),
     ];
 
     final joined = <Widget>[
@@ -215,60 +210,55 @@ class _InviteAcceptScreenState extends State<InviteAcceptScreen> {
         shared
             ? '“$item” shows on your Today when it is due. You can change your '
                   'reminder without changing $who’s.'
-            : '“$item” is on your Today, with $who’s face on the tile.',
+            : '“$item” is on your Today, and you can both see how it goes.',
         textAlign: TextAlign.center,
         style: t.body.copyWith(color: colors.inkSecondary),
-      ),
-      const SizedBox(height: Space.x40),
-      TendButton(
-        key: const ValueKey('see-today'),
-        label: 'See Today',
-        tone: TendButtonTone.ink,
-        onPressed: _seeToday,
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Close',
-          icon: const LineIcon.ui(UiIcon.close, strokeWidth: 2.4),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.margin,
-          Space.x12,
-          Space.margin,
-          Space.x40,
-        ),
-        children: _joined ? joined : asking,
-      ),
-    );
-  }
-}
-
-class _Fact extends StatelessWidget {
-  const _Fact(this.k, this.v);
-  final String k;
-  final String v;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.type;
-    return CardRow(
-      padding: const EdgeInsets.all(Space.x16),
-      child: Row(
+      appBar: const PageBar(close: true),
+      body: Column(
         children: [
-          Text(k, style: t.intro),
-          const SizedBox(width: Space.x12),
           Expanded(
-            child: Text(
-              v,
-              textAlign: TextAlign.right,
-              style: t.chip.copyWith(fontWeight: FontWeight.w800),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                _joined ? Space.margin : 0,
+                Space.x12,
+                _joined ? Space.margin : 0,
+                Space.x24,
+              ),
+              children: _joined ? joined : asking,
             ),
+          ),
+          PageActions(
+            children: _joined
+                ? [
+                    TendButton(
+                      key: const ValueKey('see-today'),
+                      label: 'See Today',
+                      line: UiIcon.today,
+                      onPressed: _seeToday,
+                    ),
+                  ]
+                : [
+                    TendButton(
+                      key: const ValueKey('join'),
+                      label: _busy
+                          ? 'Joining…'
+                          : p.inviterName == null
+                          ? 'Join'
+                          : 'Join $who',
+                      line: UiIcon.people,
+                      onPressed: _busy || !p.canJoin ? null : _join,
+                    ),
+                    TendButton(
+                      key: const ValueKey('not-now'),
+                      label: 'Not now',
+                      tone: TendButtonTone.quiet,
+                      onPressed: _busy ? null : _notNow,
+                    ),
+                  ],
           ),
         ],
       ),

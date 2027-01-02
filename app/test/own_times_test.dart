@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tend/state/controller.dart';
 import 'package:tend/state/item_draft.dart';
-import 'package:tend/ui/screens/varies_screen.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -37,10 +36,7 @@ void main() {
     phoneSize(tester, size);
     tester.platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    Navigator.of(
-      tester.element(find.byType(Scaffold).first),
-    ).push(MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: draft)));
-    await tester.pumpAndSettle();
+    await showPanel(tester, draft, Setup.vary);
   }
 
   final tuesday = LocalDate(2026, 11, 17);
@@ -54,13 +50,8 @@ void main() {
     await tapKey(tester, 'day-time');
     // Only the time is asked: the reminder is the item's.
     expect(find.text('Saturday'), findsOneWidget);
-    expect(key('remind-switch'), findsNothing);
-    for (var i = 0; i < 4; i++) {
-      await tester.tap(find.byTooltip('Remove this time').hitTestable().first);
-      await tester.pumpAndSettle();
-      if (find.byTooltip('Remove this time').evaluate().isEmpty) break;
-    }
-    await tapKey(tester, 'part-evening');
+    expect(key('lead-none'), findsNothing);
+    await tapKey(tester, 'slot-evening');
     await tapKey(tester, 'use-time');
     expect(d.ownTimes, {
       6: ['evening'],
@@ -84,7 +75,7 @@ void main() {
     await open(tester, d);
     await tapKey(tester, 'line-1-time');
     expect(find.text('Deep'), findsOneWidget);
-    await tapKey(tester, 'later-07:00');
+    await type(tester, 'time-0', '7:15');
     await tapKey(tester, 'use-time');
     expect(d.savedLines[0].slots, ['07:15']);
     expect(d.savedLines[1].slots, isNull);

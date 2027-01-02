@@ -4,7 +4,7 @@ What ships when, how each stage is judged, and where we are. Update this file wh
 
 - Scope and reasons: [tend-product.md](tend-product.md). Behaviour: [tend-domain-spec.md](tend-domain-spec.md). Build details: [tend-tech-spec.md](tend-tech-spec.md). Screens: [tend-ux-spec.md](tend-ux-spec.md).
 
-As of 31 Dec 2026: **Tend 0.4.0 is out**, with everything built so far. Next are the two-phone checklist and a two-week trial (section 7).
+As of 2 Jan 2027: **Tend 0.4.1 is out**, with everything built so far and the new design. Next are the two-phone checklist and a two-week trial (section 7).
 
 ---
 
@@ -133,10 +133,11 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 | 0.2.0 | 23 Dec 2026 | v0.2 Together. Trial began by 24 Dec; carries on in 0.4.0 | Section 2 |
 | 0.3.0 | Not released | v0.3 Shared, shipped in 0.4.0 | Section 4 |
 | 0.4.0 | 31 Dec 2026 | v0.3 and v1.x | Section 5 |
+| 0.4.1 | 2 Jan 2027 | The design rethink, and the fixes of the review | Sections 7 and 8 |
 
 **Next, in order**
 
-1. The owner builds 0.4.1 on the home PC (its two migrations were run on the hosted project 31 Dec 2026): it has the 13 bugs to fix first, six more about reminders and the widget (RV14 to RV19), and pauses and week starts that agree on both phones. Both phones need it for those two.
+1. Both phones install 0.4.1, published 2 Jan 2027 (its two migrations were run on the hosted project 31 Dec 2026): it has the new design ([tend-design-rethink.md](tend-design-rethink.md)), the 13 bugs to fix first, six more about reminders and the widget (RV14 to RV19), and pauses and week starts that agree on both phones. Both phones need it for those two.
 2. The owner's phone has 0.4.0. The friend saves a backup and installs it from the release over 0.2.0, without uninstalling.
 3. Until both have it, no Shared item, and no list or weekday amount, name or time on an item both can edit: a phone on 0.2.0 does not know them, and **editing there removes them** for both.
 4. Run [tend-phone-checklist.md](tend-phone-checklist.md) on both phones. Fixes go in 0.4.1. A reminder that does not clear by push (its 2.3) comes first.
@@ -159,7 +160,8 @@ How the spec was filled where it was silent during the v0.1 build is listed in [
 
 - Autostart and the battery setting read correctly by the reminder checklist on the owner's phone.
 - Dark mode: outdoors and at night, switching while open, the system bars, the opening screen, and the widget in both looks on HyperOS.
-- The widget: place it, and press Done with the app closed. The Settings Reminders switch.
+- The widget, redrawn for 0.4.1 and never seen on a phone yet: place it, make it smaller and larger, press a circle with the app closed, and read its title again in the evening.
+- **Send the invite** opening the phone's list of apps. The Settings Reminders switch.
 - A second phone maker (stack spike item 4, tech spec 13).
 - Whether swiping Tend away on HyperOS drops its reminders until it is next opened (RV8).
 - Two accounts on one phone; the hourly task's round; the network coming back.

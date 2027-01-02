@@ -40,6 +40,9 @@ class StreakCounter {
 
   int get current => _current;
   int get best => _best;
+
+  /// Misses in a row so far, all forgiven while the streak runs (K4).
+  int get misses => _misses;
   var _current = 0;
   var _best = 0;
   var _misses = 0;

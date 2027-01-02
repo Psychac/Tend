@@ -33,15 +33,7 @@ class _IconScreenState extends State<IconScreen> {
     final t = context.type;
     final groups = filterIcons(_search.text);
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const LineIcon.ui(UiIcon.back, size: 24, strokeWidth: 2.2),
-        ),
-        centerTitle: true,
-        title: Text('Icon', style: t.headline),
-      ),
+      appBar: const PageBar(title: 'Icon'),
       body: Column(
         children: [
           Padding(

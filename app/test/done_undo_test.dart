@@ -52,23 +52,23 @@ Future<void> frames(WidgetTester tester) async {
 }
 
 void main() {
-  group('RV4 Undo is offered however long the save takes', () {
+  group('RV4 a Done shows, and can go, however long the save takes', () {
     testWidgets('after Done', (tester) async {
       final c = await slowApp(tester);
-      await tester.tap(find.text('Walk').first);
+      await tester.tap(circleOf('Walk'));
       await frames(tester);
       expect(c.data.entries, hasLength(1));
-      expect(find.text('Undo'), findsOneWidget);
+      expect(find.bySemanticsLabel('Undo Walk'), findsOneWidget);
     });
 
     testWidgets('after taking a Done back', (tester) async {
       final c = await slowApp(tester);
-      await tester.tap(find.text('Walk').first);
+      await tester.tap(circleOf('Walk'));
       await frames(tester);
-      await tester.tap(find.text('Walk').first);
+      await tester.tap(circleOf('Walk'));
       await frames(tester);
       expect(c.data.entries, hasLength(2));
-      expect(find.text('Walk not done'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mark done: Walk'), findsOneWidget);
     });
 
     testWidgets('after Skip and Pause', (tester) async {
@@ -76,7 +76,15 @@ void main() {
       for (final (name, action) in [('Walk', 'skip'), ('Read', 'pause')]) {
         await tester.longPress(find.text(name).first);
         await tester.pumpAndSettle();
-        final row = find.byKey(ValueKey('action-$action'));
+        if (action == 'pause') {
+          await tester.tap(find.byKey(const ValueKey('action-open')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('item-menu')));
+          await tester.pumpAndSettle();
+        }
+        final row = find.byKey(
+          ValueKey(action == 'pause' ? 'menu-pause' : 'action-$action'),
+        );
         await tester.ensureVisible(row);
         await tester.tap(row);
         if (action == 'pause') {

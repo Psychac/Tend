@@ -10,7 +10,6 @@ import 'package:tend/state/item_draft.dart';
 import 'package:tend/state/reminders.dart';
 import 'package:tend/ui/screens/item_detail_screen.dart';
 import 'package:tend/ui/screens/today_screen.dart';
-import 'package:tend/ui/screens/varies_screen.dart';
 import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
@@ -83,7 +82,7 @@ String? upNow(TendController c, Item item) {
 }
 
 void main() {
-  /// Opens the "Does it change?" screen on [draft].
+  /// Opens "Is it different some days?" on [draft].
   Future<void> open(
     WidgetTester tester,
     ItemDraft draft, {
@@ -94,10 +93,7 @@ void main() {
     phoneSize(tester, size);
     tester.platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    Navigator.of(
-      tester.element(find.byType(Scaffold).first),
-    ).push(MaterialPageRoute<void>(builder: (_) => VariesScreen(draft: draft)));
-    await tester.pumpAndSettle();
+    await showPanel(tester, draft, Setup.vary);
   }
 
   ItemDraft plain({ScheduleRule? rule}) {
@@ -113,10 +109,8 @@ void main() {
       await tapKey(tester, 'varies-list');
       expect(key('list-hint'), findsOneWidget);
       expect(key('line-remove-1'), findsNothing);
-      // Not filled in yet: Done waits, and nothing half made is saved.
+      // Not filled in yet: nothing half made is saved.
       expect(d.schedule.variations, isNull);
-      await tapKey(tester, 'varies-done');
-      expect(find.byType(VariesScreen), findsOneWidget);
 
       await tester.enterText(key('line-name-1'), 'Deep');
       await tester.enterText(key('line-name-2'), 'Quick');
@@ -148,8 +142,6 @@ void main() {
 
       await tapKey(tester, 'line-remove-1');
       expect([for (final l in d.savedLines) l.name], ['Deep', 'Quick']);
-      await tapKey(tester, 'varies-done');
-      expect(find.byType(VariesScreen), findsNothing);
     });
 
     testWidgets('VR8 next up is picked from the list', (tester) async {
@@ -446,7 +438,7 @@ void main() {
       findsOneWidget,
     );
     expect(upNow(c, item), 'Deep clean');
-    expect(find.text('Done before'), findsOneWidget);
+    expect(find.text('Before this'), findsOneWidget);
     final next = c.reads.nextDatesOf(viewOf(c, item), count: 3);
     expect(
       [for (final n in next) n.name],

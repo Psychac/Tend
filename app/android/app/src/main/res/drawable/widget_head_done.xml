@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The top of the widget once the day is done, as DayHeader. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/header_done" />
+    <corners android:topLeftRadius="24dp" android:topRightRadius="24dp" />
+</shape>

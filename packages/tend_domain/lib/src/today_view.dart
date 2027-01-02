@@ -12,6 +12,7 @@ import 'policy.dart';
 import 'schedule.dart';
 import 'settings.dart';
 import 'slots.dart';
+import 'track.dart';
 
 // Today (DV1): the rows of the Today screen.
 
@@ -108,12 +109,11 @@ List<TodayRow> buildToday(
     }
     if (!v.isDue || !_oneOffVisible(v, s.oneOffLeadDays)) {
       if (includeDoneToday) {
-        final done = _doneRow(v, v.log, today, s);
-        if (done != null) rows.add(done);
+        rows.addAll(_doneRows(v, v.log, today, s));
       }
       continue;
     }
-    rows.addAll(_dueRows(item, v, v.log, today, s));
+    rows.addAll(_dueRows(item, v, v.log, today, s, withDone: includeDoneToday));
   }
   return rows..sort(_todayOrder(today, s));
 }
@@ -126,22 +126,60 @@ TodayRow _watchedRow(ItemView v, EvaluatedPeriod now) => TodayRow(
   severity: Severity.none,
 );
 
-/// The done row for something done today with nothing left open (DV1a), in
-/// the part of the day it was done for; null if nothing was done today.
-TodayRow? _doneRow(ItemView v, EntryLog log, LocalDate today, UserSettings s) {
+/// The done rows for something done today with nothing left open (DV1a): one
+/// in the part of the day it was done for, or one for each time of day when
+/// it has several and each was ticked. Empty if nothing was done today.
+List<TodayRow> _doneRows(
+  ItemView v,
+  EntryLog log,
+  LocalDate today,
+  UserSettings s,
+) {
   final done = _doneToday(log, today);
-  if (done == null) return null;
+  if (done == null) return const [];
   final slots = v.shownOccurrence?.slots ?? v.version.schedule.slots;
+  if (slots.length > 1) {
+    final each = _metSlotRows(v, slots, log, today, s);
+    if (each.length == slots.length) return each;
+  }
   final slot =
       done.slot ?? _firstSlot(v) ?? (slots.isEmpty ? null : slots.first);
-  return TodayRow(
-    view: v,
-    group: groupOfSlot(slot, s),
-    overdueCount: 0,
-    severity: Severity.none,
-    doneEntry: done,
-  );
+  return [_doneRow(v, done, groupOfSlot(slot, s))];
 }
+
+TodayRow _doneRow(ItemView v, Entry done, TodayGroup group, {String? slot}) =>
+    TodayRow(
+      view: v,
+      group: group,
+      slot: slot,
+      overdueCount: 0,
+      severity: Severity.none,
+      doneEntry: done,
+    );
+
+/// A done row for each of [slots] ticked today, so a tick stays where it was
+/// made and can be taken back there.
+List<TodayRow> _metSlotRows(
+  ItemView v,
+  Iterable<String> slots,
+  EntryLog log,
+  LocalDate today,
+  UserSettings s,
+) => [
+  for (final slot in slots)
+    if (_doneToday(log, today, slot: slot) case final done?)
+      _doneRow(v, done, groupOfSlot(slot, s), slot: slot),
+];
+
+/// Whether [v] is done one time at a time over a week or a month ("3 times a
+/// week"): a time done today is all of it that today can ask for.
+bool _onceADay(ItemView v) =>
+    v.version.schedule.rule is PeriodQuota &&
+    switch (mainTrack(v.version)) {
+      final t? =>
+        t.measurement.type == MeasureType.count && t.measurement.unit == null,
+      null => true,
+    };
 
 /// The rows of an item that is due now.
 ///
@@ -154,8 +192,9 @@ List<TodayRow> _dueRows(
   ItemView v,
   EntryLog log,
   LocalDate today,
-  UserSettings s,
-) {
+  UserSettings s, {
+  required bool withDone,
+}) {
   final open = [
     for (final p in v.periods)
       if (p.result.state == PeriodState.open) p,
@@ -171,7 +210,8 @@ List<TodayRow> _dueRows(
   return [
     for (final p in overdue) _overdueRow(item, v, p, log),
     for (final p in open)
-      if (!p.result.overdue) ..._openRows(item, v, p, log, today, s),
+      if (!p.result.overdue)
+        ..._openRows(item, v, p, log, today, s, withDone: withDone),
   ];
 }
 
@@ -216,8 +256,9 @@ List<TodayRow> _openRows(
   EvaluatedPeriod p,
   EntryLog log,
   LocalDate today,
-  UserSettings s,
-) {
+  UserSettings s, {
+  required bool withDone,
+}) {
   final end = p.occurrence.periodEnd;
   if (end != null && end.isBefore(today)) {
     // Ended, but still open in its grace days: last chance to log it.
@@ -241,6 +282,12 @@ List<TodayRow> _openRows(
   final slots = pv.openSlots.isEmpty
       ? [if (p.occurrence.slots.isNotEmpty) p.occurrence.slots.first]
       : pv.openSlots;
+  if (withDone && _onceADay(v)) {
+    final done = _doneToday(log, today);
+    if (done != null) {
+      return [_doneRow(pv, done, groupOfSlot(slots.firstOrNull, s))];
+    }
+  }
   if (slots.isEmpty) {
     return [
       TodayRow(
@@ -252,6 +299,14 @@ List<TodayRow> _openRows(
     ];
   }
   return [
+    if (withDone && pv.openSlots.isNotEmpty)
+      ..._metSlotRows(
+        pv,
+        p.occurrence.slots.where((slot) => !pv.openSlots.contains(slot)),
+        log,
+        today,
+        s,
+      ),
     for (final slot in slots)
       TodayRow(
         view: pv,
@@ -294,10 +349,11 @@ String _rowClock(TodayRow r, UserSettings s) {
 Entry? doneTodayEntry(Iterable<Entry> itemEntries, LocalDate today) =>
     _doneToday(EntryLog(itemEntries), today);
 
-Entry? _doneToday(EntryLog log, LocalDate today) {
+Entry? _doneToday(EntryLog log, LocalDate today, {String? slot}) {
   Entry? last;
   for (final e in log.effective) {
-    if (countsAsDone(e) && e.occurredOn == today) last = e;
+    if (!countsAsDone(e) || e.occurredOn != today) continue;
+    if (slot == null || e.slot == slot) last = e;
   }
   return last;
 }
@@ -305,4 +361,75 @@ Entry? _doneToday(EntryLog log, LocalDate today) {
 String? _firstSlot(ItemView v) {
   final slots = v.current?.occurrence.slots ?? const <String>[];
   return slots.isEmpty ? null : slots.first;
+}
+
+/// Where a row sits on the Today screen (DV1b): what is for now, what comes
+/// later today, what has days to spare, and what is only watched.
+enum TodaySection { now, later, anyDay, watched }
+
+/// How long before its time something set for a clock time is for now.
+const _nowFromMinutes = 60;
+
+/// The section of [row] when the clock reads [minutes] after midnight of its
+/// day, past 1440 after midnight while the day goes on (DV1b).
+TodaySection sectionOf(TodayRow row, int minutes, [UserSettings? settings]) {
+  if (row.isWatched) return TodaySection.watched;
+  if (row.isOverdue) return TodaySection.now;
+  if (_hasDaysToSpare(row)) return TodaySection.anyDay;
+  final s = settings ?? UserSettings();
+  final slot =
+      row.slot ??
+      row.doneEntry?.slot ??
+      row.view.shownOccurrence?.slots.firstOrNull;
+  return slotHasCome(slot, minutes, s) ? TodaySection.now : TodaySection.later;
+}
+
+/// Whether the time of day [slot] has come when the clock reads [minutes]
+/// after midnight (DV1b). With no slot it always has.
+bool slotHasCome(String? slot, int minutes, UserSettings s) {
+  final from = switch (slot) {
+    null || 'morning' => 0,
+    'afternoon' => s.afternoonStartHour * 60,
+    'evening' => s.eveningStartHour * 60,
+    _ when isTimeSlot(slot) => minutesOfClock(slot) - _nowFromMinutes,
+    _ => 0,
+  };
+  return minutes >= from;
+}
+
+/// The last day [row]'s thing can be done without being late, when that is
+/// after today; null when it ends today or has no end.
+LocalDate? spareUntil(TodayRow row) => spareUntilOf(row.view);
+
+/// [spareUntil], for what [v] is showing now.
+LocalDate? spareUntilOf(ItemView v) {
+  final o = v.shownOccurrence;
+  if (o == null) return null;
+  final rule = v.version.schedule.rule;
+  final last = switch (rule) {
+    PeriodQuota() => o.periodEnd,
+    OneTime() => o.dueOn,
+    _ => null,
+  };
+  return last != null && last.isAfter(v.today) ? last : null;
+}
+
+/// Whether today can pass without [row]'s thing being late: a one-off due on
+/// a later day, or "3 times a week" with more days left than times.
+bool _hasDaysToSpare(TodayRow row) =>
+    // Counted as it was before today's, so that a tick does not move the row.
+    hasDaysToSpare(row.view, leaveOut: row.isDone ? 1 : 0);
+
+/// Whether today can pass without [v] being late (DV1b), with [leaveOut] of
+/// the times done not counted.
+bool hasDaysToSpare(ItemView v, {int leaveOut = 0}) {
+  final last = spareUntilOf(v);
+  if (last == null) return false;
+  if (!_onceADay(v)) return true;
+  final o = v.shownOccurrence!;
+  final track = mainTrack(v.version);
+  final target = track == null ? 1 : o.targetFor(track)?.value ?? 1;
+  final p = v.periods.where((p) => p.occurrence.key == o.key).lastOrNull;
+  final before = (p?.result.progress ?? 0) - leaveOut;
+  return target - before < v.today.daysUntil(last) + 1;
 }

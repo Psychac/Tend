@@ -17,9 +17,13 @@ class TargetCard extends StatelessWidget {
     required this.view,
     required this.offer,
     this.note,
+    this.named = false,
   });
   final ItemView view;
   final TargetOffer offer;
+
+  /// Whether it says what it is about, off the item's own page.
+  final bool named;
 
   bool get _easier => offer is ShrinkOffer;
 
@@ -79,6 +83,7 @@ class TargetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (named) Text(view.item.name, style: t.subhead),
           Text(offerQuestion(offer, schedule.rule), style: t.headline),
           const SizedBox(height: Space.x4),
           for (final line in offerLines(offer.from, offer.to, schedule))
@@ -215,7 +220,6 @@ class _AdjustSheetState extends State<_AdjustSheet> {
         TendButton(
           key: const ValueKey('target-save'),
           label: 'Use this',
-          tone: TendButtonTone.ink,
           onPressed: changed
               ? () => Navigator.pop(context, _Adjusted(withAmounts(from, _to)))
               : null,

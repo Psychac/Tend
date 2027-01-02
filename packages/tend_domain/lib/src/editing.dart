@@ -135,6 +135,7 @@ WriteResult<ItemVersion> setNextUp(
     endOn: s.endOn,
     excludedDates: s.excludedDates,
     slots: s.slots,
+    cue: s.cue,
     variations: Variations.list(
       list.lines,
       start: listStartFor(view, lineId),

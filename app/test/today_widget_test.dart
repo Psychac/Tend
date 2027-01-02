@@ -11,15 +11,18 @@ import 'support/fixtures.dart';
 Schedule _daily({List<String> slots = const []}) =>
     Schedule(Every(1, EveryUnit.day, LocalDate(2026, 11, 17)), slots: slots);
 
+/// What the widget says at the moment it is written.
+String _title(Map<String, Object?> data) =>
+    ((data['heads']! as List).first as Map)['title'] as String;
+
 void main() {
   group('Today widget (stack spike item 6)', () {
     test('nothing yet invites adding something', () async {
       final c = await make();
       final d = todayWidgetData(c);
       expect(d['rows'], isEmpty);
-      expect(d['count'], '');
-      expect(d['empty'], startsWith('Nothing here yet'));
-      expect(d['date'], 'Tuesday 17 November');
+      expect(_title(d), 'Nothing here yet');
+      expect(d['next'], startsWith('Tap to add'));
     });
 
     test('a tile carries Today\'s look: icon, colour, status', () async {
@@ -36,7 +39,6 @@ void main() {
       expect(row['colour'], ItemPalette.of('blue').fill.toARGB32());
       expect(row['tint'], ItemPalette.of('blue').tint.toARGB32());
       final night = ItemPalette.of('blue', dark: true);
-      expect(row['colourNight'], night.fill.toARGB32());
       expect(row['lineNight'], night.line.toARGB32());
       expect(row['tintNight'], night.tint.toARGB32());
       expect(row['done'], isFalse);
@@ -47,11 +49,13 @@ void main() {
       final c = await make();
       final a = (await c.addItem(name: 'Plants', schedule: _daily()))!;
       await c.addItem(name: 'Read', schedule: _daily());
-      expect(todayWidgetData(c)['count'], '0 of 2 done');
+      expect(todayWidgetData(c)['of'], 2);
+      expect(_title(todayWidgetData(c)), '2 things now');
 
       await c.markDone(c.reads.viewFor(a));
       final d = todayWidgetData(c);
-      expect(d['count'], '1 of 2 done');
+      expect(d['done'], 1);
+      expect(_title(d), '1 thing now');
       final rows = [for (final r in d['rows']! as List) r as Map];
       expect(rows.map((r) => r['name']), ['Read', 'Plants']);
       expect(rows.last['done'], isTrue);
@@ -65,7 +69,57 @@ void main() {
       }
       final d = todayWidgetData(c);
       expect(d['rows'], hasLength(todayWidgetRows));
-      expect(d['more'], '2 more in Tend');
+      expect(d['total'], 7);
+    });
+
+    test('the day done: only what comes next', () async {
+      final c = await make();
+      final a = (await c.addItem(name: 'Plants', schedule: _daily()))!;
+      await c.markDone(c.reads.viewFor(a));
+      final d = todayWidgetData(c);
+      expect(_title(d), 'That’s today done');
+      expect(d['rows'], isEmpty);
+      expect(d['next'], 'Next: Plants, tomorrow');
+    });
+
+    test('what comes later is told ahead, for when its time comes', () async {
+      var clock = t0;
+      final c = await make(clock: () => clock);
+      await c.addItem(name: 'Plants', schedule: _daily());
+      await c.addItem(
+        name: 'Read',
+        schedule: _daily(slots: const ['evening']),
+      );
+      final heads = [
+        for (final h in todayWidgetData(c)['heads']! as List) h as Map,
+      ];
+      expect(heads.map((h) => h['title']), [
+        '1 thing now, 1 later',
+        '2 things now',
+      ]);
+      // And once it has come, the app says the same.
+      clock = DateTime.fromMillisecondsSinceEpoch(
+        heads.last['at'] as int,
+        isUtc: true,
+      );
+      expect(_title(todayWidgetData(c)), '2 things now');
+    });
+
+    test('something counted adds one', () async {
+      final c = await make();
+      await c.addItem(
+        name: 'Water',
+        schedule: _daily(),
+        tracks: const [
+          Track(
+            id: 'main',
+            measurement: Measurement(MeasureType.count, unit: 'glasses'),
+            target: Target(Comparator.atLeast, 8),
+          ),
+        ],
+      );
+      final row = (todayWidgetData(c)['rows']! as List).single as Map;
+      expect(row['count'], isTrue);
     });
 
     test('an unknown icon draws as the fallback', () async {

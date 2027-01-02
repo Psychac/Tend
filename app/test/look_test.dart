@@ -38,9 +38,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('You').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Settings'));
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await tapKey(tester, 'look');
     await tapKey(tester, 'look-dark');
     expect(_paper(tester), TendColors.dark.paper);
     expect((await LookSetting.load()).value, Look.dark);

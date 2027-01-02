@@ -365,16 +365,19 @@ void main() {
     testWidgets('Settings: week start and day start are saved', (tester) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tapKey(tester, 'settings');
-      expect(find.text('Week starts on'), findsOneWidget);
-
+      await tapKey(tester, 'week-start');
       await tapKey(tester, 'week-7');
       expect(c.settings.weekStart, DateTime.sunday);
+      // The answer closes the sheet, and the row says it.
+      expect(find.byKey(const ValueKey('week-7')), findsNothing);
+      expect(find.text('Sunday'), findsOneWidget);
 
+      await tapKey(tester, 'day-end');
       await tapKey(tester, 'daystart-4');
       expect(c.settings.dayStartHour, 4);
 
-      await tapKey(tester, 'lead-3');
+      await tapKey(tester, 'more-settings');
+      await tapShown(tester, 'lead-3');
       expect(c.settings.oneOffLeadDays, 3);
     });
 
@@ -383,7 +386,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tapKey(tester, 'settings');
+      await tapKey(tester, 'more-settings');
 
       Future<void> tap(String key) async {
         final chip = find.byKey(ValueKey(key));
@@ -400,10 +403,13 @@ void main() {
       expect(c.settings.dueSoonDays, 3);
       await tap('evening-20:00');
       expect(c.settings.eveningTime, '20:00');
-      await tap('snooze-30');
-      expect(c.settings.snoozeMinutes, 30);
       await tap('undo-10');
       expect(c.settings.undoSeconds, 10);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'reminders');
+      await tap('snooze-30');
+      expect(c.settings.snoozeMinutes, 30);
     });
 
     testWidgets('QS12 Settings: the 24-hour clock rewords times', (
@@ -411,7 +417,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tapKey(tester, 'settings');
+      await tapKey(tester, 'more-settings');
       final toggle = find.byKey(const ValueKey('clock24-switch'));
       await tester.scrollUntilVisible(toggle, 200);
       expect(find.text('Times show as 8:30 pm.'), findsOneWidget);
@@ -426,7 +432,7 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await openYou(tester);
-      await tapKey(tester, 'settings');
+      await tapKey(tester, 'reminders');
       final toggle = find.byKey(const ValueKey('reminders-switch'));
       await tester.scrollUntilVisible(toggle, 200);
       expect(find.textContaining('Each thing sets its own'), findsOneWidget);
@@ -444,13 +450,38 @@ void main() {
       expect(c.settings.reminders, isTrue);
     });
 
-    testWidgets('You: this week shows what was done', (tester) async {
-      final c = await pumpApp(tester);
+    testWidgets('DV6 You: the last week in one line, and a look back', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 11, 16, 9);
+      final c = await pumpApp(tester, clock: () => now);
       final walk = await c.addFromPreset(preset('walk'));
-      await c.markDone(c.reads.viewFor(walk));
+      await c.addFromPreset(preset('read'));
       await openYou(tester);
-      expect(find.byKey(const ValueKey('this-week')), findsOneWidget);
-      expect(find.text('Today is done.'), findsOneWidget);
+      expect(
+        find.text('Your first look back is ready on Monday'),
+        findsNothing,
+      );
+      expect(
+        find.text('Your first look back is ready on 23 November'),
+        findsOneWidget,
+      );
+
+      for (var i = 0; i < 8; i++) {
+        now = DateTime.utc(2026, 11, 16 + i, 9);
+        c.refresh();
+        await c.markDone(c.reads.viewFor(walk));
+      }
+      now = DateTime.utc(2026, 11, 24, 9);
+      c.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Walk: first full week'), findsOneWidget);
+      await tapKey(tester, 'last-week');
+      expect(find.text('16 to 22 November'), findsOneWidget);
+      expect(find.text('All 7 days'), findsOneWidget);
+      expect(find.text('Quiet last week: Read.'), findsOneWidget);
+      await tapKey(tester, 'week-${walk.id}');
+      expect(find.text('8 days going'), findsOneWidget);
     });
 
     testWidgets('Import: paste an export and see what was added', (
@@ -531,7 +562,7 @@ void main() {
 
       // See Today goes back to the Today tab.
       await tapKey(tester, 'see-today');
-      expect(find.byKey(const ValueKey('this-week')), findsNothing);
+      expect(find.byKey(const ValueKey('last-week')), findsNothing);
       expect(find.text('Go to the gym'), findsOneWidget);
     });
 
@@ -678,7 +709,8 @@ void main() {
       );
       final day = find.byKey(const ValueKey('grid-2026-11-17'));
       expect(said('17 November, partly done'), findsOneWidget);
-      expect(find.text('Partly done'), findsOneWidget);
+      const key = 'A lighter circle is a day partly done';
+      expect(find.text(key), findsOneWidget);
 
       // The other calendar agrees.
       await tester.tap(find.byKey(const ValueKey('item-menu')));
@@ -702,22 +734,25 @@ void main() {
       expect(c.reads.entriesOf(item).last.amount, 2);
       expect(c.reads.entriesOf(item).last.occurredOn, d('2026-11-17'));
       expect(said('17 November, done'), findsOneWidget);
-      expect(find.text('Partly done'), findsNothing);
+      expect(find.text(key), findsNothing);
     });
 
-    testWidgets('Today menu: edit opens the edit screen, earlier is offered', (
-      tester,
-    ) async {
-      final c = await pumpApp(tester);
-      await c.addFromPreset(preset('walk'));
-      await tester.pumpAndSettle();
-      await tester.longPress(find.text('Walk'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('action-earlier')), findsOneWidget);
-      await tapKey(tester, 'action-edit');
-      expect(find.text('Edit'), findsWidgets);
-      expect(find.byKey(const ValueKey('name-field')), findsOneWidget);
-    });
+    testWidgets(
+      'the sheet of a row: another day, and the way to its settings',
+      (tester) async {
+        final c = await pumpApp(tester);
+        await c.addFromPreset(preset('walk'));
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('Walk'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('action-earlier')), findsOneWidget);
+        await tapKey(tester, 'action-open');
+        await tapKey(tester, 'item-menu');
+        await tapKey(tester, 'menu-edit');
+        expect(find.text('Change'), findsWidgets);
+        expect(find.byKey(const ValueKey('name-field')), findsOneWidget);
+      },
+    );
 
     testWidgets('pause until a day: shown on Today and on the item', (
       tester,
@@ -774,41 +809,40 @@ void main() {
       expect(c.reads.coveringPause(read)!.to, isNull); // still until resumed
     });
 
-    testWidgets('QS31 redoing an undone tile marks the same time of day', (
-      tester,
-    ) async {
-      var now = DateTime.utc(2026, 11, 17, 20); // both slots open
-      final c = await pumpApp(tester, clock: () => now);
-      final item = (await c.addItem(
-        name: 'Meds',
-        schedule: Schedule(
-          Every(1, EveryUnit.day, d('2026-11-17')),
-          slots: const ['morning', 'evening'],
-        ),
-        tracks: [perSlotTrack(2)], // done once per time of day
-        policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
-      ))!;
-      await c.markDone(c.reads.viewFor(item), slot: 'morning');
-      now = now.add(const Duration(seconds: 1)); // the evening is the latest
-      await c.markDone(c.reads.viewFor(item), slot: 'evening');
-      await tester.pumpAndSettle();
-      final done = c.reads.todayTiles.single; // both done: one done row
-      expect(done.isDone, isTrue);
+    testWidgets(
+      'QS31 each time of day is taken back and done again by itself',
+      (tester) async {
+        var now = DateTime.utc(2026, 11, 17, 20); // both slots open
+        final c = await pumpApp(tester, clock: () => now);
+        final item = (await c.addItem(
+          name: 'Meds',
+          schedule: Schedule(
+            Every(1, EveryUnit.day, d('2026-11-17')),
+            slots: const ['morning', 'evening'],
+          ),
+          tracks: [perSlotTrack(2)], // done once per time of day
+          policy: const Policy(slotEvaluation: SlotEvaluation.perSlot),
+        ))!;
+        await c.markDone(c.reads.viewFor(item), slot: 'morning');
+        now = now.add(const Duration(seconds: 1)); // the evening is the latest
+        await c.markDone(c.reads.viewFor(item), slot: 'evening');
+        await tester.pumpAndSettle();
+        await showFinished(tester);
+        final undo = find.bySemanticsLabel('Undo Meds');
+        expect(undo, findsNWidgets(2));
 
-      now = now.add(const Duration(seconds: 2)); // past the double-tap window
-      await tester.tap(find.textContaining('done · Show')); // open the group
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('tile-${done.key}')));
-      await tester.pumpAndSettle();
-      List<TodayRow> open() =>
-          c.reads.todayTiles.where((r) => !r.isDone).toList();
-      expect(open().single.slot, 'evening'); // open again
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
+        now = now.add(const Duration(seconds: 2)); // past the double-tap window
+        await tester.tap(undo.last);
+        await tester.pumpAndSettle();
+        expect(dueNow(c).single.slot, 'evening'); // open again, the morning not
+        now = now.add(const Duration(seconds: 2));
+        await tester.tap(find.bySemanticsLabel('Mark done: Meds'));
+        await tester.pumpAndSettle();
 
-      expect(open(), isEmpty); // the evening is done again, not left open
-      expect(c.data.entries.last.slot, 'evening');
-    });
+        expect(dueNow(c), isEmpty);
+        expect(c.data.entries.last.slot, 'evening');
+      },
+    );
 
     testWidgets('pause until a day: Resume ends it early', (tester) async {
       final c = await pumpApp(tester);
@@ -843,7 +877,7 @@ void main() {
       final item = await c.addFromPreset(preset('walk'));
       await c.pause(item);
       await tester.pumpAndSettle();
-      expect(find.text('All done'), findsOneWidget);
+      expect(find.text('Nothing due today'), findsOneWidget);
       expect(find.textContaining('Paused: Walk'), findsOneWidget);
     });
   });

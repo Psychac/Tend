@@ -1113,3 +1113,13 @@ A review of the code in 0.4.0 found 39 things (RV items). What is still open is 
 | RV19 | A shared item changed between anytime and set times: the other person was reminded at the first time only, or at the old ones (RM5) | A shared item is planned as one whose times can differ: at each time it has now, or once at the default time when it is anytime |
 | RV38 | A pause on a Shared item reached only the phone that paused it: the other person saw it missed, and on their turn nobody was reminded | **Decided by the owner:** a pause is for both, and either can resume it (L2c). It wakes the other phone, whose reminders stop. A pause from before sharing reaches whoever joins. **Migration:** `supabase/migrations/20261231000200_shared_pause_and_week.sql`. Run on the hosted project 31 Dec 2026 (owner) |
 | RV39 | Two people with different "Week starts on" settings could disagree on whether a shared weekly item was done (SC1) | **Decided by the owner:** it follows whoever made it (SC1a). Members are sent the creator's week start and its changes, no other setting, and it is left out of their backups. Same migration |
+
+## 8. The design rethink (2 Jan 2027)
+
+Every screen was redrawn and rebuilt for 0.4.1, in the eight steps of [tend-design-rethink.md](tend-design-rethink.md) section 5. Worth knowing later:
+
+- **The widget is told ahead.** It is drawn by the clock between two visits of Tend, so "2 later" would go stale. Tend writes its title for each time of day something falls due, and the widget picks the one whose time has come. Android redraws it every 30 minutes.
+- **A chore done early counts inside the round before it,** so its real rhythm (DV4d) is read from the log and not from its rounds.
+- **Sending an invite** uses Android's own share list through the app's system channel, with copying as the fallback, rather than a new package.
+- **Removed:** the tiles, the Undo message on Done, the step dots and the "Coming later" cards on Add someone, and five screens that All settings replaces.
+- **Not seen on a phone when it was built:** the widget and the share list. Everything else was looked at in rendered screens, in light, dark and large text.

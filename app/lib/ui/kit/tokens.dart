@@ -12,7 +12,7 @@ export '../../palette.dart';
 /// theme.dart, which builds ThemeData from it) uses raw colours, sizes,
 /// radii or durations.
 ///
-/// The look: warm paper, white cards, near-black ink, one red-orange accent,
+/// The look ("dusk"): blush paper, white cards, plum ink, one plum accent,
 /// and a colour and an icon per item. Flat, no glows. Manrope throughout.
 
 // ───────────────────────────── Colour ─────────────────────────────
@@ -50,6 +50,12 @@ class TendColors extends ThemeExtension<TendColors> {
     required this.onItem,
     required this.onInk,
     required this.thumb,
+    required this.header,
+    required this.onHeader,
+    required this.headerDone,
+    required this.onHeaderDone,
+    required this.headerTrack,
+    required this.circle,
   });
 
   /// Screen background and tab bar.
@@ -141,6 +147,20 @@ class TendColors extends ThemeExtension<TendColors> {
   /// The knob of a switch that is off.
   final Color thumb;
 
+  /// Today's header while the day is open.
+  final Color header;
+  final Color onHeader;
+
+  /// Today's header once everything is done.
+  final Color headerDone;
+  final Color onHeaderDone;
+
+  /// What is left of the header's bar.
+  final Color headerTrack;
+
+  /// An empty circle to tap when something is done.
+  final Color circle;
+
   // Older names the current screens still use. The screens move to the
   // names above as they are rebuilt (delivery doc, rebuild step 4).
   Color get surface => field;
@@ -151,70 +171,82 @@ class TendColors extends ThemeExtension<TendColors> {
   Color get toastAction => undo;
 
   static const light = TendColors(
-    paper: Color(0xFFF4F3EF),
+    paper: Color(0xFFF6F2F1),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF17181C),
-    inkSecondary: Color(0xFF5F6068),
-    hairline: Color(0xFFE6E4DE),
-    field: Color(0xFFF4F3EF),
+    ink: Color(0xFF2B1A29),
+    inkSecondary: Color(0xFF6B5868),
+    hairline: Color(0xFFE7DEDF),
+    field: Color(0xFFF6F2F1),
     accent: brandAccent,
     onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFFB83C22),
-    accentTint: Color(0xFFFFF1EC),
-    accentTintOpen: Color(0xFFFFE3D9),
+    accentText: Color(0xFF5A2A52),
+    accentTint: Color(0xFFF2E0DC),
+    accentTintOpen: Color(0xFFEBD0CB),
     waitingTint: Color(0xFFFFF1E2),
     waiting: Color(0xFFA35700),
     success: Color(0xFF18805A),
     later: Color(0xFF2463D1),
-    undo: Color(0xFFFFB59F),
-    on: Color(0xFF18805A),
-    scrim: Color(0x6617181C), // ink at 40%
-    shadow: Color(0x2917181C), // ink at 16%
-    rowLine: Color(0xFFF1F0EC),
-    control: Color(0xFFD9D7D0),
-    track: Color(0xFFEDEBE5),
-    dashed: Color(0xFFC9C6BD),
-    muted: Color(0xFFB8B6AE),
+    undo: Color(0xFFF0C3DF),
+    on: Color(0xFF5A2A52),
+    scrim: Color(0x9E1C0E1A),
+    shadow: Color(0x292B1A29),
+    rowLine: Color(0xFFE7DEDF),
+    control: Color(0xFFD3C6CF),
+    track: Color(0xFFEDE4E5),
+    dashed: Color(0xFFC7B8C3),
+    muted: Color(0xFFB5A5B0),
     warning: Color(0xFF9A4A00),
     warningTint: Color(0xFFFFE9D6),
     danger: Color(0xFFB3261E),
     onItem: Color(0xFFFFFFFF),
     onInk: Color(0xFFFFFFFF),
     thumb: Color(0xFFFFFFFF),
+    header: Color(0xFFF2E0DC),
+    onHeader: Color(0xFF2B1A29),
+    headerDone: Color(0xFF5A2A52),
+    onHeaderDone: Color(0xFFFFFFFF),
+    headerTrack: Color(0xFFD8C2C3),
+    circle: Color(0xFF94818F),
   );
 
-  /// Near-black, not black, so cards can be lighter than the page.
+  /// Deep plum, not black, so cards can be lighter than the page.
   static const dark = TendColors(
-    paper: Color(0xFF111215),
+    paper: Color(0xFF161015),
     card: ItemPalette.darkCard,
-    ink: Color(0xFFF1F0EC),
-    inkSecondary: Color(0xFFA9A8A3),
-    hairline: Color(0xFF3A3B43),
-    field: Color(0xFF2F3037),
-    accent: brandAccent,
-    onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFFFF9A82),
-    accentTint: Color(0xFF3A2420),
-    accentTintOpen: Color(0xFF4F2D26),
+    ink: Color(0xFFF3EAF0),
+    inkSecondary: Color(0xFFB9A6B4),
+    hairline: Color(0xFF3D2F3B),
+    field: Color(0xFF332631),
+    accent: Color(0xFFD9A6CC),
+    onAccent: Color(0xFF161015),
+    accentText: Color(0xFFE3B3D7),
+    accentTint: Color(0xFF45293F),
+    accentTintOpen: Color(0xFF573650),
     waitingTint: Color(0xFF3A2C1C),
     waiting: Color(0xFFE9A45A),
     success: Color(0xFF5DBE93),
     later: Color(0xFF8DB0F5),
-    undo: Color(0xFFB83C22), // on ink, which is light here
-    on: Color(0xFF5DBE93),
+    undo: Color(0xFF5A2A52),
+    on: Color(0xFFD9A6CC),
     scrim: Color(0x99000000),
     shadow: Color(0x66000000),
-    rowLine: Color(0xFF2F3037),
-    control: Color(0xFF55565E),
-    track: Color(0xFF3F4049),
-    dashed: Color(0xFF5F6068),
-    muted: Color(0xFF7D7E86),
+    rowLine: Color(0xFF3D2F3B),
+    control: Color(0xFF5C4957),
+    track: Color(0xFF453543),
+    dashed: Color(0xFF6B5868),
+    muted: Color(0xFF83707E),
     warning: Color(0xFFF0A868),
     warningTint: Color(0xFF3D2B18),
     danger: Color(0xFFFF8F85),
     onItem: Color(0xFFFFFFFF),
-    onInk: Color(0xFF17181C),
-    thumb: Color(0xFFA9A8A3),
+    onInk: Color(0xFF161015),
+    thumb: Color(0xFFB9A6B4),
+    header: Color(0xFF45293F),
+    onHeader: Color(0xFFF6D9D0),
+    headerDone: Color(0xFF6E3A65),
+    onHeaderDone: Color(0xFFF3EAF0),
+    headerTrack: Color(0xFF6B4C64),
+    circle: Color(0xFF83707E),
   );
 
   @override
@@ -272,8 +304,36 @@ enum UiIcon {
   search('M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0 M16 16l4 4'),
   down('M6 9l6 6 6-6'),
   chevron('M9 6l6 6-6 6'),
+  more(
+    'M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0'
+    ' M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
+  ),
+  archive('M4 5h16v4H4z M6 9v10h12V9 M10 13h4'),
+  share('M12 15V4 M8 8l4-4 4 4 M5 13v6h14v-6'),
+  leave('M14 5H6v14h8 M11 12h9 M16 8l4 4-4 4'),
+  note('M6 4h12v16H6z M9 9h6 M9 13h6'),
+  undo('M9 14l-4-4 4-4 M5 10h8a5.5 5.5 0 0 1 0 11h-2'),
   close('M6 6l12 12 M18 6L6 18'),
+  bars('M5 20v-7 M12 20V5 M19 20v-10'),
+  bell(
+    'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3'
+    'a7 7 0 0 1 4-6 M9 17v1a3 3 0 0 0 6 0v-1',
+  ),
+  moon('M12 3a6 6 0 0 0 9 8a9 9 0 1 1-9-8z'),
+  clock('M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 8v4l3 2'),
+  save('M12 4v11 M7 11l5 5 5-5 M5 20h14'),
+  bring('M12 16V5 M7 9l5-5 5 5 M5 20h14'),
+  copy('M8 8h12v12H8z M16 8V4H4v12h4'),
+  ticket('M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z'),
   drag('M5 9h14 M5 15h14'),
+  mail('M4 6h16v12H4z M4 7l8 6 8-6'),
+  lock('M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3'),
+  turns('M5 9h12 M14 5l4 4-4 4 M19 15H7 M10 11l-4 4 4 4'),
+  // Two sliders: every setting of an item.
+  sliders(
+    'M4 8h9 M19 8h1 M4 16h1 M11 16h9 M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0'
+    ' M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  ),
   // A thumb up, from TogetherItem.dc.html.
   cheer(
     'M7 11l3-7c1.5 0 2.5 1 2.5 2.5V9h4.5a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 16 19H7z'
@@ -419,6 +479,9 @@ class TendType {
   /// Item names and group headers: 15, 800.
   TextStyle get headline => _s(15, FontWeight.w800, _ink);
 
+  /// The name on a list row: 16, 700.
+  TextStyle get rowName => _s(16, FontWeight.w700, _ink);
+
   /// Body: 15, 600.
   TextStyle get body => _s(15, FontWeight.w600, _ink, height: 1.45);
 
@@ -495,9 +558,8 @@ abstract final class Space {
   /// Inside a group.
   static const double inGroup = 12;
 
-  /// Room at the end of a tab page, so the last row clears the tab bar
-  /// and the add button.
-  static const double pageEnd = 120;
+  /// Room at the end of a tab page.
+  static const double pageEnd = 40;
 
   /// Smallest tappable size.
   static const double hit = 44;
@@ -508,8 +570,31 @@ abstract final class Dim {
   /// A Today tile.
   static const double tile = 124;
 
-  /// The floating add button.
-  static const double addButton = 56;
+  /// A list row: at least this tall, its icon square, and where its text
+  /// and the line above it start.
+  static const double row = 62;
+  static const double rowIcon = 33;
+  static const double rowText = Space.margin + rowIcon + 13;
+
+  /// The circle that finishes something, and the whole area that takes the
+  /// tap.
+  static const double circle = 32;
+  static const double circleHit = 72;
+
+  /// A day on an item page's calendar.
+  static const double calendarDay = 36;
+
+  /// A round button: back, close, more.
+  static const double round = 44;
+
+  /// The bar those sit in.
+  static const double pageBar = 60;
+
+  /// The bar in Today's header.
+  static const double headerBar = 8;
+
+  /// The add button in the tab bar.
+  static const double addButton = 54;
 
   /// The square behind an item icon on a tile.
   static const double iconSquare = 36;
@@ -530,14 +615,8 @@ abstract final class Dim {
   /// The value between two step buttons.
   static const double stepValue = 64;
 
-  /// A folded group's row.
-  static const double folded = 52;
-
   /// The tab bar, without the bottom safe area.
-  static const double tabBar = 64;
-
-  /// The day ring on Today.
-  static const double ring = 72;
+  static const double tabBar = 70;
 }
 
 /// Corner radii (UX spec 8).
@@ -574,11 +653,6 @@ abstract final class Corner {
   static BorderRadius radius(double r) => BorderRadius.circular(r);
 }
 
-/// The add button's soft shadow. Floating menus use the same.
-List<BoxShadow> floatShadow(TendColors c) => [
-  BoxShadow(color: c.shadow, blurRadius: 12, offset: const Offset(0, 4)),
-];
-
 // ───────────────────────────── Motion ────────────────────────────
 
 /// The springs. Everything that moves uses one of these.
@@ -614,8 +688,8 @@ abstract final class Fade {
   /// A list scrolling back to the top when its tab is tapped again.
   static const scrollTop = Duration(milliseconds: 450);
 
-  /// The day ring filling to its new value.
-  static const ring = Duration(milliseconds: 600);
+  /// Today's header turning deep when the day is done.
+  static const header = Duration(milliseconds: 450);
 
   /// How long loading waits before showing the skeleton, so a quick load
   /// never flashes it.

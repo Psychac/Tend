@@ -17,19 +17,6 @@ Widget _host(Widget child) => MaterialApp(
   ),
 );
 
-BoxDecoration _tileBox(WidgetTester tester) =>
-    tester
-            .widget<AnimatedContainer>(
-              find
-                  .descendant(
-                    of: find.byType(ItemTile),
-                    matching: find.byType(AnimatedContainer),
-                  )
-                  .first,
-            )
-            .decoration!
-        as BoxDecoration;
-
 void main() {
   group('shared widgets (UX spec 8, design files)', () {
     testWidgets('tab labels stay on one line, all one size, at 200% text', (
@@ -168,7 +155,6 @@ void main() {
 
     test('QS85 tab titles come from ScreenHeader, not a hand-rolled Text', () {
       final tabs = [
-        'lib/ui/screens/today_screen.dart',
         'lib/ui/screens/everything_screen.dart',
         'lib/ui/screens/you_screen.dart',
         'lib/ui/screens/people/people_tab.dart',
@@ -205,83 +191,54 @@ void main() {
       );
     });
 
-    testWidgets('a tile is 124 tall, white until done, then its colour', (
-      tester,
-    ) async {
-      var taps = 0;
-      Widget tile(bool done) => _host(
-        SizedBox(
-          width: 170,
-          child: ItemTile(
-            name: 'Vitamins',
-            iconKey: 'pill',
-            colourKey: 'rose',
-            meta: done ? 'Done' : 'Every day',
-            done: done,
-            semanticLabel: 'Mark done: Vitamins',
-            onTap: () => taps++,
-          ),
-        ),
-      );
-      await tester.pumpWidget(tile(false));
-      expect(tester.getSize(find.byType(ItemTile)).height, Dim.tile);
-      expect(find.text('Vitamins'), findsOneWidget);
-      expect(find.text('Every day'), findsOneWidget);
-      expect(_tileBox(tester).color, TendColors.light.card);
-      expect(find.bySemanticsLabel('Mark done: Vitamins'), findsOneWidget);
-
-      await tester.tap(find.byType(ItemTile));
-      expect(taps, 1);
-
-      await tester.pumpWidget(tile(true));
-      await tester.pumpAndSettle();
-      expect(_tileBox(tester).color, ItemPalette.of('rose').fill);
-      expect(find.text('Done'), findsOneWidget);
-    });
-
-    testWidgets('a long line on a tile wraps, so its end is never cut off', (
-      tester,
-    ) async {
+    testWidgets('a row opens, and only its circle finishes', (tester) async {
+      var opened = 0;
+      var done = 0;
       await tester.pumpWidget(
         _host(
-          const SizedBox(
-            width: 170,
-            child: ItemTile(
-              name: 'Change bedsheets',
-              iconKey: 'bed',
-              colourKey: 'teal',
-              meta: 'Evening · Waiting since 6 Dec',
-              done: false,
-              semanticLabel: 'Mark done: Change bedsheets',
-            ),
+          ItemRow(
+            name: 'Change bedsheets',
+            iconKey: 'bed',
+            colourKey: 'teal',
+            line: 'Waiting since 6 December, every two weeks or so, ' * 2,
+            circle: CircleKind.open,
+            circleLabel: 'Mark done: Change bedsheets',
+            onOpen: () => opened++,
+            onCircle: () => done++,
           ),
         ),
       );
+      await tester.tap(find.text('Change bedsheets'));
+      expect((opened, done), (1, 0));
+      await tester.tap(find.byType(DoneCircle));
+      expect((opened, done), (1, 1));
+      // A long line wraps, so its end is never cut off.
       final line = tester.renderObject<RenderParagraph>(
-        find.text('Evening · Waiting since 6 Dec'),
+        find.textContaining('Waiting since'),
       );
       expect(line.didExceedMaxLines, isFalse);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a counted tile shows its bar', (tester) async {
+    testWidgets('a row that goes somewhere says what is chosen now', (
+      tester,
+    ) async {
+      var taps = 0;
       await tester.pumpWidget(
         _host(
-          const SizedBox(
-            width: 170,
-            child: ItemTile(
-              name: 'Drink water',
-              iconKey: 'drop',
-              colourKey: 'blue',
-              meta: '3 of 8 glasses',
-              done: false,
-              progress: 3 / 8,
-              semanticLabel: 'Add one to Drink water',
+          SingleChildScrollView(
+            child: NavRow(
+              icon: UiIcon.calendar,
+              title: 'Week starts on',
+              value: 'Monday',
+              onTap: () => taps++,
             ),
           ),
         ),
       );
-      expect(find.byType(ProgressBar), findsOneWidget);
+      expect(tester.getSize(find.byType(NavRow)).height, Dim.row);
+      await tester.tap(find.bySemanticsLabel('Week starts on. Monday'));
+      expect(taps, 1);
     });
 
     testWidgets('tiles sit two to a row, 12 apart', (tester) async {
@@ -289,15 +246,7 @@ void main() {
         _host(
           TileGrid(
             children: [
-              for (final n in ['A', 'B', 'C'])
-                ItemTile(
-                  name: n,
-                  iconKey: 'dot',
-                  colourKey: 'teal',
-                  meta: '',
-                  done: false,
-                  semanticLabel: n,
-                ),
+              for (final n in ['A', 'B', 'C']) Text(n),
             ],
           ),
         ),
@@ -310,20 +259,29 @@ void main() {
       expect(c.dx, a.dx);
     });
 
-    testWidgets('a folded group opens on tap', (tester) async {
-      var opened = false;
+    testWidgets('a row opens; only its circle finishes it', (tester) async {
+      var opened = 0, finished = 0;
       await tester.pumpWidget(
         _host(
-          FoldedGroup(
-            name: 'Morning',
-            doneLine: '3 done · Show',
-            onTap: () => opened = true,
+          ItemRow(
+            name: 'Vitamins',
+            iconKey: 'pill',
+            colourKey: 'rose',
+            line: 'Any time today',
+            circle: CircleKind.open,
+            circleLabel: 'Mark done: Vitamins',
+            onOpen: () => opened++,
+            onCircle: () => finished++,
           ),
         ),
       );
-      expect(tester.getSize(find.byType(FoldedGroup)).height, Dim.folded);
-      await tester.tap(find.byType(FoldedGroup));
-      expect(opened, isTrue);
+      expect(tester.getSize(find.byType(ItemRow)).height, Dim.row);
+      await tester.tap(find.text('Vitamins'));
+      expect((opened, finished), (1, 0));
+      // Anywhere in the end of the row, not only on the ring.
+      final row = tester.getRect(find.byType(ItemRow));
+      await tester.tapAt(row.topRight + const Offset(-4, 4));
+      expect((opened, finished), (1, 1));
     });
 
     testWidgets('the stepper steps, and a missing step is disabled', (
@@ -371,12 +329,12 @@ void main() {
       expect(picked, 2);
     });
 
-    testWidgets('the add button is 56 and in the accent', (tester) async {
+    testWidgets('the add button is 54', (tester) async {
       var tapped = false;
       await tester.pumpWidget(
         _host(Center(child: AddButton(onTap: () => tapped = true))),
       );
-      expect(tester.getSize(find.byType(AddButton)), const Size(56, 56));
+      expect(tester.getSize(find.byType(AddButton)), const Size(54, 54));
       await tester.tap(find.byType(AddButton));
       expect(tapped, isTrue);
     });

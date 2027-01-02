@@ -6,6 +6,9 @@ import 'package:tend/data/store.dart';
 import 'package:tend/main.dart';
 import 'package:tend/platform/files.dart';
 import 'package:tend/state/controller.dart';
+import 'package:tend/state/item_draft.dart';
+import 'package:tend/ui/kit/kit.dart';
+import 'package:tend/ui/screens/setup_panels.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 LocalDate d(String iso) => LocalDate.parse(iso);
@@ -62,9 +65,67 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the widget with [key] into view, taps it and settles.
+Future<void> tapShown(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+  await tapKey(tester, key);
+}
+
+/// Types [text] into the field with [key].
+Future<void> type(WidgetTester tester, String key, String text) async {
+  await tester.ensureVisible(find.byKey(ValueKey(key)));
+  await tester.enterText(find.byKey(ValueKey(key)), text);
+  await tester.pumpAndSettle();
+}
+
+/// Leaves the Add screen, which stays open for the next thing.
+Future<void> closeAdd(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Close').last);
+  await tester.pumpAndSettle();
+}
+
+/// One panel of the Add screen on its own page, over the app, changing
+/// [draft].
+Future<void> showPanel(
+  WidgetTester tester,
+  ItemDraft draft,
+  Setup setup,
+) async {
+  Navigator.of(tester.element(find.byType(Scaffold).first)).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ListenableBuilder(
+            listenable: draft,
+            builder: (_, _) => SetupPanel(draft: draft, setup: setup),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// What is due now on Today: its tiles less those already done today
 /// (DV1, QS91).
 List<TodayRow> dueNow(TendController c) => [
   for (final r in c.reads.todayTiles)
     if (!r.isDone) r,
 ];
+
+/// The row of [name] on Today.
+Finder rowOf(String name) =>
+    find.byWidgetPredicate((w) => w is ItemRow && w.name == name);
+
+/// The circle at the end of that row, which finishes it or takes it back.
+Finder circleOf(String name) =>
+    find.descendant(of: rowOf(name), matching: find.byType(DoneCircle));
+
+/// Opens what was finished before Today was opened.
+Future<void> showFinished(WidgetTester tester) =>
+    tapKey(tester, 'finished-line');
+
+/// Today's title once everything it asked for is done.
+const allDone = 'That’s today done';

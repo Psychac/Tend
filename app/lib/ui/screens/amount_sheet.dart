@@ -121,11 +121,7 @@ class _AmountSheetState extends State<AmountSheet> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: Space.x16),
-            TendButton(
-              label: 'Add',
-              tone: TendButtonTone.ink,
-              onPressed: _submit,
-            ),
+            TendButton(label: 'Add', onPressed: _submit),
           ],
         ),
       ),

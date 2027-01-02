@@ -447,6 +447,8 @@ class SocialModel extends ChangeNotifier {
       entries: controller.reads.entriesOf(item),
       social: _data,
       today: today,
+      view: controller.reads.viewFor(item),
+      settings: controller.settings,
     );
   }
 

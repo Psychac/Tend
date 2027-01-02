@@ -74,8 +74,9 @@ ThemeData tendTheme({bool reduceMotion = false, bool dark = false}) {
         Space.x16,
       ),
     ),
+    // Paper, like a page, so that what can be tapped on it is white.
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.card,
+      backgroundColor: c.paper,
       surfaceTintColor: Colors.transparent,
       modalBarrierColor: c.scrim,
       elevation: 0,
@@ -103,7 +104,7 @@ ThemeData tendTheme({bool reduceMotion = false, bool dark = false}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.field,
+      fillColor: c.card,
       hintStyle: t.bodyLarge?.copyWith(color: c.inkSecondary),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: Space.x16,

@@ -99,7 +99,6 @@ class _NoteSheetState extends State<_NoteSheet> {
         TendButton(
           key: const ValueKey('note-save'),
           label: 'Save',
-          tone: TendButtonTone.ink,
           onPressed: () => Navigator.pop(context),
         ),
       ],
