@@ -17,8 +17,8 @@ String statusText(ItemStatus status, LocalDate today) {
     StatusSkipped() => 'Skipped',
     StatusOverdue(:final count, :final since) =>
       count > 1
-          ? 'Overdue ×$count, since ${date(since)}'
-          : 'Overdue, was due ${date(since)}',
+          ? '$count waiting, since ${date(since)}'
+          : 'Waiting since ${date(since)}',
     StatusLastLogged(:final lastDone) =>
       lastDone == null ? 'Not logged yet' : 'Last: ${daysAgo(lastDone, today)}',
     StatusSinceSlip(:final days) =>

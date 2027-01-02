@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -236,6 +237,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(_tileBox(tester).color, ItemPalette.of('rose').fill);
       expect(find.text('Done'), findsOneWidget);
+    });
+
+    testWidgets('a long line on a tile wraps, so its end is never cut off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          const SizedBox(
+            width: 170,
+            child: ItemTile(
+              name: 'Change bedsheets',
+              iconKey: 'bed',
+              colourKey: 'teal',
+              meta: 'Evening · Waiting since 6 Dec',
+              done: false,
+              semanticLabel: 'Mark done: Change bedsheets',
+            ),
+          ),
+        ),
+      );
+      final line = tester.renderObject<RenderParagraph>(
+        find.text('Evening · Waiting since 6 Dec'),
+      );
+      expect(line.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a counted tile shows its bar', (tester) async {

@@ -21,6 +21,8 @@ Future<void> _openFor(WidgetTester tester, String name) async {
   await _tap(tester, 'type-your-own');
   await tester.enterText(find.byKey(const ValueKey('name-field')), name);
   await tester.pumpAndSettle();
+  await tester.tap(find.text('Every day').last);
+  await tester.pumpAndSettle();
   await _tap(tester, 'time-word');
   await _tap(tester, 'slot-specific');
   expect(find.text('When in the day?'), findsOneWidget);

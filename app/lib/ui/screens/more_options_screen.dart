@@ -308,7 +308,7 @@ class MoreOptionsScreenScreenState extends State<MoreOptionsScreen> {
                 RadioCard(
                   key: const ValueKey('miss-overdue'),
                   label: 'It waits until you do it',
-                  subtitle: 'Shows as overdue, no streak to lose',
+                  subtitle: 'Shows as waiting, no streak to lose',
                   selected: d.miss == OnMiss.overdue,
                   onTap: () => _set((d) => d.miss = OnMiss.overdue),
                 ),

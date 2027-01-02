@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tend/ui/screens/people/shared_words.dart';
+import 'package:tend/words/words.dart';
 import 'package:tend_domain/tend_domain.dart';
 
 /// How a Shared item stands on the People tab (UX 3.9), in each state.
@@ -71,9 +72,12 @@ void main() {
     );
   });
 
-  test('a one-off past its day is overdue', () {
+  test('a one-off past its day says since when it waits', () {
     final tap = shared(Schedule(OneTime(monday)));
-    expect(state(tap, monday.addDays(2)), 'Overdue');
+    expect(
+      state(tap, monday.addDays(2)),
+      'Waiting since ${formatDate(monday, monday.addDays(2))}',
+    );
   });
 
   test('not due yet: when it is next', () {

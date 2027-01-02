@@ -232,7 +232,9 @@ class ItemTile extends StatelessWidget {
                   const SizedBox(height: Space.x8),
                   Text(
                     meta,
-                    maxLines: 1,
+                    // Wraps rather than hide its end, which is often the
+                    // part that matters ("Waiting since 6 Dec").
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: t.subhead.copyWith(
                       color: done ? c.onItem.withValues(alpha: 0.9) : null,

@@ -312,6 +312,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final hasName = name.isNotEmpty;
     final picks = _draft.quickPicks;
     final when = _draft.when;
+    final hasSchedule = _draft.hasSchedule;
     final presetMatches = filterPresets(_name.text).take(6).toList();
     final showPresets =
         !_editing && _draft.preset == null && presetMatches.isNotEmpty;
@@ -413,13 +414,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         ? Duration.zero
                         : Fade.standard,
                     alignment: Alignment.topCenter,
-                    child: switch (_open) {
+                    child: switch (_shownOpen) {
                       _Open.when when kind == HabitKind.limit => _perPicks(),
                       _Open.when when kind == HabitKind.build => _whenPicks(
                         context,
                         c,
                         picks,
-                        when,
+                        hasSchedule ? when : null,
                       ),
                       _Open.amount when kind == HabitKind.limit => _limitPicks(
                         context,
@@ -433,10 +434,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   ),
                   if (when.rule case OneTime(:final dueOn))
                     _dueRow(context, c, dueOn),
-                  const SizedBox(height: Space.x16),
-                  Container(height: 1, color: colors.rowLine),
-                  const SizedBox(height: Space.x16),
-                  if (_draft.isAvoided)
+                  if (hasSchedule) ...[
+                    const SizedBox(height: Space.x16),
+                    Container(height: 1, color: colors.rowLine),
+                    const SizedBox(height: Space.x16),
+                  ],
+                  if (!hasSchedule)
+                    const SizedBox.shrink()
+                  else if (_draft.isAvoided)
                     Text(
                       _howItWorks(kind),
                       key: const ValueKey('how-it-works'),
@@ -452,6 +457,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 ],
               ),
             ),
+          ],
+          // The rest follows from how often, so it waits for that.
+          if (hasName && hasSchedule) ...[
             const SizedBox(height: Space.x8),
             Pressable(
               key: const ValueKey('more-options'),
@@ -570,10 +578,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
             key: const ValueKey('save'),
             label: !hasName
                 ? (_editing ? 'Save' : 'Add')
+                : !hasSchedule
+                ? 'Choose how often'
                 : _editing
                 ? 'Save “$name”'
                 : 'Add “$name”',
-            onPressed: hasName ? () => _save(c) : null,
+            onPressed: hasName && hasSchedule ? () => _save(c) : null,
           ),
         ),
       ),
@@ -582,13 +592,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   bool _moreOpen = false;
 
+  /// The open word. How often stays open until it is chosen.
+  _Open get _shownOpen => _draft.hasSchedule ? _open : _Open.when;
+
   /// The item in one sentence, its choices as words to tap.
   Widget _sentence(TendController c, String name) {
     SentenceWord word(String key, String text, _Open open, String hint) =>
         SentenceWord(
           key: ValueKey(key),
           text: text,
-          open: _open == open,
+          open: _shownOpen == open,
           onTap: () => _toggle(open),
           hint: hint,
         );
@@ -604,11 +617,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
           HabitKind.build => [
             word(
               'when-word',
-              lowerFirst(_draft.when.sentence),
+              _draft.hasSchedule
+                  ? lowerFirst(_draft.when.sentence)
+                  : 'how often?',
               _Open.when,
               'How often',
             ),
-            word('time-word', _timeWord(), _Open.time, 'Time of day'),
+            if (_draft.hasSchedule)
+              word('time-word', _timeWord(), _Open.time, 'Time of day'),
           ],
           HabitKind.limit => [
             word(
@@ -768,7 +784,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     BuildContext context,
     TendController c,
     List<When> picks,
-    When when,
+    When? when,
   ) {
     final t = context.type;
     return Padding(
@@ -783,7 +799,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               for (final w in picks)
                 TendChip(
                   label: w.sentence,
-                  selected: w.sentence == when.sentence,
+                  selected: w.sentence == when?.sentence,
                   onTap: () {
                     HapticFeedback.selectionClick();
                     _open = _Open.none;
@@ -795,12 +811,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
               TendChip(
                 key: const ValueKey('just-once'),
                 label: 'Just once',
-                selected: when.rule is OneTime,
+                selected: when?.rule is OneTime,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   _open = _Open.none;
                   _draft.edit((d) {
-                    if (when.rule is! OneTime) d.when = const When(OneTime());
+                    if (when?.rule is! OneTime) d.when = const When(OneTime());
                   });
                 },
               ),
@@ -810,12 +826,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 dashed: true,
                 // A schedule that is not one of the picks came from here.
                 selected:
+                    when != null &&
                     when.rule is! OneTime &&
                     !picks.any((w) => w.sentence == when.sentence),
                 onTap: () async {
                   final picked = await showCustomSchedule(
                     context,
-                    initial: when,
+                    initial: _draft.when,
                     today: c.today,
                   );
                   if (picked != null) {
@@ -837,7 +854,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
             onChanged: (text) {
               final parsed = parseTypedSchedule(text, c.today);
-              if (parsed != null) _draft.edit((d) => d.when = parsed);
+              if (parsed == null) return;
+              // Still typing: the field stays.
+              _open = _Open.when;
+              _draft.edit((d) => d.when = parsed);
             },
           ),
         ],

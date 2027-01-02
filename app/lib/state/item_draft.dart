@@ -335,6 +335,10 @@ class ItemDraft extends ChangeNotifier {
   When get when => _chosenWhen ?? quickPicks.first;
   set when(When w) => _chosenWhen = w;
 
+  /// Whether how often is known. It is never guessed for a name Tend does not
+  /// know: "Call the dentist" is not a daily thing.
+  bool get hasSchedule => isAvoided || _chosenWhen != null;
+
   /// Exactly three suggestions: the preset's own first, then common ones.
   List<When> get quickPicks {
     final presetRule = _presetDef?.schedule.rule;

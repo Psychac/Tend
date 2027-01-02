@@ -59,7 +59,7 @@ Each screen names its design file in [design/screens/](design/screens/) (section
 - **Counts:** a count item adds one per tap and shows a thin progress bar and "3 of 8 glasses". It fills with colour when the target is reached.
 - **A small win** (domain spec DV4) is added to that message: "Done: Walk. That’s the first full week", "That’s 10 times now", "Best streak yet: 8 days". No pop-up and no extra tap. The words never say "you", as on a Shared item someone else may have done part of it.
 - **A finished group folds** into one white line: a filled tick, the group's name and "3 done · Show". Tapping it opens the group again. Today gets shorter as the day goes on.
-- **Waiting for you** uses ordinary tiles with a calm line ("Since Tue, no rush"). Severity (domain spec S4a) shows only through order. A collapsed task row reads "Overdue ×N, since Tue". Never red, never alarm copy.
+- **Waiting for you** uses ordinary tiles with a calm line ("Since Tue, no rush"). Severity (domain spec S4a) shows only through order. A collapsed task row reads "6 waiting, since 10 Nov". The line under a name wraps rather than being cut off. Never red, never alarm copy.
 - **Long-press a tile** opens the actions sheet (3.2).
 - **Paused items** leave Today; a quiet line at the bottom reads "Paused: Gym · Resume".
 - **Limits and things to stop** have their own group at the bottom, "Keeping an eye on" (3.10). It is not in the header's count or the ring.
@@ -111,7 +111,7 @@ What the status line and numbers show depends on the item (3.7).
 **Main screen** (`AddFlow.dc.html`). One screen, read as one sentence.
 
 1. **What?** One text field ("What do you want to keep up with?"). Below it, preset tiles that filter as you type (3.6). Picking one fills everything.
-2. **The sentence.** Once there is a name, a card reads it back: "Water the plants **every 3 days** **in the evening**". Each highlighted part is a button. Tapping the schedule part shows **exactly 3 quick picks** plus **Just once** and **Custom…**; tapping the time part shows Anytime, Morning, Afternoon, Evening and **Specific times…**. A **Coming up** row previews the next 4 dates, live.
+2. **The sentence.** Once there is a name, a card reads it back: "Water the plants **every 3 days** **in the evening**". Each highlighted part is a button. Tapping the schedule part shows **exactly 3 quick picks** plus **Just once** and **Custom…**. For a name that is not a preset the word reads "how often?", its picks are open with none picked, and saving waits for an answer: it is never guessed. After that, tapping the time part shows Anytime, Morning, Afternoon, Evening and **Specific times…**. A **Coming up** row previews the next 4 dates, live.
 3. **More options**, folded, as rows that summarise the current choice (reminder, how much, if you miss one, while paused). Tapping a row opens the More options screen.
 4. **Save:** one wide button that names the item ("Add "Water the plants"").
 
@@ -133,7 +133,7 @@ Numbers use − and + steppers; choices use chips. **Coming up** previews the da
 - **Colour and icon** (domain spec AP1): ten colour dots and the most used icons, with a live preview. If the item's icon is not one of those, it comes first. **All icons** opens the whole set on its own screen, in groups, with a search that knows other words for each ("dentist" finds the tooth); a tap picks one and goes back (no design file).
 - **How do you count it?** Just done, Count, Amount or Time spent; with a target stepper for the last three ("8 glasses", "20 min").
 - **Does it change?** (domain spec G3 to G3b and VR1 to VR10; no design file): a row that reads "Same every time", or what differs. Not on a one-off or "Just log". It opens its own screen: **Same every time**, **By weekday** (daily and picked-weekday schedules only) or **It alternates**. By weekday shows the week, each day with its number, a tick, or "off". The panel under it changes the other days, or the tapped day: its amount, its name, **Same as other days** and **Take Saturday off**. Tapping an "off" day brings it back. The summary reads "5 km, 10 on Sat · Long run on Sat", or "5 to 10 km, varies by day" when more than two days differ. Today, reminders and the widget show that day's name and number, and Coming up shows each date's. **It alternates** has 2 to 12 lines to name, move and take away, **Next up**, and **After a missed one** where one can be missed: **Same one again** (the default) or **Carry on** ("The dates decide, like bin days"). On something only ticked, each line needs a name. A day, and a line except on "N times a week", can also have its own **Time**, picked on the When in the day screen without its reminder part.
-- **If you miss one:** "It waits until you do it" (shows as overdue, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
+- **If you miss one:** "It waits until you do it" (shows as waiting, no streak to lose) or "It counts as missed" (keeps a streak). It starts on the default for how often the item recurs, and is not shown for one-offs, "from when I last did it" schedules or "Just log".
 - **Give me extra days:** none, 1 or 3 (grace).
 - **While paused** ("Waits for me", the default, or "Keeps its deadline"; domain spec L2b), shown only when the item waits until done.
 - A row to **Time of day and reminder**.
@@ -221,7 +221,7 @@ The user-facing wording when adding someone is **"We each do it"** (Together) an
 
 **People tab** (`PeopleTab.dc.html`): invites waiting for an answer (with **Not now**, which tells the other person nothing, and **Look**), **Doing it together** items with a two-colour progress bar, **Shared** items ("one of us does it") with who they are shared with and their state, a short **Lately** list ("Sam went to the gym"), and **Your people** with **Invite**. The tab shows a dot when something new arrives.
 
-- **A Shared item's state:** "To do", "Overdue", "Paused", or "Done by Sam" / "Done by you" until it is next due; if nobody did it last time, "Next: Wed". An item with no schedule says "Done by Sam" on the day and "Last: Sam" after. With Take turns it says "Your turn" or "Sam's turn" while it is due, with ", overdue" when late. "1 of 2" comes with Both of us. Archived items, and one-offs finished before today, are not listed.
+- **A Shared item's state:** "To do", "Waiting since 6 Dec" (with turns, "Your turn, since 6 Dec"), "Paused", or "Done by Sam" / "Done by you" until it is next due; if nobody did it last time, "Next: Wed". An item with no schedule says "Done by Sam" on the day and "Last: Sam" after. With Take turns it says "Your turn" or "Sam's turn" while it is due, with ", overdue" when late. "1 of 2" comes with Both of us. Archived items, and one-offs finished before today, are not listed.
 
 **+ Add someone** (`AddSomeone.dc.html`), from the item page, in four steps with a step indicator:
 

@@ -35,11 +35,20 @@ Future<void> openTab(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
 }
 
-/// Starts an item of one's own named [name] on the add screen.
-Future<void> startOwn(WidgetTester tester, String name) async {
+/// Starts an item of one's own named [name] on the add screen, every day
+/// unless [daily] is false: then how often is still to be chosen.
+Future<void> startOwn(
+  WidgetTester tester,
+  String name, {
+  bool daily = true,
+}) async {
   await tapKey(tester, 'type-your-own');
   await tester.enterText(find.byKey(const ValueKey('name-field')), name);
   await tester.pumpAndSettle();
+  if (daily) {
+    await tester.tap(find.widgetWithText(TendChip, 'Every day'));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Opens the schedule word of the add screen's sentence (UX 3.5).
@@ -249,6 +258,37 @@ void main() {
     expect(find.byKey(const ValueKey('preview')), findsOneWidget);
     await tapKey(tester, 'save');
     expect(c.items.single.versions.single.schedule.rule, isA<Every>());
+  });
+
+  testWidgets('how often is asked, never guessed, for a name Tend does not '
+      'know', (tester) async {
+    final c = await pumpApp(tester);
+    await startOwn(tester, 'Call the dentist', daily: false);
+    // The picks are open with none picked, and nothing can be saved yet.
+    expect(find.text('how often?'), findsOneWidget);
+    final chips = tester.widgetList<TendChip>(
+      find.byWidgetPredicate(
+        (w) => w is TendChip && !'${w.key}'.contains('kind-'),
+      ),
+    );
+    expect(chips.length, 3 + 2);
+    expect(chips.where((w) => w.selected), isEmpty);
+    expect(find.byKey(const ValueKey('more-options')), findsNothing);
+    expect(find.byKey(const ValueKey('preview')), findsNothing);
+    expect(find.text('Choose how often'), findsOneWidget);
+    await tapKey(tester, 'save');
+    expect(c.items, isEmpty);
+    // Typing a schedule keeps its field open.
+    await tester.enterText(
+      find.byKey(const ValueKey('typed-schedule')),
+      'every 3 days',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('typed-schedule')), findsOneWidget);
+    expect(find.text('Add “Call the dentist”'), findsOneWidget);
+    await tapKey(tester, 'just-once');
+    await tapKey(tester, 'save');
+    expect(c.items.single.versions.single.schedule.rule, isA<OneTime>());
   });
 
   testWidgets('G1 a one-off can be added, with or without a due date', (

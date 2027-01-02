@@ -87,7 +87,7 @@ String splitLine(
 }
 
 /// How a Shared item stands, in a word or two (UX 3.9, People tab): "Done by
-/// Sam" until it is next due, "To do", "Overdue", or when it is next due.
+/// Sam" until it is next due, "To do", "Waiting since Tue", or when it is next due.
 /// Null when there is nothing to say yet.
 String? sharedState(
   ItemView view, {
@@ -98,12 +98,13 @@ String? sharedState(
 }) {
   String who(String id) =>
       id == me ? 'you' : social.nameOf(id) ?? 'someone else';
+  String since() => formatDate(view.overdueSince!, view.today);
   if (paused) return 'Paused';
   if (turns != null && view.isDue) {
     final whose = turnWord(turns.now, me: me, social: social);
-    return view.isOverdue ? '$whose, overdue' : whose;
+    return view.isOverdue ? '$whose, since ${since()}' : whose;
   }
-  if (view.isOverdue) return 'Overdue';
+  if (view.isOverdue) return 'Waiting since ${since()}';
   if (view.isDue) return 'To do';
   if (view.version.schedule.rule is AsNeeded) {
     final last = whoDidIt(view).firstOrNull;

@@ -329,11 +329,8 @@ void main() {
 
     test('each status in words', () {
       expect(say(const StatusSkipped()), 'Skipped');
-      expect(
-        say(StatusOverdue(6, d('2026-11-10'))),
-        'Overdue ×6, since 10 Nov',
-      );
-      expect(say(StatusOverdue(1, d('2026-11-14'))), 'Overdue, was due 14 Nov');
+      expect(say(StatusOverdue(6, d('2026-11-10'))), '6 waiting, since 10 Nov');
+      expect(say(StatusOverdue(1, d('2026-11-14'))), 'Waiting since 14 Nov');
       expect(say(const StatusLastLogged(null)), 'Not logged yet');
       expect(say(StatusLastLogged(d('2026-11-12'))), 'Last: 4 days ago');
       expect(say(StatusLastLogged(today)), 'Last: today');

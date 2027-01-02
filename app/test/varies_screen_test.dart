@@ -198,6 +198,8 @@ void main() {
     await tapKey(tester, 'type-your-own');
     await tester.enterText(key('name-field'), 'Gym');
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Every day'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(key('more-options'));
     await tapKey(tester, 'more-options');
     await tester.ensureVisible(key('more-row-varies'));
